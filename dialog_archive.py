@@ -1,0 +1,495 @@
+"""Consent-scoped, encrypted archive within the journal's SQLite transaction."""
+import hashlib
+import io
+import json
+import re
+import secrets
+import shutil
+import sqlite3
+import time
+from concurrent.futures import ThreadPoolExecutor
+from zipfile import ZIP_DEFLATED, ZipFile
+
+from cryptography.fernet import InvalidToken
+
+from archive_media import MAX_FILE, failure
+
+DAY = 86400
+MAX_MEDIA = 128 * 1024 * 1024
+MAX_VERSIONS = 50_000
+MAX_MESSAGES = 60_000
+MAX_EXPORT = 16 * 1024 * 1024
+PAGE = 50
+
+
+def is_ephemeral(message):
+    return bool(message.get("ephemeral_message_id") or message.get("ttl_seconds")
+                or message.get("is_ephemeral") or message.get("self_destruct_type"))
+
+
+def media_info(message, media_types):
+    for field in media_types:
+        if field in message:
+            value = message[field]
+            if field == "photo":
+                images = [entry for entry in value if isinstance(entry, dict)] if isinstance(value, list) else []
+                value = max(images, key=lambda p: (bool(p.get("file_id")), p.get("file_size") or 0,
+                                                 (p.get("width") or 0) * (p.get("height") or 0)), default={})
+            return field, value if isinstance(value, dict) else {}
+    return "text" if "text" in message else None, {}
+
+
+class DialogArchive:
+    def __init__(self, store, media_types, notify, fmt_time, disk_folder=None):
+        self.store = store
+        self.db = store.db
+        self.media_types = media_types
+        self.notify = notify
+        self.fmt_time = fmt_time
+        self.disk_folder = disk_folder
+        self.worker = None
+        self.future = None
+        self.db.executescript("""
+            CREATE TABLE IF NOT EXISTS ja_messages (
+              id INTEGER PRIMARY KEY AUTOINCREMENT, scope BLOB NOT NULL, identity BLOB NOT NULL UNIQUE,
+              sent_sort INTEGER NOT NULL, retain_until INTEGER NOT NULL, observation BLOB NOT NULL,
+              latest INTEGER, latest_at INTEGER NOT NULL DEFAULT 0, deleted INTEGER NOT NULL DEFAULT 0);
+            CREATE INDEX IF NOT EXISTS ja_messages_scope_time ON ja_messages(scope,sent_sort,id);
+            CREATE INDEX IF NOT EXISTS ja_messages_expiry ON ja_messages(retain_until);
+            CREATE TABLE IF NOT EXISTS ja_versions (
+              id INTEGER PRIMARY KEY AUTOINCREMENT, msg INTEGER NOT NULL, revision BLOB NOT NULL,
+              data BLOB NOT NULL, availability TEXT NOT NULL, media BLOB, digest BLOB, suffix TEXT,
+              attempts INTEGER NOT NULL DEFAULT 0, due INTEGER NOT NULL DEFAULT 0,
+              UNIQUE(msg,revision));
+            CREATE INDEX IF NOT EXISTS ja_versions_jobs ON ja_versions(availability,due,id);
+            CREATE TABLE IF NOT EXISTS ja_queue (
+              id INTEGER PRIMARY KEY, scope BLOB NOT NULL, deadline INTEGER NOT NULL,
+              version INTEGER, export_page INTEGER);
+            CREATE INDEX IF NOT EXISTS ja_queue_scope ON ja_queue(scope);
+            CREATE TRIGGER IF NOT EXISTS ja_queue_remove AFTER DELETE ON queue
+              BEGIN DELETE FROM ja_queue WHERE id=OLD.id; END;
+            CREATE TRIGGER IF NOT EXISTS ja_messages_remove AFTER DELETE ON ja_messages
+              BEGIN DELETE FROM ja_versions WHERE msg=OLD.id; END;
+        """)
+        store.archive = self
+
+    def scope(self, owner, chat):
+        return self.store.index(("ja", owner, chat))
+
+    def policy(self, owner, chat):
+        return self.store.get("ja_policy", owner, chat) or {}
+
+    def command(self, owner, text):
+        parts = text.split()
+        if not parts or parts[0] not in ("/archive_offer", "/archive_status", "/archive_off",
+                                         "/archive_export", "/archive_file"):
+            return False
+        cmd = parts[0]
+        arity = len(parts) in ((3,) if cmd in ("/archive_offer", "/archive_file")
+                              else (2, 3) if cmd == "/archive_export" else (2,))
+        digits = all(re.fullmatch(r"[1-9][0-9]{0,15}", part) for part in parts[1:])
+        if not arity or not digits:
+            self.store.say(owner, "Команды: /archive_offer ID_чата дни (1–365), /archive_status ID_чата, "
+                           "/archive_off ID_чата, /archive_export ID_чата [номер_страницы], "
+                           "/archive_file ID_чата номер_версии.")
+            return True
+        chat = int(parts[1])
+        if cmd == "/archive_offer":
+            days = int(parts[2])
+            if not 1 <= days <= 365 or chat == owner:
+                self.store.say(owner, "Укажи ID собеседника и срок хранения от 1 до 365 дней.")
+                return True
+            code = secrets.token_urlsafe(18)
+            self.store.put({"code": code, "days": days}, "ja_offer", owner, chat,
+                           expires_at=int(time.time()) + DAY)
+            self.store.say(owner, f"Сообщи собеседнику, что архив включает обычные сообщения, версии и "
+                           f"вложения обеих сторон, даже после удаления, до {days} дн. "
+                           "Попроси его отправить в этом личном чате:\n"
+                           f"/archive_consent {code}\n"
+                           "Подтверждение действует 24 часа. Собеседник может отозвать согласие в этом же чате: "
+                           "/archive_revoke. Архив доступен владельцу бота.")
+        elif cmd == "/archive_off":
+            self.revoke(owner, chat)
+        elif cmd == "/archive_status":
+            state = self.policy(owner, chat)
+            self.store.say(owner, f"Архив чата {chat}: " + (
+                f"активен, срок {state['days']} дн." if state.get("mode") == "active"
+                else "выключен.") + (" Ожидается согласие." if self.store.get("ja_offer", owner, chat) else ""))
+        elif cmd == "/archive_file":
+            stamp, version, scope = int(time.time()), int(parts[2]), self.scope(owner, chat)
+            row = self.db.execute("""SELECT m.retain_until FROM ja_versions v JOIN ja_messages m ON m.id=v.msg
+                                   WHERE v.id=? AND m.scope=? AND m.retain_until>? AND v.availability='stored'""",
+                                  (version, scope, stamp)).fetchone()
+            if not row or self.policy(owner, chat).get("mode") != "active":
+                self.store.say(owner, "Эта архивная копия недоступна.")
+            else:
+                boundary = self.queue_boundary()
+                self.store.say(owner, "Архивное вложение недоступно для отправки.")
+                self.tag(boundary, scope, min(row[0], stamp + 1800), version=version, export_page=-1)
+        else:
+            page = int(parts[2]) if len(parts) == 3 else 1
+            if self.policy(owner, chat).get("mode") != "active" or page > 1000:
+                self.store.say(owner, "Экспорт доступен для активного архива, страницы 1–1000.")
+            else:
+                boundary = self.queue_boundary()
+                self.store.say(owner, "Запрошен экспорт архива.")
+                self.tag(boundary, self.scope(owner, chat), int(time.time()) + 1800, export_page=page)
+        return True
+
+    def revoke(self, owner, chat):
+        scope = self.scope(owner, chat)
+        self.db.execute("DELETE FROM queue WHERE id IN (SELECT id FROM ja_queue WHERE scope=?)", (scope,))
+        self.db.execute("DELETE FROM ja_messages WHERE scope=?", (scope,))
+        self.store.forget("ja_offer", owner, chat)
+        self.store.put({"mode": "blocked"}, "ja_policy", owner, chat)
+        self.store.say(owner, f"Архив чата {chat} удалён. Новые сообщения этого чата не сохраняются.")
+
+    def queue_boundary(self):
+        return self.db.execute("SELECT COALESCE(MAX(id),0) FROM queue").fetchone()[0]
+
+    def tag(self, boundary, scope, deadline, *, version=None, export_page=None):
+        self.db.execute("""INSERT INTO ja_queue(id,scope,deadline,version,export_page)
+                           SELECT id,?,?,?,? FROM queue WHERE id>?""",
+                        (scope, deadline, version, export_page, boundary))
+
+    def route(self, owner, kind, msg, now):
+        chat = msg["chat"]["id"]
+        cid = msg["business_connection_id"]
+        sender = msg.get("from") or {}
+        if kind == "business_message" and sender.get("id") == chat and not sender.get("is_bot"):
+            text = (msg.get("text") or "").strip()
+            offer = self.store.get("ja_offer", owner, chat) if text.startswith("/archive_consent ") else None
+            if text == "/archive_revoke":
+                if self.policy(owner, chat) or self.store.get("ja_offer", owner, chat):
+                    self.revoke(owner, chat)
+                return True
+            if text.startswith("/archive_consent "):
+                if offer and secrets.compare_digest(text.removeprefix("/archive_consent ").encode(), offer["code"].encode()):
+                    self.store.put({"mode": "active", "cid": cid, "since": int(now), "days": offer["days"]},
+                                   "ja_policy", owner, chat)
+                    self.store.forget("ja_offer", owner, chat)
+                    self.store.say(owner, f"Согласие получено. Архив чата {chat} включён.")
+                return True
+        policy = self.policy(owner, chat)
+        if not policy:
+            return False
+        if policy.get("mode") != "active" or policy.get("cid") != cid:
+            return True
+        scope = self.scope(owner, chat)
+        if kind == "deleted_business_messages":
+            for mid in dict.fromkeys(msg.get("message_ids", ())):
+                if type(mid) is int and mid > 0:
+                    self.mark_deleted(owner, scope, msg, mid, policy, now)
+        else:
+            self.capture(owner, scope, kind, msg, policy, now)
+        return True
+
+    def select(self, identity):
+        return self.db.execute("""SELECT id,retain_until,latest,latest_at,deleted
+                                  FROM ja_messages WHERE identity=?""", (identity,)).fetchone()
+
+    def capture(self, owner, scope, kind, msg, policy, now):
+        mid, stamp = msg.get("message_id"), msg.get("date")
+        cid, chat = msg["business_connection_id"], msg["chat"]["id"]
+        if type(mid) is not int or mid <= 0 or type(stamp) is not int or stamp < policy["since"]:
+            return
+        sender = msg.get("from") or {}
+        if sender.get("id") not in (owner, chat) or sender.get("is_bot") or msg.get("sender_business_bot"):
+            return
+        medium, media = media_info(msg, self.media_types)
+        if medium is None:
+            return
+        edit = msg.get("edit_date") if kind == "edited_business_message" else None
+        rev_time = edit or stamp
+        ephemeral = is_ephemeral(msg) or is_ephemeral(media)
+        protected = (ephemeral or msg.get("has_protected_content")
+                     or msg["chat"].get("has_protected_content") or "paid_media" in msg)
+        file_id = media.get("file_id") if not protected else None
+        classification = "restricted" if protected else "pending" if file_id else (
+            "text_only" if medium == "text" else "file_unavailable")
+        name = " ".join(filter(None, (sender.get("first_name"), sender.get("last_name"))))
+        reply = msg.get("reply_to_message")
+        reply = reply if isinstance(reply, dict) else {}
+        data = {
+            "business_connection_id": cid, "chat_id": chat, "message_id": mid,
+            "sender_id": sender["id"], "sender_name": name or str(sender["id"]),
+            "sender_username": sender.get("username"), "message_type": medium,
+            "message_text": None if protected else msg.get("text", msg.get("caption", "")),
+            "media_type": medium if medium != "text" else None, "media_path": None,
+            "file_id": file_id, "file_unique_id": media.get("file_unique_id") if not protected else None,
+            "reply_to_message_id": reply.get("message_id"),
+            "sent_at": stamp, "edited_at": edit, "is_edited": kind == "edited_business_message",
+            "is_ephemeral": True if ephemeral else None, "archive_status": "recorded",
+        }
+        identity = self.store.index(("ja_message", owner, cid, chat, mid))
+        row = self.select(identity)
+        if row and (row[1] <= now or row[4]):
+            return
+        if self.db.execute("SELECT EXISTS(SELECT 1 FROM ja_versions LIMIT 1 OFFSET ?)",
+                           (MAX_VERSIONS - 1,)).fetchone()[0]:
+            return
+        revision = self.store.index(("ja_version", json.dumps(data, sort_keys=True)))
+        deadline = int(now) + policy["days"] * DAY
+        if row is None and self.at_message_limit():
+            return
+        jo = self.store.pack({"created_at": int(now), "updated_at": int(now),
+                              "business_connection_id": cid, "chat_id": chat, "message_id": mid})
+        if row is None:
+            ident = self.db.execute("""INSERT INTO ja_messages(scope,identity,sent_sort,retain_until,observation)
+                                      VALUES(?,?,?,?,?)""", (scope, identity, stamp, deadline, jo)).lastrowid
+            row = (ident, deadline, None, 0, 0)
+        ident, deadline, previous, previous_time, _ = row
+        blob = self.store.pack(data)
+        if self.store.unpack(blob) != data:
+            raise sqlite3.DataError("Invalid journal archive record")
+        version = self.db.execute("""INSERT INTO ja_versions(msg,revision,data,availability,due)
+                                      VALUES(?,?,?,?,?) ON CONFLICT(msg,revision) DO NOTHING""",
+                                   (ident, revision, blob, classification, int(now)))
+        if not version.rowcount or rev_time < previous_time:
+            return
+        self.db.execute("UPDATE ja_messages SET latest=?,latest_at=?,observation=? WHERE id=?",
+                        (version.lastrowid, rev_time, jo if previous is None else self.observed_update(ident, now),
+                         ident))
+        if kind == "edited_business_message" and sender["id"] != owner:
+            old = self.version(previous)
+            boundary = self.queue_boundary()
+            self.notify(self.store, owner, "✏️ Сообщение изменено", self.author(data), mid,
+                        quotes=((f"Было · отправлено {self.fmt_time(stamp)}",
+                                 self.content(old) if old else "[Предыдущая версия не получена]"),
+                                (f"Стало · изменено {self.fmt_time(edit)}", self.content(data))))
+            self.tag(boundary, scope, deadline)
+            if old and old.get("file_id") != data.get("file_id"):
+                self.queue_media(owner, scope, deadline, previous, old)
+            self.queue_media(owner, scope, deadline, version.lastrowid, data)
+
+    def version(self, version):
+        row = self.db.execute("SELECT data,availability FROM ja_versions WHERE id=?", (version,)).fetchone()
+        if row is None:
+            return None
+        data = self.store.unpack(row[0])
+        data["content_availability"] = row[1]
+        return data
+
+    def at_message_limit(self):
+        return self.db.execute("SELECT EXISTS(SELECT 1 FROM ja_messages LIMIT 1 OFFSET ?)",
+                               (MAX_MESSAGES - 1,)).fetchone()[0]
+
+    def observed_update(self, ident, now):
+        data = self.store.unpack(self.db.execute("SELECT observation FROM ja_messages WHERE id=?",
+                                                 (ident,)).fetchone()[0])
+        data["updated_at"] = int(now)
+        return self.store.pack(data)
+
+    def mark_deleted(self, owner, scope, message, mid, policy, now):
+        cid, chat = message["business_connection_id"], message["chat"]["id"]
+        identity = self.store.index(("ja_message", owner, cid, chat, mid))
+        row = self.select(identity)
+        if (row and row[4]) or (row is None and self.at_message_limit()):
+            return
+        deadline = row[1] if row else int(now) + policy["days"] * DAY
+        if deadline <= now:
+            return
+        observation = self.store.unpack(self.db.execute(
+            "SELECT observation FROM ja_messages WHERE id=?", (row[0],)).fetchone()[0]) if row else {
+                "created_at": int(now), "business_connection_id": cid, "chat_id": chat, "message_id": mid}
+        observation["deletion_observed_at"] = int(now)
+        observation["updated_at"] = int(now)
+        blob = self.store.pack(observation)
+        if row:
+            self.db.execute("UPDATE ja_messages SET observation=?,deleted=1 WHERE id=?", (blob, row[0]))
+        else:
+            # Unknown IDs get short-lived tombstones to deduplicate notifications.
+            self.db.execute("""INSERT INTO ja_messages(scope,identity,sent_sort,retain_until,observation,deleted)
+                              VALUES(?,?,?,?,?,1)""", (scope, identity, int(now), min(deadline, int(now) + DAY), blob))
+        version = row[2] if row else None
+        data = self.version(version)
+        boundary = self.queue_boundary()
+        details = []
+        if data:
+            details.append(("Отправлено", data["sent_at"]))
+        details.append(("Удаление зафиксировано", now))
+        self.notify(self.store, owner, "🗑 Удалённое сообщение",
+                    self.author(data) if data else "Автор неизвестен", mid, details=details,
+                    quotes=(("", self.content(data)),))
+        self.tag(boundary, scope, deadline)
+        if data:
+            self.queue_media(owner, scope, deadline, version, data)
+
+    @staticmethod
+    def author(data):
+        alias = data.get("sender_username")
+        return data["sender_name"] + (f" (@{alias})" if alias else "")
+
+    def content(self, data):
+        if not data:
+            return "Копии нет. Сообщение не было доступно в согласованном архиве."
+        field = data["media_type"]
+        label = self.media_types[field][1] if field else ""
+        text = data.get("message_text") or ""
+        status = data.get("content_availability")
+        if status == "restricted" or data["message_text"] is None:
+            return "Содержимое недоступно: защищённое или одноразовое сообщение."
+        lines = [part for part in (label, text) if part]
+        reasons = {"file_unavailable": "Telegram не предоставил доступный файл.",
+                   "file_too_large": "Файл превышает лимит архивирования.",
+                   "quota": "Достигнут лимит архива.",
+                   "download_failed": "Файл не удалось загрузить после повторных попыток.",
+                   "telegram_rate_limit": "Telegram ограничил частоту запросов.",
+                   "pending": "Архивная копия вложения ещё не подтверждена."}
+        if status in reasons:
+            lines.append(reasons[status])
+        return "\n".join(lines) or "[Пустое сообщение]"
+
+    def queue_media(self, owner, scope, deadline, version, data):
+        if not data.get("file_id") or not version:
+            return
+        boundary = self.queue_boundary()
+        method = self.media_types[data["media_type"]][0]
+        self.store.send(method, chat_id=owner, **{data["media_type"]: data["file_id"]})
+        self.tag(boundary, scope, deadline, version=version)
+
+    def cleanup(self, now):
+        with self.db:
+            self.db.execute("DELETE FROM queue WHERE id IN (SELECT id FROM ja_queue WHERE deadline<=?)", (now,))
+            self.db.execute("DELETE FROM ja_messages WHERE retain_until<=?", (now,))
+
+    def open_media(self, version):
+        row = self.db.execute("SELECT media,digest,suffix FROM ja_versions WHERE id=? AND availability='stored'",
+                              (version,)).fetchone()
+        if row is None:
+            return None
+        data = self.store.cipher.decrypt(row[0])
+        if self.store.index(("ja_attachment", hashlib.sha256(data).hexdigest())) != row[1]:
+            raise sqlite3.DataError("Archive attachment integrity failure")
+        return row[2], data
+
+    def outgoing(self, job_id, payload):
+        row = self.db.execute("SELECT scope,deadline,version,export_page FROM ja_queue WHERE id=?",
+                              (job_id,)).fetchone()
+        if not row:
+            return None, None
+        scope, deadline, version, page = row
+        if deadline <= time.time():
+            return "expired", None
+        if page == -1:
+            try:
+                media = self.open_media(version)
+            except (InvalidToken, sqlite3.Error):
+                print("archive: attachment_integrity_failure", flush=True)
+                media = None
+            return ("sendDocument", ("document", *media)) if media else (None, None)
+        if page:
+            data = self.export(scope, page, int(time.time()))
+            return "sendDocument", ("document", "zip", data)
+        if version:
+            try:
+                media = self.open_media(version)
+            except (InvalidToken, sqlite3.Error):
+                print("archive: attachment_integrity_failure", flush=True)
+                media = None
+            if media:
+                field = next(name for name in self.media_types if name in payload)
+                return None, (field, *media)
+        return None, None
+
+    def export(self, scope, page, now):
+        start = (page - 1) * PAGE
+        rows = self.db.execute("""SELECT m.id,m.observation,m.retain_until,v.id FROM ja_messages m
+                                  LEFT JOIN ja_versions v ON v.msg=m.id
+                                  WHERE m.scope=? AND m.retain_until>?
+                                  ORDER BY m.sent_sort,m.id,v.id LIMIT ? OFFSET ?""",
+                               (scope, now, PAGE + 1, start)).fetchall()
+        result = {"page": page, "next_page": page + 1 if len(rows) > PAGE else None, "messages": []}
+        media_bytes = 0
+        output = io.BytesIO()
+        with ZipFile(output, "w", compression=ZIP_DEFLATED) as archive:
+            current = None
+            for ident, observation, retain_until, version in rows[:PAGE]:
+                if ident != current:
+                    item = self.store.unpack(observation)
+                    item["retention_until"] = retain_until
+                    item["is_deleted"] = "deletion_observed_at" in item
+                    item["archive_status"] = "deleted" if item["is_deleted"] else "recorded"
+                    item["versions"] = []
+                    result["messages"].append(item)
+                    current = ident
+                if version is not None:
+                    data = self.version(version)
+                    data["archive_version"] = version
+                    data.pop("file_id", None)
+                    data.pop("file_unique_id", None)
+                    data["media_path"] = None
+                    if data["content_availability"] == "stored" and media_bytes < MAX_EXPORT:
+                        try:
+                            media = self.open_media(version)
+                        except (InvalidToken, sqlite3.Error):
+                            media = None
+                        if media and media_bytes + len(media[1]) <= MAX_EXPORT:
+                            suffix, raw = media
+                            suffix = suffix if re.fullmatch(r"[a-zA-Z0-9]{1,10}", suffix) else "bin"
+                            data["media_path"] = f"media/{version}.{suffix}"
+                            archive.writestr(data["media_path"], raw)
+                            media_bytes += len(raw)
+                    item["versions"].append(data)
+            archive.writestr("journal.json", json.dumps(result, ensure_ascii=False).encode())
+        return output.getvalue()
+
+    def step(self, fetch, limit=MAX_FILE):
+        now = int(time.time())
+        if self.future is not None:
+            version, task = self.future
+            if not task.done():
+                return True
+            self.future = None
+            self.finish_fetch(version, task, now)
+        row = self.db.execute("""SELECT v.id,v.data FROM ja_versions v JOIN ja_messages m ON m.id=v.msg
+                                 WHERE v.availability='pending' AND due<=? AND m.retain_until>?
+                                 ORDER BY due,v.id LIMIT 1""", (now, now)).fetchone()
+        if row is None:
+            return False
+        version, blob = row
+        data = self.store.unpack(blob)
+        if self.store.get("conn", data["business_connection_id"]) is not True:
+            with self.db:
+                self.db.execute("UPDATE ja_versions SET availability='file_unavailable' WHERE id=?", (version,))
+            return False
+        consumption = self.db.execute("SELECT COALESCE(SUM(length(media)),0) FROM ja_versions").fetchone()[0]
+        free = shutil.disk_usage(self.disk_folder).free if self.disk_folder else MAX_MEDIA
+        budget = min(limit, max(0, (min(MAX_MEDIA - consumption, free - 64 * 1024 * 1024) - 1024) * 3 // 4))
+        if budget <= 0:
+            with self.db:
+                self.db.execute("UPDATE ja_versions SET availability='quota' WHERE id=?", (version,))
+            return False
+        if self.worker is None:
+            self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="journal-media")
+        self.future = (version, self.worker.submit(fetch, data["file_id"], budget))
+        return True
+
+    def finish_fetch(self, version, task, now):
+        row = self.db.execute("""SELECT v.attempts FROM ja_versions v JOIN ja_messages m ON m.id=v.msg
+                                WHERE v.id=? AND m.retain_until>?""", (version, now)).fetchone()
+        if not row:
+            return
+        try:
+            data, suffix = task.result()
+        except Exception as error:
+            status, retry, delay = failure(error)
+            attempts = row[0] + 1
+            if retry and attempts < 5:
+                status = "pending"
+            with self.db:
+                self.db.execute("UPDATE ja_versions SET availability=?,attempts=?,due=? WHERE id=?",
+                                (status, attempts, now + max(delay, 10 * 2**attempts), version))
+            print("archive: " + ("download_retry" if status == "pending" else status), flush=True)
+            return
+        blob = self.store.cipher.encrypt(data)
+        digest = self.store.index(("ja_attachment", hashlib.sha256(data).hexdigest()))
+        if self.store.cipher.decrypt(blob) != data:
+            raise sqlite3.DataError("Invalid encrypted attachment")
+        with self.db:
+            self.db.execute("""UPDATE ja_versions SET availability='stored',media=?,digest=?,suffix=?
+                               WHERE id=?""", (blob, digest, suffix, version))
+
+    def close(self):
+        if self.worker is not None:
+            self.worker.shutdown(wait=False, cancel_futures=True)

@@ -1,0 +1,507 @@
+"""Личный журнал входящих сообщений Telegram. Запуск: python bot.py"""
+import base64
+import getpass
+import hashlib
+import hmac
+import json
+import os
+import re
+import secrets
+import sqlite3
+import sys
+import time
+from datetime import datetime, timedelta, timezone
+from html import escape
+from pathlib import Path
+from urllib.error import HTTPError, URLError
+from urllib.request import Request, urlopen
+
+from cryptography.fernet import Fernet
+
+from archive_media import fetch_file, multipart
+from dialog_archive import DialogArchive, is_ephemeral
+from event_inspector import EventInspector as Diagnostics
+
+UPDATES = ["message", "business_connection", "business_message",
+           "edited_business_message", "deleted_business_messages"]
+CACHE_SECONDS = 30 * 86400
+VERSION = "2.2.2 Experimental"
+MOSCOW = timezone(timedelta(hours=3))
+MESSAGE_CHARS = 1950  # Conservative limit for Telegram's UTF-16 length.
+MEDIA = {
+    "animation": ("sendAnimation", "Анимация"), "photo": ("sendPhoto", "Фото"),
+    "video": ("sendVideo", "Видео"), "voice": ("sendVoice", "Голосовое"),
+    "video_note": ("sendVideoNote", "Видеосообщение"), "audio": ("sendAudio", "Аудио"),
+    "sticker": ("sendSticker", "Стикер"), "document": ("sendDocument", "Файл"),
+}
+
+
+class ApiError(Exception):
+    def __init__(self, code, retry=5):
+        self.code, self.retry = code, retry
+        super().__init__(f"Telegram API: {code}")
+
+
+def telegram(token):
+    def call(method, _upload=None, **params):
+        data, content_type = (multipart(params, _upload) if _upload else
+                              (json.dumps(params).encode(), "application/json"))
+        req = Request(f"https://api.telegram.org/bot{token}/{method}",
+                      data=data, headers={"Content-Type": content_type})
+        try:
+            with urlopen(req, timeout=45) as response:
+                result = json.load(response)
+        except HTTPError as exc:
+            try:
+                result = json.loads(exc.read())
+            except ValueError:
+                raise ApiError(exc.code) from None
+        except (URLError, OSError, ValueError):
+            raise ApiError(503) from None
+        if not result.get("ok"):
+            raise ApiError(result.get("error_code", 500),
+                           result.get("parameters", {}).get("retry_after", 5))
+        return result["result"]
+    return call
+
+
+def key_for(bot_id, db_path):
+    folder = Path.home() / ".telegram-journal-keys"
+    folder.mkdir(mode=0o700, exist_ok=True)
+    path = folder / f"{bot_id}.key"
+    if path.exists():
+        return path.read_bytes()
+    if db_path.exists():
+        raise SystemExit(f"Для существующего журнала нужен прежний ключ: {path}")
+    key = Fernet.generate_key()
+    with path.open("xb") as f:
+        f.write(key)
+    return key
+
+
+class Store:
+    def __init__(self, db, key):
+        self.db = db
+        self.archive = None
+        self.cipher = Fernet(key)
+        self.index_key = hmac.digest(base64.urlsafe_b64decode(key), b"index-v1", "sha256")
+        db.executescript("""
+        PRAGMA secure_delete=ON;
+        CREATE TABLE IF NOT EXISTS state (k BLOB PRIMARY KEY, v BLOB NOT NULL);
+        CREATE TABLE IF NOT EXISTS queue (id INTEGER PRIMARY KEY, job BLOB NOT NULL);
+        """)
+        # Older installations keep both snapshots and configuration in state.
+        # Only snapshots (including markers for outgoing messages) should expire.
+        with db:
+            db.execute("BEGIN IMMEDIATE")
+            columns = {r[1] for r in db.execute("PRAGMA table_info(state)")}
+            if "expires_at" not in columns:
+                db.execute("ALTER TABLE state ADD COLUMN expires_at INTEGER")
+                deadline = int(time.time()) + CACHE_SECONDS
+                for key_hash, blob in db.execute("SELECT k,v FROM state"):
+                    value = self.unpack(blob)
+                    if isinstance(value, dict) and ("body" in value or value.get("skip")):
+                        db.execute("UPDATE state SET expires_at=? WHERE k=?", (deadline, key_hash))
+            db.execute("CREATE INDEX IF NOT EXISTS state_expiry ON state(expires_at) WHERE expires_at IS NOT NULL")
+            if not self.get("quiet_queue_migrated"):
+                self.remove_legacy_previews()
+                self.put(True, "quiet_queue_migrated")
+
+    def remove_legacy_previews(self):
+        # Older releases queued each text chunk and attachment separately,
+        # without an event type. Keep orphan chunks whose origin is ambiguous.
+        owner = self.get("owner")
+        header = re.compile(r"^(?:📨 Входящее|⏳ Автоудаление) · .+ · №[0-9]+\n")
+        # A message can end exactly at the chunk boundary. These are all the
+        # other top-level notifications produced by the two previous releases.
+        other_headers = ("✏️ Изменено · ", "🗑 Удалено · ", "Вложение до правки:",
+                         "Вложение после правки:", "Привязка выполнена.", "Автоматизация ",
+                         "Личная переписка с ботом открыта.", "Если в чате ", "Формат: /timer ",
+                         "Журнал будет присылать ", "Предварительные копии для чата ")
+        media_methods = {method for method, _ in MEDIA.values()}
+        remove = []
+        after_preview = False
+        previous_full_chunk = False
+        for job_id, blob in self.db.execute("SELECT id,job FROM queue ORDER BY id"):
+            method, payload = self.unpack(blob)
+            text = payload.get("text", "")
+            to_owner = owner is not None and payload.get("chat_id") == owner
+            continuation = after_preview and previous_full_chunk and not text.startswith(other_headers)
+            preview = to_owner and method == "sendMessage" and (
+                continuation or (not previous_full_chunk and header.match(text))
+            )
+            if preview or (to_owner and after_preview and method in media_methods):
+                remove.append((job_id,))
+            after_preview = bool(preview)
+            previous_full_chunk = method == "sendMessage" and (
+                len(text) == 1950 or (len(text) == 1951 and text.startswith("·") and not text[1:].strip())
+            )
+        self.db.executemany("DELETE FROM queue WHERE id=?", remove)
+
+    def index(self, args):
+        return hmac.digest(self.index_key, json.dumps(args).encode(), hashlib.sha256)
+
+    def pack(self, value):
+        return self.cipher.encrypt(json.dumps(value, ensure_ascii=False).encode())
+
+    def unpack(self, blob):
+        return json.loads(self.cipher.decrypt(blob))
+
+    def get(self, *args):
+        row = self.db.execute(
+            "SELECT v FROM state WHERE k=? AND (expires_at IS NULL OR expires_at>?)",
+            (self.index(args), int(time.time())),
+        ).fetchone()
+        return self.unpack(row[0]) if row else None
+
+    def put(self, value, *args, expires_at=None):
+        self.db.execute("REPLACE INTO state(k,v,expires_at) VALUES (?,?,?)",
+                        (self.index(args), self.pack(value), expires_at))
+
+    def purge_expired(self):
+        with self.db:
+            self.db.execute("DELETE FROM state WHERE expires_at<=?", (int(time.time()),))
+
+    def forget(self, *args):
+        self.db.execute("DELETE FROM state WHERE k=?", (self.index(args),))
+
+    def send(self, method, **payload):
+        self.db.execute("INSERT INTO queue(job) VALUES (?)", (self.pack([method, payload]),))
+
+    def say(self, owner, body):
+        # Even 1950 non-BMP characters fit Telegram's text limit in UTF-16.
+        for start in range(0, len(body), 1950):
+            chunk = body[start:start + 1950]
+            self.send("sendMessage", chat_id=owner, text=chunk if chunk.strip() else "·" + chunk,
+                      link_preview_options={"is_disabled": True})
+
+    def deliver(self, call):
+        row = self.db.execute("SELECT id,job FROM queue ORDER BY id LIMIT 1").fetchone()
+        if not row:
+            return False
+        method, payload = self.unpack(row[1])
+        override = None
+        try:
+            override, upload = self.archive.outgoing(row[0], payload) if self.archive else (None, None)
+            if override == "sendDocument":
+                call(override, chat_id=payload["chat_id"], _upload=upload)
+            elif override != "expired":
+                if upload is None:
+                    call(method, **payload)
+                else:
+                    try:
+                        call(method, _upload=upload, **payload)
+                    except ApiError as error:
+                        if error.code != 400:
+                            raise
+                        call(method, **payload)
+        except ApiError as exc:
+            if exc.code == 400 and override == "sendDocument":
+                call("sendMessage", chat_id=payload["chat_id"],
+                     text="Telegram отклонил отправку экспорта архива.")
+            elif exc.code != 400 or method == "sendMessage":
+                raise
+            else:
+                # Keep notification order if Telegram no longer accepts a cached file.
+                call("sendMessage", chat_id=payload["chat_id"],
+                     text="Telegram не смог повторно отправить вложение.")
+        with self.db:
+            self.db.execute("DELETE FROM queue WHERE id=?", (row[0],))
+        return True
+
+
+def display(user):
+    name = " ".join(filter(None, (user.get("first_name"), user.get("last_name"))))
+    alias = user.get("username")
+    return (name + (f" (@{alias})" if alias else "")).strip() or str(user["id"])
+
+
+def format_time(stamp):
+    if stamp is None:
+        return "время неизвестно"
+    return datetime.fromtimestamp(stamp, MOSCOW).strftime("%d.%m.%Y, %H:%M:%S")
+
+
+def notification(store, owner, title, author, mid, *, details=(), quotes=()):
+    header = f"<b>{title}</b>\n{escape(author)}"
+    parts = [(header, len(title) + 1 + len(author))]
+    if details:
+        lines = "\n".join(f"{label} · {format_time(stamp)}" for label, stamp in details)
+        parts.append((escape(lines), len(lines)))
+    for label, body in quotes:
+        body = body if body.strip() else "[Пустое сообщение]"
+        # Keep each blockquote complete after splitting, including escaped text.
+        for start in range(0, len(body), 1700):
+            chunk = body[start:start + 1700]
+            tag = label + (" · продолжение" if start and label else "")
+            lead = f"<b>{escape(tag)}</b>\n" if tag else ""
+            parts.append((f"{lead}<blockquote>{escape(chunk)}</blockquote>",
+                          len(tag) + bool(tag) + len(chunk)))
+    footer = f"№{mid} · МСК"
+    parts.append((footer, len(footer)))
+    packet = []
+    length = 0
+    for markup, size in parts:
+        if packet and length + 2 + size > MESSAGE_CHARS:
+            store.send("sendMessage", chat_id=owner, text="\n\n".join(packet), parse_mode="HTML",
+                       link_preview_options={"is_disabled": True})
+            packet.clear()
+            length = 0
+        length += size + (2 if packet else 0)
+        packet.append(markup)
+    store.send("sendMessage", chat_id=owner, text="\n\n".join(packet), parse_mode="HTML",
+               link_preview_options={"is_disabled": True})
+
+
+def snapshot(msg):
+    if msg.get("has_protected_content") or "paid_media" in msg:
+        return {"body": "[Защищённое содержимое]"}
+    text = msg.get("text") or msg.get("caption") or ""
+    for field, (method, label) in MEDIA.items():
+        if field not in msg:
+            continue
+        media = msg[field]
+        if field == "photo":
+            media = max((p for p in media if p.get("file_id")),
+                        key=lambda p: p.get("width", 0) * p.get("height", 0), default={})
+        if not media.get("file_id"):
+            return {"body": f"[{label}: вложение недоступно]"}
+        name = media.get("file_name") or media.get("emoji")
+        body = label + (f" · {name}" if name else "") + ("\n" + text if text else "")
+        return {"body": body, "media": [method, field, media["file_id"]]}
+    if text:
+        return {"body": text}
+    if "poll" in msg:
+        poll = msg["poll"]
+        return {"body": "Опрос · " + poll["question"] + "\n" +
+                "\n".join("• " + opt["text"] for opt in poll["options"])}
+    if "contact" in msg:
+        c = msg["contact"]
+        name = " ".join(filter(None, (c.get("first_name"), c.get("last_name"))))
+        return {"body": f"Контакт · {name}\n{c['phone_number']}"}
+    if "location" in msg:
+        loc = msg["location"]
+        return {"body": f"Геопозиция · {loc['latitude']}, {loc['longitude']}"}
+    return {"body": "[Тип сообщения пока не поддерживается]"}
+
+
+def attachment(store, owner, record):
+    if record.get("media"):
+        method, field, file_id = record["media"]
+        store.send(method, chat_id=owner, **{field: file_id})
+
+
+def owner_command(store, owner, text):
+    managed = re.fullmatch(r"/start bizChat([1-9][0-9]{0,15})", text)
+    if text.strip() == "/version":
+        store.say(owner, f"Журнал {VERSION}. Уведомления о правках и удалениях. Новые входящие сохраняются тихо.")
+    elif managed:
+        chat_id = managed.group(1)
+        store.say(owner, f"Если в чате {chat_id} уже включено автоудаление, укажи его срок в днях. "
+                  f"Например, для 7 дней отправь:\n/timer {chat_id} 7\n"
+                  f"Чтобы вернуть обычный срок хранения, отправь:\n/timer {chat_id} 0")
+    elif text.split(maxsplit=1)[:1] == ["/timer"]:
+        setting = re.fullmatch(r"/timer\s+([1-9][0-9]{0,15})\s+([0-9]{1,4})", text.strip())
+        if not setting:
+            store.say(owner, "Формат: /timer ID_чата число_дней. Число 0 возвращает обычный срок хранения. "
+                      "Чтобы получить ID, открой управление ботом из нужного чата.")
+            return
+        chat_id, days = map(int, setting.groups())
+        store.put(days * 86400, "manual_timer", chat_id)
+        store.say(owner, f"Для новых сообщений чата {chat_id} учтён таймер {days} дн. Входящие сохраняются тихо."
+                  if days else f"Для новых сообщений чата {chat_id} установлен обычный срок хранения.")
+    elif text.startswith("/start"):
+        store.say(owner, "Личная переписка с ботом открыта. Уведомления будут приходить сюда.")
+
+
+def handle(store, upd, pair, call, diagnostics=None, received_at=None):
+    owner = store.get("owner")
+    direct = upd.get("message", {})
+    if direct:
+        chat = direct["chat"]
+        if chat["type"] != "private" or direct.get("from", {}).get("id") != chat["id"]:
+            return
+        text = direct.get("text", "")
+        if owner is None and (text == "/start " + pair or text == "/pair " + pair):
+            store.put(chat["id"], "owner")
+            store.say(chat["id"], "Привязка выполнена. Теперь подключи бота в настройках автоматизации чатов.")
+        elif chat["id"] == owner:
+            if store.archive and store.archive.command(owner, text):
+                return
+            response = diagnostics.command(text.strip()) if diagnostics else None
+            if response is None:
+                owner_command(store, owner, text)
+            else:
+                store.say(owner, response)
+        return
+    if not owner:
+        return
+    if "business_connection" in upd:
+        conn = upd["business_connection"]
+        if conn["user"]["id"] == owner:
+            store.put(conn["is_enabled"], "conn", conn["id"])
+            store.say(owner, "Автоматизация подключена." if conn["is_enabled"] else "Автоматизация отключена.")
+        return
+    kind = next((name for name in UPDATES[2:] if name in upd), None)
+    if not kind:
+        return
+    msg = upd[kind]
+    cid, chat = msg["business_connection_id"], msg["chat"]
+    if chat["type"] != "private" or chat["id"] == owner:
+        return
+    active = store.get("conn", cid)
+    if active is None:
+        try:
+            conn = call("getBusinessConnection", business_connection_id=cid)
+        except ApiError as exc:
+            if exc.code in (400, 403):
+                return
+            raise
+        active = conn["user"]["id"] == owner and conn["is_enabled"]
+        store.put(active, "conn", cid)
+    if not active:
+        return
+    observed = time.time() if received_at is None else received_at
+    if store.archive and store.archive.route(owner, kind, msg, observed):
+        return
+    # Business connection IDs may change when permissions change. This database
+    # handles one bound owner, so the chat and message IDs identify the archive.
+    prefix = ("msg", chat["id"])
+    if kind == "deleted_business_messages":
+        deletion_seen = observed
+        for mid in msg["message_ids"]:
+            old = store.get(*prefix, mid)
+            if old is None:
+                notification(store, owner, "🗑 Сообщение удалено",
+                             f"Чат: {display(chat)} · автор неизвестен", mid,
+                             details=(("Удаление зафиксировано", deletion_seen),),
+                             quotes=(("", "Копии нет. Время отправки неизвестно."),))
+            elif not old.get("skip"):
+                notification(store, owner, "🗑 Сообщение удалено", old["sender"], mid,
+                             details=(("Отправлено", old.get("sent_at")),
+                                      ("Удаление зафиксировано", deletion_seen)),
+                             quotes=(("", old["body"]),))
+                attachment(store, owner, old)
+            store.forget(*prefix, mid)
+        return
+    mid = msg["message_id"]
+    if not mid or is_ephemeral(msg):
+        return
+    deadline = int(time.time()) + CACHE_SECONDS
+    timer_key = ("auto_delete", cid, chat["id"])
+    timer_change = msg.get("message_auto_delete_timer_changed")
+    if timer_change is not None:
+        store.put(timer_change["message_auto_delete_time"], *timer_key)
+        store.forget("manual_timer", chat["id"])
+        store.put({"skip": True}, *prefix, mid, expires_at=deadline)
+        return
+    sender = msg.get("from", {})
+    if sender.get("id") != chat["id"] or sender.get("is_bot") or msg.get("sender_business_bot"):
+        store.put({"skip": True}, *prefix, mid, expires_at=deadline)
+        return
+    new = snapshot(msg)
+    new["sender"] = display(sender)
+    old = store.get(*prefix, mid)
+    new["sent_at"] = (old or {}).get("sent_at") or msg.get("date")
+    if kind == "business_message":
+        timer = store.get("manual_timer", chat["id"])
+        if timer is None:
+            timer = store.get(*timer_key) or 0
+    else:
+        timer = (old or {}).get("timer", 0)
+    if timer:
+        new["timer"] = timer
+        deadline = max(deadline, msg["date"] + timer + 86400)
+    store.put(new, *prefix, mid, expires_at=deadline)
+    if kind != "edited_business_message":
+        return
+    previous = old["body"] if old and "body" in old else "[Предыдущая версия не получена]"
+    notification(store, owner, "✏️ Сообщение изменено", new["sender"], mid,
+                 quotes=((f"Было · отправлено {format_time(new['sent_at'])}", previous),
+                         (f"Стало · изменено {format_time(msg.get('edit_date'))}", new["body"])))
+    if old and old.get("media") and old["media"] != new.get("media"):
+        store.say(owner, "Вложение до правки:")
+        attachment(store, owner, old)
+        if new.get("media"):
+            store.say(owner, "Вложение после правки:")
+    attachment(store, owner, new)
+
+
+def read_token():
+    token = os.environ.get("BOT_TOKEN", "").strip()
+    if token:
+        return token
+    token_path = Path(__file__).resolve().with_name(".bot-token")
+    try:
+        token = token_path.read_text(encoding="utf-8-sig").strip()
+    except FileNotFoundError:
+        if not sys.stdin.isatty():
+            raise SystemExit("Сохрани токен в файле .bot-token рядом с bot.py и перезапусти бота.")
+        token = getpass.getpass("Токен от BotFather (ввод скрыт): ").strip()
+    except (OSError, UnicodeError):
+        raise SystemExit("Не удалось прочитать .bot-token. Сохрани файл как обычный текст UTF-8.") from None
+    if not token:
+        raise SystemExit("Токен пуст. Сохрани токен от BotFather в .bot-token одной строкой.")
+    return token
+
+
+def run():
+    os.umask(0o077)
+    token = read_token()
+    call = telegram(token)
+    me = call("getMe")
+    path = Path(__file__).resolve().with_name(f"journal-{me['id']}.sqlite3")
+    diagnostics = Diagnostics.from_file(path.with_name(".journal-debug-chat"))
+    key = key_for(me["id"], path)
+    db = sqlite3.connect(path)
+    store = Store(db, key)
+    archive = DialogArchive(store, MEDIA, notification, format_time, path.parent)
+    pair = secrets.token_urlsafe(24)
+    if not store.get("owner"):
+        print("Для привязки открой эту личную ссылку и нажми «Старт». Ссылку никому не передавай.")
+        print(f"https://t.me/{me['username']}?start={pair}", flush=True)
+    print(f"Журнал {VERSION}. Бот запущен.", flush=True)
+    retry_delivery = 0
+    next_cleanup = 0
+    while True:
+        if time.monotonic() >= next_cleanup:
+            store.purge_expired()
+            archive.cleanup(int(time.time()))
+            next_cleanup = time.monotonic() + 3600
+        fetching = archive.step(lambda file_id, limit: fetch_file(call, token, file_id, limit))
+        work = False
+        if time.monotonic() >= retry_delivery:
+            try:
+                for _ in range(10):
+                    if not store.deliver(call):
+                        break
+                    work = True
+            except ApiError as exc:
+                if exc.code == 401:
+                    raise
+                print(f"Доставка отложена (код {exc.code}). Для кода 403 разблокируй бота и нажми /start.", flush=True)
+                retry_delivery = time.monotonic() + max(exc.retry, 10)
+        cursor = store.get("cursor")
+        offset = cursor[0] if cursor and time.time() - cursor[1] < 6 * 86400 else 0
+        try:
+            wait = 0 if work else 2 if fetching else 5 if retry_delivery > time.monotonic() else 25
+            for upd in call("getUpdates", offset=offset, timeout=wait, allowed_updates=UPDATES):
+                received_at = time.time()
+                with db:
+                    handle(store, upd, pair, call, diagnostics, received_at)
+                    store.put([upd["update_id"] + 1, time.time()], "cursor")
+                diagnostics.observe(store, upd, received_at)
+        except ApiError as exc:
+            if exc.code in (401, 409):
+                raise
+            print(f"Получение обновлений отложено (код {exc.code}).", flush=True)
+            time.sleep(max(1, exc.retry))
+
+
+if __name__ == "__main__":
+    try:
+        run()
+    except KeyboardInterrupt:
+        pass
+    except ApiError as err:
+        raise SystemExit(f"Telegram вернул код {err.code}. Проверь токен, сеть и отсутствие другого процесса или webhook.")

@@ -1,0 +1,73 @@
+"""Bounded Telegram Bot API file transport for consented ordinary attachments."""
+import json
+import re
+import secrets
+from urllib.error import HTTPError, URLError
+from urllib.parse import quote
+from urllib.request import HTTPRedirectHandler, Request, build_opener
+
+MAX_FILE = 20 * 1024 * 1024
+FILE_ROUTE = "https://api.telegram.org/file/bot"
+
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+class MediaUnavailable(Exception):
+    def __init__(self, reason):
+        self.reason = reason
+        super().__init__(reason)
+
+
+def fetch_file(call, token, file_id, limit):
+    info = call("getFile", file_id=file_id)
+    path = info.get("file_path") if isinstance(info, dict) else None
+    if not isinstance(path, str) or not all(
+        re.fullmatch(r"[\w.-]+", part, re.ASCII) and part not in (".", "..")
+        for part in path.split("/")
+    ):
+        raise MediaUnavailable("file_unavailable")
+    expected = info.get("file_size")
+    if isinstance(expected, int) and expected > limit:
+        raise MediaUnavailable("file_too_large")
+    address = FILE_ROUTE + token + "/" + quote(path, safe="/")
+    with build_opener(NoRedirect()).open(address, timeout=12) as response:
+        data = response.read(limit + 1)
+    if len(data) > limit:
+        raise MediaUnavailable("file_too_large")
+    if not data or (isinstance(expected, int) and len(data) != expected):
+        raise OSError("Incomplete Telegram file")
+    return data, path.rsplit("/", 1)[-1].rsplit(".", 1)[-1][:10]
+
+
+def multipart(params, attachment):
+    field, suffix, data = attachment
+    suffix = suffix if re.fullmatch(r"[a-z0-9]{1,10}", suffix, re.I | re.ASCII) else "bin"
+    boundary = secrets.token_hex(20)
+    parts = []
+    for name, value in params.items():
+        if name == field:
+            continue
+        value = value if isinstance(value, str) else json.dumps(value)
+        parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode())
+    parts.append(
+        f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"; '
+        f'filename="journal.{suffix}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode()
+    )
+    parts.extend((data, f"\r\n--{boundary}--\r\n".encode()))
+    return b"".join(parts), "multipart/form-data; boundary=" + boundary
+
+
+def failure(error):
+    if isinstance(error, MediaUnavailable):
+        return error.reason, False, 0
+    code = getattr(error, "code", None)
+    if code == 429:
+        return "telegram_rate_limit", True, getattr(error, "retry", 5)
+    if code in (400, 401, 403, 404) or isinstance(error, HTTPError) and code < 500:
+        return "file_unavailable", False, 0
+    if isinstance(error, (OSError, URLError)) or isinstance(code, int) and code >= 500:
+        return "download_failed", True, 0
+    return "download_failed", False, 0
