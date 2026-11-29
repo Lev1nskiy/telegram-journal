@@ -21,12 +21,13 @@ from cryptography.fernet import Fernet
 from archive_media import fetch_file, multipart
 from dialog_archive import DialogArchive, is_ephemeral
 from event_inspector import EventInspector as Diagnostics
+from reply_media_probe import ReplyMediaProbe
 
 UPDATES = ["message", "business_connection", "business_message",
            "edited_business_message", "deleted_business_messages"]
 CACHE_SECONDS = 30 * 86400
 MAX_SEND_ATTEMPTS = 5
-VERSION = "2.2.3 RC"
+VERSION = "2.2.3 Probe"
 MOSCOW = timezone(timedelta(hours=3))
 MESSAGE_CHARS = 1950  # Conservative limit for Telegram's UTF-16 length.
 MEDIA = {
@@ -84,6 +85,7 @@ class Store:
     def __init__(self, db, key):
         self.db = db
         self.archive = None
+        self.probe = None
         self.cipher = Fernet(key)
         self.index_key = hmac.digest(base64.urlsafe_b64decode(key), b"index-v1", "sha256")
         db.executescript("""
@@ -237,6 +239,11 @@ class Store:
         return True
 
     def send_job(self, call, job_id: int, method: str, payload: dict) -> None:
+        if "_probe_result" in payload:
+            upload = self.probe.upload(payload["_probe_result"]) if self.probe else None
+            if upload is not None:
+                call("sendDocument", chat_id=payload["chat_id"], _upload=upload)
+            return
         override = None
         try:
             override, upload = self.archive.outgoing(job_id, payload) if self.archive else (None, None)
@@ -380,6 +387,8 @@ def handle(store, upd, pair, call, diagnostics=None, received_at=None):
             store.put(chat["id"], "owner")
             store.say(chat["id"], "Привязка выполнена. Теперь подключи бота в настройках автоматизации чатов.")
         elif chat["id"] == owner:
+            if store.probe and store.probe.command(text):
+                return
             if store.archive and store.archive.command(owner, text):
                 return
             response = diagnostics.command(text.strip()) if diagnostics else None
@@ -416,6 +425,8 @@ def handle(store, upd, pair, call, diagnostics=None, received_at=None):
     if not active:
         return
     observed = time.time() if received_at is None else received_at
+    if store.probe and store.probe.observe(kind, msg, observed):
+        return
     if store.archive and store.archive.route(owner, kind, msg, observed):
         return
     boundary = store.archive.queue_boundary() if store.archive else None
@@ -518,38 +529,47 @@ def run():
     db = sqlite3.connect(path)
     store = Store(db, key)
     archive = DialogArchive(store, MEDIA, notification, format_time, path.parent)
+    store.probe = ReplyMediaProbe(
+        store, diagnostics.test_chat, lambda file_id, limit: fetch_file(call, token, file_id, limit),
+    )
     pair = secrets.token_urlsafe(24)
     if not store.get("owner"):
         print("Для привязки открой эту личную ссылку и нажми «Старт». Ссылку никому не передавай.")
         print(f"https://t.me/{me['username']}?start={pair}", flush=True)
     print(f"Журнал {VERSION}. Бот запущен.", flush=True)
     next_cleanup = 0
-    while True:
-        if time.monotonic() >= next_cleanup:
-            store.purge_expired()
-            archive.cleanup(int(time.time()))
-            next_cleanup = time.monotonic() + 3600
-        fetching = archive.step(lambda file_id, limit: fetch_file(call, token, file_id, limit))
-        work = False
-        for _ in range(10):
-            if not store.deliver(call):
-                break
-            work = True
-        cursor = store.get("cursor")
-        offset = cursor[0] if cursor and time.time() - cursor[1] < 6 * 86400 else 0
-        try:
-            wait = 0 if work else 2 if fetching else 5 if store.get("ja_send_cooldown") else 25
-            for upd in call("getUpdates", offset=offset, timeout=wait, allowed_updates=UPDATES):
-                received_at = time.time()
-                with db:
-                    handle(store, upd, pair, call, diagnostics, received_at)
-                    store.put([upd["update_id"] + 1, time.time()], "cursor")
-                diagnostics.observe(store, upd, received_at)
-        except ApiError as exc:
-            if exc.code in (401, 409):
-                raise
-            print(f"Получение обновлений отложено (код {exc.code}).", flush=True)
-            time.sleep(max(1, exc.retry))
+    try:
+        while True:
+            if time.monotonic() >= next_cleanup:
+                store.purge_expired()
+                archive.cleanup(int(time.time()))
+                next_cleanup = time.monotonic() + 3600
+            probing = store.probe.step()
+            fetching = archive.step(lambda file_id, limit: fetch_file(call, token, file_id, limit))
+            work = False
+            for _ in range(10):
+                if not store.deliver(call):
+                    break
+                work = True
+            cursor = store.get("cursor")
+            offset = cursor[0] if cursor and time.time() - cursor[1] < 6 * 86400 else 0
+            try:
+                wait = 0 if work else 2 if fetching or probing else 5 if store.get("ja_send_cooldown") else 25
+                for upd in call("getUpdates", offset=offset, timeout=wait, allowed_updates=UPDATES):
+                    received_at = time.time()
+                    with db:
+                        handle(store, upd, pair, call, diagnostics, received_at)
+                        store.put([upd["update_id"] + 1, time.time()], "cursor")
+                    diagnostics.observe(store, upd, received_at)
+            except ApiError as exc:
+                if exc.code in (401, 409):
+                    raise
+                print(f"Получение обновлений отложено (код {exc.code}).", flush=True)
+                time.sleep(max(1, exc.retry))
+    finally:
+        store.probe.close()
+        archive.close()
+        db.close()
 
 
 if __name__ == "__main__":
