@@ -1,0 +1,245 @@
+import io
+import json
+import sqlite3
+import tempfile
+import unittest
+from contextlib import closing
+from pathlib import Path
+from unittest.mock import patch
+from zipfile import ZipFile
+
+from cryptography.fernet import Fernet
+
+import archive_media
+import bot_22_experimental as bot
+from dialog_archive import DAY, DialogArchive
+from event_inspector import EventInspector
+
+
+class ArchiveTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.key = Fernet.generate_key()
+        self.path = Path(self.tmp.name) / "test.sqlite3"
+        self.now = 1795564800
+        self.clock = patch("time.time", side_effect=lambda: self.now)
+        self.clock.start()
+        self.addCleanup(self.clock.stop)
+        self.open()
+        with self.db:
+            self.store.put(11, "owner")
+            self.store.put(True, "conn", "abc")
+            self.store.put(True, "conn", "def")
+        self.addCleanup(lambda: self.db.close())
+
+    def open(self):
+        self.db = sqlite3.connect(self.path)
+        self.store = bot.Store(self.db, self.key)
+        self.archive = DialogArchive(self.store, bot.MEDIA, bot.notification, bot.format_time)
+
+    def event(self, update):
+        def fail(method, **kwargs):
+            raise AssertionError(method)
+        with self.db:
+            bot.handle(self.store, update, "", fail, received_at=self.now)
+
+    def dm(self, text, owner=11):
+        self.event({"message": {"chat": {"id": owner, "type": "private"},
+                                "from": {"id": owner}, "text": text}})
+
+    def message(self, mid, *, chat=22, author=None, cid="abc", kind="business_message", **fields):
+        self.event({kind: {"business_connection_id": cid, "chat": {"type": "private", "id": chat},
+                           "from": {"id": author or chat, "username": "demo_tag"},
+                           "message_id": mid, "date": self.now, **fields}})
+
+    def delete(self, ids, chat=22, cid="abc"):
+        self.event({"deleted_business_messages": {
+            "business_connection_id": cid, "chat": {"type": "private", "id": chat}, "message_ids": ids}})
+
+    def queue(self):
+        result = []
+        while self.store.deliver(lambda method, **data: result.append((method, data))):
+            pass
+        return result
+
+    def offer(self, chat=22, days=7):
+        self.dm(f"/archive_offer {chat} {days}")
+        code = self.store.get("ja_offer", 11, chat)["code"]
+        self.queue()
+        return code
+
+    def grant(self, chat=22, cid="abc", days=7):
+        self.message(999, chat=chat, cid=cid, text="/archive_consent " + self.offer(chat, days))
+        self.queue()
+
+    def export(self, chat=22, page=1):
+        return self.archive.export(self.archive.scope(11, chat), page, self.now)
+
+    def inspect_zip(self, raw):
+        with ZipFile(io.BytesIO(raw)) as bundle:
+            return json.loads(bundle.read("journal.json")), bundle.namelist()
+
+    def test_consent_replay_edit_delete_restart_and_scope(self):
+        self.message(1, text="before consent 🧪")
+        code = self.offer()
+        self.message(10, chat=33, text="/archive_consent " + code)
+        self.message(11, author=11, text="/archive_consent " + code)
+        self.assertFalse(self.archive.policy(11, 22))
+        self.message(12, text="/archive_consent " + code)
+        self.queue()
+        self.now += 10
+        self.message(2, text="private first version")
+        self.message(2, text="private first version")
+        self.message(3, author=11, text="outgoing")
+        self.message(2, cid="def", text="other connection")
+        self.assertEqual(self.queue(), [])
+        sent = self.now
+        self.now += 120
+        for _ in range(2):
+            self.message(2, kind="edited_business_message", date=sent, edit_date=self.now, text="second version")
+        self.assertEqual(len(self.queue()), 1)
+        self.delete([3, 2, 2, 77])
+        self.assertEqual(len(self.queue()), 3)
+        self.db.close()
+        self.open()
+        self.delete([2, 3, 77])
+        self.assertEqual(self.queue(), [])
+        self.dm("/archive_export 22", owner=22)
+        self.assertEqual(self.queue(), [])
+        self.dm("/archive_export 22")
+        method, upload = self.queue()[0]
+        self.assertEqual(method, "sendDocument")
+        data, _ = self.inspect_zip(upload["_upload"][2])
+        versions = [v for item in data["messages"] for v in item["versions"]]
+        self.assertEqual([v["message_text"] for v in versions], ["private first version", "second version", "outgoing"])
+        self.assertTrue(all(item["is_deleted"] for item in data["messages"]))
+        self.assertEqual(data["messages"][0]["deletion_observed_at"], self.now)
+        self.assertNotIn(b"private first version", self.path.read_bytes())
+
+    def test_full_media_matrix_upload_retry_and_encrypted_bytes(self):
+        self.grant()
+        for index, medium in enumerate(bot.MEDIA, 1):
+            shape = {"file_id": f"allowed{index}", "file_unique_id": "private-file-id"}
+            self.message(index, caption="caption", **{medium: [shape] if medium == "photo" else shape})
+        self.assertEqual(self.queue(), [])
+        asked = []
+        def fetch(file_id, size):
+            asked.append(file_id)
+            if len(asked) == 1:
+                raise bot.ApiError(429, 1)
+            return ("BINARY_FILE_" + file_id).encode(), "bin"
+        for _ in range(12):
+            self.archive.step(fetch)
+            if self.archive.future is not None:
+                self.archive.future[1].exception(timeout=2)
+            self.now += 60
+        self.archive.close()
+        self.assertEqual(len(asked), len(bot.MEDIA) + 1)
+        self.assertNotIn(b"BINARY_FILE_", self.path.read_bytes())
+        self.delete(list(range(1, len(bot.MEDIA) + 1)))
+        jobs = self.queue()
+        self.assertEqual([name for name, _ in jobs[1::2]], [method for method, _ in bot.MEDIA.values()])
+        self.assertTrue(all("_upload" in params for _, params in jobs[1::2]))
+        archive, names = self.inspect_zip(self.export())
+        self.assertEqual(len(names), len(bot.MEDIA) + 1)
+        self.assertTrue(all(item["versions"][0]["media_path"] for item in archive["messages"]))
+        self.assertNotIn("private-file-id", json.dumps(archive))
+        revision = archive["messages"][0]["versions"][0]["archive_version"]
+        self.dm(f"/archive_file 33 {revision}")
+        self.assertEqual(self.queue()[0][0], "sendMessage")
+        self.dm(f"/archive_file 22 {revision}")
+        self.assertEqual(self.queue()[0][0], "sendDocument")
+
+    def test_protection_reply_metadata_timer_and_revoke(self):
+        self.grant()
+        self.message(5, text="ephemeral content", ephemeral_message_id=816,
+                     photo=[{"file_id": "must-not-download"}])
+        self.message(0, text="zero ID")
+        self.message(6, caption="protected content", has_protected_content=True,
+                     video_note={"file_id": "must-not-download"})
+        self.message(7, text="reply", reply_to_message={
+            "message_id": 5, "text": "reply must not persist this", "photo": [{"file_id": "nested"}]})
+        self.message(9, message_auto_delete_timer_changed={"message_auto_delete_time": DAY})
+        self.message(10, text="ordinary in timed chat")
+        self.delete([5, 6, 10])
+        stored, files = self.inspect_zip(self.export())
+        records = json.dumps(stored)
+        self.assertEqual(files, ["journal.json"])
+        self.assertNotIn("must-not-download", records)
+        self.assertNotIn("protected content", records)
+        self.assertNotIn("reply must not persist this", records)
+        self.assertIn('"reply_to_message_id": 5', records)
+        self.assertIn("ordinary in timed chat", records)
+        self.assertFalse(self.archive.step(lambda *_: self.fail("unexpected download")))
+        self.dm("/archive_export 22")
+        self.message(81, text="/archive_revoke")
+        self.message(82, text="after revoke")
+        self.assertEqual(len(self.queue()), 1)
+        self.assertFalse(self.store.get("msg", 22, 82))
+        self.assertFalse(self.inspect_zip(self.export())[0]["messages"])
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM ja_versions").fetchone()[0], 0)
+
+    def test_expiry_and_owner_wipe_do_not_touch_other_chat(self):
+        self.grant(days=1)
+        self.grant(chat=33, days=2)
+        self.message(1, text="expires first")
+        self.message(1, chat=33, text="expires later")
+        self.now += DAY + 1
+        self.archive.cleanup(self.now)
+        self.assertFalse(self.inspect_zip(self.export())[0]["messages"])
+        self.assertTrue(self.inspect_zip(self.export(chat=33))[0]["messages"])
+        self.dm("/archive_off 22")
+        self.assertTrue(self.inspect_zip(self.export(chat=33))[0]["messages"])
+        self.assertEqual(self.db.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+
+    def test_download_work_survives_restart_and_result_after_revoke_is_discarded(self):
+        self.grant()
+        self.message(5, photo=[{"file_id": "restartable"}])
+        self.db.close()
+        self.open()
+        seen = []
+        def fetch(file_id, budget):
+            seen.append(file_id)
+            return b"ordinary", "jpg"
+        self.assertTrue(self.archive.step(fetch))
+        self.archive.future[1].result(timeout=2)
+        self.assertEqual(seen, ["restartable"])
+        self.message(55, text="/archive_revoke")
+        self.assertFalse(self.archive.step(fetch))
+        self.archive.close()
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM ja_versions").fetchone()[0], 0)
+
+    def test_inspector_logs_field_presence_not_payload(self):
+        logs = []
+        inspector = EventInspector(22, emit=logs.append)
+        inspector.command("/debug_on")
+        inspector.observe(self.store, {"update_id": 1, "business_message": {
+            "business_connection_id": "abc", "chat": {"type": "private", "id": 22},
+            "ttl_seconds": 8, "ephemeral_message_id": 15, "text": "sensitive",
+            "reply_to_message": {"message_id": 8, "video": {"file_id": "sensitive-file"}}}}, self.now)
+        self.assertIn("ttl_seconds", logs[0])
+        self.assertIn("ephemeral_message_id", logs[0])
+        self.assertNotIn("sensitive", logs[0])
+
+    def test_file_transport_never_uses_external_or_traversal_paths(self):
+        for path in ("https://other.example/steal", "../file", "video/../file", "video/%2e%2e"):
+            with patch.object(archive_media, "build_opener") as opener:
+                with self.assertRaises(archive_media.MediaUnavailable):
+                    archive_media.fetch_file(lambda *a, **kw: {"file_path": path}, "TEST_TOKEN", "F1", 20)
+                opener.assert_not_called()
+        with patch.object(archive_media, "build_opener") as opener:
+            handle = opener.return_value.open.return_value
+            handle.__enter__.return_value.read.return_value = b"test"
+            data, suffix = archive_media.fetch_file(
+                lambda *a, **kw: {"file_path": "video/file.mp4", "file_size": 4}, "TEST_TOKEN", "F1", 4
+            )
+            self.assertEqual((data, suffix), (b"test", "mp4"))
+            self.assertEqual(opener.return_value.open.call_args.args[0],
+                             "https://api.telegram.org/file/botTEST_TOKEN/video/file.mp4")
+        payload, mime = archive_media.multipart({"chat_id": 11, "video": "fallback"},
+                                                 ("video", "mp4", b"test"))
+        self.assertIn(b'name="video"; filename="journal.mp4"', payload)
+        self.assertIn(b"test", payload)
+        self.assertNotIn(b"fallback", payload)
+        self.assertTrue(mime.startswith("multipart/form-data; boundary="))
