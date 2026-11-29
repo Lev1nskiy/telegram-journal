@@ -193,6 +193,118 @@ class ArchiveTest(unittest.TestCase):
         self.assertTrue(self.inspect_zip(self.export(chat=33))[0]["messages"])
         self.assertEqual(self.db.execute("PRAGMA integrity_check").fetchone()[0], "ok")
 
+    def test_revoke_clears_scoped_cache_and_pending_legacy_notifications(self):
+        self.db.execute("PRAGMA recursive_triggers=ON")
+        self.message(1, text="target snapshot")
+        self.message(1, chat=33, text="unrelated snapshot")
+        sent = self.now
+        self.now += 3
+        self.message(1, kind="edited_business_message", date=sent, edit_date=self.now,
+                     caption="target pending", photo=[{"file_id": "target-photo"}])
+        self.message(1, chat=33, kind="edited_business_message", date=sent, edit_date=self.now,
+                     text="unrelated pending")
+        self.message(2, text="/archive_revoke")
+        self.db.close()
+        self.open()
+
+        self.assertIsNone(self.store.get("msg", 22, 1))
+        self.assertIsNone(self.db.execute("SELECT v FROM state WHERE k=?",
+                                         (self.store.index(("msg", 22, 1)),)).fetchone())
+        self.assertEqual(self.store.get("msg", 33, 1)["body"], "unrelated pending")
+        self.delete([1], cid="def")
+        pending = repr(self.queue())
+        self.assertNotIn("target", pending)
+        self.assertIn("unrelated pending", pending)
+
+    def test_upgrade_drops_unscoped_queue_and_blocks_old_cache_on_revoke(self):
+        # Simulate the legacy layout: the HMAC keys cannot be reversed to discover their chats.
+        with self.db:
+            self.db.execute("DELETE FROM state WHERE k=?", (self.store.index(("ja_queue_scope_v1",)),))
+            self.store.put({"body": "old cached"}, "msg", 22, 77, expires_at=self.now + DAY)
+            self.store.put({"body": "old unrelated"}, "msg", 33, 77, expires_at=self.now + DAY)
+            self.store.say(11, "old unscoped pending")
+        self.message(2, chat=33, text="old scoped")
+        self.delete([2], chat=33)
+        self.db.close()
+        self.open()
+        carried = self.queue()
+        self.assertEqual(len(carried), 1)
+        self.assertIn("old scoped", carried[0][1]["text"])
+        self.assertEqual(self.store.get("msg", 22, 77)["body"], "old cached")
+        self.dm("/archive_off 22")
+        self.assertIsNone(self.store.get("msg", 22, 77))
+        self.assertEqual(self.store.get("msg", 33, 77)["body"], "old unrelated")
+        self.grant()
+        self.assertIsNone(self.store.get("msg", 22, 77))
+        self.delete([77])
+        self.assertNotIn("old cached", repr(self.queue()))
+
+    def test_late_edit_after_retention_cannot_recreate_archive_after_restart(self):
+        self.grant(days=1)
+        self.message(1, text="first version")
+        sent = self.now
+        self.now += DAY
+        self.message(1, kind="edited_business_message", date=sent, edit_date=self.now, text="too late")
+        self.assertEqual(self.queue(), [])
+        self.archive.cleanup(self.now)
+        self.db.close()
+        self.open()
+        self.message(1, kind="edited_business_message", date=sent, edit_date=self.now, text="still too late")
+        self.message(1, date=sent, text="old original delivered again")
+        self.assertEqual(self.queue(), [])
+        self.assertEqual(self.inspect_zip(self.export())[0]["messages"], [])
+        self.message(2, kind="edited_business_message", date=self.now - 1, edit_date=self.now, text="recent edit")
+        self.assertEqual(len(self.queue()), 1)
+
+    def test_retry_survives_restart_and_other_dialog_progresses(self):
+        self.message(1, text="first")
+        self.delete([1])
+        self.message(2, photo=[{"file_id": "photo-id"}])
+        self.delete([2])
+        self.message(1, chat=33, text="other dialog")
+        self.delete([1], chat=33)
+        sent = []
+
+        def fail_once(method, **payload):
+            raise bot.ApiError(503, 10)
+
+        self.assertTrue(self.store.deliver(fail_once))
+        self.db.close()
+        self.open()
+        sent.extend(self.queue())
+        self.assertEqual(len(sent), 1)
+        self.assertIn("other dialog", sent[0][1]["text"])
+        self.now += 60
+        self.assertEqual([method for method, _ in self.queue()], ["sendMessage", "sendMessage", "sendPhoto"])
+
+    def test_rate_limit_and_permanent_failure_leave_queue_working(self):
+        for label in ("limited", "next"):
+            with self.db:
+                self.store.say(11, label)
+        self.assertFalse(self.store.deliver(lambda *_args, **_kwargs: self.raise_api(429, 30)))
+        self.db.close()
+        self.open()
+        self.assertEqual(self.queue(), [])
+        self.now += 30
+        self.assertTrue(self.store.deliver(lambda *_args, **_kwargs: self.raise_api(403, 0)))
+        self.assertEqual([payload["text"] for _, payload in self.queue()], ["next"])
+
+    def test_network_failure_has_a_bounded_retry_budget(self):
+        with self.db:
+            self.store.say(11, "retry budget")
+        error = bot.telegram("MOCK")
+        with patch.object(bot, "urlopen", side_effect=TimeoutError), patch("builtins.print") as logs:
+            for _ in range(bot.MAX_SEND_ATTEMPTS):
+                self.assertTrue(self.store.deliver(error))
+                self.now += 300
+        self.assertEqual(self.queue(), [])
+        self.assertEqual(self.db.execute("SELECT count(*) FROM ja_delivery").fetchone()[0], 0)
+        self.assertEqual(logs.call_args.args, ("delivery: failed code=503 attempt=5",))
+
+    @staticmethod
+    def raise_api(code, retry):
+        raise bot.ApiError(code, retry)
+
     def test_download_work_survives_restart_and_result_after_revoke_is_discarded(self):
         self.grant()
         self.message(5, photo=[{"file_id": "restartable"}])
