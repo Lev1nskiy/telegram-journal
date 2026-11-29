@@ -66,11 +66,22 @@ class DialogArchive:
               id INTEGER PRIMARY KEY, scope BLOB NOT NULL, deadline INTEGER NOT NULL,
               version INTEGER, export_page INTEGER);
             CREATE INDEX IF NOT EXISTS ja_queue_scope ON ja_queue(scope);
+            CREATE TABLE IF NOT EXISTS ja_cache (
+              key BLOB PRIMARY KEY, scope BLOB NOT NULL);
+            CREATE INDEX IF NOT EXISTS ja_cache_scope ON ja_cache(scope);
+            CREATE TRIGGER IF NOT EXISTS ja_cache_remove AFTER DELETE ON state
+              BEGIN DELETE FROM ja_cache WHERE key=OLD.k; END;
             CREATE TRIGGER IF NOT EXISTS ja_queue_remove AFTER DELETE ON queue
               BEGIN DELETE FROM ja_queue WHERE id=OLD.id; END;
             CREATE TRIGGER IF NOT EXISTS ja_messages_remove AFTER DELETE ON ja_messages
               BEGIN DELETE FROM ja_versions WHERE msg=OLD.id; END;
         """)
+        with self.db:
+            self.db.execute("BEGIN IMMEDIATE")
+            if not self.store.get("ja_queue_scope_v1"):
+                # Old personal notifications identify only the recipient, not the source dialog.
+                self.db.execute("DELETE FROM queue WHERE NOT EXISTS (SELECT 1 FROM ja_queue WHERE id=queue.id)")
+                self.store.put(True, "ja_queue_scope_v1")
         store.archive = self
 
     def scope(self, owner, chat):
@@ -100,14 +111,17 @@ class DialogArchive:
                 self.store.say(owner, "Укажи ID собеседника и срок хранения от 1 до 365 дней.")
                 return True
             code = secrets.token_urlsafe(18)
+            deadline = int(time.time()) + DAY
             self.store.put({"code": code, "days": days}, "ja_offer", owner, chat,
-                           expires_at=int(time.time()) + DAY)
+                           expires_at=deadline)
+            boundary = self.queue_boundary()
             self.store.say(owner, f"Сообщи собеседнику, что архив включает обычные сообщения, версии и "
                            f"вложения обеих сторон, даже после удаления, до {days} дн. "
                            "Попроси его отправить в этом личном чате:\n"
                            f"/archive_consent {code}\n"
                            "Подтверждение действует 24 часа. Собеседник может отозвать согласие в этом же чате: "
                            "/archive_revoke. Архив доступен владельцу бота.")
+            self.tag(boundary, self.scope(owner, chat), deadline)
         elif cmd == "/archive_off":
             self.revoke(owner, chat)
         elif cmd == "/archive_status":
@@ -139,10 +153,15 @@ class DialogArchive:
     def revoke(self, owner, chat):
         scope = self.scope(owner, chat)
         self.db.execute("DELETE FROM queue WHERE id IN (SELECT id FROM ja_queue WHERE scope=?)", (scope,))
+        self.db.execute("DELETE FROM state WHERE k IN (SELECT key FROM ja_cache WHERE scope=?)", (scope,))
         self.db.execute("DELETE FROM ja_messages WHERE scope=?", (scope,))
         self.store.forget("ja_offer", owner, chat)
         self.store.put({"mode": "blocked"}, "ja_policy", owner, chat)
         self.store.say(owner, f"Архив чата {chat} удалён. Новые сообщения этого чата не сохраняются.")
+
+    def track_cache(self, args: tuple, owner: int, chat: int) -> None:
+        self.db.execute("INSERT OR REPLACE INTO ja_cache(key,scope) VALUES (?,?)",
+                        (self.store.index(args), self.scope(owner, chat)))
 
     def queue_boundary(self):
         return self.db.execute("SELECT COALESCE(MAX(id),0) FROM queue").fetchone()[0]
@@ -156,12 +175,12 @@ class DialogArchive:
         chat = msg["chat"]["id"]
         cid = msg["business_connection_id"]
         sender = msg.get("from") or {}
-        if kind == "business_message" and sender.get("id") == chat and not sender.get("is_bot"):
+        if (kind == "business_message" and sender.get("id") == chat and not sender.get("is_bot")
+                and not msg.get("sender_business_bot")):
             text = (msg.get("text") or "").strip()
             offer = self.store.get("ja_offer", owner, chat) if text.startswith("/archive_consent ") else None
             if text == "/archive_revoke":
-                if self.policy(owner, chat) or self.store.get("ja_offer", owner, chat):
-                    self.revoke(owner, chat)
+                self.revoke(owner, chat)
                 return True
             if text.startswith("/archive_consent "):
                 if offer and secrets.compare_digest(text.removeprefix("/archive_consent ").encode(), offer["code"].encode()):
@@ -193,6 +212,13 @@ class DialogArchive:
         cid, chat = msg["business_connection_id"], msg["chat"]["id"]
         if type(mid) is not int or mid <= 0 or type(stamp) is not int or stamp < policy["since"]:
             return
+        identity = self.store.index(("ja_message", owner, cid, chat, mid))
+        row = self.select(identity)
+        # Existing records keep their agreed deadline. A missing record must not acquire
+        # a new lifetime merely because its first or a repeated update arrived late.
+        deadline = row[1] if row else stamp + policy["days"] * DAY
+        if deadline <= now or (row and row[4]):
+            return
         sender = msg.get("from") or {}
         if sender.get("id") not in (owner, chat) or sender.get("is_bot") or msg.get("sender_business_bot"):
             return
@@ -221,15 +247,10 @@ class DialogArchive:
             "sent_at": stamp, "edited_at": edit, "is_edited": kind == "edited_business_message",
             "is_ephemeral": True if ephemeral else None, "archive_status": "recorded",
         }
-        identity = self.store.index(("ja_message", owner, cid, chat, mid))
-        row = self.select(identity)
-        if row and (row[1] <= now or row[4]):
-            return
         if self.db.execute("SELECT EXISTS(SELECT 1 FROM ja_versions LIMIT 1 OFFSET ?)",
                            (MAX_VERSIONS - 1,)).fetchone()[0]:
             return
         revision = self.store.index(("ja_version", json.dumps(data, sort_keys=True)))
-        deadline = int(now) + policy["days"] * DAY
         if row is None and self.at_message_limit():
             return
         jo = self.store.pack({"created_at": int(now), "updated_at": int(now),
