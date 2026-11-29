@@ -25,7 +25,8 @@ from event_inspector import EventInspector as Diagnostics
 UPDATES = ["message", "business_connection", "business_message",
            "edited_business_message", "deleted_business_messages"]
 CACHE_SECONDS = 30 * 86400
-VERSION = "2.2.2 Experimental"
+MAX_SEND_ATTEMPTS = 5
+VERSION = "2.2.3 RC"
 MOSCOW = timezone(timedelta(hours=3))
 MESSAGE_CHARS = 1950  # Conservative limit for Telegram's UTF-16 length.
 MEDIA = {
@@ -89,6 +90,10 @@ class Store:
         PRAGMA secure_delete=ON;
         CREATE TABLE IF NOT EXISTS state (k BLOB PRIMARY KEY, v BLOB NOT NULL);
         CREATE TABLE IF NOT EXISTS queue (id INTEGER PRIMARY KEY, job BLOB NOT NULL);
+        CREATE TABLE IF NOT EXISTS ja_delivery (
+          id INTEGER PRIMARY KEY, attempts INTEGER NOT NULL, due INTEGER NOT NULL);
+        CREATE TRIGGER IF NOT EXISTS ja_delivery_remove AFTER DELETE ON queue
+          BEGIN DELETE FROM ja_delivery WHERE id=OLD.id; END;
         """)
         # Older installations keep both snapshots and configuration in state.
         # Only snapshots (including markers for outgoing messages) should expire.
@@ -148,6 +153,11 @@ class Store:
         return json.loads(self.cipher.decrypt(blob))
 
     def get(self, *args):
+        if self.archive and args[0] == "msg":
+            # Pre-migration snapshot keys cannot be attributed to a dialog by scanning SQLite.
+            owner = self.get("owner")
+            if self.archive.policy(owner, args[1]):
+                return None
         row = self.db.execute(
             "SELECT v FROM state WHERE k=? AND (expires_at IS NULL OR expires_at>?)",
             (self.index(args), int(time.time())),
@@ -157,6 +167,12 @@ class Store:
     def put(self, value, *args, expires_at=None):
         self.db.execute("REPLACE INTO state(k,v,expires_at) VALUES (?,?,?)",
                         (self.index(args), self.pack(value), expires_at))
+
+    def put_legacy_snapshot(self, value: dict, owner: int, chat: int, mid: int, deadline: int) -> None:
+        key = ("msg", chat, mid)
+        self.put(value, *key, expires_at=deadline)
+        if self.archive:
+            self.archive.track_cache(key, owner, chat)
 
     def purge_expired(self):
         with self.db:
@@ -176,13 +192,54 @@ class Store:
                       link_preview_options={"is_disabled": True})
 
     def deliver(self, call):
-        row = self.db.execute("SELECT id,job FROM queue ORDER BY id LIMIT 1").fetchone()
+        now = int(time.time())
+        if self.get("ja_send_cooldown"):
+            return False
+        # Preserve order within a dialog while another dialog can use the sender.
+        scope_gate = """
+          AND NOT EXISTS (
+            SELECT 1 FROM ja_queue current
+            JOIN ja_queue earlier ON earlier.scope=current.scope AND earlier.id<q.id
+            JOIN ja_delivery delayed ON delayed.id=earlier.id AND delayed.due>?
+            WHERE current.id=q.id)
+        """ if self.archive else ""
+        params = (now, now) if self.archive else (now,)
+        row = self.db.execute(f"""SELECT q.id,q.job,COALESCE(d.attempts,0)
+                               FROM queue q LEFT JOIN ja_delivery d ON d.id=q.id
+                               WHERE (d.due IS NULL OR d.due<=?) {scope_gate}
+                               ORDER BY q.id LIMIT 1""", params).fetchone()
         if not row:
             return False
-        method, payload = self.unpack(row[1])
+        job_id, blob, attempts = row
+        method, payload = self.unpack(blob)
+        try:
+            self.send_job(call, job_id, method, payload)
+        except ApiError as exc:
+            if exc.code == 401:
+                raise
+            now = int(time.time())
+            if exc.code == 429:
+                with self.db:
+                    self.put(True, "ja_send_cooldown", expires_at=now + max(1, exc.retry))
+                print("delivery: rate_limited", flush=True)
+                return False
+            attempts += 1
+            if exc.code >= 500 and attempts < MAX_SEND_ATTEMPTS:
+                delay = max(exc.retry, 10 * 2**attempts)
+                with self.db:
+                    self.db.execute("REPLACE INTO ja_delivery(id,attempts,due) VALUES (?,?,?)",
+                                    (job_id, attempts, now + delay))
+                print(f"delivery: retry code={exc.code} attempt={attempts}", flush=True)
+                return True
+            print(f"delivery: failed code={exc.code} attempt={attempts}", flush=True)
+        with self.db:
+            self.db.execute("DELETE FROM queue WHERE id=?", (job_id,))
+        return True
+
+    def send_job(self, call, job_id: int, method: str, payload: dict) -> None:
         override = None
         try:
-            override, upload = self.archive.outgoing(row[0], payload) if self.archive else (None, None)
+            override, upload = self.archive.outgoing(job_id, payload) if self.archive else (None, None)
             if override == "sendDocument":
                 call(override, chat_id=payload["chat_id"], _upload=upload)
             elif override != "expired":
@@ -205,9 +262,6 @@ class Store:
                 # Keep notification order if Telegram no longer accepts a cached file.
                 call("sendMessage", chat_id=payload["chat_id"],
                      text="Telegram не смог повторно отправить вложение.")
-        with self.db:
-            self.db.execute("DELETE FROM queue WHERE id=?", (row[0],))
-        return True
 
 
 def display(user):
@@ -364,6 +418,14 @@ def handle(store, upd, pair, call, diagnostics=None, received_at=None):
     observed = time.time() if received_at is None else received_at
     if store.archive and store.archive.route(owner, kind, msg, observed):
         return
+    boundary = store.archive.queue_boundary() if store.archive else None
+    handle_legacy(store, owner, kind, msg, observed)
+    if boundary is not None and kind != "business_message":
+        store.archive.tag(boundary, store.archive.scope(owner, chat["id"]), int(observed) + CACHE_SECONDS)
+
+
+def handle_legacy(store: Store, owner: int, kind: str, msg: dict, observed: float) -> None:
+    cid, chat = msg["business_connection_id"], msg["chat"]
     # Business connection IDs may change when permissions change. This database
     # handles one bound owner, so the chat and message IDs identify the archive.
     prefix = ("msg", chat["id"])
@@ -393,11 +455,11 @@ def handle(store, upd, pair, call, diagnostics=None, received_at=None):
     if timer_change is not None:
         store.put(timer_change["message_auto_delete_time"], *timer_key)
         store.forget("manual_timer", chat["id"])
-        store.put({"skip": True}, *prefix, mid, expires_at=deadline)
+        store.put_legacy_snapshot({"skip": True}, owner, chat["id"], mid, deadline)
         return
     sender = msg.get("from", {})
     if sender.get("id") != chat["id"] or sender.get("is_bot") or msg.get("sender_business_bot"):
-        store.put({"skip": True}, *prefix, mid, expires_at=deadline)
+        store.put_legacy_snapshot({"skip": True}, owner, chat["id"], mid, deadline)
         return
     new = snapshot(msg)
     new["sender"] = display(sender)
@@ -412,7 +474,7 @@ def handle(store, upd, pair, call, diagnostics=None, received_at=None):
     if timer:
         new["timer"] = timer
         deadline = max(deadline, msg["date"] + timer + 86400)
-    store.put(new, *prefix, mid, expires_at=deadline)
+    store.put_legacy_snapshot(new, owner, chat["id"], mid, deadline)
     if kind != "edited_business_message":
         return
     previous = old["body"] if old and "body" in old else "[Предыдущая версия не получена]"
@@ -461,7 +523,6 @@ def run():
         print("Для привязки открой эту личную ссылку и нажми «Старт». Ссылку никому не передавай.")
         print(f"https://t.me/{me['username']}?start={pair}", flush=True)
     print(f"Журнал {VERSION}. Бот запущен.", flush=True)
-    retry_delivery = 0
     next_cleanup = 0
     while True:
         if time.monotonic() >= next_cleanup:
@@ -470,21 +531,14 @@ def run():
             next_cleanup = time.monotonic() + 3600
         fetching = archive.step(lambda file_id, limit: fetch_file(call, token, file_id, limit))
         work = False
-        if time.monotonic() >= retry_delivery:
-            try:
-                for _ in range(10):
-                    if not store.deliver(call):
-                        break
-                    work = True
-            except ApiError as exc:
-                if exc.code == 401:
-                    raise
-                print(f"Доставка отложена (код {exc.code}). Для кода 403 разблокируй бота и нажми /start.", flush=True)
-                retry_delivery = time.monotonic() + max(exc.retry, 10)
+        for _ in range(10):
+            if not store.deliver(call):
+                break
+            work = True
         cursor = store.get("cursor")
         offset = cursor[0] if cursor and time.time() - cursor[1] < 6 * 86400 else 0
         try:
-            wait = 0 if work else 2 if fetching else 5 if retry_delivery > time.monotonic() else 25
+            wait = 0 if work else 2 if fetching else 5 if store.get("ja_send_cooldown") else 25
             for upd in call("getUpdates", offset=offset, timeout=wait, allowed_updates=UPDATES):
                 received_at = time.time()
                 with db:
