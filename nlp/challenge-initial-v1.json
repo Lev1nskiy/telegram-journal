@@ -1,0 +1,379 @@
+{
+  "synthetic_only": true,
+  "not_training_data": true,
+  "size": 40,
+  "metrics": {
+    "precision": 0.9473684210526315,
+    "recall": 0.9,
+    "f1": 0.9230769230769231,
+    "false_positive_rate": 0.05,
+    "false_negative_rate": 0.1,
+    "tp": 18,
+    "fp": 1,
+    "fn": 2,
+    "tn": 19
+  },
+  "results": [
+    {
+      "role": "peer",
+      "text": "Перепаяй разъём",
+      "expected_auto_intent": true,
+      "intent": "instruction",
+      "assignee": "owner",
+      "decision": "create",
+      "actual_auto_intent": true
+    },
+    {
+      "role": "peer",
+      "text": "Отформатируй флешку",
+      "expected_auto_intent": true,
+      "intent": "instruction",
+      "assignee": "owner",
+      "decision": "create",
+      "actual_auto_intent": true
+    },
+    {
+      "role": "peer",
+      "text": "Прополощи полотенце",
+      "expected_auto_intent": true,
+      "intent": "instruction",
+      "assignee": "owner",
+      "decision": "create",
+      "actual_auto_intent": true
+    },
+    {
+      "role": "peer",
+      "text": "Продезинфицируй стол",
+      "expected_auto_intent": true,
+      "intent": "instruction",
+      "assignee": "owner",
+      "decision": "create",
+      "actual_auto_intent": true
+    },
+    {
+      "role": "peer",
+      "text": "Согласуйте макет с дизайнером",
+      "expected_auto_intent": true,
+      "intent": "instruction",
+      "assignee": "owner",
+      "decision": "create",
+      "actual_auto_intent": true
+    },
+    {
+      "role": "peer",
+      "text": "Разберись с ошибкой в сборке",
+      "expected_auto_intent": true,
+      "intent": "instruction",
+      "assignee": "owner",
+      "decision": "create",
+      "actual_auto_intent": true
+    },
+    {
+      "role": "peer",
+      "text": "Скинь пж файл",
+      "expected_auto_intent": true,
+      "intent": "request",
+      "assignee": "owner",
+      "decision": "create",
+      "actual_auto_intent": true
+    },
+    {
+      "role": "peer",
+      "text": "Глянь репу завтра в 19:00",
+      "expected_auto_intent": true,
+      "intent": "instruction",
+      "assignee": "owner",
+      "decision": "create",
+      "actual_auto_intent": true
+    },
+    {
+      "role": "peer",
+      "text": "Чекни сервер",
+      "expected_auto_intent": true,
+      "intent": "instruction",
+      "assignee": "owner",
+      "decision": "create",
+      "actual_auto_intent": true
+    },
+    {
+      "role": "peer",
+      "text": "Закинь доки",
+      "expected_auto_intent": true,
+      "intent": "instruction",
+      "assignee": "owner",
+      "decision": "create",
+      "actual_auto_intent": true
+    },
+    {
+      "role": "peer",
+      "text": "Отпиши ему",
+      "expected_auto_intent": true,
+      "intent": "instruction",
+      "assignee": "owner",
+      "decision": "create",
+      "actual_auto_intent": true
+    },
+    {
+      "role": "peer",
+      "text": "Заедь после пар за документами",
+      "expected_auto_intent": true,
+      "intent": "instruction",
+      "assignee": "owner",
+      "decision": "create",
+      "actual_auto_intent": true
+    },
+    {
+      "role": "peer",
+      "text": "Пж не забудь скинуть файл",
+      "expected_auto_intent": true,
+      "intent": "request",
+      "assignee": "owner",
+      "decision": "create",
+      "actual_auto_intent": true
+    },
+    {
+      "role": "peer",
+      "text": "Будь добр, забери заказ",
+      "expected_auto_intent": true,
+      "intent": "request",
+      "assignee": "owner",
+      "decision": "create",
+      "actual_auto_intent": true
+    },
+    {
+      "role": "peer",
+      "text": "Сможешь отправить файл завтра?",
+      "expected_auto_intent": true,
+      "intent": "request",
+      "assignee": "owner",
+      "decision": "create",
+      "actual_auto_intent": true
+    },
+    {
+      "role": "peer",
+      "text": "Не мог бы ты передать документы?",
+      "expected_auto_intent": true,
+      "intent": "negation",
+      "assignee": "unknown",
+      "decision": "ignore",
+      "actual_auto_intent": false
+    },
+    {
+      "role": "peer",
+      "text": "Оплатишь интернет завтра?",
+      "expected_auto_intent": true,
+      "intent": "question",
+      "assignee": "unknown",
+      "decision": "ignore",
+      "actual_auto_intent": false
+    },
+    {
+      "role": "owner",
+      "text": "Я завтра отправлю отчёт",
+      "expected_auto_intent": true,
+      "intent": "commitment",
+      "assignee": "owner",
+      "decision": "create",
+      "actual_auto_intent": true
+    },
+    {
+      "role": "owner",
+      "text": "Мне надо оплатить интернет",
+      "expected_auto_intent": true,
+      "intent": "obligation",
+      "assignee": "owner",
+      "decision": "create",
+      "actual_auto_intent": true
+    },
+    {
+      "role": "owner",
+      "text": "Напомни мне проверить сервер через час",
+      "expected_auto_intent": true,
+      "intent": "explicit_reminder",
+      "assignee": "owner",
+      "decision": "create",
+      "actual_auto_intent": true
+    },
+    {
+      "role": "peer",
+      "text": "Я завтра подготовлю презентацию",
+      "expected_auto_intent": false,
+      "intent": "commitment",
+      "assignee": "peer",
+      "decision": "ignore",
+      "actual_auto_intent": false
+    },
+    {
+      "role": "owner",
+      "text": "Отправь мне документы",
+      "expected_auto_intent": false,
+      "intent": "delegation",
+      "assignee": "peer",
+      "decision": "ignore",
+      "actual_auto_intent": false
+    },
+    {
+      "role": "peer",
+      "text": "Представь себе",
+      "expected_auto_intent": false,
+      "intent": "conversation",
+      "assignee": "unknown",
+      "decision": "ignore",
+      "actual_auto_intent": false
+    },
+    {
+      "role": "peer",
+      "text": "Скажи честно",
+      "expected_auto_intent": false,
+      "intent": "conversation",
+      "assignee": "unknown",
+      "decision": "ignore",
+      "actual_auto_intent": false
+    },
+    {
+      "role": "peer",
+      "text": "Не покупай молоко",
+      "expected_auto_intent": false,
+      "intent": "negation",
+      "assignee": "unknown",
+      "decision": "ignore",
+      "actual_auto_intent": false
+    },
+    {
+      "role": "peer",
+      "text": "Я уже отправил отчёт",
+      "expected_auto_intent": false,
+      "intent": "complete",
+      "assignee": "unknown",
+      "decision": "context",
+      "actual_auto_intent": false
+    },
+    {
+      "role": "peer",
+      "text": "Он должен отправить документ",
+      "expected_auto_intent": false,
+      "intent": "third_party",
+      "assignee": "third_party",
+      "decision": "ignore",
+      "actual_auto_intent": false
+    },
+    {
+      "role": "peer",
+      "text": "Я сказал ему: купи хлеб",
+      "expected_auto_intent": false,
+      "intent": "quote_or_hypothetical",
+      "assignee": "unknown",
+      "decision": "ignore",
+      "actual_auto_intent": false
+    },
+    {
+      "role": "peer",
+      "text": "Забей, ничего делать не нужно",
+      "expected_auto_intent": false,
+      "intent": "cancel",
+      "assignee": "unknown",
+      "decision": "context",
+      "actual_auto_intent": false
+    },
+    {
+      "role": "peer",
+      "text": "Может быть когда-нибудь сходим",
+      "expected_auto_intent": false,
+      "intent": "uncertain",
+      "assignee": "unknown",
+      "decision": "ignore",
+      "actual_auto_intent": false
+    },
+    {
+      "role": "owner",
+      "text": "Я люблю мороженое",
+      "expected_auto_intent": false,
+      "intent": "conversation",
+      "assignee": "unknown",
+      "decision": "ignore",
+      "actual_auto_intent": false
+    },
+    {
+      "role": "owner",
+      "text": "Я читаю книгу",
+      "expected_auto_intent": false,
+      "intent": "conversation",
+      "assignee": "unknown",
+      "decision": "ignore",
+      "actual_auto_intent": false
+    },
+    {
+      "role": "owner",
+      "text": "Я только что закончил отчёт",
+      "expected_auto_intent": false,
+      "intent": "conversation",
+      "assignee": "unknown",
+      "decision": "ignore",
+      "actual_auto_intent": false
+    },
+    {
+      "role": "peer",
+      "text": "Если бы можно было завтра всё переделать",
+      "expected_auto_intent": false,
+      "intent": "quote_or_hypothetical",
+      "assignee": "unknown",
+      "decision": "ignore",
+      "actual_auto_intent": false
+    },
+    {
+      "role": "peer",
+      "text": "Купи самолёт, шутка",
+      "expected_auto_intent": false,
+      "intent": "quote_or_hypothetical",
+      "assignee": "unknown",
+      "decision": "ignore",
+      "actual_auto_intent": false
+    },
+    {
+      "role": "peer",
+      "text": "У меня три кота",
+      "expected_auto_intent": false,
+      "intent": "instruction",
+      "assignee": "owner",
+      "decision": "create",
+      "actual_auto_intent": true
+    },
+    {
+      "role": "peer",
+      "text": "Как дела?",
+      "expected_auto_intent": false,
+      "intent": "question",
+      "assignee": "unknown",
+      "decision": "ignore",
+      "actual_auto_intent": false
+    },
+    {
+      "role": "peer",
+      "text": "Всё круто, спасибо",
+      "expected_auto_intent": false,
+      "intent": "conversation",
+      "assignee": "unknown",
+      "decision": "ignore",
+      "actual_auto_intent": false
+    },
+    {
+      "role": "peer",
+      "text": "Давай созвонимся в пятницу",
+      "expected_auto_intent": false,
+      "intent": "joint_plan",
+      "assignee": "joint",
+      "decision": "suggest",
+      "actual_auto_intent": false
+    },
+    {
+      "role": "peer",
+      "text": "Не нужно никому писать",
+      "expected_auto_intent": false,
+      "intent": "cancel",
+      "assignee": "unknown",
+      "decision": "context",
+      "actual_auto_intent": false
+    }
+  ],
+  "limitations": "Small manually authored challenge; unknown times require separate scheduling confirmation."
+}
