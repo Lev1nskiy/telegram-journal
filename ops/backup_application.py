@@ -1,0 +1,237 @@
+"""Private application snapshot; no Telegram requests and no service restart.
+
+Run as root with the existing service's Python interpreter. The age private key
+is not required on the server. The recipient is supplied explicitly.
+"""
+import argparse
+import hashlib
+import io
+import importlib.metadata
+import json
+import os
+import pwd
+import re
+import shutil
+import sqlite3
+import stat
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+from contextlib import closing
+from datetime import datetime, timezone
+from pathlib import Path
+
+
+class BackupError(Exception):
+    pass
+
+
+def snapshot(source, target, timeout=30):
+    deadline = time.monotonic() + timeout
+
+    def progress(_status, _remaining, _total):
+        if time.monotonic() > deadline:
+            raise BackupError("SQLite snapshot timed out")
+
+    with closing(sqlite3.connect(source.resolve().as_uri() + "?mode=ro", uri=True, timeout=5)) as src:
+        with closing(sqlite3.connect(target)) as dst:
+            src.backup(dst, pages=256, progress=progress, sleep=0.05)
+            if dst.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                raise BackupError("SQLite integrity check failed")
+
+
+def verify_key(database, key_path):
+    from cryptography.fernet import Fernet
+    cipher = Fernet(key_path.read_bytes())
+    with closing(sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)) as db:
+        tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        checked = 0
+        for table, column in (("state", "v"), ("queue", "job"), ("ja_messages", "observation"),
+                              ("ja_versions", "data"), ("ja_versions", "media")):
+            if table not in tables:
+                continue
+            for (blob,) in db.execute(f'SELECT "{column}" FROM "{table}" WHERE "{column}" IS NOT NULL'):
+                cipher.decrypt(blob)
+                checked += 1
+        if checked == 0:
+            raise BackupError("Database has no encrypted records to validate against its key")
+    return checked
+
+
+def add_bytes(archive, name, data):
+    info = tarfile.TarInfo(name)
+    info.size, info.mode = len(data), 0o600
+    archive.addfile(info, io.BytesIO(data))
+
+
+def encrypt_bundle(app, pairs, extra_paths, destination, recipient, metadata):
+    age = shutil.which("age")
+    if not age:
+        raise BackupError("age is not installed")
+    process = subprocess.Popen([age, "-r", recipient, "-o", str(destination)], stdin=subprocess.PIPE,
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    databases = {source: copy for source, copy, _key in pairs}
+    try:
+        with tarfile.open(fileobj=process.stdin, mode="w|gz") as archive:
+            for path in sorted(app.rglob("*")):
+                relative = path.relative_to(app)
+                if any(part in (".git", ".venv", "venv", "__pycache__") for part in relative.parts):
+                    continue
+                if path.is_symlink():
+                    raise BackupError("Application contains a symlink; review its backup scope first")
+                if path.is_dir():
+                    continue
+                if not stat.S_ISREG(path.stat().st_mode):
+                    raise BackupError("Application contains a non-regular file")
+                database_file = path.name.partition(".sqlite3")[0] + ".sqlite3"
+                if path.with_name(database_file) in databases and path != path.with_name(database_file):
+                    continue
+                if path.suffix == ".sqlite3" and path not in databases:
+                    raise BackupError("New database discovered during backup; rerun the snapshot")
+                source = databases.get(path, path)
+                archive.add(source, arcname="app/" + relative.as_posix(), recursive=False)
+            for source, _copy, key in pairs:
+                archive.add(key, arcname="keys/" + key.name, recursive=False)
+            for path in extra_paths:
+                archive.add(path, arcname="system/" + path.as_posix().lstrip("/"), recursive=False)
+            add_bytes(archive, "backup-metadata.json", json.dumps(metadata, indent=2).encode())
+        process.stdin.close()
+        if process.wait(timeout=30) != 0:
+            raise BackupError("age encryption failed")
+    except BaseException:
+        if process.stdin and not process.stdin.closed:
+            process.stdin.close()
+        if process.poll() is None:
+            process.kill()
+        process.wait()
+        destination.unlink(missing_ok=True)
+        raise
+
+
+def service_context(unit, app):
+    if not re.fullmatch(r"[a-zA-Z0-9_.@-]+", unit):
+        raise BackupError("Unexpected service name")
+    result = subprocess.run(["systemctl", "show", unit, "-p", "MainPID", "-p", "WorkingDirectory",
+                             "-p", "FragmentPath", "-p", "EnvironmentFiles", "-p", "DropInPaths"],
+                            check=True, capture_output=True, text=True)
+    info = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
+    if Path(info.get("WorkingDirectory", "")).resolve() != app or not info.get("MainPID", "0").isdigit():
+        raise BackupError("Service does not match the application directory")
+    process = Path("/proc") / info["MainPID"] / "environ"
+    environment = {}
+    for entry in process.read_bytes().split(b"\0"):
+        name, separator, value = entry.partition(b"=")
+        if separator and name in (b"HOME", b"BOT_TOKEN"):
+            environment[name.decode()] = value.decode()
+    paths = [Path(info["FragmentPath"])] if info.get("FragmentPath") else []
+    paths.extend(Path(value) for value in info.get("DropInPaths", "").split())
+    remaining = info.get("EnvironmentFiles", "")
+    matches = list(re.finditer(r"(\S+) \(ignore_errors=(yes|no)\)", remaining))
+    if re.sub(r"\S+ \(ignore_errors=(?:yes|no)\)", "", remaining).strip():
+        raise BackupError("Review service environment file paths before backup")
+    for match in matches:
+        path = Path(match[1])
+        if path.exists() or match[2] == "no":
+            paths.append(path)
+    return environment, paths
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--app", type=Path, default=Path("/opt/telegram-journal/app"))
+    parser.add_argument("--key-dir", type=Path)
+    parser.add_argument("--user", default="journal")
+    parser.add_argument("--service", help="Capture the unit and selected HOME/BOT_TOKEN privately")
+    parser.add_argument("--recipient", required=True, help="age1... public recipient, never a private key")
+    parser.add_argument("--output-dir", type=Path, default=Path("/var/backups/telegram-journal"))
+    parser.add_argument("--include", type=Path, action="append", default=[], help="Additional explicit configuration file")
+    args = parser.parse_args()
+    if os.geteuid() != 0:
+        raise BackupError("Run as root so the private destination is protected")
+    if not re.fullmatch(r"age1[0-9a-z]+", args.recipient):
+        raise BackupError("Expected an age public recipient")
+    os.umask(0o077)
+    app = args.app.resolve(strict=True)
+    output = args.output_dir.resolve()
+    if output == app or app in output.parents:
+        raise BackupError("Backup destination must be outside the application")
+    output.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if output.stat().st_uid != 0 or output.stat().st_mode & 0o077:
+        raise BackupError("Backup directory must be owned by root with mode 0700")
+    environment, service_files = service_context(args.service, app) if args.service else ({}, [])
+    args.include.extend(service_files)
+    key_dir = args.key_dir or Path(environment.get("HOME") or pwd.getpwnam(args.user).pw_dir) / ".telegram-journal-keys"
+    if not (app / ".bot-token").is_file() and not environment.get("BOT_TOKEN"):
+        raise BackupError("No token file or selected service token is included in the snapshot")
+    databases = sorted(app.glob("journal-*.sqlite3"))
+    if not databases:
+        raise BackupError("No application database found")
+    for source in databases:
+        if source.is_symlink() or not re.fullmatch(r"journal-[0-9]+\.sqlite3", source.name):
+            raise BackupError("Unexpected database path")
+    for path in args.include:
+        if not path.is_absolute() or not path.is_file() or path.is_symlink():
+            raise BackupError("Additional configuration must be an absolute regular file")
+    if not shutil.which("age"):
+        raise BackupError("age is not installed")
+    total = sum(path.stat().st_size for path in app.rglob("*") if path.is_file() and not path.is_symlink())
+    if shutil.disk_usage(output).free < total * 2 + 128 * 1024**2:
+        raise BackupError("Insufficient free space for a snapshot and encrypted backup")
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S.%fZ")
+    partial = output / ("application-" + stamp + ".tar.gz.age.partial")
+    destination = output / partial.name.removesuffix(".partial")
+    with tempfile.TemporaryDirectory(prefix=".snapshot-", dir=output) as folder:
+        pairs = []
+        def save_database(source):
+            key = key_dir / (source.stem.removeprefix("journal-") + ".key")
+            if source.is_symlink() or not key.is_file() or key.is_symlink():
+                raise BackupError("The original application encryption key is required")
+            copy = Path(folder) / (str(len(pairs)) + ".sqlite3")
+            snapshot(source, copy)
+            verify_key(copy, key)
+            pairs.append((source, copy, key))
+
+        # Snapshot the account registry and polling cursor before the tenant data.
+        for source in databases:
+            save_database(source)
+        for source in databases:
+            bot_id = source.stem.removeprefix("journal-")
+            accounts = app / f"accounts-{bot_id}"
+            if accounts.is_symlink():
+                raise BackupError("Unexpected account directory")
+            for profile in sorted(accounts.glob("journal-*.sqlite3")):
+                if not re.fullmatch(rf"journal-{bot_id}-[0-9]+\.sqlite3", profile.name):
+                    raise BackupError("Unexpected account database path")
+                save_database(profile)
+        freeze = "\n".join(sorted(f"{dist.metadata['Name']}=={dist.version}"
+                                  for dist in importlib.metadata.distributions() if dist.metadata['Name']))
+        metadata = {"format": 1, "created_at_utc": stamp, "python": sys.version,
+                    "database_count": len(pairs), "dependencies": freeze,
+                    "service_environment": environment,
+                    "exclusions": [".git", ".venv", "venv", "__pycache__"],
+                    "scope": "application snapshots, keys, application configuration and explicit system files"}
+        encrypt_bundle(app, pairs, args.include, partial, args.recipient, metadata)
+    os.replace(partial, destination)
+    digest = hashlib.sha256()
+    with destination.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    checksum = destination.with_suffix(destination.suffix + ".sha256")
+    checksum.write_text(digest.hexdigest() + "  " + destination.name + "\n")
+    print("Application backup created; SQLite integrity and key checks passed.")
+    print(destination)
+    print("Recipient-side age decryption and full restore have not been checked.")
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (BackupError, OSError, ValueError, sqlite3.Error, subprocess.SubprocessError, ImportError):
+        print("Backup failed; original application and configuration were not modified.", file=sys.stderr)
+        sys.exit(1)
+    except Exception:
+        # Never expose exception payloads that could contain private data.
+        print("Backup verification failed; no verified backup is available.", file=sys.stderr)
+        sys.exit(1)
