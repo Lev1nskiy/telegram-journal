@@ -82,6 +82,7 @@ class ArchiveTest(unittest.TestCase):
 
     def grant(self, chat=22, cid="abc", days=7):
         self.message(999, chat=chat, cid=cid, text="/archive_consent " + self.offer(chat, days))
+        self.now += 1  # Subsequent fixture messages belong to a later Telegram second.
         self.queue()
 
     def export(self, chat=22, page=1):

@@ -123,7 +123,7 @@ class PublicAccountsTest(unittest.TestCase):
                         with contextlib.closing(sqlite3.connect(folder / "accounts-99/journal-99-33.sqlite3")) as db:
                             offer = bot.Store(db, keys["99-33"]).get("ja_offer", 33, 22)
                         return [
-                            business(105, "business_message", "new", "/archive_consent " + offer["code"]),
+                            business(105, "business_message", "new", "/archive_consent " + offer["code"], message_id=6),
                             business(106, "business_message", "new", "new account private"),
                             business(107, "edited_business_message", "new", "new edited", edit_date=stamp + 1),
                             business(108, "deleted_business_messages", "old", message_ids=[7]),
@@ -149,7 +149,7 @@ class PublicAccountsTest(unittest.TestCase):
                         patch("time.time", side_effect=lambda: clock[0]), \
                         contextlib.redirect_stdout(io.StringIO()):
                     with self.assertRaisesRegex(bot.ApiError, "409"):
-                        bot.run()
+                        bot.run_connected_legacy("MOCK", api, {"id": 99})
             finally:
                 os.umask(umask)
             self.assertEqual(reads[:3], [100, 105, 111])
