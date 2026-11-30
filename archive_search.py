@@ -56,8 +56,8 @@ class ArchiveSearch:
             optional = query.split(maxsplit=1)
             if optional and (files or len(optional) == 2) and re.fullmatch(r"[1-9][0-9]{0,15}", optional[0]):
                 chat = int(optional[0])
-                if self.archive.policy(owner, chat).get("mode") != "active":
-                    self.store.say(owner, "Архив этого чата выключен. Поиск доступен в подтверждённых архивах.")
+                if not self.archive.access.allowed(owner, chat):
+                    self.store.say(owner, "Обработка этого чата остановлена или подключение Telegram недоступно.")
                     return True
                 scope = self.archive.scope(owner, chat)
                 query = optional[1].strip() if len(optional) == 2 else ""
@@ -93,8 +93,7 @@ class ArchiveSearch:
             data = self.store.unpack(row[0])
             chat = data["chat_id"]
             policy = self.archive.policy(owner, chat)
-            if (row[1] == self.archive.scope(owner, chat) and policy.get("mode") == "active"
-                    and policy.get("cid") == data["business_connection_id"]):
+            if row[1] == self.archive.scope(owner, chat) and self.archive.access.allowed(owner, chat):
                 self.archive.command(owner, f"/archive_file {chat} {version}")
                 return
         self.store.say(owner, "Эта архивная копия недоступна.")
@@ -127,8 +126,8 @@ class ArchiveSearch:
             data = self.store.unpack(blob)
             chat = data["chat_id"]
             policy = self.archive.policy(owner, chat)
-            if (row_scope != self.archive.scope(owner, chat) or policy.get("mode") != "active"
-                    or policy.get("cid") != data["business_connection_id"] or data.get("message_text") is None):
+            if (row_scope != self.archive.scope(owner, chat) or not self.archive.access.allowed(owner, chat)
+                    or data.get("message_text") is None):
                 continue
             medium = data.get("media_type")
             if files and (availability != "stored" or not medium or session["medium"] and medium != session["medium"]):
