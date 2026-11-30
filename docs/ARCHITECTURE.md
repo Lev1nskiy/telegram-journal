@@ -1,3 +1,5 @@
+> Дополнение 2.4.5 RC: [Memory Precision](MEMORY_PRECISION_2_4_5.md), [Voice architecture](VOICE_ARCHITECTURE_2_4_5.md), [release report](RELEASE_2_4_5.md). Ниже — сохранённая базовая архитектура 2.4.4. Локальный текстовый NLP не использует облако; обычная речь передаётся Groq только после отдельных разрешений и Free/ZDR pre-flight.
+
 # Архитектура 2.4.4 RC
 
 Единственный `getUpdates` → зашифрованный durable inbox и cursor → маршрутизация подключения/профиля → NativeAccess → per-account worker → Journal/Memory → scoped encrypted outbox → Async HTTPX. WAL, bounded pools, сетевые retries/backpressure, фоновые экспорты, recovery и health сохранены из 2.4.3.

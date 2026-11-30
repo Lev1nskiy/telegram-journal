@@ -1,3 +1,5 @@
+> Дополнение 2.4.5 RC: [Memory Precision](MEMORY_PRECISION_2_4_5.md), [Voice architecture](VOICE_ARCHITECTURE_2_4_5.md), [release report](RELEASE_2_4_5.md). Ниже — сохранённая базовая архитектура 2.4.4. Локальный текстовый NLP не использует облако; обычная речь передаётся Groq только после отдельных разрешений и Free/ZDR pre-flight.
+
 # Штатное меню Telegram
 
 `CommandMenu` использует [getMyCommands](https://core.telegram.org/bots/api#getmycommands), [setMyCommands](https://core.telegram.org/bots/api#setmycommands), [getChatMenuButton](https://core.telegram.org/bots/api#getchatmenubutton), [setChatMenuButton](https://core.telegram.org/bots/api#setchatmenubutton), MenuButtonCommands. Mini App не требуется.

@@ -1,3 +1,12 @@
+# 2.4.5 RC — Cloud Voice Intelligence & Multimodal Memory · 01.12.2026
+
+- Единый semantic admission для правил, ML, legacy/context и голосовых; исправлены ложные планы/этикет/привычки/третьи лица, неопределённые будущие намерения и морфологическая неоднозначность прошедшего/повелительного.
+- Вежливые и вопросительные просьбы, режимы STRICT/BALANCED/EXTENDED, тихие предложения, rate limit только предложений, отдельный feedback об ошибочной классификации.
+- Несколько самостоятельных действий, исходные message_id и части, scoped deletion и совместимый rollback cleanup.
+- Groq-only async voice lane, encrypted durable jobs, общие атомарные квоты, повторные проверки доступа, отдельные разрешения на внешнюю речь, off-by-default/Free+ZDR review gate, голосовой источник и bounded delayed context.
+- 21000 synthetic NLP rows с отдельной тысячей uncertainty, безопасный JSON Stage-A кандидат и честная оценка; он не выбран вместо более точного gate. Русский синтетический Ogg corpus, HTTPX mock tests и opt-in реальный benchmark; реальный Groq ещё NOT RUN.
+- Runtime 2.4.5, exact f44c0e8 baseline, additive migration, root-safe install/undo, quota backup support; рабочий VPS не менялся. Детали и результаты: RELEASE_2_4_5.md.
+
 # 2.4.4 RC — Intelligent Memory & Command UX
 
 - Локальная морфология pymorphy3, hybrid rules + checksummed JSON TF-IDF/Logistic intent classifier; синтетический grouped dataset и воспроизводимое обучение/оценка.

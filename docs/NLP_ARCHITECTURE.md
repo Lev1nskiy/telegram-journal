@@ -1,3 +1,5 @@
+> Дополнение 2.4.5 RC: [Memory Precision](MEMORY_PRECISION_2_4_5.md), [Voice architecture](VOICE_ARCHITECTURE_2_4_5.md), [release report](RELEASE_2_4_5.md). Ниже — сохранённая базовая архитектура 2.4.4. Локальный текстовый NLP не использует облако; обычная речь передаётся Groq только после отдельных разрешений и Free/ZDR pre-flight.
+
 # Локальный NLP
 
 Pipeline: нормализация → bounded morphology → ограничения речи/исполнителя → намерение → локальный обученный classifier при необходимости → контекст → Temporal → Task Decision → dedupe → зашифрованное состояние/очередь.

@@ -1,3 +1,5 @@
+> Дополнение 2.4.5 RC: [Memory Precision](MEMORY_PRECISION_2_4_5.md), [Voice architecture](VOICE_ARCHITECTURE_2_4_5.md), [release report](RELEASE_2_4_5.md). Ниже — сохранённая базовая архитектура 2.4.4. Локальный текстовый NLP не использует облако; обычная речь передаётся Groq только после отдельных разрешений и Free/ZDR pre-flight.
+
 # Безопасность 2.4.3
 
 Приложение работает как journal, root исполняет только системный Python -I и защищённые source/runtime с проверенными родителями, файлами и symlink destinations. Старый доступный journal runtime от root не запускается. Кандидат/тесты не получают живые секреты; unittest запускается от journal. Права runtime читаемы при umask 077, запись остаётся root. Публичные замены используют directory descriptors, O_NOFOLLOW и fsync; undo проверяется до применения. [Аудит установщика](AUDIT_2_4_3.md).
