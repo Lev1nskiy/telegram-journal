@@ -120,6 +120,7 @@ class WorkerProfiles:
             diagnostics = r.bot.Diagnostics.from_file(r.path.parent / '.journal-debug-chat') if owner == r.primary_owner and threading.current_thread().name.startswith('journal-primary') else None
             account = r.bot.open_profile(path, key, diagnostics, r.probe_fetch if diagnostics else None)
             store = account.store
+            store.voice.root = r.path.parent
             if store.get('owner') not in (None, owner):
                 account.close()
                 raise RuntimeError('Account owner mismatch')
@@ -136,7 +137,9 @@ class WorkerProfiles:
         return cache[owner]
 
     def invoke(self, owner, operation, *args):
-        return operation(self.get(owner), *args)
+        account=self.get(owner)
+        account.store.voice.provider_state=self.runtime.voice.ready()
+        return operation(account, *args)
 
     def close_local(self):
         cache = getattr(self.local, 'cache', {})
@@ -191,6 +194,8 @@ class Runtime:
         self.fatal = None
         self.next_health = 0
         self.connection_checked = {}
+        from voice_runtime import VoiceRuntime
+        self.voice = VoiceRuntime(self)
         logging.getLogger('httpx').setLevel(logging.WARNING)
         logging.getLogger('httpcore').setLevel(logging.WARNING)
 
@@ -372,10 +377,13 @@ class Runtime:
                 queued = store.db.execute('SELECT count(*) FROM queue').fetchone()[0]
                 store.say(owner, f'Journal {self.bot.VERSION}. Ваша очередь: {queued}.')
             else:
+                account.store.memory.last_reason=None
                 if (update.get('message') or {}).get('text', '').split()[:1] in (['/archive_export'], ['/archive_export_csv']):
                     store.say(owner, 'Запрос принят. Формирую архив.')
                 self.bot.handle(store, update, None, lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError('Unresolved connection')),
                                 account.diagnostics, received)
+            reason=getattr(account.store.memory,"last_reason",None)
+            if reason:self.metrics.count("memory_reason_"+reason)
             # The acknowledgement has its own short job; materialization is deferred.
             text = (update.get('message') or {}).get('text', '')
             priority = -10 if 'callback_query' in update else 0 if 'message' in update else 10
@@ -609,6 +617,8 @@ class Runtime:
             account.store.purge_expired()
             account.store.archive.cleanup(now)
             self.cleanup_after[owner] = now+3600
+        with account.store.db:
+            account.store.voice.cleanup(now)
         wait = account.store.memory.step(now)
         if account.store.probe:
             account.store.probe.step()
@@ -627,6 +637,7 @@ class Runtime:
                       cpu_seconds=time.process_time(), free_disk=shutil.disk_usage(self.path.parent).free,
                       healthy=now-self.heartbeat < 10 and (not count or now-oldest < 120) and not self.metrics.counts['expired_ingress'],
                       external_api_stale=now-(self.last_poll or self.boot) > 90)
+        report['voice']=self.voice.snapshot()
         target = self.path.parent / '.journal-health.json'
         temporary = target.with_suffix('.tmp')
         temporary.write_text(json.dumps(report))
@@ -652,6 +663,7 @@ class Runtime:
                 self.handling.add(row[0])
                 self.spawn(self.process_row(row), self.handling, row[0])
             owners = [r[0] for r in self.db.execute('SELECT user_id FROM journal_accounts ORDER BY next_tick,user_id')]
+            self.voice.schedule_many(owners)
             for owner in owners:
                 if owner not in self.sending and len(self.sending) < self.config.senders and max(self.send_after[owner], self.idle_until[owner]) <= time.time():
                     self.sending.add(owner)
@@ -704,6 +716,7 @@ class Runtime:
                 futures = [pool.submit(close_worker) for _ in range(count)]
                 await asyncio.gather(*(asyncio.wrap_future(f) for f in futures))
                 pool.shutdown(wait=True, cancel_futures=True)
+            await self.voice.close()
             self.db.close()
             await self.api.close()
         if self.fatal:

@@ -67,6 +67,10 @@ COMMANDS = tuple(
             "ID_чата [сообщения часы]",
             "Memory",
         ),
+        ("memory_mode", "Точность Memory: strict/balanced/extended", "memory", "[режим] [ID_чата]", "Memory"),
+        ("voice_status", "Статус обработки моих голосовых", "voice", "", "Voice"),
+        ("voice_on", "Разрешить Groq для своего аудио", "voice", "ID_чата", "Voice"),
+        ("voice_off", "Прекратить облачную обработку", "voice", "ID_чата", "Voice"),
         ("timezone", "Часовой пояс новых задач", "memory", "[Europe/Moscow]", "Memory"),
         ("privacy", "Конфиденциальность и хранение", "archive", "", "Приватность"),
         (
