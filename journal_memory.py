@@ -96,7 +96,7 @@ def parse_reminder(text, stamp, *, confirmed=False):
         return None
 
 
-class JournalMemory:
+class LegacyMemory:
     def __init__(self, store, archive, format_time):
         self.store = store
         self.archive = archive
@@ -117,7 +117,12 @@ class JournalMemory:
         self.save(owner, [item for item in self.pending(owner) if item["chat"] != chat])
 
     def context_settings(self, owner, chat):
-        return self.store.get("memory_context", owner, chat) or DEFAULT_CONTEXT
+        value = self.store.get("memory_context", owner, chat) or DEFAULT_CONTEXT
+        if isinstance(value, dict):value=(value.get('messages'),value.get('hours'))
+        if (not isinstance(value,(list,tuple)) or len(value)!=2
+                or any(type(n) is not int or not 1<=n<=bound for n,bound in zip(value,MAX_CONTEXT))):
+            return DEFAULT_CONTEXT
+        return tuple(value)
 
     def command(self, owner, text):
         parts = text.strip().split()
@@ -165,7 +170,7 @@ class JournalMemory:
                 self.store.forget('memory_optout', owner, chat)
                 if not self.store.get("memory_enabled", owner, chat):
                     self.store.put(int(time.time()), "memory_enabled", owner, chat)
-                self.store.say(owner, "Memory включён. Напиши в диалоге: завтра в 18:00 созвон. "
+                self.store.say(owner, "Memory включён. Задачи: /tasks, напоминания: /reminders. "
                                "Время московское. Список: /reminders. Окно: /memory_context ID_чата.")
             else:
                 self.store.say(owner, "Для Memory нужен доступный архив диалога и подключение Telegram.")
@@ -260,7 +265,11 @@ class JournalMemory:
                     or data["message_type"] != "text"):
                 continue
             contexts.append(({"date": data["edited_at"] or data["sent_at"],
-                              "message_id": data["message_id"], "text": text}, deadline))
+                              "message_id": data["message_id"], "text": text, "sender_id": data["sender_id"]}, deadline))
+        from journal_nlp import classify_rules
+        def personal(source):
+            decision=classify_rules(source['text'],'owner' if source['sender_id']==owner else 'peer',confirmed=True)
+            return decision.assignee!='peer' and decision.intent not in ('negation','third_party','quote_or_hypothetical','delegation')
         candidates = {}
         for index, (source, deadline) in enumerate(contexts):
             source_text = source["text"].strip()
@@ -271,6 +280,7 @@ class JournalMemory:
                     return None
                 continue
             parsed = parse_reminder(source_text, source["date"], confirmed=True)
+            if parsed and not personal(source):continue
             related_mid = None
             fragment = source_text.strip(" .!?")
             clock_only = CLOCK_ONLY.fullmatch(fragment)
@@ -282,6 +292,7 @@ class JournalMemory:
                     if UNCERTAIN.search(task_text) or SCHEDULE.search(task_text):
                         break
                     if COMMITMENT.search(task_text):
+                        if not personal(task):break
                         if clock_only:
                             days = list(DAY_ONLY.finditer(task_text))
                             if len(days) != 1:
@@ -311,7 +322,12 @@ class JournalMemory:
     def valid_reply(self, source, chat, cid, policy, enabled, stamp):
         source_chat = source.get("chat") or {}
         date, mid = source.get("date"), source.get("message_id")
-        return (source_chat.get("id") == chat and source_chat.get("type") == "private"
+        if (self.restricted(source) or source_chat.get('id')!=chat
+                or source.get('business_connection_id',cid)!=cid):return False
+        from journal_nlp import classify_rules
+        decision = classify_rules(source.get('text') or '', 'peer', confirmed=True)
+        return (decision.assignee != 'peer' and decision.intent not in ('negation', 'third_party', 'quote_or_hypothetical')
+                and source_chat.get("id") == chat and source_chat.get("type") == "private"
                 and (source.get("from") or {}).get("id") == chat
                 and source.get("business_connection_id", cid) == cid
                 and not self.restricted(source) and isinstance(source.get("text"), str)
@@ -345,3 +361,16 @@ class JournalMemory:
             if len(remaining) != len(items):
                 self.save(owner, remaining)
         return min((item["due"] - now for item in remaining), default=25)
+
+
+from memory_tasks import TaskMemoryMixin
+
+class JournalMemory(TaskMemoryMixin, LegacyMemory):
+    def __init__(self, store, archive, format_time):
+        super().__init__(store, archive, format_time)
+        self.init_tasks()
+
+    def command(self, owner, text):
+        if self.task_command(owner, text):
+            return True
+        return super().command(owner, text)

@@ -30,7 +30,7 @@ UPDATES = ["message", "business_connection", "business_message",
            "edited_business_message", "deleted_business_messages"]
 CACHE_SECONDS = 30 * 86400
 MAX_SEND_ATTEMPTS = 5
-VERSION = "2.4.3 RC"
+VERSION = "2.4.4 RC"
 DELIVERY_SLICE_SECONDS = 2.0
 MOSCOW = timezone(timedelta(hours=3))
 MESSAGE_CHARS = 1950  # Conservative limit for Telegram's UTF-16 length.
@@ -259,6 +259,10 @@ class Store:
         return True
 
     def send_job(self, call, job_id: int, method: str, payload: dict) -> None:
+        if method == 'answerCallbackQuery':
+            if payload.get('_journal_owner') == self.get('owner'):
+                call(method, **{k:v for k,v in payload.items() if k != '_journal_owner'})
+            return
         if "_probe_result" in payload:
             upload = self.probe.upload(payload["_probe_result"]) if self.probe else None
             if upload is not None:
@@ -380,24 +384,8 @@ def attachment(store, owner, record):
 def owner_command(store, owner, text):
     managed = re.fullmatch(r"/start bizChat([1-9][0-9]{0,15})", text)
     if text.strip() == "/help":
-        store.say(owner, "Journal · команды\n\nИнформация\n/start — состояние подключения\n"
-                  "/version — версия\n/dialogs — обнаруженные диалоги\n/privacy — хранение и удаление\n"
-                  "/archive_status ID_чата — состояние сохранённого архива\n\nПоиск\n"
-                  "/search запрос — поиск текста, подписей и прошлых версий\n"
-                  "/search ID_чата запрос — поиск в одном архиве\n"
-                  "/search_next — следующие результаты\n/search_stop — закончить поиск\n"
-                  "\nФайлы\n/files — сохранённые вложения\n/files фото — вложения по типу\n"
-                  "/files ID_чата документы — файлы одного диалога\n/files_next — следующая страница файлов\n"
-                  "\nЭкспорт\n/archive_export ID_чата — экспорт ZIP\n"
-                  "/archive_export_csv ID_чата [страница] — таблица CSV для Excel\n"
-                  "\nMemory\n/memory_on ID_чата — возобновить напоминания\n"
-                  "/memory_context ID_чата [сообщения часы] — окно контекста Memory\n"
-                  "/reminders — список и отмена\n/memory_off ID_чата — выключить напоминания\n"
-                  "\nПриватность\n/archive_delete ID_чата — удалить архив и прекратить хранение\n"
-                  "\nДиагностика\n/runtime_status — очередь\n/debug_status — диагностика\n"
-                  "/probe_status — тест одноразовых медиа\n\n"
-                  "Доступ к диалогам меняется в Telegram → Автоматизация чатов. "
-                  "Основные функции работают автоматически после подключения.")
+        from journal_commands import help_text
+        store.say(owner,help_text())
     elif text.strip() == "/version":
         store.say(owner, f"Журнал {VERSION}. Уведомления о правках и удалениях. "
                   "Обычные входящие сохраняются тихо в доступных диалогах Telegram. "
@@ -425,6 +413,11 @@ def owner_command(store, owner, text):
 
 def handle(store, upd, pair, call, diagnostics=None, received_at=None):
     owner = store.get("owner")
+    if 'callback_query' in upd:
+        from journal_accounts import Accounts
+        if store.memory and Accounts.callback_sender(upd['callback_query']) == owner:
+            store.memory.callback(owner,upd['callback_query'])
+        return
     direct = upd.get("message", {})
     if direct:
         chat = direct["chat"]
@@ -435,6 +428,8 @@ def handle(store, upd, pair, call, diagnostics=None, received_at=None):
             store.put(chat["id"], "owner")
             store.say(chat["id"], "Привязка выполнена. Теперь подключи бота в настройках автоматизации чатов.")
         elif chat["id"] == owner:
+            from journal_commands import dispatch
+            if dispatch(store,owner,text,owner_command):return
             if store.memory and store.memory.command(owner, text):
                 return
             if store.search and store.search.command(owner, text):
