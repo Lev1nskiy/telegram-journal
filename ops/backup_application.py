@@ -93,7 +93,8 @@ def encrypt_bundle(app, pairs, extra_paths, destination, recipient, metadata):
                 source = databases.get(path, path)
                 archive.add(source, arcname="app/" + relative.as_posix(), recursive=False)
             for source, _copy, key in pairs:
-                archive.add(key, arcname="keys/" + key.name, recursive=False)
+                if key is not None:
+                    archive.add(key, arcname="keys/" + key.name, recursive=False)
             for path in extra_paths:
                 archive.add(path, arcname="system/" + path.as_posix().lstrip("/"), recursive=False)
             add_bytes(archive, "backup-metadata.json", json.dumps(metadata, indent=2).encode())
@@ -205,6 +206,16 @@ def main():
                 if not re.fullmatch(rf"journal-{bot_id}-[0-9]+\.sqlite3", profile.name):
                     raise BackupError("Unexpected account database path")
                 save_database(profile)
+        # Global voice quota contains counters/HMAC slots only, has no profile key.
+        control = app / "voice-control.sqlite3"
+        if control.exists():
+            if control.is_symlink(): raise BackupError("Unsafe voice quota database")
+            copy = Path(folder) / "voice-control.sqlite3"
+            snapshot(control, copy)
+            with closing(sqlite3.connect(copy)) as db:
+                if db.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+                    raise BackupError("Voice quota integrity failure")
+            pairs.append((control, copy, None))
         freeze = "\n".join(sorted(f"{dist.metadata['Name']}=={dist.version}"
                                   for dist in importlib.metadata.distributions() if dist.metadata['Name']))
         metadata = {"format": 1, "created_at_utc": stamp, "python": sys.version,
