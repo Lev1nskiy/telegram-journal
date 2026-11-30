@@ -253,6 +253,8 @@ class Experimental(unittest.TestCase):
                 with db:
                     store.put(OWNER, "owner")
                     store.put(True, "conn", CONN)
+                    store.put({"mode": "active", "cid": CONN, "since": CLOCK - 1, "days": 1},
+                              "ja_policy", OWNER, CHAT)
 
             batch = [
                 {"update_id": 5, "message": {"chat": {"type": "private", "id": OWNER},
@@ -264,7 +266,9 @@ class Experimental(unittest.TestCase):
             sent = []
             def fake_call(method, **payload):
                 if method == "getMe":
-                    return {"id": 99, "username": "mockbot"}
+                    return {"id": 99, "username": "mockbot", "can_connect_to_business": True}
+                if method == "getBusinessConnection":
+                    return {"id": CONN, "user": {"id": OWNER}, "is_enabled": True}
                 if method == "getUpdates":
                     self.assertEqual(payload["allowed_updates"], bot.UPDATES)
                     offsets.append(payload["offset"])

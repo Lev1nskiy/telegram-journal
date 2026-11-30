@@ -1,3 +1,4 @@
+import csv
 import io
 import json
 import sqlite3
@@ -56,6 +57,16 @@ class ArchiveTest(unittest.TestCase):
     def delete(self, ids, chat=22, cid="abc"):
         self.event({"deleted_business_messages": {
             "business_connection_id": cid, "chat": {"type": "private", "id": chat}, "message_ids": ids}})
+
+    def legacy_message(self, mid, *, chat=22, kind="business_message", **fields):
+        # Seed records produced by an older installation, without depending on
+        # the now-closed automatic fallback in the live Business router.
+        record = {"business_connection_id": "abc", "chat": {"type": "private", "id": chat},
+                  "from": {"id": chat}, "message_id": mid, "date": self.now, **fields}
+        with self.db:
+            boundary = self.archive.queue_boundary()
+            bot.handle_legacy(self.store, 11, kind, record, self.now)
+            self.archive.tag(boundary, self.archive.scope(11, chat), self.now + DAY)
 
     def queue(self):
         result = []
@@ -151,6 +162,151 @@ class ArchiveTest(unittest.TestCase):
         self.dm(f"/archive_file 22 {revision}")
         self.assertEqual(self.queue()[0][0], "sendDocument")
 
+    def test_csv_export_contains_versions_and_excludes_expired_or_revoked_content(self):
+        self.grant(days=1)
+        self.grant(chat=33, days=2)
+        self.message(1, text="=1+1")
+        self.message(1, kind="edited_business_message", edit_date=self.now + 1,
+                     text='Привет; "мир"\nНовая строка')
+        self.delete([1])
+        self.message(2, text="hidden", has_protected_content=True)
+        self.message(1, chat=33, text="other dialog")
+        self.queue()
+        self.dm("/archive_export_csv 22", owner=22)
+        self.assertEqual(self.queue(), [])
+        self.dm("/archive_export_csv 22")
+        [(method, payload)] = self.queue()
+        self.assertEqual(method, "sendDocument")
+        field, suffix, raw = payload["_upload"]
+        self.assertEqual((field, suffix), ("document", "csv"))
+        self.assertTrue(raw.startswith(b"\xef\xbb\xbf"))
+        rows = list(csv.DictReader(io.StringIO(raw.decode("utf-8-sig")), delimiter=";"))
+        self.assertEqual([row["Текст"] for row in rows], ["'=1+1", 'Привет; "мир"\nНовая строка', ""])
+        self.assertTrue(rows[0]["Удаление зафиксировано (МСК)"])
+        self.assertIn("недоступно", rows[2]["Статус"])
+        self.dm("/archive_export_csv 22")
+        self.dm("/archive_off 22")
+        self.assertEqual([method for method, _ in self.queue()], ["sendMessage"])
+        self.now += 2 * DAY
+        self.dm("/archive_export_csv 33")
+        [(method, payload)] = self.queue()
+        self.assertEqual(method, "sendDocument")
+        raw = payload["_upload"][2]
+        self.assertEqual(len(raw.decode("utf-8-sig").splitlines()), 1)
+
+    def test_memory_survives_restart_and_sends_due_reminder_once(self):
+        from journal_memory import JournalMemory
+
+        self.grant()
+        self.store.memory = JournalMemory(self.store, self.archive, bot.format_time)
+        self.dm("/memory_on 22")
+        self.queue()
+        phrase = "Напомни мне завтра в 18:00 отправить отчёт"
+        self.message(1, text=phrase)
+        self.message(2, author=11, text=phrase)
+        self.message(2, author=11, text=phrase)
+        [item] = self.store.memory.pending(11)
+        self.assertTrue(bot.format_time(item["due"]).endswith("18:00:00"))
+        self.assertEqual(len(self.queue()), 1)
+        self.db.close()
+        self.open()
+        self.store.memory = JournalMemory(self.store, self.archive, bot.format_time)
+        self.now = item["due"] - 2
+        self.assertEqual(self.store.memory.step(self.now), 2)
+        self.assertEqual(self.queue(), [])
+        self.now += 2
+        self.store.memory.step(self.now)
+        self.store.memory.step(self.now)
+        [(method, payload)] = self.queue()
+        self.assertEqual((method, payload["chat_id"]), ("sendMessage", 11))
+        self.assertIn("отправить отчёт", payload["text"])
+
+    def test_memory_removes_pending_reminders_on_cancel_delete_and_revoke(self):
+        from journal_memory import JournalMemory
+
+        self.grant()
+        self.store.memory = JournalMemory(self.store, self.archive, bot.format_time)
+        self.dm("/memory_on 22")
+        for mid in (1, 2, 3):
+            self.message(mid, author=11, text=f"Напомни мне завтра в 18:00 задача {mid}")
+        self.queue()
+        first, second, third = self.store.memory.pending(11)
+        self.dm("/forget_" + first["id"])
+        self.delete([2])
+        self.assertEqual(self.store.memory.pending(11), [third])
+        self.message(5, text="/archive_revoke")
+        self.assertEqual(self.store.memory.pending(11), [])
+        self.assertIsNone(self.store.get("memory_enabled", 11, 22))
+        self.now = second["due"]
+        self.store.memory.step(self.now)
+        self.assertNotIn("задача", repr(self.queue()))
+
+    def test_memory_detects_commitments_and_confirmed_replies_in_scope(self):
+        from journal_memory import JournalMemory
+
+        self.grant()
+        self.store.memory = JournalMemory(self.store, self.archive, bot.format_time)
+        self.dm("/memory_on 22")
+        self.queue()
+        self.message(1, author=11, text="Завтра в 18:00 созвон с Кириллом")
+        self.message(2, author=11, text="Через 30 минут скину отчёт")
+        self.message(3, author=11, text="Созвонимся завтра в 18:00?")
+        self.message(4, author=11, text="Завтра в 18:00 не смогу, созвон отменяем")
+        self.message(5, author=11, text="Созвон завтра в 18:00 или 19:00")
+        self.message(6, text="Завтра в 19:00 встреча")
+        source = {"chat": {"id": 22, "type": "private"}, "from": {"id": 22},
+                  "date": self.now, "message_id": 7, "text": "В пятницу в 18:00 встречаемся?"}
+        self.message(8, author=11, text="Да, договорились", reply_to_message={**source, "has_protected_content": True})
+        self.message(9, author=11, text="Да, договорились", reply_to_message={**source, "business_connection_id": "def"})
+        self.message(10, author=11, text="Да, договорились", reply_to_message=source)
+        self.message(11, author=11, text="Подтверждаю", reply_to_message=source)
+        items = self.store.memory.pending(11)
+        self.assertEqual([item["body"] for item in items],
+                         ["созвон с Кириллом", "скину отчёт", "встречаемся"])
+        self.assertEqual(items[1]["due"], self.now + 1800)
+        self.assertEqual(len(self.queue()), 3)
+        self.delete([7])
+        self.assertEqual([item["source_mid"] for item in self.store.memory.pending(11)], [1, 2])
+
+    def test_memory_context_limits_split_tasks_and_ambiguous_topics(self):
+        from journal_memory import JournalMemory
+
+        self.grant()
+        self.grant(chat=33)
+        self.store.memory = JournalMemory(self.store, self.archive, bot.format_time)
+        self.dm("/memory_on 22")
+        self.message(1, text="Завтра нужно отправить отчёт")
+        self.message(2, text="В 18:00")
+        self.message(3, chat=33, text="Отчёт послезавтра в 20:00")
+        for mid in range(10, 225):
+            self.message(mid, text="Отдельная реплика")
+        self.now += 2 * 3600
+        self.dm("/memory_context 22 5000 1")
+        self.message(225, author=11, text="Договорились по отчёту")
+        self.assertEqual(self.store.memory.pending(11), [])
+        self.dm("/memory_context 22 10 72")
+        self.message(226, author=11, text="Договорились по отчёту")
+        self.assertEqual(self.store.memory.pending(11), [])
+        self.dm("/memory_context 22 5000 720")
+        self.message(227, author=11, text="Договорились по отчёту")
+        [item] = self.store.memory.pending(11)
+        self.assertEqual(item["body"], "нужно отправить отчёт")
+        self.assertEqual((item["source_mid"], item["related_mid"]), (2, 1))
+        self.delete([1])
+        self.assertEqual(self.store.memory.pending(11), [])
+        self.message(228, text="Презентация завтра в 15:00")
+        self.message(229, text="Презентация завтра в 16:00")
+        self.message(230, author=11, text="Договорились по презентации")
+        self.assertEqual(self.store.memory.pending(11), [])
+        self.message(231, text="Нужно подписать договор")
+        self.message(232, text="Через 2 часа")
+        self.message(233, author=11, text="Договорились")
+        # A bare confirmation has multiple nearby candidates and is ignored.
+        self.assertEqual(self.store.memory.pending(11), [])
+        self.message(234, author=11, text="Подтверждаю по договору")
+        [item] = self.store.memory.pending(11)
+        self.assertEqual(item["due"], self.now + 7200)
+
     def test_protection_reply_metadata_timer_and_revoke(self):
         self.grant()
         self.message(5, text="ephemeral content", ephemeral_message_id=816,
@@ -195,13 +351,13 @@ class ArchiveTest(unittest.TestCase):
 
     def test_revoke_clears_scoped_cache_and_pending_legacy_notifications(self):
         self.db.execute("PRAGMA recursive_triggers=ON")
-        self.message(1, text="target snapshot")
-        self.message(1, chat=33, text="unrelated snapshot")
+        self.legacy_message(1, text="target snapshot")
+        self.legacy_message(1, chat=33, text="unrelated snapshot")
         sent = self.now
         self.now += 3
-        self.message(1, kind="edited_business_message", date=sent, edit_date=self.now,
+        self.legacy_message(1, kind="edited_business_message", date=sent, edit_date=self.now,
                      caption="target pending", photo=[{"file_id": "target-photo"}])
-        self.message(1, chat=33, kind="edited_business_message", date=sent, edit_date=self.now,
+        self.legacy_message(1, chat=33, kind="edited_business_message", date=sent, edit_date=self.now,
                      text="unrelated pending")
         self.message(2, text="/archive_revoke")
         self.db.close()
@@ -223,8 +379,8 @@ class ArchiveTest(unittest.TestCase):
             self.store.put({"body": "old cached"}, "msg", 22, 77, expires_at=self.now + DAY)
             self.store.put({"body": "old unrelated"}, "msg", 33, 77, expires_at=self.now + DAY)
             self.store.say(11, "old unscoped pending")
-        self.message(2, chat=33, text="old scoped")
-        self.delete([2], chat=33)
+        self.legacy_message(2, chat=33, text="old scoped")
+        self.legacy_message(2, chat=33, kind="deleted_business_messages", message_ids=[2])
         self.db.close()
         self.open()
         carried = self.queue()
@@ -257,6 +413,8 @@ class ArchiveTest(unittest.TestCase):
         self.assertEqual(len(self.queue()), 1)
 
     def test_retry_survives_restart_and_other_dialog_progresses(self):
+        self.grant()
+        self.grant(chat=33)
         self.message(1, text="first")
         self.delete([1])
         self.message(2, photo=[{"file_id": "photo-id"}])
@@ -299,7 +457,7 @@ class ArchiveTest(unittest.TestCase):
                 self.now += 300
         self.assertEqual(self.queue(), [])
         self.assertEqual(self.db.execute("SELECT count(*) FROM ja_delivery").fetchone()[0], 0)
-        self.assertEqual(logs.call_args.args, ("delivery: failed code=503 attempt=5",))
+        self.assertEqual(logs.call_args.args, ("delivery: failed code=503 attempt=5 category=timeout",))
 
     @staticmethod
     def raise_api(code, retry):
