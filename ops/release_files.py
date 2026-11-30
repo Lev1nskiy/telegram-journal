@@ -39,7 +39,7 @@ def manifest(root):
         files[match[2]] = match[1]
     required = {"bot_22_experimental.py", "dialog_archive.py", "reply_media_probe.py", "archive_media.py",
                 "archive_search.py", "journal_memory.py", "journal_accounts.py", "journal_diagnostics.py", "event_inspector.py",
-                "ops/release_files.py", "journal_runtime.py", "journal_transport.py", "ops/check_inbox.py", "ops/check_health.py"}
+                "ops/release_files.py", "journal_runtime.py", "journal_transport.py", "journal_access.py", "ops/check_inbox.py", "ops/check_health.py"}
     if not required.issubset(files):
         raise ValueError("Incomplete release manifest")
     files["SHA256SUMS"] = digest(root / "SHA256SUMS")

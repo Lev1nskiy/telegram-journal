@@ -4,11 +4,13 @@ set -Eeuo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 unset PYTHONPATH PYTHONHOME BASH_ENV ENV CDPATH
 umask 077
+phase=preflight
+trap 'result=$?; echo "Installer failed: phase=$phase line=$LINENO exit=$result" >&2; exit "$result"' ERR
 (( EUID == 0 )) || { echo 'Run the protected copy with sudo.' >&2; exit 1; }
 app=/opt/telegram-journal/app
 unit=telegram-journal.service
 stage=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
-runtime=/opt/journal-runtime-2.4.2
+runtime=/opt/journal-runtime-2.4.3
 controller=$stage/ops/release_files.py
 
 # Fail before invoking ANY release Python or application interpreter. Check all
@@ -27,10 +29,16 @@ trusted_tree() {
     [[ -z $(find "$1" \( ! -user root -o \( ! -type l -a -perm /022 \) \) -print -quit) ]] || return 1
     while IFS= read -r -d '' link; do trusted_path "$link" || return 1; done < <(find "$1" -type l -print0)
 }
-trusted_tree "$stage" || { echo 'Release and every parent must be root-owned and not group/world writable. Use /opt/telegram-journal-releases/2.4.2.' >&2; exit 1; }
+trusted_tree "$stage" || { echo 'Release and every parent must be root-owned and not group/world writable. Use /opt/telegram-journal-releases/2.4.3.' >&2; exit 1; }
 trusted_path /usr/bin/python3 || exit 1
 mkdir -p -m 700 /var/backups/telegram-journal-code
-trusted_tree /var/backups/telegram-journal-code || exit 1
+trusted_path /var/backups/telegram-journal-code || { echo "Backup parent is not trusted." >&2; exit 1; }
+# Old backup children are never executed or rewritten. Only the selected undo set is trusted.
+[[ ! -L /var/backups/telegram-journal-code/update.lock ]]
+if [[ -e /var/backups/telegram-journal-code/update.lock ]]; then
+    [[ -f /var/backups/telegram-journal-code/update.lock ]]
+    trusted_path /var/backups/telegram-journal-code/update.lock
+fi
 exec 9>/var/backups/telegram-journal-code/update.lock
 flock -n 9 || { echo 'Another update is running.' >&2; exit 1; }
 
@@ -40,22 +48,29 @@ restore_unit() {
     else
         rm -f /etc/systemd/system/telegram-journal.service.d/99-journal-runtime.conf
     fi
+    if [[ -f $previous/../description-before.conf ]]; then
+        install -m 644 "$previous/../description-before.conf" /etc/systemd/system/telegram-journal.service.d/zz-journal-description.conf
+    else
+        rm -f /etc/systemd/system/telegram-journal.service.d/zz-journal-description.conf
+    fi
     systemctl daemon-reload
 }
 if [[ ${1:-} == --rollback ]]; then
+    phase=rollback-preflight
     previous=${2:?Supply the exact code rollback directory}
     [[ $previous == /var/backups/telegram-journal-code/*/code && -f $previous/rollback.json ]]
     trusted_tree "$(dirname -- "$previous")" || exit 1
-    # Never roll back while encrypted, acknowledged input still awaits processing.
-    runuser -u journal -- /usr/bin/python3 -I "$stage/ops/check_inbox.py" "$app"
+    # The inbox compatibility guarantee is only for the authentic 2.4.2 target.
+    ( cd "$previous"; /usr/bin/sha256sum --quiet -c "$stage/ops/baseline_2_4_2.sha256" )
+    # 2.4.2 and 2.4.3 use the same durable inbox protocol. Retain pending rows.
     systemctl stop "$unit"
-    runuser -u journal -- /usr/bin/python3 -I "$stage/ops/check_inbox.py" "$app" || { systemctl start "$unit"; exit 1; }
     /usr/bin/python3 -I "$previous/../controller.py" rollback --app "$app" --previous "$previous"
     restore_unit
     systemctl start "$unit"
     echo 'Previous code and runtime selection restored. Current databases and keys retained.'
     exit
 fi
+phase=validate
 recipient=${1:?Supply a public age1... backup recipient}
 [[ $recipient == age1* ]]
 [[ $(systemctl show "$unit" -p WorkingDirectory --value) == "$app" ]]
@@ -63,17 +78,24 @@ recipient=${1:?Supply a public age1... backup recipient}
 systemctl is-active --quiet "$unit"
 command -v age >/dev/null
 /usr/bin/python3 -I "$controller" validate --source "$stage"
-# Compare all published 2.4.1 files, not just a version string or local Git HEAD.
-( cd "$app"; /usr/bin/sha256sum --quiet -c "$stage/ops/baseline_2_4_1.sha256" )
+# Compare all published 2.4.2 files, not just a version string or local Git HEAD.
+( cd "$app"; /usr/bin/sha256sum --quiet -c "$stage/ops/baseline_2_4_2.sha256" )
 
 # A fresh protected runtime is used for root backup helpers and the journal
 # service alike. No code from /opt/telegram-journal/.venv is executed as root.
+phase=runtime
+trusted_path /opt
 if [[ ! -e $runtime ]]; then
-    /usr/bin/python3 -I -m venv "$runtime"
+    ( umask 022; /usr/bin/python3 -I -m venv "$runtime" )
 fi
 trusted_tree "$runtime" || { echo 'Runtime is writable by a non-root user; refusing.' >&2; exit 1; }
-env -i PATH="$PATH" HOME=/root "$runtime/bin/python" -I -m pip install --disable-pip-version-check -r "$stage/requirements.lock"
+( umask 022; env -i PATH="$PATH" HOME=/root "$runtime/bin/python" -I -m pip install --disable-pip-version-check -r "$stage/requirements.lock" )
+# Read/traverse for journal, write only for root, including a previously private runtime.
+find "$runtime" -type d -exec chmod 755 {} +
+find "$runtime" -type f ! -perm /111 -exec chmod 644 {} +
+find "$runtime" -type f -perm /111 -exec chmod 755 {} +
 trusted_tree "$runtime" || exit 1
+phase=tests
 # A readable, immutable candidate is tested without privileges or live secrets.
 runuser -u journal -- env -i PATH="$PATH" HOME=/tmp "$runtime/bin/python" -I -c \
     'import sys,unittest; sys.path.insert(0,sys.argv[1]); suite=unittest.defaultTestLoader.discover(sys.argv[1]+"/qa"); result=unittest.TextTestRunner().run(suite); raise SystemExit(not result.wasSuccessful())' "$stage"
@@ -85,11 +107,17 @@ mkdir -p /etc/systemd/system/telegram-journal.service.d
 if [[ -f /etc/systemd/system/telegram-journal.service.d/99-journal-runtime.conf ]]; then
     cp /etc/systemd/system/telegram-journal.service.d/99-journal-runtime.conf "$rollback_root/unit-before.conf"
 fi
+if [[ -f /etc/systemd/system/telegram-journal.service.d/zz-journal-description.conf ]]; then
+    cp /etc/systemd/system/telegram-journal.service.d/zz-journal-description.conf "$rollback_root/description-before.conf"
+fi
 stopped=0
 recover() {
     result=${1:-1}
+    echo "Installer failed: phase=$phase exit=$result. Check this phase and the preceding output." >&2
     trap - ERR INT TERM
     if (( stopped )); then
+        systemctl stop "$unit" || { echo 'Cannot stop candidate. Code rollback refused.' >&2; exit 1; }
+        [[ $(systemctl show "$unit" -p MainPID --value) == 0 ]] || exit 1
         if [[ -f $previous/rollback.json ]]; then
             /usr/bin/python3 -I "$rollback_root/controller.py" rollback --app "$app" --previous "$previous" || {
                 echo 'Code rollback failed. Service left stopped.' >&2; exit 1;
@@ -106,31 +134,44 @@ trap 'recover 130' INT
 trap 'recover 143' TERM
 # Capture systemd-selected secrets before stopping, then freeze application data.
 # Backup runs under the protected runtime with isolated Python import semantics.
+phase=backup
 "$runtime/bin/python" -I "$stage/ops/backup_application.py" --app "$app" --service "$unit" --recipient "$recipient"
+phase=stop
 stopped=1
 systemctl stop "$unit"
 [[ $(systemctl show "$unit" -p MainPID --value) == 0 ]]
-# Recheck after stop to close the race with a last accepted input event.
-runuser -u journal -- /usr/bin/python3 -I "$stage/ops/check_inbox.py" "$app"
+# Durable inbox format is unchanged from 2.4.2. Do not discard or require an empty queue.
+phase=install
 /usr/bin/python3 -I "$rollback_root/controller.py" install --source "$stage" --app "$app" --previous "$previous"
+phase=systemd
 cat > /etc/systemd/system/telegram-journal.service.d/99-journal-runtime.conf <<EOF
 [Service]
 ExecStart=
 ExecStart=$runtime/bin/python $app/bot_22_experimental.py
 TimeoutStopSec=90
 EOF
+cat > /etc/systemd/system/telegram-journal.service.d/zz-journal-description.conf <<EOF
+[Unit]
+Description=Telegram Journal 2.4.3 RC
+EOF
 systemctl daemon-reload
+# Fail if a lexicographically later drop-in overrides the runtime we just selected.
+selected=$(systemctl show "$unit" -p ExecStart --value)
+[[ $selected == *"path=$runtime/bin/python ;"* ]]
+[[ $selected == *"$app/bot_22_experimental.py"* ]]
+[[ $(systemctl show "$unit" -p Description --value) == 'Telegram Journal 2.4.3 RC' ]]
+phase=start
 since=$(date --iso-8601=seconds)
 systemctl start "$unit"
 ready=0
 for (( attempt=0; attempt<90; attempt++ )); do
-    if systemctl is-active --quiet "$unit" && journalctl -u "$unit" --since "$since" -o cat --no-pager | grep -F 'Журнал 2.4.2 RC. Бот запущен.' >/dev/null; then
+    if systemctl is-active --quiet "$unit" && journalctl -u "$unit" --since "$since" -o cat --no-pager | grep -F 'Журнал 2.4.3 RC. Бот запущен.' >/dev/null; then
         ready=1
         break
     fi
     sleep 1
 done
-(( ready ))
+(( ready )) || { echo "Version banner missing after 90 seconds; inspect journalctl -u $unit." >&2; false; }
 candidate_pid=$(systemctl show "$unit" -p MainPID --value)
 for (( attempt=0; attempt<5; attempt++ )); do
     sleep 1
@@ -139,5 +180,5 @@ for (( attempt=0; attempt<5; attempt++ )); do
 done
 /usr/bin/python3 -I "$rollback_root/controller.py" validate --source "$app"
 trap - ERR INT TERM
-echo '2.4.2 RC started; live QA is still required.'
+echo '2.4.3 RC started; live QA is still required.'
 echo "Code rollback directory: $previous"
