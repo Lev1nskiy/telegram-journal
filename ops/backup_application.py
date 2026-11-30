@@ -1,6 +1,6 @@
 """Private application snapshot; no Telegram requests and no service restart.
 
-Run as root with the existing service's Python interpreter. The age private key
+Run as root only with a root-owned interpreter and root-owned dependencies. The age private key
 is not required on the server. The recipient is supplied explicitly.
 """
 import argparse
@@ -48,7 +48,7 @@ def verify_key(database, key_path):
     with closing(sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         checked = 0
-        for table, column in (("state", "v"), ("queue", "job"), ("ja_messages", "observation"),
+        for table, column in (("state", "v"), ("queue", "job"), ("jr_inbox", "data"), ("ja_messages", "observation"),
                               ("ja_versions", "data"), ("ja_versions", "media")):
             if table not in tables:
                 continue
