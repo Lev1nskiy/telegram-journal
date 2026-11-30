@@ -1,3 +1,11 @@
+# 2.4.4 RC — Intelligent Memory & Command UX
+
+- Локальная морфология pymorphy3, hybrid rules + checksummed JSON TF-IDF/Logistic intent classifier; синтетический grouped dataset и воспроизводимое обучение/оценка.
+- Задачи владельца из просьб собеседника; отказ от присвоения чужих обещаний. Задачи без срока, подтверждение, редактирование/перенос/отмена/выполнение/удаление, источник и owner-checked кнопки.
+- Ограниченный контекст, временные фрагменты/интервалы/IANA timezone, безопасная миграция legacy reminders и согласование после отката. Source/queue indexes и legacy privacy cleanup.
+- Единый реестр публичных команд, /help и штатное меню Telegram, неблокирующая регистрация и приоритет callback ACK.
+- Runtime2.4.4, pinned зависимости, baseline3b3fbfc, QA/нагрузка/документация. Сервер не изменён.
+
 # 2.4.3 RC — Telegram-Native Access Architecture (30.11.2026)
 
 - Автоматический стандартный архив новых доступных диалогов, без обязательного /archive_offer; 30 дней от отправки. Прежние ограничения и сроки сохранены.
