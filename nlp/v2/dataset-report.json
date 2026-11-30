@@ -1,0 +1,53 @@
+{
+  "version": "synthetic-v2",
+  "license": "CC0-1.0",
+  "rows": 21000,
+  "labels": {
+    "ambiguous": 2000,
+    "negative": 15000,
+    "positive": 4000
+  },
+  "splits": {
+    "train": 9608,
+    "test": 5866,
+    "validation": 5526
+  },
+  "families": {
+    "joint_invitation": 731,
+    "joint_time": 535,
+    "wish": 1035,
+    "conditional": 1024,
+    "reported_quote": 1015,
+    "need_unknown": 550,
+    "owner_explicit": 571,
+    "preferences": 732,
+    "negation": 975,
+    "habit": 977,
+    "banter": 997,
+    "ability": 577,
+    "status_question": 998,
+    "facts": 754,
+    "courtesy": 300,
+    "uncertain_epistemic": 348,
+    "direct": 590,
+    "process_description": 988,
+    "protective": 554,
+    "past_report": 1007,
+    "generic_question": 992,
+    "owner_promise": 585,
+    "delegated_away": 501,
+    "third_person": 1001,
+    "personal_need": 560,
+    "incomplete": 184,
+    "uncertain_cognition": 310,
+    "peer_promise": 499,
+    "immediate": 45,
+    "polite": 563,
+    "uncertain_uncommitted": 342,
+    "current_state": 56,
+    "support": 54,
+    "past_weather": 50
+  },
+  "independent_natural_conversations": false,
+  "limitation": "Factored synthetic constructions across 20 actions and 20 domains. Not 21000 independent natural utterances; no live-quality guarantee."
+}
