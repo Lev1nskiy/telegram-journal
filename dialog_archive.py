@@ -1,4 +1,4 @@
-"""Consent-scoped, encrypted archive within the journal's SQLite transaction."""
+"""Encrypted, retention-scoped archive within the journal's SQLite transaction."""
 import csv
 import hashlib
 import io
@@ -14,6 +14,7 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from cryptography.fernet import InvalidToken
 
 from archive_media import MAX_FILE, failure
+from journal_access import NativeAccess
 
 DAY = 86400
 MAX_MEDIA = 128 * 1024 * 1024
@@ -84,6 +85,7 @@ class DialogArchive:
                 self.db.execute("DELETE FROM queue WHERE NOT EXISTS (SELECT 1 FROM ja_queue WHERE id=queue.id)")
                 self.store.put(True, "ja_queue_scope_v1")
         store.archive = self
+        self.access = NativeAccess(store)
 
     def scope(self, owner, chat):
         return self.store.index(("ja", owner, chat))
@@ -93,6 +95,31 @@ class DialogArchive:
 
     def command(self, owner, text):
         parts = text.split()
+        if parts and parts[0] in ('/dialogs', '/privacy', '/archive_delete'):
+            if self.store.get('owner') != owner:
+                return True
+            if parts[0] == '/privacy' and len(parts) == 1:
+                self.store.say(owner, 'Journal сохраняет обычные сообщения, версии и вложения из доступных '
+                               'Telegram диалогов, в том числе после удаления. Новый срок хранения — 30 дней. '
+                               'Прежние сроки и явные запреты сохранены. Доступ к чатам меняется в Telegram → '
+                               'Автоматизация чатов. /dialogs — обнаруженные диалоги; '
+                               '/archive_delete ID_чата — удалить сохранённое и прекратить хранение. '
+                               'Одноразовое и защищённое содержимое не копируется.')
+            elif parts[0] == '/archive_delete' and len(parts) == 2 and re.fullmatch(r'[1-9][0-9]{0,15}', parts[1]):
+                self.revoke(owner, int(parts[1]))
+            elif parts[0] == '/dialogs' and len(parts) == 1:
+                # Bounded list, no attempt to enumerate Telegram's unseen chats.
+                rows = self.access.dialogs()
+                lines = []
+                for data in rows[:30]:
+                    policy = self.policy(owner, data['chat'])
+                    status = 'доступ активен' if self.access.allowed(owner, data['chat']) else 'обработка остановлена'
+                    lines.append(f"{data['chat']} · {status} · {policy.get('days', '—')} дн.")
+                self.store.say(owner, 'Обнаруженные диалоги:\n' + ('\n'.join(lines) or 'Пока нет событий.')
+                               + ('\nПоказаны последние 30.' if len(rows) > 30 else ''))
+            else:
+                self.store.say(owner, 'Команды: /dialogs, /privacy, /archive_delete ID_чата.')
+            return True
         if not parts or parts[0] not in ("/archive_offer", "/archive_status", "/archive_off",
                                          "/archive_export", "/archive_export_csv", "/archive_file"):
             return False
@@ -130,13 +157,15 @@ class DialogArchive:
             state = self.policy(owner, chat)
             self.store.say(owner, f"Архив чата {chat}: " + (
                 f"активен, срок {state['days']} дн." if state.get("mode") == "active"
-                else "выключен.") + (" Ожидается согласие." if self.store.get("ja_offer", owner, chat) else ""))
+                else "выключен.") + (' Подключение Telegram недоступно.' if state.get('mode') == 'active'
+                                     and not self.access.connected(state.get('cid')) else '')
+                + (" Ожидается прежнее подтверждение." if self.store.get("ja_offer", owner, chat) else ""))
         elif cmd == "/archive_file":
             stamp, version, scope = int(time.time()), int(parts[2]), self.scope(owner, chat)
             row = self.db.execute("""SELECT m.retain_until FROM ja_versions v JOIN ja_messages m ON m.id=v.msg
                                    WHERE v.id=? AND m.scope=? AND m.retain_until>? AND v.availability='stored'""",
                                   (version, scope, stamp)).fetchone()
-            if not row or self.policy(owner, chat).get("mode") != "active":
+            if not row or not self.access.allowed(owner, chat):
                 self.store.say(owner, "Эта архивная копия недоступна.")
             else:
                 boundary = self.queue_boundary()
@@ -144,7 +173,7 @@ class DialogArchive:
                 self.tag(boundary, scope, min(row[0], stamp + 1800), version=version, export_page=-1)
         else:
             page = int(parts[2]) if len(parts) == 3 else 1
-            if self.policy(owner, chat).get("mode") != "active" or page > 1000:
+            if not self.access.allowed(owner, chat) or page > 1000:
                 self.store.say(owner, "Экспорт доступен для активного архива, страницы 1–1000.")
             else:
                 boundary = self.queue_boundary()
@@ -202,10 +231,7 @@ class DialogArchive:
                     self.store.forget("ja_offer", owner, chat)
                     self.store.say(owner, f"Согласие получено. Архив чата {chat} включён.")
                 return True
-        policy = self.policy(owner, chat)
-        if not policy:
-            # An absent consent policy must not enable the legacy cache implicitly.
-            return True
+        policy = self.access.discover(owner, msg, now)
         if policy.get("mode") != "active" or policy.get("cid") != cid:
             return True
         scope = self.scope(owner, chat)
@@ -368,7 +394,7 @@ class DialogArchive:
 
     def content(self, data):
         if not data:
-            return "Копии нет. Сообщение не было доступно в согласованном архиве."
+            return "Копии нет. Содержимое сообщения не поступило в доступный архив."
         field = data["media_type"]
         label = self.media_types[field][1] if field else ""
         text = data.get("message_text") or ""
@@ -417,6 +443,8 @@ class DialogArchive:
         scope, deadline, version, page = row
         if deadline <= time.time():
             return "expired", None
+        if not self.access.allowed_scope(scope):
+            return 'expired', None
         if "_archive_csv" in payload:
             owner = self.store.get("owner")
             request = payload["_archive_csv"]
@@ -463,8 +491,6 @@ class DialogArchive:
                         "Отправлено (МСК)", "Изменено (МСК)", "Удаление зафиксировано (МСК)", "Статус"))
         for _, encrypted, _, version in self.export_rows(scope, page, now)[:PAGE]:
             observation = self.store.unpack(encrypted)
-            if observation["business_connection_id"] != connection:
-                continue
             data = self.version(version) if version is not None else None
             if data is None:
                 data = {}
@@ -560,9 +586,13 @@ class DialogArchive:
         return True
 
     def finish_fetch(self, version, task, now):
-        row = self.db.execute("""SELECT v.attempts FROM ja_versions v JOIN ja_messages m ON m.id=v.msg
+        row = self.db.execute("""SELECT v.attempts,v.data FROM ja_versions v JOIN ja_messages m ON m.id=v.msg
                                 WHERE v.id=? AND m.retain_until>?""", (version, now)).fetchone()
         if not row:
+            return
+        context = self.store.unpack(row[1])
+        if (not self.access.allowed(self.store.get('owner'), context['chat_id'])
+                or not self.access.connected(context['business_connection_id'])):
             return
         try:
             data, suffix = task.result()

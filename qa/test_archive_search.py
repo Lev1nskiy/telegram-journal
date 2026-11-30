@@ -70,6 +70,7 @@ class SearchTest(unittest.TestCase):
         self.message(1, kind="deleted_business_messages", message_ids=[1])
         self.message(2, caption="ЕЛКА на фотографии", photo=[{"file_id": "synthetic-photo"}])
         self.message(3, text="ёлка protected", has_protected_content=True)
+        self.command("/archive_off 44")  # A genuine previous denial must remain blocked.
         self.message(1, chat=44, text="ёлка without consent")
         self.drain()
         self.command("/search елка")

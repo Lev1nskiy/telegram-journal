@@ -25,6 +25,7 @@ import time
 from archive_media import MAX_FILE
 from dialog_archive import MAX_MEDIA, is_ephemeral
 from journal_accounts import Accounts
+from journal_access import valid_connection
 
 
 @dataclass
@@ -188,6 +189,7 @@ class Runtime:
         self.boot = time.time()
         self.fatal = None
         self.next_health = 0
+        self.connection_checked = {}
         logging.getLogger('httpx').setLevel(logging.WARNING)
         logging.getLogger('httpcore').setLevel(logging.WARNING)
 
@@ -278,6 +280,8 @@ class Runtime:
             return row[0], None
         if connection is None:
             connection = await self.api.call('getBusinessConnection', business_connection_id=cid)
+        if not valid_connection(connection, cid):
+            return None, None
         owner = connection['user']['id']
         if connection['id'] != cid or row and row[0] != owner or not self.db.execute('SELECT 1 FROM journal_accounts WHERE user_id=?', (owner,)).fetchone():
             return None, None
@@ -343,9 +347,9 @@ class Runtime:
         ident, owner = update['update_id'], store.get('owner')
         revoked = None
         text = (update.get('message') or update.get('business_message') or {}).get('text', '').strip()
-        if text.startswith('/archive_off ') or text == '/archive_revoke':
+        if text.startswith(('/archive_off ', '/archive_delete ')) or text == '/archive_revoke':
             try:
-                chat = int(text.split()[1]) if text.startswith('/archive_off ') else update['business_message']['chat']['id']
+                chat = int(text.split()[1]) if text != '/archive_revoke' else update['business_message']['chat']['id']
                 revoked = (chat, store.archive.policy(owner, chat).get('cid'))
             except (ValueError, KeyError, IndexError):
                 pass
@@ -354,7 +358,7 @@ class Runtime:
                 return
             boundary = store.archive.queue_boundary()
             if connection is not None and 'business_connection' not in update:
-                store.put(connection['is_enabled'], 'conn', connection['id'])
+                store.archive.access.remember(connection, received)
             if (update.get('message') or {}).get('text', '').strip() == '/runtime_status':
                 # Ordinary users only receive per-profile queue counts, never another account.
                 queued = store.db.execute('SELECT count(*) FROM queue').fetchone()[0]
@@ -420,8 +424,9 @@ class Runtime:
         row = account.store.db.execute('SELECT job FROM queue WHERE id=?', (job,)).fetchone()
         if not row or row[0] != blob:
             return False
-        row = account.store.db.execute('SELECT deadline FROM ja_queue WHERE id=?', (job,)).fetchone()
-        return not deadline or not row or row[0] > time.time()
+        row = account.store.db.execute('SELECT deadline,scope FROM ja_queue WHERE id=?', (job,)).fetchone()
+        return (not deadline or not row or row[0] > time.time()
+                and account.store.archive.access.allowed_scope(row[1]))
 
     def finish_send(self, account, item, error):
         store, job = account.store, item[0]
@@ -439,6 +444,54 @@ class Runtime:
                     self.metrics.count('terminal_failures')
                 store.db.execute('DELETE FROM queue WHERE id=?', (job,))
 
+    async def refresh_access(self, owner, cid, *, force=False):
+        """Refresh connection facts without holding a profile lock over HTTP.
+
+        This can detect connection disablement, not a per-dialog exclusion:
+        HTTP Bot API has no recipients query. A newer update wins over this GET.
+        """
+        if not cid:
+            return False
+        def state(account):
+            return (account.store.get('conn', cid), account.store.get('jn_connection', cid))
+        async with self.owner_locks[owner]:
+            before = await self.work(owner, state)
+        if before[0] is not True:
+            return False
+        key = (owner, cid)
+        if not force and time.monotonic() - self.connection_checked.get(key, -60) < 30:
+            return True
+        try:
+            connection = await self.api.call('getBusinessConnection', business_connection_id=cid)
+        except self.bot.ApiError as error:
+            self.error(error)
+            if error.code not in (400, 403, 404):
+                raise
+            connection = None
+        accepted = valid_connection(connection, cid, owner)
+        def update(account):
+            store = account.store
+            if state(account) != before:
+                return store.get('conn', cid) is True
+            with store.db:
+                if accepted:
+                    store.archive.access.remember(connection, time.time())
+                else:
+                    store.put(False, 'conn', cid)
+                    store.archive.access.cancel_connection(cid)
+            return accepted and connection['is_enabled']
+        async with self.owner_locks[owner]:
+            result = await self.work(owner, update)
+        self.connection_checked[key] = time.monotonic()
+        return result
+
+    def outgoing_connection(self, account, item):
+        row = account.store.db.execute('SELECT scope FROM ja_queue WHERE id=?', (item[0],)).fetchone()
+        if row:
+            context = account.store.archive.access.scope_context(row[0])
+            return context.get('cid') if context else None
+        return None
+
     async def deliver(self, owner):
         try:
             async with self.owner_locks[owner]:
@@ -446,11 +499,16 @@ class Runtime:
             if not item:
                 self.idle_until[owner] = time.time()+.5
                 return
+            cid = await self.work(owner, self.outgoing_connection, item)
+            if cid and not await self.refresh_access(owner, cid, force=item[-1]):
+                return
             if item[-1]:
                 built = await self.work(owner, self.build, item, export=True)
             else:
                 async with self.owner_locks[owner]:
                     built = await self.work(owner, self.build, item)
+            if built and cid and item[-1] and not await self.refresh_access(owner, cid, force=True):
+                return
             if built and await self.work(owner, self.valid, item):
                 method, params, upload = built
                 error = None
@@ -496,7 +554,7 @@ class Runtime:
             return None
         version, blob = row
         data = account.store.unpack(blob)
-        if account.store.get('conn', data['business_connection_id']) is not True:
+        if not archive.access.allowed(account.store.get('owner'), data['chat_id']):
             return None
         used = account.store.db.execute('SELECT COALESCE(sum(length(media)),0) FROM ja_versions').fetchone()[0]
         free = shutil.disk_usage(self.path.parent).free
@@ -513,6 +571,12 @@ class Runtime:
         if not candidate:
             return
         version, file_id, budget = candidate
+        def context(account):
+            data = account.store.archive.version(version)
+            return data and data['business_connection_id']
+        cid = await self.work(owner, context)
+        if not cid or not await self.refresh_access(owner, cid):
+            return
         result = error = None
         try:
             result = await self.api.fetch(file_id, budget)

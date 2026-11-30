@@ -30,7 +30,7 @@ UPDATES = ["message", "business_connection", "business_message",
            "edited_business_message", "deleted_business_messages"]
 CACHE_SECONDS = 30 * 86400
 MAX_SEND_ATTEMPTS = 5
-VERSION = "2.4.2 RC"
+VERSION = "2.4.3 RC"
 DELIVERY_SLICE_SECONDS = 2.0
 MOSCOW = timezone(timedelta(hours=3))
 MESSAGE_CHARS = 1950  # Conservative limit for Telegram's UTF-16 length.
@@ -380,30 +380,28 @@ def attachment(store, owner, record):
 def owner_command(store, owner, text):
     managed = re.fullmatch(r"/start bizChat([1-9][0-9]{0,15})", text)
     if text.strip() == "/help":
-        store.say(owner, "Команды Journal:\n"
+        store.say(owner, "Journal · команды\n\nИнформация\n/start — состояние подключения\n"
+                  "/version — версия\n/dialogs — обнаруженные диалоги\n/privacy — хранение и удаление\n"
+                  "/archive_status ID_чата — состояние сохранённого архива\n\nПоиск\n"
                   "/search запрос — поиск текста, подписей и прошлых версий\n"
                   "/search ID_чата запрос — поиск в одном архиве\n"
                   "/search_next — следующие результаты\n/search_stop — закончить поиск\n"
-                  "/files — сохранённые вложения\n/files фото — вложения по типу\n"
+                  "\nФайлы\n/files — сохранённые вложения\n/files фото — вложения по типу\n"
                   "/files ID_чата документы — файлы одного диалога\n/files_next — следующая страница файлов\n"
-                  "/archive_offer ID_чата дни — включение архива с подтверждением собеседника\n"
-                  "/archive_status ID_чата — состояние архива\n"
-                  "/archive_export ID_чата — экспорт ZIP\n"
+                  "\nЭкспорт\n/archive_export ID_чата — экспорт ZIP\n"
                   "/archive_export_csv ID_чата [страница] — таблица CSV для Excel\n"
-                  "/memory_on ID_чата — напоминания из задач и договорённостей\n"
+                  "\nMemory\n/memory_on ID_чата — возобновить напоминания\n"
                   "/memory_context ID_чата [сообщения часы] — окно контекста Memory\n"
                   "/reminders — список и отмена\n/memory_off ID_чата — выключить напоминания\n"
-                  "/archive_off ID_чата — удалить архив и остановить хранение\n"
-                  "/version — версия\n/debug_status — диагностика\n/probe_status — тест одноразовых медиа")
+                  "\nПриватность\n/archive_delete ID_чата — удалить архив и прекратить хранение\n"
+                  "\nДиагностика\n/runtime_status — очередь\n/debug_status — диагностика\n"
+                  "/probe_status — тест одноразовых медиа\n\n"
+                  "Доступ к диалогам меняется в Telegram → Автоматизация чатов. "
+                  "Основные функции работают автоматически после подключения.")
     elif text.strip() == "/version":
         store.say(owner, f"Журнал {VERSION}. Уведомления о правках и удалениях. "
-                  "Входящие сохраняются тихо в диалогах с подтверждённым архивированием. "
-                  "Включение: /archive_offer ID_чата число_дней.")
-    elif managed:
-        chat_id = managed.group(1)
-        store.say(owner, f"Если в чате {chat_id} уже включено автоудаление, укажи его срок в днях. "
-                  f"Например, для 7 дней отправь:\n/timer {chat_id} 7\n"
-                  f"Чтобы вернуть обычный срок хранения, отправь:\n/timer {chat_id} 0")
+                  "Обычные входящие сохраняются тихо в доступных диалогах Telegram. "
+                  "Новые архивы — 30 дней; прежние сроки и явные запреты сохранены. /help")
     elif text.split(maxsplit=1)[:1] == ["/timer"]:
         setting = re.fullmatch(r"/timer\s+([1-9][0-9]{0,15})\s+([0-9]{1,4})", text.strip())
         if not setting:
@@ -415,7 +413,14 @@ def owner_command(store, owner, text):
         store.say(owner, f"Для новых сообщений чата {chat_id} учтён таймер {days} дн. Входящие сохраняются тихо."
                   if days else f"Для новых сообщений чата {chat_id} установлен обычный срок хранения.")
     elif text.startswith("/start"):
-        store.say(owner, "Личная переписка с ботом открыта. Уведомления будут приходить сюда.")
+        summary = store.archive.access.summary() if store.archive else ''
+        store.say(owner, 'Твой Journal готов. ' + summary + '\n'
+                  'Подключи этого бота в Telegram → Автоматизация чатов и выбери доступные диалоги. '
+                  'Обычные сообщения, версии и вложения сохраняются автоматически, даже после удаления; '
+                  'новые архивы хранятся 30 дней. Входящие не дублируются в уведомлениях. '
+                  'Правки собеседника и зарегистрированные удаления приходят сюда. '
+                  'Прежние запреты и сроки сохранены. /help — команды, /privacy — обработка данных.'
+                  + (f'\nУправление открыто из диалога {managed[1]}.' if managed else ''))
 
 
 def handle(store, upd, pair, call, diagnostics=None, received_at=None):
@@ -449,7 +454,10 @@ def handle(store, upd, pair, call, diagnostics=None, received_at=None):
     if "business_connection" in upd:
         conn = upd["business_connection"]
         if conn["user"]["id"] == owner:
-            store.put(conn["is_enabled"], "conn", conn["id"])
+            if store.archive and not store.archive.access.remember(conn, received_at or time.time()):
+                return
+            if not store.archive:
+                store.put(conn["is_enabled"], "conn", conn["id"])
             store.say(owner, "Автоматизация подключена." if conn["is_enabled"] else "Автоматизация отключена.")
         return
     kind = next((name for name in UPDATES[2:] if name in upd), None)
@@ -468,7 +476,11 @@ def handle(store, upd, pair, call, diagnostics=None, received_at=None):
                 return
             raise
         active = conn["user"]["id"] == owner and conn["is_enabled"]
-        store.put(active, "conn", cid)
+        if store.archive:
+            if not store.archive.access.remember(conn, received_at or time.time()):
+                return
+        else:
+            store.put(active, "conn", cid)
     if not active:
         return
     observed = time.time() if received_at is None else received_at

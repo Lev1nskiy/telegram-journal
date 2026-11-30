@@ -27,7 +27,7 @@ def percentiles(samples):
     return {f'p{p}':samples[min(len(samples)-1,math.ceil(len(samples)*p/100)-1)] for p in (50,95,99)}
 
 
-async def exercise(users, duration=0, slow=0):
+async def exercise(users, duration=0, slow=0, native=False):
     with tempfile.TemporaryDirectory() as folder:
         root=Path(folder);keys={}
         class API(FakeAPI):
@@ -77,7 +77,7 @@ async def exercise(users, duration=0, slow=0):
                 await asyncio.sleep(.1)
             mixed = None
             if duration == 0 and slow == 0:
-                for owner in range(11,users+11):
+                for owner in (() if native else range(11,users+11)):
                     def agree(account,o=owner):
                         with account.store.db:
                             account.store.put(True,'conn',str(o))

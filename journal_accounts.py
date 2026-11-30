@@ -3,6 +3,7 @@
 from collections import OrderedDict
 from dataclasses import dataclass
 import time
+from journal_access import valid_connection
 
 
 @dataclass
@@ -98,6 +99,8 @@ class Accounts:
                 if error.code in (400, 403, 404):
                     return None, None
                 raise
+        if not valid_connection(connection, cid):
+            return None, None
         owner = connection["user"]["id"]
         if connection["id"] != cid or (row and row[0] != owner) or not self.registered(owner):
             return None, None
@@ -121,13 +124,8 @@ class Accounts:
                 # A tenant transaction may have committed just before the central cursor.
                 if not store.get("account_update", update_id):
                     if connection is not None and "business_connection" not in update:
-                        store.put(connection["is_enabled"], "conn", connection["id"])
-                    if new:
-                        store.say(owner, "Твой Journal готов. Подключи этого бота в настройках "
-                                  "Telegram → Автоматизация чатов и выбери нужные чаты. "
-                                  "Для архива понадобится согласие собеседника. Команды: /help.")
-                    if not new or (direct.get("text") or "").split()[:1] != ["/start"]:
-                        self.handle(store, update, None, call, account.diagnostics, observed)
+                        store.archive.access.remember(connection, observed)
+                    self.handle(store, update, None, call, account.diagnostics, observed)
                     store.put(True, "account_update", update_id, expires_at=int(observed) + 2 * 86400)
             if account.diagnostics:
                 account.diagnostics.observe(store, update, observed)

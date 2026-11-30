@@ -1,3 +1,5 @@
+> Актуально для 2.4.3: [QA](QA_2_4_3.md), [модель доступа](TELEGRAM_NATIVE_ACCESS.md), [обновление VPS](SERVERCHEAP_RELEASE.md). Ниже сохранены исторические материалы предыдущих этапов; обязательный ручной offer для новых диалогов больше не используется.
+
 # Нагрузочная проверка 2.4.2 RC
 
 Стенд: Python 3.12.3, реальный конкурентный Runtime, SQLite, Fernet и HTTPX AsyncClient с MockTransport. Ни одного нагрузочного запроса в реальный Telegram. Исходный код стенда — `qa/benchmark_concurrency.py`, сырые результаты — `performance-2.4.2.json`.

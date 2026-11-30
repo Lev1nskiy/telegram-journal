@@ -158,15 +158,17 @@ class JournalMemory:
             chat = int(parts[1])
             policy = self.archive.policy(owner, chat)
             if command == "/memory_off":
+                self.store.put(True, 'memory_optout', owner, chat)
                 self.disable(owner, chat)
                 self.store.say(owner, "Memory выключен. Ожидающие напоминания этого диалога отменены.")
             elif policy.get("mode") == "active" and self.store.get("conn", policy["cid"]) is True:
+                self.store.forget('memory_optout', owner, chat)
                 if not self.store.get("memory_enabled", owner, chat):
                     self.store.put(int(time.time()), "memory_enabled", owner, chat)
                 self.store.say(owner, "Memory включён. Напиши в диалоге: завтра в 18:00 созвон. "
                                "Время московское. Список: /reminders. Окно: /memory_context ID_чата.")
             else:
-                self.store.say(owner, "Для Memory нужен активный согласованный архив диалога.")
+                self.store.say(owner, "Для Memory нужен доступный архив диалога и подключение Telegram.")
         else:
             return False
         return True

@@ -93,8 +93,8 @@ class ArchiveTest(unittest.TestCase):
             return json.loads(bundle.read("journal.json")), bundle.namelist()
 
     def test_consent_replay_edit_delete_restart_and_scope(self):
-        self.message(1, text="before consent 🧪")
         code = self.offer()
+        self.message(1, text="before consent 🧪")
         self.message(10, chat=33, text="/archive_consent " + code)
         self.message(11, author=11, text="/archive_consent " + code)
         self.assertFalse(self.archive.policy(11, 22))

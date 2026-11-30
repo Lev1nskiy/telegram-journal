@@ -50,8 +50,8 @@ class PublicAccountsTest(unittest.TestCase):
                 for owner in (11, 33):
                     direct(owner, "/start")
                     process({"business_connection": {"id": str(owner), "user": {"id": owner}, "is_enabled": True}})
-                    incoming(str(owner), "before consent", 1)
                     direct(owner, "/archive_offer 22 7")
+                    incoming(str(owner), "before consent", 1)
                 first, second = profiles[11].store, profiles[33].store
                 second_code = second.get("ja_offer", 33, 22)["code"]
                 incoming("11", "/archive_consent " + second_code, 2)
