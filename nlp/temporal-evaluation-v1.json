@@ -1,0 +1,337 @@
+{
+  "synthetic_only": true,
+  "base_local": "2026-11-30 08:00 Europe/Moscow",
+  "total": 41,
+  "pass": 41,
+  "fail": 0,
+  "results": [
+    {
+      "text": "через минуту",
+      "expected_precision": "exact",
+      "expected_clock": "2026-11-30 08:01",
+      "actual_precision": "exact",
+      "actual_clock": "2026-11-30 08:01",
+      "pass": true
+    },
+    {
+      "text": "через пять минут",
+      "expected_precision": "exact",
+      "expected_clock": "2026-11-30 08:05",
+      "actual_precision": "exact",
+      "actual_clock": "2026-11-30 08:05",
+      "pass": true
+    },
+    {
+      "text": "через десять минут",
+      "expected_precision": "exact",
+      "expected_clock": "2026-11-30 08:10",
+      "actual_precision": "exact",
+      "actual_clock": "2026-11-30 08:10",
+      "pass": true
+    },
+    {
+      "text": "через полчаса",
+      "expected_precision": "exact",
+      "expected_clock": "2026-11-30 08:30",
+      "actual_precision": "exact",
+      "actual_clock": "2026-11-30 08:30",
+      "pass": true
+    },
+    {
+      "text": "через час",
+      "expected_precision": "exact",
+      "expected_clock": "2026-11-30 09:00",
+      "actual_precision": "exact",
+      "actual_clock": "2026-11-30 09:00",
+      "pass": true
+    },
+    {
+      "text": "через два часа",
+      "expected_precision": "exact",
+      "expected_clock": "2026-11-30 10:00",
+      "actual_precision": "exact",
+      "actual_clock": "2026-11-30 10:00",
+      "pass": true
+    },
+    {
+      "text": "через неделю",
+      "expected_precision": "exact",
+      "expected_clock": "2026-12-07 08:00",
+      "actual_precision": "exact",
+      "actual_clock": "2026-12-07 08:00",
+      "pass": true
+    },
+    {
+      "text": "через несколько дней",
+      "expected_precision": "unknown",
+      "expected_clock": null,
+      "actual_precision": "unknown",
+      "actual_clock": null,
+      "pass": true
+    },
+    {
+      "text": "сегодня",
+      "expected_precision": "day",
+      "expected_clock": "2026-11-30 09:00",
+      "actual_precision": "day",
+      "actual_clock": "2026-11-30 09:00",
+      "pass": true
+    },
+    {
+      "text": "завтра",
+      "expected_precision": "day",
+      "expected_clock": "2026-12-01 09:00",
+      "actual_precision": "day",
+      "actual_clock": "2026-12-01 09:00",
+      "pass": true
+    },
+    {
+      "text": "послезавтра",
+      "expected_precision": "day",
+      "expected_clock": "2026-12-02 09:00",
+      "actual_precision": "day",
+      "actual_clock": "2026-12-02 09:00",
+      "pass": true
+    },
+    {
+      "text": "в понедельник",
+      "expected_precision": "day",
+      "expected_clock": "2026-11-30 09:00",
+      "actual_precision": "day",
+      "actual_clock": "2026-11-30 09:00",
+      "pass": true
+    },
+    {
+      "text": "во вторник",
+      "expected_precision": "day",
+      "expected_clock": "2026-12-01 09:00",
+      "actual_precision": "day",
+      "actual_clock": "2026-12-01 09:00",
+      "pass": true
+    },
+    {
+      "text": "в пятницу",
+      "expected_precision": "day",
+      "expected_clock": "2026-12-04 09:00",
+      "actual_precision": "day",
+      "actual_clock": "2026-12-04 09:00",
+      "pass": true
+    },
+    {
+      "text": "на выходных",
+      "expected_precision": "day",
+      "expected_clock": "2026-12-05 09:00",
+      "actual_precision": "day",
+      "actual_clock": "2026-12-05 09:00",
+      "pass": true
+    },
+    {
+      "text": "на следующей неделе",
+      "expected_precision": "day",
+      "expected_clock": "2026-12-07 09:00",
+      "actual_precision": "day",
+      "actual_clock": "2026-12-07 09:00",
+      "pass": true
+    },
+    {
+      "text": "до конца месяца",
+      "expected_precision": "day",
+      "expected_clock": "2026-11-30 09:00",
+      "actual_precision": "day",
+      "actual_clock": "2026-11-30 09:00",
+      "pass": true
+    },
+    {
+      "text": "в начале следующего месяца",
+      "expected_precision": "day",
+      "expected_clock": "2026-12-01 09:00",
+      "actual_precision": "day",
+      "actual_clock": "2026-12-01 09:00",
+      "pass": true
+    },
+    {
+      "text": "15 декабря",
+      "expected_precision": "day",
+      "expected_clock": "2026-12-15 09:00",
+      "actual_precision": "day",
+      "actual_clock": "2026-12-15 09:00",
+      "pass": true
+    },
+    {
+      "text": "до 15 декабря",
+      "expected_precision": "day",
+      "expected_clock": "2026-12-15 09:00",
+      "actual_precision": "day",
+      "actual_clock": "2026-12-15 09:00",
+      "pass": true
+    },
+    {
+      "text": "не позднее 15 декабря",
+      "expected_precision": "day",
+      "expected_clock": "2026-12-15 09:00",
+      "actual_precision": "day",
+      "actual_clock": "2026-12-15 09:00",
+      "pass": true
+    },
+    {
+      "text": "в 17:00",
+      "expected_precision": "exact",
+      "expected_clock": "2026-11-30 17:00",
+      "actual_precision": "exact",
+      "actual_clock": "2026-11-30 17:00",
+      "pass": true
+    },
+    {
+      "text": "к пяти вечера",
+      "expected_precision": "deadline",
+      "expected_clock": "2026-11-30 17:00",
+      "actual_precision": "deadline",
+      "actual_clock": "2026-11-30 17:00",
+      "pass": true
+    },
+    {
+      "text": "до обеда",
+      "expected_precision": "approximate",
+      "expected_clock": "2026-11-30 12:00",
+      "actual_precision": "approximate",
+      "actual_clock": "2026-11-30 12:00",
+      "pass": true
+    },
+    {
+      "text": "после обеда",
+      "expected_precision": "approximate",
+      "expected_clock": "2026-11-30 14:00",
+      "actual_precision": "approximate",
+      "actual_clock": "2026-11-30 14:00",
+      "pass": true
+    },
+    {
+      "text": "утром",
+      "expected_precision": "approximate",
+      "expected_clock": "2026-11-30 09:00",
+      "actual_precision": "approximate",
+      "actual_clock": "2026-11-30 09:00",
+      "pass": true
+    },
+    {
+      "text": "днём",
+      "expected_precision": "approximate",
+      "expected_clock": "2026-11-30 12:00",
+      "actual_precision": "approximate",
+      "actual_clock": "2026-11-30 12:00",
+      "pass": true
+    },
+    {
+      "text": "вечером",
+      "expected_precision": "approximate",
+      "expected_clock": "2026-11-30 18:00",
+      "actual_precision": "approximate",
+      "actual_clock": "2026-11-30 18:00",
+      "pass": true
+    },
+    {
+      "text": "после работы",
+      "expected_precision": "unknown",
+      "expected_clock": null,
+      "actual_precision": "unknown",
+      "actual_clock": null,
+      "pass": true
+    },
+    {
+      "text": "после пар",
+      "expected_precision": "unknown",
+      "expected_clock": null,
+      "actual_precision": "unknown",
+      "actual_clock": null,
+      "pass": true
+    },
+    {
+      "text": "до конца дня",
+      "expected_precision": "approximate",
+      "expected_clock": "2026-11-30 23:00",
+      "actual_precision": "approximate",
+      "actual_clock": "2026-11-30 23:00",
+      "pass": true
+    },
+    {
+      "text": "завтра после обеда",
+      "expected_precision": "approximate",
+      "expected_clock": "2026-12-01 14:00",
+      "actual_precision": "approximate",
+      "actual_clock": "2026-12-01 14:00",
+      "pass": true
+    },
+    {
+      "text": "в пятницу к шести",
+      "expected_precision": "unknown",
+      "expected_clock": null,
+      "actual_precision": "unknown",
+      "actual_clock": null,
+      "pass": true
+    },
+    {
+      "text": "через два дня вечером",
+      "expected_precision": "approximate",
+      "expected_clock": "2026-12-02 18:00",
+      "actual_precision": "approximate",
+      "actual_clock": "2026-12-02 18:00",
+      "pass": true
+    },
+    {
+      "text": "до следующего понедельника",
+      "expected_precision": "day",
+      "expected_clock": "2026-12-07 09:00",
+      "actual_precision": "day",
+      "actual_clock": "2026-12-07 09:00",
+      "pass": true
+    },
+    {
+      "text": "сегодня после 18:00",
+      "expected_precision": "interval",
+      "expected_clock": "2026-11-30 18:00",
+      "actual_precision": "interval",
+      "actual_clock": "2026-11-30 18:00",
+      "pass": true
+    },
+    {
+      "text": "31.02.2027 в 18:00",
+      "expected_precision": "invalid",
+      "expected_clock": null,
+      "actual_precision": "invalid",
+      "actual_clock": null,
+      "pass": true
+    },
+    {
+      "text": "завтра в 25:00",
+      "expected_precision": "invalid",
+      "expected_clock": null,
+      "actual_precision": "invalid",
+      "actual_clock": null,
+      "pass": true
+    },
+    {
+      "text": "в 18:77",
+      "expected_precision": "invalid",
+      "expected_clock": null,
+      "actual_precision": "invalid",
+      "actual_clock": null,
+      "pass": true
+    },
+    {
+      "text": "в 18:00 или 19:00",
+      "expected_precision": "ambiguous",
+      "expected_clock": null,
+      "actual_precision": "ambiguous",
+      "actual_clock": null,
+      "pass": true
+    },
+    {
+      "text": "Купи молоко",
+      "expected_precision": "none",
+      "expected_clock": null,
+      "actual_precision": "none",
+      "actual_clock": null,
+      "pass": true
+    }
+  ]
+}

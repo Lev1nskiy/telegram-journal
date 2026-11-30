@@ -265,7 +265,9 @@ class ArchiveTest(unittest.TestCase):
         self.assertEqual([item["body"] for item in items],
                          ["созвон с Кириллом", "скину отчёт", "встречаемся"])
         self.assertEqual(items[1]["due"], self.now + 1800)
-        self.assertEqual(len(self.queue()), 3)
+        notices = self.queue()
+        self.assertEqual(len(notices), 4)  # Three scheduled notices plus a peer joint-plan proposal in 2.4.4.
+        self.assertEqual(sum('подтверди' in payload.get('text', '') for _, payload in notices), 1)
         self.delete([7])
         self.assertEqual([item["source_mid"] for item in self.store.memory.pending(11)], [1, 2])
 

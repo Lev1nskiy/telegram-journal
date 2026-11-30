@@ -1,13 +1,13 @@
-# Архитектура 2.4.3 RC
+# Архитектура 2.4.4 RC
 
-Один HTTP Bot API polling → durable encrypted inbox + cursor commit → Business Connection / Owner Resolver → NativeAccess → account worker → DialogArchive / Memory → scoped encrypted queue → async Telegram delivery.
+Единственный `getUpdates` → зашифрованный durable inbox и cursor → маршрутизация подключения/профиля → NativeAccess → per-account worker → Journal/Memory → scoped encrypted outbox → Async HTTPX. WAL, bounded pools, сетевые retries/backpressure, фоновые экспорты, recovery и health сохранены из 2.4.3.
 
-Runtime 2.4.2 сохранён: asyncio, pooled HTTPX, ограниченные executor pools, SQLite WAL/busy_timeout, соединение принадлежит создающему потоку. Сеть не удерживает SQLite-транзакции и owner lock. FIFO по connection lane и account lock, независимые отправка/медиа/экспорт, backpressure, retries 429/5xx, восстановление и health.
+CPU-работа Memory выполняется внутри существующего ограниченного executor, SQLite принадлежит рабочему потоку. Морфологический анализатор, ограниченный кэш отдельных слов и модель общие на процесс, не на пользователя. Команды других профилей не ждут сеть под чужим owner lock. Модель и словарь загружаются лениво; холодная обработка отдельно измерена.
 
-`journal_access.py` — новая граница connection facts, обнаружения и хранения. `jn_dialogs` содержит только зашифрованные контексты, индексированные HMAC scope. Новым диалогам назначается стандартная политика без ручного предложения; старые active/pending/blocked, сроки и ключи не переписываются.
+`journal_nlp.py`: нормализация, морфология, намерение/исполнитель, интервалы времени. `journal_classifier.py`: проверенный ограниченный JSON, локальный TF-IDF/Logistic inference без обучающих зависимостей. `memory_tasks.py`: зашифрованный Task Lifecycle, источники, кнопки, legacy projection и scheduler. `journal_memory.py`: прежний точный парсер и ограниченный resolver с темой сохранены для совместимости; классификация исполнителя применяется только к кандидатам, а не ко всем 5000 репликам.
 
-`journal_accounts.py` обеспечивает совместимость синхронных тестов и прежнего цикла; рабочая точка входа использует `journal_runtime.py`. Обе модели применяют NativeAccess и владельца подключения. `dialog_archive.py` сохраняет прежние схемы сообщений/версий/очередей, обрабатывает неизвестные оригиналы честно. `archive_search.py` выдаёт только данные текущего владельца с активной политикой и connection; старые cid того же профиля остаются доступны после проверенного reconnect.
+`jm_tasks` — материализованное состояние задачи, а не второй журнал переписки. `jm_sources` связывает HMAC сообщений и задач; `jm_delivery` отменяет ещё не отправленные уведомления; `jm_privacy` обеспечивает очистку при старом `/memory_off` даже после отката к 2.4.3. `jm_meta` хранит маркер миграции и checkpoint совместимой проекции. Текст/источник/срок/владелец в payload зашифрованы; scope/identity — HMAC, active/deadline — технические метаданные.
 
-`journal_memory.py` сохраняет распознавание и настройки, новый native archive включает прежние правила автоматически. Фактический /memory_off фиксирует optout, который не теряется при следующих событиях. Старые архивы не получают новый Memory-флаг автоматически. Диагностика/Probe сохраняют прежние рамки. Mini App и дополнительные функции не создаются.
+`journal_commands.py` связывает меню, help, синтаксис и фактическую диспетчеризацию. Регистрация меню — отдельная ограниченная background-задача; ошибки Telegram не останавливают polling. Callback проходит private sender + bot origin + owner + task ID + revision + текущую политику. Callback ACK имеет приоритет перед обычными уведомлениями, чтобы не зависеть от длинной очереди.
 
-[Модель доступа и ограничения HTTP API](TELEGRAM_NATIVE_ACCESS.md). [Аудит](AUDIT_2_4_3.md). [Проверки](QA_2_4_3.md).
+Archive/Search/Media/Export не переписаны. [Результаты аудита и дальнейшие сервисные границы](CORE_AUDIT_2_4_4.md). Mini App и HTTP API в этом релизе отсутствуют.

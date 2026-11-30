@@ -1,0 +1,151 @@
+{
+  "dataset_version": 1,
+  "dataset_sha256": "8aa56f3d32cf2404c78777879f43b08ff897f922dca95eaa1f88db80472ded5f",
+  "splits": {
+    "train": 2387,
+    "validation": 682,
+    "test": 1023
+  },
+  "grouped_split": true,
+  "private_data_used": false,
+  "model_choice_validation_only": "tfidf_logistic",
+  "runtime": "morphology_rules",
+  "metrics": {
+    "tfidf_logistic": {
+      "training_seconds": 0.5229183520000333,
+      "validation_intent_accuracy": 1.0,
+      "validation": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "false_positive_rate": 0.0,
+        "false_negative_rate": 0.0,
+        "tp": 200,
+        "fp": 0,
+        "fn": 0,
+        "tn": 482
+      },
+      "test_intent_accuracy": 1.0,
+      "test": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "false_positive_rate": 0.0,
+        "false_negative_rate": 0.0,
+        "tp": 200,
+        "fp": 0,
+        "fn": 0,
+        "tn": 823
+      }
+    },
+    "hybrid_logistic": {
+      "training_seconds": 1.553115754999908,
+      "validation_intent_accuracy": 1.0,
+      "validation": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "false_positive_rate": 0.0,
+        "false_negative_rate": 0.0,
+        "tp": 200,
+        "fp": 0,
+        "fn": 0,
+        "tn": 482
+      },
+      "test_intent_accuracy": 1.0,
+      "test": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "false_positive_rate": 0.0,
+        "false_negative_rate": 0.0,
+        "tp": 200,
+        "fp": 0,
+        "fn": 0,
+        "tn": 823
+      }
+    },
+    "regex_baseline": {
+      "validation": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "false_positive_rate": 0.0,
+        "false_negative_rate": 1.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 200,
+        "tn": 482
+      },
+      "test": {
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "false_positive_rate": 0.0,
+        "false_negative_rate": 1.0,
+        "tp": 0,
+        "fp": 0,
+        "fn": 200,
+        "tn": 823
+      }
+    },
+    "extended_rules": {
+      "validation": {
+        "precision": 1.0,
+        "recall": 0.78,
+        "f1": 0.8764044943820225,
+        "false_positive_rate": 0.0,
+        "false_negative_rate": 0.22,
+        "tp": 156,
+        "fp": 0,
+        "fn": 44,
+        "tn": 482
+      },
+      "test": {
+        "precision": 1.0,
+        "recall": 0.78,
+        "f1": 0.8764044943820225,
+        "false_positive_rate": 0.0,
+        "false_negative_rate": 0.22,
+        "tp": 156,
+        "fp": 0,
+        "fn": 44,
+        "tn": 823
+      }
+    },
+    "morphology_rules": {
+      "validation": {
+        "precision": 1.0,
+        "recall": 0.8,
+        "f1": 0.8888888888888888,
+        "false_positive_rate": 0.0,
+        "false_negative_rate": 0.2,
+        "tp": 160,
+        "fp": 0,
+        "fn": 40,
+        "tn": 482
+      },
+      "validation_intent_accuracy": 0.8797653958944281,
+      "validation_assignee_accuracy": 0.9413489736070382,
+      "test": {
+        "precision": 1.0,
+        "recall": 0.8,
+        "f1": 0.8888888888888888,
+        "false_positive_rate": 0.0,
+        "false_negative_rate": 0.2,
+        "tp": 160,
+        "fp": 0,
+        "fn": 40,
+        "tn": 823
+      },
+      "test_intent_accuracy": 0.8797653958944281,
+      "test_assignee_accuracy": 0.9413489736070382
+    }
+  },
+  "limitations": [
+    "Synthetic template corpus is not live quality.",
+    "Heuristic confidence is not calibrated probability.",
+    "Groups prevent exact construction reuse, not all semantic similarity.",
+    "No online learning or external NLP services."
+  ]
+}

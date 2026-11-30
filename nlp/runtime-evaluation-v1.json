@@ -1,0 +1,35 @@
+{
+  "runtime": "morphology + guarded tfidf_logistic",
+  "thresholds": {
+    "explicit_request": 0.85,
+    "suggestion_only": 0.9
+  },
+  "thresholds_calibrated_probability": false,
+  "test_not_live": true,
+  "metrics": {
+    "validation": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "false_positive_rate": 0.0,
+      "false_negative_rate": 0.0,
+      "tp": 200,
+      "fp": 0,
+      "fn": 0,
+      "tn": 482,
+      "assignee_accuracy": 1.0
+    },
+    "test": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "false_positive_rate": 0.0,
+      "false_negative_rate": 0.0,
+      "tp": 200,
+      "fp": 0,
+      "fn": 0,
+      "tn": 823,
+      "assignee_accuracy": 1.0
+    }
+  }
+}

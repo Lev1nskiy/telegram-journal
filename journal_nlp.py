@@ -1,0 +1,538 @@
+"""Local bounded morphology, intent/assignee decisions and explicit temporal semantics."""
+
+from dataclasses import dataclass, asdict
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+from functools import lru_cache
+import calendar
+import re
+import threading
+import time
+
+VERSION = "memory-nlp-1"
+MORPH_LOCK = threading.RLock()
+_ANALYZER = None
+SLANG = {
+    "пж": "пожалуйста",
+    "плз": "пожалуйста",
+    "плиз": "пожалуйста",
+    "скинь": "отправь",
+    "закинь": "отправь",
+    "отпиши": "напиши",
+    "глянь": "посмотри",
+    "чекни": "проверь",
+    "репу": "репозиторий",
+    "доки": "документы",
+    "го": "давай",
+    "позвани": "позвони",
+    "презу": "презентацию",
+    "пжлст": "пожалуйста",
+    "заедь": "заезжай",
+}
+FILLERS = {"блять", "бля", "блин", "пожалуйста", "плиз", "пж", "плз"}
+CONVERSATIONAL = re.compile(
+    r"^(?:представь(?: себе)?|скажи честно|смотри какой|смотри как|слушай|живи и радуйся|иди нахуй|пошел нахуй|давай не будем)(?:\W|$)",
+    re.I,
+)
+CANCEL = re.compile(
+    r"\b(?:отбой|отмена|отменяем|отменили|забей|не нужно|не надо|ничего делать не нужно)\b",
+    re.I,
+)
+DONE = re.compile(
+    r"\b(?:готово|сделано|выполнено|уже (?:отправил|оплатил|забрали|сделал|купил)|задача выполнена)\b",
+    re.I,
+)
+MOVE = re.compile(r"\b(?:перенос|перенеси|переносим|лучше|хотя нет|вместо)\b", re.I)
+CONFIRM = re.compile(
+    r"^(?:да(?:,? (?:давай|договорились))?|хорошо|ок(?:ей)?|ладно|соглас(?:ен|на)|подтверждаю|договорились|подходит|сделаю)(?:[.! ]|$)",
+    re.I,
+)
+NUMBERS = {
+    "один": 1,
+    "одну": 1,
+    "одного": 1,
+    "одной": 1,
+    "два": 2,
+    "две": 2,
+    "двух": 2,
+    "три": 3,
+    "трех": 3,
+    "четыре": 4,
+    "четырех": 4,
+    "пять": 5,
+    "пяти": 5,
+    "шесть": 6,
+    "шести": 6,
+    "семь": 7,
+    "семи": 7,
+    "восемь": 8,
+    "восьми": 8,
+    "девять": 9,
+    "девяти": 9,
+    "десять": 10,
+    "десяти": 10,
+    "одиннадцать": 11,
+    "двенадцать": 12,
+    "двенадцати": 12,
+    "пятнадцать": 15,
+    "двадцать": 20,
+    "тридцать": 30,
+    "сорок": 40,
+}
+WEEKDAYS = {
+    "понедельник": 0,
+    "понедельника": 0,
+    "вторник": 1,
+    "вторника": 1,
+    "среду": 2,
+    "среды": 2,
+    "четверг": 3,
+    "четверга": 3,
+    "пятницу": 4,
+    "пятницы": 4,
+    "субботу": 5,
+    "субботы": 5,
+    "воскресенье": 6,
+    "воскресенья": 6,
+}
+MONTHS = {
+    m: i + 1
+    for i, m in enumerate(
+        (
+            "января",
+            "февраля",
+            "марта",
+            "апреля",
+            "мая",
+            "июня",
+            "июля",
+            "августа",
+            "сентября",
+            "октября",
+            "ноября",
+            "декабря",
+        )
+    )
+}
+
+
+def normalize(text):
+    text = re.sub(r"\s+", " ", text[:2000]).strip().casefold().replace("ё", "е")
+    return re.sub(r"[а-яa-z]+", lambda m: SLANG.get(m[0], m[0]), text)
+
+
+def warmup():
+    global _ANALYZER
+    with MORPH_LOCK:
+        if _ANALYZER is None:
+            import pymorphy3
+
+            _ANALYZER = pymorphy3.MorphAnalyzer()
+    return _ANALYZER
+
+
+@lru_cache(maxsize=4096)
+def morphology(word):
+    # Only individual bounded tokens, never full private messages, are cached.
+    if len(word) > 48:
+        return ()
+    with MORPH_LOCK:
+        return tuple(
+            (
+                p.normal_form,
+                p.tag.POS,
+                p.tag.mood,
+                p.tag.person,
+                p.tag.number,
+                p.tag.tense,
+                p.score,
+            )
+            for p in warmup().parse(word)[:4]
+        )
+
+
+@dataclass
+class Temporal:
+    due: int | None = None
+    end: int | None = None
+    precision: str = "none"
+    expression: str = ""
+    label: str = "не указан"
+
+
+def temporal(text, stamp, zone="Europe/Moscow"):
+    """Approximate clock windows are explicit product defaults, never exact claims."""
+    t = normalize(text)
+    now = datetime.fromtimestamp(stamp, ZoneInfo(zone))
+    hits = []
+    number = r"(?:\d{1,3}|" + "|".join(NUMBERS) + ")"
+    relative = re.search(
+        r"через\s+(полчаса|неделю|час|минуту|несколько дней|"
+        + number
+        + r"\s+(?:минут\w*|мин|час\w*|ч|дн\w*|день|недел\w*))",
+        t,
+    )
+    if relative:
+        v = relative[1]
+        expr = relative[0]
+        if v == "несколько дней":
+            return Temporal(
+                precision="unknown", expression=expr, label=expr + " — уточни срок"
+            )
+        if v in ("полчаса", "час", "минуту", "неделю"):
+            delta = {"полчаса": 1800, "час": 3600, "минуту": 60, "неделю": 604800}[v]
+        else:
+            amount, unit = v.split(maxsplit=1)
+            n = int(amount) if amount.isdigit() else NUMBERS[amount]
+            delta = n * (
+                60
+                if unit.startswith("мин")
+                else 3600
+                if unit.startswith(("час", "ч"))
+                else 604800
+                if unit.startswith("недел")
+                else 86400
+            )
+        if delta <= 0:
+            return Temporal(
+                precision="invalid", expression=expr, label="Некорректный интервал"
+            )
+        if not re.search(r"дн|день|недел", v) or not re.search(
+            r"утром|вечером|днем", t
+        ):
+            return Temporal(
+                int(stamp + delta), precision="exact", expression=expr, label=expr
+            )
+        target = (now + timedelta(seconds=delta)).date()
+        hits.append(expr)
+    else:
+        target = now.date()
+    for word, offset in (("послезавтра", 2), ("завтра", 1), ("сегодня", 0)):
+        if re.search(r"\b" + word + r"\b", t):
+            target = now.date() + timedelta(days=offset)
+            hits.append(word)
+            break
+    weekday = re.search(r"\b(?:" + "|".join(WEEKDAYS) + r")\b", t)
+    if weekday:
+        days = (WEEKDAYS[weekday[0]] - now.weekday()) % 7
+        if "следующ" in t:
+            days = days or 7
+        target = now.date() + timedelta(days=days)
+        hits.append(weekday[0])
+    date = re.search(r"\b(\d{1,2})\.(\d{1,2})(?:\.(\d{4}))?\b", t)
+    named = re.search(r"\b(\d{1,2})\s+(" + "|".join(MONTHS) + r")\b", t)
+    try:
+        if date or named:
+            day = int((date or named)[1])
+            month = int(date[2]) if date else MONTHS[named[2]]
+            year = int(date[3]) if date and date[3] else now.year
+            target = now.date().replace(year=year, month=month, day=day)
+            if target < now.date() and not (date and date[3]):
+                target = target.replace(year=year + 1)
+            hits.append((date or named)[0])
+    except ValueError:
+        return Temporal(precision="invalid", label="Некорректная дата")
+    if "выходных" in t:
+        target = now.date() + timedelta(days=(5 - now.weekday()) % 7)
+        hits.append("на выходных")
+    if "на следующей неделе" in t:
+        target = now.date() + timedelta(days=7 - now.weekday())
+        hits.append("на следующей неделе")
+    if "до конца месяца" in t:
+        target = now.date().replace(day=calendar.monthrange(now.year, now.month)[1])
+        hits.append("до конца месяца")
+    if "в начале следующего месяца" in t:
+        target = (now.date().replace(day=28) + timedelta(days=4)).replace(day=1)
+        hits.append("в начале следующего месяца")
+    calendar_day = bool(hits)
+    clocks = list(re.finditer(r"(?<!\d)([0-2]?\d):([0-5]\d)(?!\d)", t))
+    if re.search(r"\b\d{1,2}:\d{2}\b", t) and not clocks:
+        return Temporal(precision="invalid", label="Некорректное время")
+    words = re.search(
+        r"\b(?:к|до|в)\s+(" + number + r")\s*(утра|дня|вечера|ночи)?\b", t
+    )
+    if words and named and words.start() <= named.start() < words.end():
+        words = None
+    hour = minute = None
+    precision = "exact"
+    endhour = None
+    if len(clocks) > 1:
+        return Temporal(precision="ambiguous", label="Несколько сроков — выбери один")
+    if clocks:
+        hour, minute = int(clocks[0][1]), int(clocks[0][2])
+        hits.append(clocks[0][0])
+    elif words:
+        raw = words[1]
+        hour = int(raw) if raw.isdigit() else NUMBERS.get(raw)
+        minute = 0
+        if words[2] in ("вечера", "дня") and hour is not None and hour < 12:
+            hour += 12
+        if words[2] == "ночи" and hour == 12:
+            hour = 0
+        if not words[2] and hour is not None and 1 <= hour <= 11:
+            return Temporal(
+                precision="unknown",
+                expression=words[0],
+                label=words[0] + " — уточни утро или вечер",
+            )
+        hits.append(words[0])
+    else:
+        for phrase, start, end in (
+            ("после обеда", 14, 17),
+            ("до обеда", 12, 12),
+            ("до конца дня", 23, 23),
+            ("утром", 9, 12),
+            ("днем", 12, 18),
+            ("вечером", 18, 21),
+        ):
+            if phrase in t:
+                hour, minute, endhour, precision = start, 0, end, "approximate"
+                hits.append(phrase)
+                break
+    if re.search(r"после (?:работы|пар)", t):
+        return Temporal(
+            precision="unknown",
+            expression="после работы/пар",
+            label="после работы/пар — уточни время",
+        )
+    if hour is None and hits:
+        hour, minute, endhour, precision = 9, 0, 21, "day"
+    if hour is None:
+        return Temporal()
+    if hour > 23:
+        return Temporal(precision="invalid", label="Некорректное время")
+    if re.search(r"\b(?:до|к|не позднее)\b", t) and precision == "exact":
+        precision = "deadline"
+    if clocks and re.search(r"\bпосле\s+" + re.escape(clocks[0][0]), t):
+        precision = "interval"
+        endhour = 23
+    local = datetime.combine(target, datetime.min.time(), now.tzinfo).replace(
+        hour=hour, minute=minute
+    )
+    if local.timestamp() <= stamp and not calendar_day:
+        local += timedelta(days=1)
+    if local.timestamp() <= stamp and precision in ("day", "approximate"):
+        return Temporal(
+            precision="unknown",
+            expression=" ".join(hits),
+            label="Начало указанного окна уже прошло — уточни время",
+        )
+    # Reject nonexistent wall clocks when users explicitly select a DST zone.
+    if datetime.fromtimestamp(local.timestamp(), now.tzinfo).replace(
+        tzinfo=None
+    ) != local.replace(tzinfo=None):
+        return Temporal(
+            precision="invalid", label="Время отсутствует в выбранном часовом поясе"
+        )
+    if local.replace(fold=0).utcoffset() != local.replace(fold=1).utcoffset():
+        return Temporal(
+            precision="ambiguous",
+            label="Часы переводятся: уточни первое или второе время",
+        )
+    expression = " ".join(dict.fromkeys(hits))
+    end = int(local.replace(hour=endhour).timestamp()) if endhour else None
+    label = local.strftime("%d.%m.%Y %H:%M") + (
+        "–" + str(endhour) + ":00 (примерно; напомню в начале)"
+        if endhour and endhour != hour
+        else (
+            " (дедлайн)"
+            if precision == "deadline"
+            else " (примерно, условный срок)"
+            if precision == "approximate"
+            else ""
+        )
+    )
+    return Temporal(int(local.timestamp()), end, precision, expression, label)
+
+
+@dataclass
+class Decision:
+    intent: str = "conversation"
+    assignee: str = "unknown"
+    action: str = ""
+    confidence: float = 0.0
+    decision: str = "ignore"
+    reason: str = ""
+
+
+def classify_rules(text, role, confirmed=False):
+    """Scores are ranking heuristics, not calibrated probabilities."""
+    t = normalize(text)
+    if not t or len(t) > 1200 or t.startswith("/") or CONVERSATIONAL.search(t):
+        return Decision(reason="conversation")
+    if re.search(
+        r'[«»"“”]|\b(?:сказал|сказала|цитата|цитирую|например|представим|если бы|шутка|ахаха|хаха)\b',
+        t,
+    ):
+        return Decision(intent="quote_or_hypothetical", reason="not a new instruction")
+    if CANCEL.search(t):
+        return Decision("cancel", confidence=0.95, decision="context")
+    if DONE.search(t):
+        return Decision("complete", confidence=0.9, decision="context")
+    if MOVE.search(t):
+        return Decision("reschedule", confidence=0.85, decision="context")
+    if CONFIRM.match(t):
+        return Decision("confirmation", confidence=0.9, decision="context")
+    if re.search(r"\b(?:может быть|когда-нибудь|наверное|возможно|если)\b", t):
+        return Decision(intent="uncertain", reason="uncertain")
+    protective = bool(re.search(r"\bне забудь(?:те)?\b|\bне забыть\b", t))
+    if re.search(r"\bне\s+(?!забудь|забыть|позднее)", t):
+        return Decision(intent="negation", reason="negative")
+    if re.search(
+        r"\b(?:он|она|они|ему|ей|петя|вася)\s+(?:долж\w*|будет|сделает|отправит)", t
+    ):
+        return Decision(intent="third_party", assignee="third_party")
+    tokens = re.findall(r"[а-яa-z]+", t)[:80]
+    analyses = [morphology(w) for w in tokens]
+    imperative = any(
+        variants
+        and any(
+            p[2] == "impr" and p[-1] >= max(0.05, variants[0][-1] * 0.5)
+            for p in variants
+        )
+        and not (
+            index > 0
+            and tokens[index - 1] in ("я", "мы", "он", "она", "они", "ты", "вы")
+            and any(p[5] == "past" for p in variants)
+        )
+        for index, variants in enumerate(analyses)
+    )
+    first = any(
+        any(p[3] == "1per" and p[5] == "futr" and p[-1] >= 0.1 for p in variants)
+        for variants in analyses
+    )
+    plural = any(
+        any(p[3] == "1per" and p[4] == "plur" and p[-1] >= 0.1 for p in variants)
+        for variants in analyses
+    )
+    infinitive = any(any(p[1] == "INFN" for p in variants) for variants in analyses)
+    explicit = t.startswith("напомни")
+    request = bool(
+        re.search(r"\b(?:сможешь|можешь|мог бы|будь добр|прошу|пожалуйста)\b", t)
+    )
+    obligation = bool(
+        re.search(r"\b(?:нужно|надо|необходимо|должен|должна|дедлайн)\b", t)
+    )
+    collective = (
+        plural
+        or "давай" in tokens
+        or bool(re.search(r"\b(?:созвон|встреча|обсудим|встречаемся)\b", t))
+    )
+    if "?" in t and not (request or confirmed):
+        return Decision(intent="question")
+    if first and not plural and not imperative and not request:
+        assignee = "owner" if role == "owner" else "peer"
+        return Decision(
+            "commitment",
+            assignee,
+            text.strip(),
+            0.93,
+            "create" if assignee == "owner" else "ignore",
+        )
+    if collective:
+        return Decision(
+            "joint_plan",
+            "joint",
+            text.strip(),
+            0.93 if confirmed else 0.72,
+            "create" if confirmed else "suggest",
+        )
+    if explicit:
+        if (
+            len([w for w in tokens if w not in FILLERS and w not in ("напомни", "мне")])
+            < 1
+        ):
+            return Decision(
+                "explicit_reminder",
+                "owner",
+                text.strip(),
+                0.65,
+                "suggest",
+                "missing action",
+            )
+        return Decision("explicit_reminder", "owner", text.strip(), 0.99, "create")
+    if imperative or request or protective:
+        if role == "owner":
+            return Decision("delegation", "peer", text.strip(), 0.9, "ignore")
+        if (
+            len([w for w in tokens if w not in FILLERS]) < 2
+            or request
+            and not (imperative or infinitive)
+        ):
+            return Decision(
+                "request",
+                "owner",
+                text.strip(),
+                0.65,
+                "suggest",
+                "missing action or object",
+            )
+        return Decision(
+            "request" if request or protective else "instruction",
+            "owner",
+            text.strip(),
+            0.97 if imperative or protective else 0.9,
+            "create",
+        )
+    if obligation and infinitive:
+        if role == "owner":
+            return Decision("obligation", "owner", text.strip(), 0.91, "create")
+        return Decision("obligation", "unknown", text.strip(), 0.65, "suggest")
+    return Decision()
+
+
+def action_text(text, when):
+    t = text.strip()
+    t = re.sub(r"^напомни(?:\s+мне)?[\s,:-]*", "", t, flags=re.I)
+    if when.expression:
+        for expr in when.expression.split("  "):
+            t = re.sub(re.escape(expr), " ", t, flags=re.I)
+    # Remove independently parsed temporal spans without touching object names.
+    t = re.sub(
+        r"\b(?:сегодня|завтра|послезавтра)\b|\b(?:в|до|к)\s*\d{1,2}:\d{2}\b|через\s+\d+\s+(?:минут\w*|час\w*)",
+        " ",
+        t,
+        flags=re.I,
+    )
+    return re.sub(r"\s+", " ", t).strip(" ,.!?;:-")[:400] or text.strip()[:400]
+
+
+def classify(text, role, confirmed=False):
+    decision = classify_rules(text, role, confirmed)
+    # Hard exclusions and assignee decisions always prevail over the learned score.
+    if decision.intent not in ("conversation", "delegation"):
+        return decision
+    from journal_classifier import model
+
+    classifier = model()
+    if classifier is None:
+        return decision
+    label, rank = classifier.predict(normalize(text), role)
+    if (
+        label == "explicit_reminder"
+        and rank >= 0.85
+        and "напомни" in normalize(text).split()
+    ):
+        return Decision(
+            label,
+            "owner",
+            text.strip(),
+            rank,
+            "create",
+            "local classifier plus explicit request",
+        )
+    if (
+        decision.intent == "conversation"
+        and role == "peer"
+        and label in ("instruction", "request", "joint_plan")
+        and rank >= 0.9
+    ):
+        return Decision(
+            label,
+            "joint" if label == "joint_plan" else "owner",
+            text.strip(),
+            rank,
+            "suggest",
+            "model suggestion; confirmation required",
+        )
+    return decision

@@ -247,8 +247,8 @@ class DialogArchive:
                     and type(msg.get("message_id")) is int and msg["message_id"] <= boundary):
                 return True
             self.capture(owner, scope, kind, msg, policy, now)
-            if self.store.memory and kind == "business_message" and not is_ephemeral(msg):
-                self.store.memory.observe(owner, msg, policy, now)
+            if self.store.memory and not is_ephemeral(msg):
+                self.store.memory.observe(owner, msg, policy, now, kind=kind)
         return True
 
     def select(self, identity):

@@ -78,6 +78,16 @@ class Accounts:
             return owner
         return None
 
+    @staticmethod
+    def callback_sender(query, bot_id=None):
+        message=query.get('message') or {};sender=query.get('from') or {};chat=message.get('chat') or {}
+        owner=sender.get('id');origin=message.get('from') or {}
+        if (type(owner) is int and owner>0 and not sender.get('is_bot') and chat.get('type')=='private'
+                and chat.get('id')==owner and origin.get('is_bot') is True
+                and (bot_id is None or origin.get('id')==bot_id) and isinstance(query.get('id'),str)):
+            return owner
+        return None
+
     def route_business(self, update, call):
         if "business_connection" in update:
             connection = update["business_connection"]
@@ -114,6 +124,9 @@ class Accounts:
         direct = update.get("message")
         if direct is not None:
             owner, connection = self.private_sender(direct), None
+        elif 'callback_query' in update:
+            owner,connection=self.callback_sender(update['callback_query']),None
+            if not owner or not self.registered(owner):owner=None
         else:
             owner, connection = self.route_business(update, call)
         new = owner is not None and not self.registered(owner)

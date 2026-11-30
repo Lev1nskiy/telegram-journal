@@ -11,3 +11,7 @@
 Probe и EventInspector сохраняют прежнюю изоляцию тестового чата, ограничение данных и сессии. Protected/ephemeral содержимое минимизируется в durable transport и не скачивается обычным архивом. Внешняя AI-обработка/новая Mini App не добавлены. Будущий web-интерфейс потребует отдельной проверки Telegram initData и авторизации каждого ресурса.
 
 Full root/systemd/age, живые recipients и длительная нагрузка остаются QA. Общей жёсткой дисковой квоты/квоты регистраций пока нет. Приватного канала для security report нет: реальные секреты и переписку не размещать в публичных Issues.
+
+## Дополнение 2.4.4
+
+Task payload зашифрован существующим профильным Fernet, source/identity/owner lookup HMAC. Активность/expiry — операционные метаданные. Callback проверяет private owner, bot origin, ID и revision; ACK не содержит внутреннего routing marker при отправке в Telegram. Help/menu не расширяют права команд. Загрузка модели — только bounded checksummed JSON без выполнения объектов. CPU-код работает в ограниченных worker pools; сообщения не публикуются в логи/dataset. Новые триггеры privacy действуют даже при code rollback; зашифрованная scheduled-проекция совместима с 2.4.3. Отдельный QA/security проход выполнен тем же разработчиком, не является независимым внешним аудитом. Полного privileged install/decrypt-restore на VPS не выполнялось.

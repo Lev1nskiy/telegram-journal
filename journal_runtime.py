@@ -151,6 +151,7 @@ class Runtime:
         self.api, self.config = transport, config or Config()
         self.metrics = transport.metrics
         self.probe_fetch = probe_fetch
+        self.command_menu = None
         self.db = sqlite3.connect(self.path, timeout=5)
         self.central = bot.Store(self.db, key)
         self.db.execute('PRAGMA journal_mode=WAL')
@@ -217,6 +218,7 @@ class Runtime:
                 owner = Accounts.private_sender(update.get('message') or {})
                 if owner:
                     self.db.execute('INSERT OR IGNORE INTO journal_accounts VALUES (?,0)', (owner,))
+                owner = owner or Accounts.callback_sender(update.get('callback_query') or {},self.bot_id)
                 event = update.get('business_connection') or next((update[n] for n in self.bot.UPDATES[2:] if n in update), {})
                 lane = self.central.index(('ingress_lane', owner if owner else event.get('business_connection_id', event.get('id'))))
                 scope = self.central.index(('ingress_scope', event.get('business_connection_id'), (event.get('chat') or {}).get('id')))
@@ -237,7 +239,7 @@ class Runtime:
             cursor = self.central.get('cursor')
             try:
                 updates = await self.api.call('getUpdates', offset=cursor[0] if cursor and time.time()-cursor[1] < 6*86400 else 0,
-                                              timeout=self.config.poll_timeout, limit=min(100, self.config.inbox_count-count), allowed_updates=self.bot.UPDATES)
+                                              timeout=self.config.poll_timeout, limit=min(100, self.config.inbox_count-count), allowed_updates=[*self.bot.UPDATES,'callback_query'])
                 self.last_poll = time.time()
                 if not self.ingest(updates):
                     await asyncio.sleep(.1)
@@ -267,6 +269,11 @@ class Runtime:
             self.stopping.set()
 
     async def route(self, update):
+        if 'callback_query' in update:
+            owner=Accounts.callback_sender(update['callback_query'],self.bot_id)
+            if owner and self.db.execute('SELECT 1 FROM journal_accounts WHERE user_id=?',(owner,)).fetchone():
+                return owner,None
+            return None,None
         if 'message' in update:
             return Accounts.private_sender(update['message']), None
         connection = update.get('business_connection')
@@ -312,6 +319,7 @@ class Runtime:
             if owner is not None:
                 async with self.owner_locks[owner]:
                     revoked = await self.work(owner, self.apply, update, received, connection)
+                if self.command_menu and 'message' in update:self.command_menu.ensure(owner,((update.get('message') or {}).get('from') or {}).get('language_code'))
                 self.existing_owners.add(owner)
                 self.idle_until[owner] = 0
                 self.maintenance_after[owner] = 0
@@ -370,7 +378,7 @@ class Runtime:
                                 account.diagnostics, received)
             # The acknowledgement has its own short job; materialization is deferred.
             text = (update.get('message') or {}).get('text', '')
-            priority = 0 if 'message' in update else 10
+            priority = -10 if 'callback_query' in update else 0 if 'message' in update else 10
             store.db.execute('INSERT OR IGNORE INTO jr_priority SELECT id,?,? FROM queue WHERE id>?',
                              (priority, time.time(), boundary))
             store.put(True, 'account_update', ident, expires_at=int(time.time()) + 2 * 86400)
@@ -396,7 +404,8 @@ class Runtime:
             return None
         job, blob, attempts, created = row
         method, payload = store.unpack(blob)
-        if payload.get('chat_id') != store.get('owner'):
+        control = method=='answerCallbackQuery' and payload.get('_journal_owner')==store.get('owner')
+        if not control and payload.get('chat_id') != store.get('owner'):
             with store.db:
                 store.db.execute('DELETE FROM queue WHERE id=?', (job,))
             return None
@@ -408,6 +417,7 @@ class Runtime:
         job, blob, attempts, created, method, payload, _heavy = item
         started = time.monotonic()
         store = account.store
+        if method=='answerCallbackQuery':return method,{k:v for k,v in payload.items() if k!='_journal_owner'},None
         if '_probe_result' in payload:
             upload = store.probe.upload(payload['_probe_result']) if store.probe else None
             return ('sendDocument', {'chat_id': payload['chat_id']}, upload) if upload else None
@@ -522,7 +532,7 @@ class Runtime:
                             raise
                         if upload and method != 'sendDocument':
                             await self.api.call(method, **params)
-                        elif method != 'sendMessage':
+                        elif method not in ('sendMessage','answerCallbackQuery'):
                             await self.api.call('sendMessage', chat_id=owner,
                                                 text='Telegram не смог отправить вложение или экспорт.')
                         else:
@@ -711,4 +721,11 @@ async def serve(bot, token, me, path, key):
     for sig in (signal.SIGTERM, signal.SIGINT):
         loop.add_signal_handler(sig, runtime.stopping.set)
     print(f'Журнал {bot.VERSION}. Бот запущен.', flush=True)
-    await runtime.run()
+    from journal_commands import CommandMenu
+    runtime.command_menu=CommandMenu(api,bot.ApiError)
+    menu_task=asyncio.create_task(runtime.command_menu.reconcile())
+    try:await runtime.run()
+    finally:
+        menu_task.cancel()
+        await asyncio.gather(menu_task,return_exceptions=True)
+        await runtime.command_menu.close()

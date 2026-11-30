@@ -1,0 +1,24 @@
+{
+  "synthetic_only": true,
+  "dialogues": 160,
+  "splits": {
+    "train": {
+      "pass": 80,
+      "fail": 0
+    },
+    "validation": {
+      "pass": 40,
+      "fail": 0
+    },
+    "test": {
+      "pass": 40,
+      "fail": 0
+    }
+  },
+  "failures": [],
+  "event_processing_seconds": {
+    "p50": 0.0019490200002110214,
+    "p95": 0.003970488000049954,
+    "p99": 0.009897857999931148
+  }
+}

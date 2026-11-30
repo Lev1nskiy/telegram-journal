@@ -1,2 +1,2 @@
-# Telegram Journal 2.4.3 RC: async HTTPX transport and encrypted storage.
+# Telegram Journal 2.4.4 RC: local morphology, async transport and encrypted storage.
 -r requirements.lock
