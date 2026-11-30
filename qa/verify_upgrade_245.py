@@ -8,6 +8,8 @@ import sys,time
 from pathlib import Path
 sys.path.insert(0,sys.argv[1]);import bot_22_experimental as b
 root=Path(sys.argv[2]);now=int(time.time())
+from unittest.mock import patch
+fixture_home=patch('pathlib.Path.home',return_value=root);fixture_home.start()
 for owner,chat,suffix in ((11,22,'99'),(33,44,'99-33')):
  path=root/f'journal-{suffix}.sqlite3';key=b.key_for(suffix,path);a=b.open_profile(path,key);s=a.store
  with s.db:
@@ -26,6 +28,8 @@ import sys
 from pathlib import Path
 sys.path.insert(0,sys.argv[1]);import bot_22_experimental as b
 root=Path(sys.argv[2])
+from unittest.mock import patch
+fixture_home=patch('pathlib.Path.home',return_value=root);fixture_home.start()
 for owner,suffix in ((11,'99'),(33,'99-33')):
  p=root/f'journal-{suffix}.sqlite3';a=b.open_profile(p,b.key_for(suffix,p));s=a.store
  assert s.get('owner')==owner and s.get('cursor')==[101]
@@ -87,6 +91,7 @@ if __name__ == "__main__":
             p.name: hashlib.sha256(p.read_bytes()).hexdigest()
             for p in (root / ".telegram-journal-keys").glob("*")
         }
+        assert len(keys) == 2, "Both actual fixture keys must exist"
         run(VERIFY, current)
         after = snapshot(root, before)
         assert before == after, "Pre-existing encrypted rows changed"
