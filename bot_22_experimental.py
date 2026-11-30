@@ -1,12 +1,12 @@
 """Личный журнал входящих сообщений Telegram. Запуск: python bot.py"""
 import base64
+import fcntl
 import getpass
 import hashlib
 import hmac
 import json
 import os
 import re
-import secrets
 import sqlite3
 import sys
 import time
@@ -19,15 +19,19 @@ from urllib.request import Request, urlopen
 from cryptography.fernet import Fernet
 
 from archive_media import fetch_file, multipart
+from archive_search import ArchiveSearch
 from dialog_archive import DialogArchive, is_ephemeral
 from event_inspector import EventInspector as Diagnostics
+from journal_accounts import Account, Accounts
+from journal_memory import JournalMemory
 from reply_media_probe import ReplyMediaProbe
 
 UPDATES = ["message", "business_connection", "business_message",
            "edited_business_message", "deleted_business_messages"]
 CACHE_SECONDS = 30 * 86400
 MAX_SEND_ATTEMPTS = 5
-VERSION = "2.2.3 Probe"
+VERSION = "2.4.1 RC"
+DELIVERY_SLICE_SECONDS = 2.0
 MOSCOW = timezone(timedelta(hours=3))
 MESSAGE_CHARS = 1950  # Conservative limit for Telegram's UTF-16 length.
 MEDIA = {
@@ -39,8 +43,9 @@ MEDIA = {
 
 
 class ApiError(Exception):
-    def __init__(self, code, retry=5):
+    def __init__(self, code, retry=5, category="api"):
         self.code, self.retry = code, retry
+        self.category = category
         super().__init__(f"Telegram API: {code}")
 
 
@@ -50,19 +55,32 @@ def telegram(token):
                               (json.dumps(params).encode(), "application/json"))
         req = Request(f"https://api.telegram.org/bot{token}/{method}",
                       data=data, headers={"Content-Type": content_type})
+        category = "api"
         try:
             with urlopen(req, timeout=45) as response:
                 result = json.load(response)
         except HTTPError as exc:
+            category = "http"
             try:
                 result = json.loads(exc.read())
             except ValueError:
-                raise ApiError(exc.code) from None
-        except (URLError, OSError, ValueError):
-            raise ApiError(503) from None
+                raise ApiError(exc.code, category="http") from None
+        except (URLError, OSError) as exc:
+            reason = exc.reason if isinstance(exc, URLError) else exc
+            category = "timeout" if isinstance(reason, TimeoutError) else "network"
+            raise ApiError(503, category=category) from None
+        except ValueError:
+            raise ApiError(503, category="invalid_response") from None
+        if (not isinstance(result, dict) or type(result.get("ok")) is not bool
+                or (result["ok"] and "result" not in result)):
+            raise ApiError(503, category="invalid_response")
         if not result.get("ok"):
-            raise ApiError(result.get("error_code", 500),
-                           result.get("parameters", {}).get("retry_after", 5))
+            code = result.get("error_code", 500)
+            parameters = result.get("parameters")
+            retry = parameters.get("retry_after", 5) if isinstance(parameters, dict) else 5
+            if type(code) is not int or type(retry) is not int or retry < 0:
+                raise ApiError(503, category="invalid_response")
+            raise ApiError(code, retry, category=category)
         return result["result"]
     return call
 
@@ -86,6 +104,8 @@ class Store:
         self.db = db
         self.archive = None
         self.probe = None
+        self.search = None
+        self.memory = None
         self.cipher = Fernet(key)
         self.index_key = hmac.digest(base64.urlsafe_b64decode(key), b"index-v1", "sha256")
         db.executescript("""
@@ -231,9 +251,9 @@ class Store:
                 with self.db:
                     self.db.execute("REPLACE INTO ja_delivery(id,attempts,due) VALUES (?,?,?)",
                                     (job_id, attempts, now + delay))
-                print(f"delivery: retry code={exc.code} attempt={attempts}", flush=True)
+                print(f"delivery: retry code={exc.code} attempt={attempts} category={exc.category}", flush=True)
                 return True
-            print(f"delivery: failed code={exc.code} attempt={attempts}", flush=True)
+            print(f"delivery: failed code={exc.code} attempt={attempts} category={exc.category}", flush=True)
         with self.db:
             self.db.execute("DELETE FROM queue WHERE id=?", (job_id,))
         return True
@@ -315,14 +335,19 @@ def notification(store, owner, title, author, mid, *, details=(), quotes=()):
 
 
 def snapshot(msg):
-    if msg.get("has_protected_content") or "paid_media" in msg:
+    if (msg.get("has_protected_content") or (msg.get("chat") or {}).get("has_protected_content")
+            or is_ephemeral(msg) or "paid_media" in msg):
         return {"body": "[Защищённое содержимое]"}
     text = msg.get("text") or msg.get("caption") or ""
     for field, (method, label) in MEDIA.items():
         if field not in msg:
             continue
         media = msg[field]
+        if isinstance(media, dict) and is_ephemeral(media):
+            return {"body": "[Защищённое содержимое]"}
         if field == "photo":
+            if isinstance(media, list) and any(is_ephemeral(p) for p in media if isinstance(p, dict)):
+                return {"body": "[Защищённое содержимое]"}
             media = max((p for p in media if p.get("file_id")),
                         key=lambda p: p.get("width", 0) * p.get("height", 0), default={})
         if not media.get("file_id"):
@@ -354,8 +379,26 @@ def attachment(store, owner, record):
 
 def owner_command(store, owner, text):
     managed = re.fullmatch(r"/start bizChat([1-9][0-9]{0,15})", text)
-    if text.strip() == "/version":
-        store.say(owner, f"Журнал {VERSION}. Уведомления о правках и удалениях. Новые входящие сохраняются тихо.")
+    if text.strip() == "/help":
+        store.say(owner, "Команды Journal:\n"
+                  "/search запрос — поиск текста, подписей и прошлых версий\n"
+                  "/search ID_чата запрос — поиск в одном архиве\n"
+                  "/search_next — следующие результаты\n/search_stop — закончить поиск\n"
+                  "/files — сохранённые вложения\n/files фото — вложения по типу\n"
+                  "/files ID_чата документы — файлы одного диалога\n/files_next — следующая страница файлов\n"
+                  "/archive_offer ID_чата дни — включение архива с подтверждением собеседника\n"
+                  "/archive_status ID_чата — состояние архива\n"
+                  "/archive_export ID_чата — экспорт ZIP\n"
+                  "/archive_export_csv ID_чата [страница] — таблица CSV для Excel\n"
+                  "/memory_on ID_чата — напоминания из задач и договорённостей\n"
+                  "/memory_context ID_чата [сообщения часы] — окно контекста Memory\n"
+                  "/reminders — список и отмена\n/memory_off ID_чата — выключить напоминания\n"
+                  "/archive_off ID_чата — удалить архив и остановить хранение\n"
+                  "/version — версия\n/debug_status — диагностика\n/probe_status — тест одноразовых медиа")
+    elif text.strip() == "/version":
+        store.say(owner, f"Журнал {VERSION}. Уведомления о правках и удалениях. "
+                  "Входящие сохраняются тихо в диалогах с подтверждённым архивированием. "
+                  "Включение: /archive_offer ID_чата число_дней.")
     elif managed:
         chat_id = managed.group(1)
         store.say(owner, f"Если в чате {chat_id} уже включено автоудаление, укажи его срок в днях. "
@@ -387,6 +430,10 @@ def handle(store, upd, pair, call, diagnostics=None, received_at=None):
             store.put(chat["id"], "owner")
             store.say(chat["id"], "Привязка выполнена. Теперь подключи бота в настройках автоматизации чатов.")
         elif chat["id"] == owner:
+            if store.memory and store.memory.command(owner, text):
+                return
+            if store.search and store.search.command(owner, text):
+                return
             if store.probe and store.probe.command(text):
                 return
             if store.archive and store.archive.command(owner, text):
@@ -455,10 +502,15 @@ def handle_legacy(store: Store, owner: int, kind: str, msg: dict, observed: floa
                                       ("Удаление зафиксировано", deletion_seen)),
                              quotes=(("", old["body"]),))
                 attachment(store, owner, old)
-            store.forget(*prefix, mid)
+            # Keep a bounded tombstone: replaying deletion must not notify again.
+            store.put_legacy_snapshot({"skip": True, "deleted": True}, owner, chat["id"], mid,
+                                      int(observed) + CACHE_SECONDS)
         return
     mid = msg["message_id"]
     if not mid or is_ephemeral(msg):
+        return
+    old = store.get(*prefix, mid)
+    if old and old.get("deleted"):
         return
     deadline = int(time.time()) + CACHE_SECONDS
     timer_key = ("auto_delete", cid, chat["id"])
@@ -474,7 +526,6 @@ def handle_legacy(store: Store, owner: int, kind: str, msg: dict, observed: floa
         return
     new = snapshot(msg)
     new["sender"] = display(sender)
-    old = store.get(*prefix, mid)
     new["sent_at"] = (old or {}).get("sent_at") or msg.get("date")
     if kind == "business_message":
         timer = store.get("manual_timer", chat["id"])
@@ -486,7 +537,7 @@ def handle_legacy(store: Store, owner: int, kind: str, msg: dict, observed: floa
         new["timer"] = timer
         deadline = max(deadline, msg["date"] + timer + 86400)
     store.put_legacy_snapshot(new, owner, chat["id"], mid, deadline)
-    if kind != "edited_business_message":
+    if kind != "edited_business_message" or old == new:
         return
     previous = old["body"] if old and "body" in old else "[Предыдущая версия не получена]"
     notification(store, owner, "✏️ Сообщение изменено", new["sender"], mid,
@@ -518,58 +569,69 @@ def read_token():
     return token
 
 
+def open_profile(path, key, diagnostics=None, fetch=None):
+    db = sqlite3.connect(path)
+    store = Store(db, key)
+    archive = DialogArchive(store, MEDIA, notification, format_time, path.parent)
+    store.search = ArchiveSearch(store, notification, format_time)
+    store.memory = JournalMemory(store, archive, format_time)
+    if diagnostics:
+        store.probe = ReplyMediaProbe(store, diagnostics.test_chat, fetch)
+    return Account(store, diagnostics)
+
+
 def run():
     os.umask(0o077)
     token = read_token()
     call = telegram(token)
     me = call("getMe")
-    path = Path(__file__).resolve().with_name(f"journal-{me['id']}.sqlite3")
+    if me.get("can_connect_to_business") is not True:
+        raise SystemExit("В BotFather нужно включить подключение бота к аккаунтам Telegram.")
+    lock_path = Path(__file__).resolve().with_name(f"journal-{me['id']}.lock")
+    with lock_path.open("a") as process_lock:
+        try:
+            fcntl.flock(process_lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            raise SystemExit("Другой процесс Journal уже работает в этом каталоге.") from None
+        run_connected(token, call, me)
+
+
+def run_connected(token, call, me):
+    bot_id = me["id"]
+    path = Path(__file__).resolve().with_name(f"journal-{bot_id}.sqlite3")
+    fetch = lambda file_id, limit: fetch_file(call, token, file_id, limit)
     diagnostics = Diagnostics.from_file(path.with_name(".journal-debug-chat"))
-    key = key_for(me["id"], path)
-    db = sqlite3.connect(path)
-    store = Store(db, key)
-    archive = DialogArchive(store, MEDIA, notification, format_time, path.parent)
-    store.probe = ReplyMediaProbe(
-        store, diagnostics.test_chat, lambda file_id, limit: fetch_file(call, token, file_id, limit),
-    )
-    pair = secrets.token_urlsafe(24)
-    if not store.get("owner"):
-        print("Для привязки открой эту личную ссылку и нажми «Старт». Ссылку никому не передавай.")
-        print(f"https://t.me/{me['username']}?start={pair}", flush=True)
+    primary = open_profile(path, key_for(bot_id, path), diagnostics, fetch)
+
+    def open_account(owner, existing):
+        folder = path.with_name(f"accounts-{bot_id}")
+        folder.mkdir(mode=0o700, exist_ok=True)
+        profile_path = folder / f"journal-{bot_id}-{owner}.sqlite3"
+        if existing and not profile_path.is_file():
+            raise RuntimeError("Registered Journal database is missing")
+        profile = open_profile(profile_path, key_for(f"{bot_id}-{owner}", profile_path))
+        if profile.store.get("owner") is None and not existing:
+            with profile.store.db:
+                profile.store.put(owner, "owner")
+        return profile
+
+    accounts = Accounts(primary.store, primary, open_account, handle, ApiError, UPDATES[2:])
     print(f"Журнал {VERSION}. Бот запущен.", flush=True)
-    next_cleanup = 0
     try:
         while True:
-            if time.monotonic() >= next_cleanup:
-                store.purge_expired()
-                archive.cleanup(int(time.time()))
-                next_cleanup = time.monotonic() + 3600
-            probing = store.probe.step()
-            fetching = archive.step(lambda file_id, limit: fetch_file(call, token, file_id, limit))
-            work = False
-            for _ in range(10):
-                if not store.deliver(call):
-                    break
-                work = True
-            cursor = store.get("cursor")
+            wait = accounts.tick(call, fetch, DELIVERY_SLICE_SECONDS)
+            cursor = primary.store.get("cursor")
             offset = cursor[0] if cursor and time.time() - cursor[1] < 6 * 86400 else 0
             try:
-                wait = 0 if work else 2 if fetching or probing else 5 if store.get("ja_send_cooldown") else 25
                 for upd in call("getUpdates", offset=offset, timeout=wait, allowed_updates=UPDATES):
-                    received_at = time.time()
-                    with db:
-                        handle(store, upd, pair, call, diagnostics, received_at)
-                        store.put([upd["update_id"] + 1, time.time()], "cursor")
-                    diagnostics.observe(store, upd, received_at)
+                    accounts.process(upd, call, time.time())
             except ApiError as exc:
                 if exc.code in (401, 409):
                     raise
-                print(f"Получение обновлений отложено (код {exc.code}).", flush=True)
+                print(f"Получение обновлений отложено (код {exc.code}, категория {exc.category}).", flush=True)
                 time.sleep(max(1, exc.retry))
     finally:
-        store.probe.close()
-        archive.close()
-        db.close()
+        accounts.close()
 
 
 if __name__ == "__main__":

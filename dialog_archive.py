@@ -1,4 +1,5 @@
 """Consent-scoped, encrypted archive within the journal's SQLite transaction."""
+import csv
 import hashlib
 import io
 import json
@@ -93,15 +94,16 @@ class DialogArchive:
     def command(self, owner, text):
         parts = text.split()
         if not parts or parts[0] not in ("/archive_offer", "/archive_status", "/archive_off",
-                                         "/archive_export", "/archive_file"):
+                                         "/archive_export", "/archive_export_csv", "/archive_file"):
             return False
         cmd = parts[0]
         arity = len(parts) in ((3,) if cmd in ("/archive_offer", "/archive_file")
-                              else (2, 3) if cmd == "/archive_export" else (2,))
+                              else (2, 3) if cmd in ("/archive_export", "/archive_export_csv") else (2,))
         digits = all(re.fullmatch(r"[1-9][0-9]{0,15}", part) for part in parts[1:])
         if not arity or not digits:
             self.store.say(owner, "Команды: /archive_offer ID_чата дни (1–365), /archive_status ID_чата, "
                            "/archive_off ID_чата, /archive_export ID_чата [номер_страницы], "
+                           "/archive_export_csv ID_чата [номер_страницы], "
                            "/archive_file ID_чата номер_версии.")
             return True
         chat = int(parts[1])
@@ -146,12 +148,22 @@ class DialogArchive:
                 self.store.say(owner, "Экспорт доступен для активного архива, страницы 1–1000.")
             else:
                 boundary = self.queue_boundary()
-                self.store.say(owner, "Запрошен экспорт архива.")
-                self.tag(boundary, self.scope(owner, chat), int(time.time()) + 1800, export_page=page)
+                scope = self.scope(owner, chat)
+                deadline = int(time.time()) + 1800
+                if cmd == "/archive_export_csv":
+                    self.store.send("sendMessage", chat_id=owner, text="Выгрузка CSV недоступна.",
+                                    _archive_csv={"chat": chat, "page": page})
+                    self.tag(boundary, scope, deadline)
+                else:
+                    self.store.say(owner, "Запрошен экспорт архива.")
+                    self.tag(boundary, scope, deadline, export_page=page)
         return True
 
     def revoke(self, owner, chat):
         scope = self.scope(owner, chat)
+        if self.store.memory:
+            self.store.memory.disable(owner, chat)
+        self.store.forget("ja_search", owner)
         self.db.execute("DELETE FROM queue WHERE id IN (SELECT id FROM ja_queue WHERE scope=?)", (scope,))
         self.db.execute("DELETE FROM state WHERE k IN (SELECT key FROM ja_cache WHERE scope=?)", (scope,))
         self.db.execute("DELETE FROM ja_messages WHERE scope=?", (scope,))
@@ -191,16 +203,21 @@ class DialogArchive:
                 return True
         policy = self.policy(owner, chat)
         if not policy:
-            return False
+            # An absent consent policy must not enable the legacy cache implicitly.
+            return True
         if policy.get("mode") != "active" or policy.get("cid") != cid:
             return True
         scope = self.scope(owner, chat)
         if kind == "deleted_business_messages":
-            for mid in dict.fromkeys(msg.get("message_ids", ())):
-                if type(mid) is int and mid > 0:
-                    self.mark_deleted(owner, scope, msg, mid, policy, now)
+            ids = {mid: None for mid in msg.get("message_ids", ()) if type(mid) is int and mid > 0}
+            if self.store.memory:
+                self.store.memory.remove_sources(owner, chat, cid, ids)
+            for mid in ids:
+                self.mark_deleted(owner, scope, msg, mid, policy, now)
         else:
             self.capture(owner, scope, kind, msg, policy, now)
+            if self.store.memory and kind == "business_message" and not is_ephemeral(msg):
+                self.store.memory.observe(owner, msg, policy, now)
         return True
 
     def select(self, identity):
@@ -388,10 +405,20 @@ class DialogArchive:
         row = self.db.execute("SELECT scope,deadline,version,export_page FROM ja_queue WHERE id=?",
                               (job_id,)).fetchone()
         if not row:
-            return None, None
+            return ("expired", None) if "_archive_csv" in payload else (None, None)
         scope, deadline, version, page = row
         if deadline <= time.time():
             return "expired", None
+        if "_archive_csv" in payload:
+            owner = self.store.get("owner")
+            request = payload["_archive_csv"]
+            chat = request["chat"]
+            policy = self.policy(owner, chat)
+            if (not owner or payload.get("chat_id") != owner or scope != self.scope(owner, chat)
+                    or policy.get("mode") != "active"):
+                return "expired", None
+            data = self.export_csv(scope, policy["cid"], request["page"], int(time.time()))
+            return "sendDocument", ("document", "csv", data)
         if page == -1:
             try:
                 media = self.open_media(version)
@@ -413,13 +440,51 @@ class DialogArchive:
                 return None, (field, *media)
         return None, None
 
-    def export(self, scope, page, now):
+    def export_rows(self, scope, page, now):
         start = (page - 1) * PAGE
-        rows = self.db.execute("""SELECT m.id,m.observation,m.retain_until,v.id FROM ja_messages m
+        return self.db.execute("""SELECT m.id,m.observation,m.retain_until,v.id FROM ja_messages m
                                   LEFT JOIN ja_versions v ON v.msg=m.id
                                   WHERE m.scope=? AND m.retain_until>?
                                   ORDER BY m.sent_sort,m.id,v.id LIMIT ? OFFSET ?""",
                                (scope, now, PAGE + 1, start)).fetchall()
+
+    def export_csv(self, scope, connection, page, now):
+        output = io.StringIO(newline="")
+        table = csv.writer(output, delimiter=";")
+        table.writerow(("ID сообщения", "Версия", "Автор", "Username", "Тип", "Текст",
+                        "Отправлено (МСК)", "Изменено (МСК)", "Удаление зафиксировано (МСК)", "Статус"))
+        for _, encrypted, _, version in self.export_rows(scope, page, now)[:PAGE]:
+            observation = self.store.unpack(encrypted)
+            if observation["business_connection_id"] != connection:
+                continue
+            data = self.version(version) if version is not None else None
+            if data is None:
+                data = {}
+            removed = observation.get("deletion_observed_at")
+            status = ("Удалено" if removed is not None else "Сохранено")
+            restricted = data.get("content_availability") == "restricted"
+            if not data or restricted:
+                status += " · содержимое недоступно"
+            values = (observation["message_id"], version, data.get("sender_name"),
+                      data.get("sender_username"), data.get("message_type"),
+                      None if restricted else data.get("message_text"),
+                      self.csv_time(data.get("sent_at")), self.csv_time(data.get("edited_at")),
+                      self.csv_time(removed), status)
+            table.writerow(self.csv_cell(value) for value in values)
+        return output.getvalue().encode("utf-8-sig")
+
+    def csv_time(self, stamp):
+        return self.fmt_time(stamp) if stamp is not None else ""
+
+    @staticmethod
+    def csv_cell(value):
+        if isinstance(value, str) and (value.startswith(("\t", "\r", "\n"))
+                                      or value.lstrip().startswith(("=", "+", "-", "@"))):
+            return "'" + value
+        return value
+
+    def export(self, scope, page, now):
+        rows = self.export_rows(scope, page, now)
         result = {"page": page, "next_page": page + 1 if len(rows) > PAGE else None, "messages": []}
         media_bytes = 0
         output = io.BytesIO()
