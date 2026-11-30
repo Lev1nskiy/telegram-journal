@@ -1,0 +1,95 @@
+"""Bounded asynchronous Bot API transport. Exceptions never include URLs or bodies."""
+import asyncio
+import json
+import re
+import time
+
+import httpx
+
+from archive_media import MediaUnavailable
+
+
+class AsyncTelegram:
+    def __init__(self, token, error_type, metrics, sends=8, media=2, transport=None):
+        self.token, self.error, self.metrics = token, error_type, metrics
+        self.rate_lock, self.next_send = asyncio.Lock(), 0.0
+        self.send_gate, self.media_gate = asyncio.Semaphore(sends), asyncio.Semaphore(media)
+        limits = httpx.Limits(max_connections=sends + 2, max_keepalive_connections=sends + 2)
+        self.clients = {name: httpx.AsyncClient(
+            limits=limits, timeout=httpx.Timeout(connect=5, read=45, write=20, pool=5),
+            follow_redirects=False, trust_env=False, transport=transport)
+            for name in ('poll', 'send', 'files')}
+
+    async def call(self, method, _upload=None, **params):
+        lane = 'poll' if method == 'getUpdates' else 'files' if method in ('getFile', 'getBusinessConnection') else 'send'
+        gate = self.media_gate if lane == 'files' else self.send_gate if lane == 'send' else asyncio.Semaphore(1)
+        async with gate:
+            if lane == 'send':
+                async with self.rate_lock:
+                    delay = max(0, self.next_send - time.monotonic())
+                    self.next_send = max(self.next_send, time.monotonic()) + .05
+                if delay:
+                    await asyncio.sleep(delay)
+            started = time.monotonic()
+            try:
+                kwargs = {'json': params}
+                if _upload:
+                    field, suffix, raw = _upload
+                    suffix = suffix if re.fullmatch(r'[a-zA-Z0-9]{1,10}', suffix) else 'bin'
+                    kwargs = {'data': {k: v if isinstance(v, str) else json.dumps(v)
+                                       for k, v in params.items() if k != field},
+                              'files': {field: (f'journal.{suffix}', raw, 'application/octet-stream')}}
+                response = await self.clients[lane].post(f'https://api.telegram.org/bot{self.token}/{method}', **kwargs)
+                result = response.json()
+                if not isinstance(result, dict) or type(result.get('ok')) is not bool:
+                    raise ValueError()
+                if result['ok']:
+                    if 'result' not in result:
+                        raise ValueError()
+                    return result['result']
+                code = result.get('error_code', response.status_code)
+                retry = (result.get('parameters') or {}).get('retry_after', 5)
+                if type(code) is not int or type(retry) is not int or retry < 0:
+                    raise ValueError()
+                raise self.error(code, retry)
+            except httpx.TimeoutException:
+                raise self.error(503, category='timeout') from None
+            except httpx.HTTPError:
+                raise self.error(503, category='network') from None
+            except (ValueError, TypeError, AttributeError):
+                code = response.status_code if 'response' in locals() and response.status_code >= 500 else 503
+                raise self.error(code, category='invalid_response') from None
+            finally:
+                self.metrics.sample('http_seconds', time.monotonic() - started)
+
+    async def fetch(self, file_id, limit):
+        info = await self.call('getFile', file_id=file_id)
+        path = info.get('file_path') if isinstance(info, dict) else None
+        if not isinstance(path, str) or not all(re.fullmatch(r'[\w.-]+', p, re.ASCII)
+                and p not in ('.', '..') for p in path.split('/')):
+            raise MediaUnavailable('file_unavailable')
+        size = info.get('file_size')
+        if isinstance(size, int) and size > limit:
+            raise MediaUnavailable('file_too_large')
+        async with self.media_gate:
+            try:
+                chunks, total = [], 0
+                async with self.clients['files'].stream('GET', f'https://api.telegram.org/file/bot{self.token}/{path}') as response:
+                    if response.status_code != 200:
+                        raise self.error(response.status_code)
+                    async for part in response.aiter_bytes(64 * 1024):
+                        total += len(part)
+                        if total > limit:
+                            raise MediaUnavailable('file_too_large')
+                        chunks.append(part)
+                if not total or isinstance(size, int) and total != size:
+                    raise self.error(503, category='incomplete_file')
+                return b''.join(chunks), path.rsplit('.', 1)[-1][:10]
+            except httpx.TimeoutException:
+                raise self.error(503, category='timeout') from None
+            except httpx.HTTPError:
+                raise self.error(503, category='network') from None
+
+    async def close(self):
+        for client in self.clients.values():
+            await client.aclose()

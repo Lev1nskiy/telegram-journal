@@ -1,1 +1,2 @@
+# Telegram Journal 2.4.2 RC: async HTTPX transport and encrypted storage.
 -r requirements.lock

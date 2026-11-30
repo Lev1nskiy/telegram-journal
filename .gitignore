@@ -24,3 +24,5 @@ journal-*.lock
 __pycache__/
 *.py[cod]
 .venv/
+
+.journal-health*
