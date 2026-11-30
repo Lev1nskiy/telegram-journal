@@ -107,7 +107,9 @@ with tempfile.TemporaryDirectory() as folder:
         cmd('/timer 22 365',99)
         assert store.get('manual_timer',22) is None and not drain()
         cmd('/start bizChat22')
-        assert '/timer 22 7' in bodies(drain())[0]
+        start = bodies(drain())[0]
+        assert 'Автоматизация чатов' in start and '/timer 22 7' not in start
+        assert 'диалога 22' in start
         cmd('/timer 22 365')
         drain()
         event(mid=11,text='год')

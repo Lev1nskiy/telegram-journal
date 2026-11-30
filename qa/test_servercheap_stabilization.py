@@ -64,9 +64,13 @@ class StabilizationTest(unittest.TestCase):
                 os.umask(old_umask)
             self.assertFalse((root / "journal-99.sqlite3").exists())
 
-    def test_absent_or_pending_consent_never_enters_legacy_cache(self):
-        for stage in ("absent", "pending"):
+    def test_revoked_or_pending_legacy_policy_never_enters_legacy_cache(self):
+        for stage in ("revoked", "pending"):
             with self.subTest(stage=stage):
+                if stage == "revoked":
+                    self.command("/archive_off 22")
+                    with self.db:
+                        self.db.execute("DELETE FROM queue")
                 if stage == "pending":
                     self.command("/archive_offer 22 7")
                     with self.db:
