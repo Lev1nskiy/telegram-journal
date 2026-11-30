@@ -1,3 +1,5 @@
-# Synthetic voice corpus
+# Russian synthetic ASR corpus
 
-Own synthetic Russian TTS, silence and noise for reproducible 2.4.5 tests. No private recordings or claim of real ASR accuracy.
+`manifest.json` содержит эталонный текст, роль, ожидаемые задачи/решение, длительность и SHA каждого Ogg/Opus. 16 русских записей синтезированы espeak-ng; отдельно тишина и шум. Материалы собственные, synthetic, CC0-1.0. Один TTS-голос, нет реальных пользователей; разнообразие голосов/акцентов не доказано.
+
+`tools/build_voice_corpus.py` требует только исследовательские espeakng-loader==0.2.4 и ffmpeg; это синтез фикстур, не локальный ASR. На сервер эти зависимости не устанавливаются. `tools/benchmark_cloud_asr.py` запускает реальный Groq только с явным флагом, ключом и подтверждённым бесплатным pre-flight. Без них WER/CER и сравнение моделей остаются NOT RUN. Приватные файлы скрипт не принимает.

@@ -1,0 +1,301 @@
+[
+  {
+    "id": "instruction",
+    "file": "instruction.ogg",
+    "reference": "Забери документы завтра в семнадцать часов.",
+    "role": "peer",
+    "expected_decision": "create",
+    "expected_tasks": 1,
+    "duration": 2.3565625,
+    "sha256": "af7d8e9d7080808cc53a767861e83e1ef01932d40a7394f8ba45c5f3d33c0d23",
+    "origin": "synthetic Russian espeak-ng; authored reference text",
+    "license": "CC0-1.0",
+    "expected_action_lemmas": [
+      [
+        "забрать"
+      ]
+    ],
+    "expected_assignee": "owner"
+  },
+  {
+    "id": "polite",
+    "file": "polite.ogg",
+    "reference": "Не мог бы ты передать документы?",
+    "role": "peer",
+    "expected_decision": "create",
+    "expected_tasks": 1,
+    "duration": 1.538875,
+    "sha256": "e8935597f814653fe94169c9a4e9f2a6270aa1d54f7ee5f09f7a47da8cbd2988",
+    "origin": "synthetic Russian espeak-ng; authored reference text",
+    "license": "CC0-1.0",
+    "expected_action_lemmas": [
+      [
+        "передать"
+      ]
+    ],
+    "expected_assignee": "owner"
+  },
+  {
+    "id": "future_question",
+    "file": "future_question.ogg",
+    "reference": "Оплатишь интернет завтра?",
+    "role": "peer",
+    "expected_decision": "create",
+    "expected_tasks": 1,
+    "duration": 1.3109791666666666,
+    "sha256": "f34065ded8aa1ccf852d58eecebf135244540ce8033937be5478e6d10642d61e",
+    "origin": "synthetic Russian espeak-ng; authored reference text",
+    "license": "CC0-1.0",
+    "expected_action_lemmas": [
+      [
+        "оплатить"
+      ]
+    ],
+    "expected_assignee": "owner"
+  },
+  {
+    "id": "owner_promise",
+    "file": "owner_promise.ogg",
+    "reference": "Я завтра отправлю отчёт.",
+    "role": "owner",
+    "expected_decision": "create",
+    "expected_tasks": 1,
+    "duration": 1.500375,
+    "sha256": "d3833e89319a12c4c09b4e4ecf3e800e7c69688c4a267a77153f66a861922089",
+    "origin": "synthetic Russian espeak-ng; authored reference text",
+    "license": "CC0-1.0",
+    "expected_action_lemmas": [
+      [
+        "отправить"
+      ]
+    ],
+    "expected_assignee": "owner"
+  },
+  {
+    "id": "peer_promise",
+    "file": "peer_promise.ogg",
+    "reference": "Я завтра отправлю отчёт.",
+    "role": "peer",
+    "expected_decision": "ignore",
+    "expected_tasks": 0,
+    "duration": 1.4918541666666667,
+    "sha256": "89b89b2b19e936cc517f342f57029f56aa01c6257e474aa3b4eeb92ee02796ad",
+    "origin": "synthetic Russian espeak-ng; authored reference text",
+    "license": "CC0-1.0",
+    "expected_action_lemmas": [],
+    "expected_assignee": null
+  },
+  {
+    "id": "delegation",
+    "file": "delegation.ogg",
+    "reference": "Отправь мне отчёт завтра.",
+    "role": "owner",
+    "expected_decision": "ignore",
+    "expected_tasks": 0,
+    "duration": 1.5072291666666666,
+    "sha256": "1ad0dac2caf0fba950c733a81e970e7397e3943469a0643e6dbaef01d17a3219",
+    "origin": "synthetic Russian espeak-ng; authored reference text",
+    "license": "CC0-1.0",
+    "expected_action_lemmas": [],
+    "expected_assignee": null
+  },
+  {
+    "id": "conversation",
+    "file": "conversation.ogg",
+    "reference": "Мы сейчас ужинаем, на улице очень холодно.",
+    "role": "peer",
+    "expected_decision": "ignore",
+    "expected_tasks": 0,
+    "duration": 2.0944791666666664,
+    "sha256": "9e42a887fa84b94934a2197068e4c3c7309f6eb72bc4c3073f805bd4a5715eed",
+    "origin": "synthetic Russian espeak-ng; authored reference text",
+    "license": "CC0-1.0",
+    "expected_action_lemmas": [],
+    "expected_assignee": null
+  },
+  {
+    "id": "negation",
+    "file": "negation.ogg",
+    "reference": "Не покупай молоко завтра.",
+    "role": "peer",
+    "expected_decision": "ignore",
+    "expected_tasks": 0,
+    "duration": 1.2882708333333333,
+    "sha256": "62ca786188c39200bb2bf5944e962606e2aff793607db8f2a61c47fb1c955de9",
+    "origin": "synthetic Russian espeak-ng; authored reference text",
+    "license": "CC0-1.0",
+    "expected_action_lemmas": [],
+    "expected_assignee": null
+  },
+  {
+    "id": "multi",
+    "file": "multi.ogg",
+    "reference": "Забери документы завтра, потом позвони преподавателю, а вечером отправь мне презентацию.",
+    "role": "peer",
+    "expected_decision": "create",
+    "expected_tasks": 3,
+    "duration": 4.9761041666666666,
+    "sha256": "231e29873fdebca9b000e439b039e22702a315587dab20aa4caf3efeb02225b8",
+    "origin": "synthetic Russian espeak-ng; authored reference text",
+    "license": "CC0-1.0",
+    "expected_action_lemmas": [
+      [
+        "забрать"
+      ],
+      [
+        "позвонить"
+      ],
+      [
+        "отправить"
+      ]
+    ],
+    "expected_assignee": "owner"
+  },
+  {
+    "id": "correction",
+    "file": "correction.ogg",
+    "reference": "Оплати интернет завтра, нет, послезавтра.",
+    "role": "peer",
+    "expected_decision": "create",
+    "expected_tasks": 1,
+    "duration": 2.4566458333333334,
+    "sha256": "93487f11554f4dc414225045c487ef93285aaa32da8f19a270790179ff5267d6",
+    "origin": "synthetic Russian espeak-ng; authored reference text",
+    "license": "CC0-1.0",
+    "expected_action_lemmas": [
+      [
+        "оплатить"
+      ]
+    ],
+    "expected_assignee": "owner"
+  },
+  {
+    "id": "number",
+    "file": "number.ogg",
+    "reference": "Напомни позвонить маме через пять минут.",
+    "role": "owner",
+    "expected_decision": "create",
+    "expected_tasks": 1,
+    "duration": 2.0020416666666665,
+    "sha256": "9906550c5df06d98473decb1157758b6b678ec7a5556e41f851303a34163895f",
+    "origin": "synthetic Russian espeak-ng; authored reference text",
+    "license": "CC0-1.0",
+    "expected_action_lemmas": [
+      [
+        "позвонить"
+      ]
+    ],
+    "expected_assignee": "owner"
+  },
+  {
+    "id": "slang",
+    "file": "slang.ogg",
+    "reference": "Скинь пожалуйста доки завтра вечером, блять.",
+    "role": "peer",
+    "expected_decision": "create",
+    "expected_tasks": 1,
+    "duration": 2.2443541666666667,
+    "sha256": "b5e2a033e7a457eae93686fddfdfc801c5ebc17a81519aa1e1ae9eecadde71d2",
+    "origin": "synthetic Russian espeak-ng; authored reference text",
+    "license": "CC0-1.0",
+    "expected_action_lemmas": [
+      [
+        "отправить"
+      ]
+    ],
+    "expected_assignee": "owner"
+  },
+  {
+    "id": "technical",
+    "file": "technical.ogg",
+    "reference": "Проверь сервер и обнови конфигурацию завтра.",
+    "role": "peer",
+    "expected_decision": "create",
+    "expected_tasks": 1,
+    "duration": 2.3731666666666666,
+    "sha256": "48f64fc8e1b7e4cbc4713662cf505a34b28263953863dc97bcaba8a02e5d555b",
+    "origin": "synthetic Russian espeak-ng; authored reference text",
+    "license": "CC0-1.0",
+    "expected_action_lemmas": [
+      [
+        "проверить",
+        "обновить"
+      ]
+    ],
+    "expected_assignee": "owner"
+  },
+  {
+    "id": "cancel",
+    "file": "cancel.ogg",
+    "reference": "Отбой, документы уже забрали.",
+    "role": "peer",
+    "expected_decision": "context",
+    "expected_tasks": 0,
+    "duration": 1.5376875,
+    "sha256": "5a7fb3e35a499ad18be6c93158b80973dfd13d0d72824d44d369b3366c5cd67c",
+    "origin": "synthetic Russian espeak-ng; authored reference text",
+    "license": "CC0-1.0",
+    "expected_action_lemmas": [],
+    "expected_assignee": null
+  },
+  {
+    "id": "wish",
+    "file": "wish.ogg",
+    "reference": "Вот бы нам поехать в отпуск.",
+    "role": "peer",
+    "expected_decision": "ignore",
+    "expected_tasks": 0,
+    "duration": 1.4304375,
+    "sha256": "30f1acb8ca1a601618e93df8e7ed7b0a2509905fc76d58be5c9f8612b51f5818",
+    "origin": "synthetic Russian espeak-ng; authored reference text",
+    "license": "CC0-1.0",
+    "expected_action_lemmas": [],
+    "expected_assignee": null
+  },
+  {
+    "id": "joint",
+    "file": "joint.ogg",
+    "reference": "Давай завтра созвонимся в восемнадцать часов.",
+    "role": "peer",
+    "expected_decision": "suggest",
+    "expected_tasks": 1,
+    "duration": 2.4502083333333333,
+    "sha256": "0c0a6493a673ecf0e6dd043639db25d093067b156bc6d18a1550a7fc0de5ee48",
+    "origin": "synthetic Russian espeak-ng; authored reference text",
+    "license": "CC0-1.0",
+    "expected_action_lemmas": [
+      [
+        "созвониться"
+      ]
+    ],
+    "expected_assignee": "joint"
+  },
+  {
+    "id": "silence",
+    "file": "silence.ogg",
+    "reference": "",
+    "role": "peer",
+    "expected_decision": "ignore",
+    "expected_tasks": 0,
+    "duration": 5,
+    "sha256": "55f277dcba0dc66e1a89f44997c3f8f3cd48f8aba6293ad4f2134ce37f79a355",
+    "origin": "synthetic ffmpeg signal",
+    "license": "CC0-1.0",
+    "expected_action_lemmas": [],
+    "expected_assignee": null
+  },
+  {
+    "id": "noise",
+    "file": "noise.ogg",
+    "reference": "",
+    "role": "peer",
+    "expected_decision": "ignore",
+    "expected_tasks": 0,
+    "duration": 5,
+    "sha256": "c78578ee1dfd534d818012eaa9ffc5c28b815e0e7e2e15eaf787a310cf3a7fda",
+    "origin": "synthetic ffmpeg signal",
+    "license": "CC0-1.0",
+    "expected_action_lemmas": [],
+    "expected_assignee": null
+  }
+]
