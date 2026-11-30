@@ -66,6 +66,76 @@ class NLPTest(unittest.TestCase):
             classify("Давай завтра созвонимся", "peer").decision, "suggest"
         )
 
+    def test_polite_conditional_requests_preserve_assignee_and_case(self):
+        phrases = (
+            "Не мог бы ты передать документы?",
+            "Не могла бы ты прислать файл?",
+            "Не могли бы вы проверить сервер?",
+            "Ты не мог бы передать документы?",
+            "Мог бы ты передать документы?",
+        )
+        for text in phrases:
+            for variant in (text, text.lower(), text.upper(), text.swapcase()):
+                with self.subTest(text=variant):
+                    decision = classify(variant, "peer")
+                    self.assertEqual(
+                        (decision.intent, decision.assignee, decision.decision),
+                        ("request", "owner", "create"),
+                    )
+                    self.assertEqual(classify(variant, "owner").decision, "ignore")
+
+    def test_future_second_person_requests_are_morphological(self):
+        for text in (
+            "Оплатишь интернет завтра?",
+            "Ты оплатишь интернет завтра?",
+            "Распечатаешь договор?",
+            "Перепаяешь разъём?",
+            "Проверите настройки сервера?",
+            "Пришлёшь мне документы?",
+            "Позвонишь мне вечером?",
+        ):
+            for variant in (text, text.lower(), text.upper(), text.swapcase()):
+                with self.subTest(text=variant):
+                    decision = classify(variant, "peer")
+                    self.assertEqual(
+                        (decision.intent, decision.assignee, decision.decision),
+                        ("request", "owner", "create"),
+                    )
+                    self.assertEqual(classify(variant, "owner").decision, "ignore")
+
+    def test_request_question_guards_keep_negation_and_other_people(self):
+        for text in (
+            "Не мог бы ты не передавать документы?",
+            "Не могла бы ты не отправлять файл?",
+            "Не оплатишь интернет завтра?",
+            "Я не мог бы передать документы?",
+            "Не мог бы он передать документы?",
+            "Он вчера не мог бы передать документы?",
+            "Я завтра мог бы передать документы?",
+            "Не мог бы Петя передать документы?",
+            "Не мог бы твой брат передать документы?",
+            "Он мог бы передать документы?",
+            "Почему ты оплатишь интернет завтра?",
+            "Когда ты оплатишь интернет?",
+            "Ты оплатишь ли интернет?",
+            "Он оплатит интернет завтра?",
+            "Я оплачу интернет завтра?",
+            "Ты завтра будешь дома?",
+            "Ты узнаешь результат завтра?",
+            "Ты уже оплатил интернет?",
+            "Готово?",
+            "Отменяем задачу?",
+            "Я спросил: оплатишь интернет завтра?",
+            "Если бы ты оплатил интернет завтра?",
+            "Ты думаешь, оплатишь интернет завтра?",
+        ):
+            with self.subTest(text=text):
+                self.assertNotEqual(classify(text, "peer").decision, "create")
+        self.assertEqual(
+            classify("Ты завтра поедешь в Москву?", "peer").decision, "suggest"
+        )
+        self.assertEqual(classify("Оплатишь?", "peer").decision, "suggest")
+
     def test_required_negative_examples(self):
         for text in (
             "Представь себе",
@@ -232,6 +302,37 @@ class MemoryTest(unittest.TestCase):
         self.assertEqual(self.tasks()[0]["status"], "PENDING")
         self.assertIn("Тестовый диалог", self.jobs()[0][1]["text"])
         self.assertIn("Срок: не указан", self.jobs()[0][1]["text"])
+
+    def test_question_requests_create_real_tasks_and_replay_once(self):
+        first = self.send("Не мог бы ты передать документы?")
+        second = self.send("Оплатишь интернет завтра?")
+        self.send("Не мог бы ты передать документы?", mid=first)
+        self.send("Оплатишь интернет завтра?", mid=second)
+        self.send("Не мог бы ты передать документы?", sender=11)
+        self.send("Оплатишь интернет завтра?", sender=11)
+        tasks = self.tasks()
+        self.assertEqual(len(tasks), 2)
+        self.assertEqual([t["status"] for t in tasks], ["PENDING", "SCHEDULED"])
+        self.assertTrue(
+            all(t["intent"] == "request" and t["assignee"] == "owner" for t in tasks)
+        )
+        self.assertEqual(len(self.jobs()), 2)
+        self.assertTrue(
+            all("Источник: Тестовый диалог" in p["text"] for _, p in self.jobs())
+        )
+        self.account.close()
+        self.open()
+        self.assertEqual(len(self.tasks()), 2)
+
+    def test_status_question_cannot_complete_or_cancel_existing_task(self):
+        self.send("Оплатишь интернет завтра?")
+        task = self.tasks()[0]
+        self.clear()
+        for sender in (11, 22):
+            for text in ("Ты уже оплатил интернет?", "Отменяем задачу?", "Готово?"):
+                self.send(text, sender=sender)
+        self.assertEqual(self.tasks(), [task])
+        self.assertEqual(self.jobs(), [])
 
     def test_new_source_edit_updates_and_replay_is_idempotent(self):
         mid = self.send("Подготовь презентацию завтра в 18:00")
@@ -515,7 +616,7 @@ class MenuTest(unittest.IsolatedAsyncioTestCase):
             self.assertLessEqual(len(c.description), 256)
             self.assertIn("/" + c.name, help_text())
             self.assertIn(
-                c.handler, ("owner", "archive", "memory", "search", "runtime")
+                c.handler, ("owner", "archive", "memory", "search", "runtime", "voice")
             )
         self.assertFalse(
             names & {"debug_on", "probe_on", "archive_offer", "timer", "pair"}

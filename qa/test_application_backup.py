@@ -89,7 +89,11 @@ class BackupTest(unittest.TestCase):
         destination = self.root / "encrypted.age"
         with patch.object(backup.shutil, "which", return_value="/usr/bin/age"), \
                 patch.object(backup.subprocess, "Popen", return_value=Process()) as opened:
-            pairs = [(app / "journal-99.sqlite3", snapshot, key), (profile, profile_snapshot, profile_key)]
+            auxiliary=app / "voice-control.sqlite3"
+            auxiliary.write_bytes(b"live quota")
+            quota_snapshot=self.root / "quota-snapshot.sqlite3"
+            quota_snapshot.write_bytes(b"consistent quota snapshot")
+            pairs = [(app / "journal-99.sqlite3", snapshot, key), (profile, profile_snapshot, profile_key), (auxiliary,quota_snapshot,None)]
             backup.encrypt_bundle(app, pairs, [unit],
                                   destination, "age1synthetic", {"test": True})
         self.assertEqual(opened.call_args.args[0],
@@ -104,6 +108,8 @@ class BackupTest(unittest.TestCase):
             self.assertEqual(archived.extractfile("keys/99-11.key").read(), b"SYNTHETIC_ACCOUNT_KEY")
             self.assertNotIn("app/accounts-99/journal-99-11.sqlite3-wal", archived.getnames())
             self.assertNotIn("app/.venv/ignored", archived.getnames())
+            self.assertEqual(archived.extractfile("app/voice-control.sqlite3").read(),b"consistent quota snapshot")
+            self.assertNotIn("keys/voice-control.key",archived.getnames())
             self.assertIn("backup-metadata.json", archived.getnames())
 
     def test_failed_encryption_removes_partial_and_preserves_source(self):

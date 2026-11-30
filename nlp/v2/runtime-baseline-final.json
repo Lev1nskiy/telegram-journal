@@ -1,0 +1,24 @@
+[
+  {
+    "version": "2.4.4 RC",
+    "mock_network_only": true,
+    "messages": 1000,
+    "users": 5,
+    "ordinary_pool_unique": 15000,
+    "expected_tasks": 10,
+    "actual_tasks": 166,
+    "auto_tasks": 40,
+    "proposals": 126,
+    "false_auto_tasks": 30,
+    "false_proposals": 126,
+    "missing_tasks": 0,
+    "unexpected_terminal_tasks": 0,
+    "task_notifications": 166,
+    "false_notifications": 156,
+    "false_notifications_per_1000_ordinary": 157.57575757575756,
+    "isolation_and_integrity": true,
+    "wall_seconds": 12.658407831999966,
+    "cpu_seconds": 16.699568153999998,
+    "peak_rss_mib": 108.5546875
+  }
+]

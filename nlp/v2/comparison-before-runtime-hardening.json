@@ -1,0 +1,91 @@
+{
+  "2.4.4": {
+    "validation": {
+      "tp": 708,
+      "fp": 93,
+      "fn": 426,
+      "tn": 4299,
+      "valid_suggestions": 550,
+      "invalid_suggestions": 741,
+      "correct_assignee": 708,
+      "indirect_found": 137,
+      "indirect_total": 563,
+      "auto_precision": 0.8838951310861424,
+      "auto_recall": 0.6243386243386243,
+      "auto_f1": 0.7317829457364341,
+      "suggestion_precision": 0.42602633617350893,
+      "assignee_accuracy_positive": 0.6243386243386243,
+      "indirect_recall": 0.2433392539964476
+    },
+    "test": {
+      "tp": 1162,
+      "fp": 0,
+      "fn": 0,
+      "tn": 4704,
+      "valid_suggestions": 535,
+      "invalid_suggestions": 307,
+      "correct_assignee": 1162,
+      "indirect_found": 577,
+      "indirect_total": 577,
+      "auto_precision": 1.0,
+      "auto_recall": 1.0,
+      "auto_f1": 1.0,
+      "suggestion_precision": 0.6353919239904988,
+      "assignee_accuracy_positive": 1.0,
+      "indirect_recall": 1.0
+    },
+    "latency_seconds": {
+      "p50": 2.976399991894141e-05,
+      "p95": 0.00022282199984147155,
+      "p99": 0.00033274499992330675
+    },
+    "cpu_seconds": 1.11470026,
+    "peak_rss_mib": 83.8828125,
+    "synthetic_only": true
+  },
+  "2.4.5": {
+    "validation": {
+      "tp": 1134,
+      "fp": 0,
+      "fn": 0,
+      "tn": 4392,
+      "valid_suggestions": 550,
+      "invalid_suggestions": 0,
+      "correct_assignee": 1134,
+      "indirect_found": 563,
+      "indirect_total": 563,
+      "auto_precision": 1.0,
+      "auto_recall": 1.0,
+      "auto_f1": 1.0,
+      "suggestion_precision": 1.0,
+      "assignee_accuracy_positive": 1.0,
+      "indirect_recall": 1.0
+    },
+    "test": {
+      "tp": 1162,
+      "fp": 2,
+      "fn": 0,
+      "tn": 4702,
+      "valid_suggestions": 358,
+      "invalid_suggestions": 251,
+      "correct_assignee": 1162,
+      "indirect_found": 577,
+      "indirect_total": 577,
+      "auto_precision": 0.9982817869415808,
+      "auto_recall": 1.0,
+      "auto_f1": 0.999140154772141,
+      "suggestion_precision": 0.5878489326765188,
+      "assignee_accuracy_positive": 1.0,
+      "indirect_recall": 1.0
+    },
+    "latency_seconds": {
+      "p50": 8.866200005286373e-05,
+      "p95": 0.00026231999981973786,
+      "p99": 0.0003709519999119948
+    },
+    "cpu_seconds": 1.55329679,
+    "peak_rss_mib": 84.140625,
+    "synthetic_only": true
+  },
+  "caveat": "Shared factored development corpus; no private messages, no independent live quality claim. STRICT suggestion delivery is tested in runtime stress separately."
+}

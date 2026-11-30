@@ -9,7 +9,7 @@ import re
 import threading
 import time
 
-VERSION = "memory-nlp-1"
+VERSION = "memory-nlp-2"
 MORPH_LOCK = threading.RLock()
 _ANALYZER = None
 SLANG = {
@@ -79,6 +79,50 @@ NUMBERS = {
     "тридцать": 30,
     "сорок": 40,
 }
+# Spoken Russian cardinal/genitive/dative forms; composite numbers are parsed as one span.
+NUMBERS.update(
+    {
+        "ноль": 0,
+        "одному": 1,
+        "двум": 2,
+        "трем": 3,
+        "четырем": 4,
+        "тринадцать": 13,
+        "тринадцати": 13,
+        "четырнадцать": 14,
+        "четырнадцати": 14,
+        "пятнадцати": 15,
+        "шестнадцать": 16,
+        "шестнадцати": 16,
+        "семнадцать": 17,
+        "семнадцати": 17,
+        "восемнадцать": 18,
+        "восемнадцати": 18,
+        "девятнадцать": 19,
+        "девятнадцати": 19,
+        "двадцати": 20,
+        "тридцати": 30,
+        "сорока": 40,
+        "пятьдесят": 50,
+        "пятидесяти": 50,
+        "шестьдесят": 60,
+        "шестидесяти": 60,
+    }
+)
+for _ten, _value in (
+    ("двадцать", 20),
+    ("двадцати", 20),
+    ("тридцать", 30),
+    ("тридцати", 30),
+    ("сорок", 40),
+    ("сорока", 40),
+    ("пятьдесят", 50),
+    ("пятидесяти", 50),
+):
+    for _unit, _n in list(NUMBERS.items()):
+        if 1 <= _n <= 9:
+            NUMBERS[_ten + " " + _unit] = _value + _n
+
 WEEKDAYS = {
     "понедельник": 0,
     "понедельника": 0,
@@ -165,7 +209,7 @@ def temporal(text, stamp, zone="Europe/Moscow"):
     t = normalize(text)
     now = datetime.fromtimestamp(stamp, ZoneInfo(zone))
     hits = []
-    number = r"(?:\d{1,3}|" + "|".join(NUMBERS) + ")"
+    number = r"(?:\d{1,3}|" + "|".join(sorted(NUMBERS, key=len, reverse=True)) + ")"
     relative = re.search(
         r"через\s+(полчаса|неделю|час|минуту|несколько дней|"
         + number
@@ -182,7 +226,7 @@ def temporal(text, stamp, zone="Europe/Moscow"):
         if v in ("полчаса", "час", "минуту", "неделю"):
             delta = {"полчаса": 1800, "час": 3600, "минуту": 60, "неделю": 604800}[v]
         else:
-            amount, unit = v.split(maxsplit=1)
+            amount, unit = v.rsplit(maxsplit=1)
             n = int(amount) if amount.isdigit() else NUMBERS[amount]
             delta = n * (
                 60
@@ -249,7 +293,10 @@ def temporal(text, stamp, zone="Europe/Moscow"):
     if re.search(r"\b\d{1,2}:\d{2}\b", t) and not clocks:
         return Temporal(precision="invalid", label="Некорректное время")
     words = re.search(
-        r"\b(?:к|до|в)\s+(" + number + r")\s*(утра|дня|вечера|ночи)?\b", t
+        r"\b(?:к|до|в)\s+("
+        + number
+        + r")(?:\s*(утра|дня|вечера|ночи))?(?:\s+час(?:а|ов)?)?\b",
+        t,
     )
     if words and named and words.start() <= named.start() < words.end():
         words = None
@@ -265,6 +312,21 @@ def temporal(text, stamp, zone="Europe/Moscow"):
         raw = words[1]
         hour = int(raw) if raw.isdigit() else NUMBERS.get(raw)
         minute = 0
+        tail = t[words.end() :].lstrip()
+        extra = re.match(r"(" + number + r")\b", tail)
+        if extra:
+            explicit_minutes = re.match(r"(" + number + r")\s+минут\w*\b", tail)
+            if not explicit_minutes:
+                return Temporal(
+                    precision="unknown",
+                    expression=words[0],
+                    label="Уточни полное время с минутами",
+                )
+            value = explicit_minutes[1]
+            minute = int(value) if value.isdigit() else NUMBERS[value]
+            if not 0 <= minute < 60:
+                return Temporal(precision="invalid", label="Некорректные минуты")
+            hits.append(explicit_minutes[0])
         if words[2] in ("вечера", "дня") and hour is not None and hour < 12:
             hour += 12
         if words[2] == "ночи" and hour == 12:
@@ -355,16 +417,126 @@ class Decision:
     reason: str = ""
 
 
+POLITE_CONDITIONAL = re.compile(r"\b(?:не )?мог(?:ла|ли)? бы\b")
+QUESTION_WORDS = {
+    "почему",
+    "зачем",
+    "когда",
+    "где",
+    "куда",
+    "откуда",
+    "как",
+    "сколько",
+    "кто",
+    "что",
+    "разве",
+    "неужели",
+}
+STATE_QUESTIONS = {
+    "быть",
+    "стать",
+    "знать",
+    "узнать",
+    "думать",
+    "понимать",
+    "понять",
+    "помнить",
+    "вспомнить",
+    "забыть",
+    "хотеть",
+    "мочь",
+    "смочь",
+    "успеть",
+    "любить",
+    "видеть",
+    "увидеть",
+    "чувствовать",
+    "почувствовать",
+    "устать",
+    "заболеть",
+}
+PLAN_QUESTIONS = {"поехать", "пойти", "прийти", "вернуться", "остаться"}
+
+
+def polite_conditional(text):
+    """Only the modal 'не' is exempt; another negated action remains negated."""
+    match = POLITE_CONDITIONAL.search(text)
+    if match is None:
+        return None
+    prefix, suffix = text[: match.start()], text[match.end() :]
+    subjects = re.findall(r"\b(?:я|мы|он|она|они|ты|вы)\b", prefix)
+    second_after = bool(re.match(r"\s+(?:ты|вы)\b", suffix))
+    if (
+        subjects
+        and subjects[-1] not in ("ты", "вы")
+        and not second_after
+        or re.match(r"\s+(?:я|мы|он|она|они)\b", suffix)
+        or re.search(r"\b(?:" + "|".join(QUESTION_WORDS) + r")\b", prefix)
+    ):
+        return None
+    if not second_after and not (subjects and subjects[-1] in ("ты", "вы")):
+        # A noun before the infinitive may name another assignee ("Петя").
+        # With no explicit ты/вы, leave this ambiguous construction unassigned.
+        for word in re.findall(r"[а-я]+", suffix)[:12]:
+            variants = morphology(word)
+            if variants and variants[0][1] == "INFN":
+                break
+            if variants and variants[0][1] == "NOUN":
+                return None
+    return match
+
+
+def future_question(tokens, analyses, text):
+    """Main finite predicate must address 'ты/вы', not report a past/state/WH question."""
+    if "?" not in text:
+        return False, False, False
+    finite = [
+        (i, variants)
+        for i, variants in enumerate(analyses)
+        if variants and variants[0][1] == "VERB"
+    ]
+    if len(finite) != 1:
+        return False, False, False
+    index, variants = finite[0]
+    verb = next(
+        (
+            p
+            for p in variants
+            if p[3] == "2per"
+            and p[5] == "futr"
+            and p[-1] >= max(0.1, variants[0][-1] * 0.5)
+        ),
+        None,
+    )
+    if (
+        verb is None
+        or verb[0] in STATE_QUESTIONS
+        or any(
+            w in QUESTION_WORDS or w in ("я", "мы", "он", "она", "они")
+            for w in tokens[:index]
+        )
+        or "ли" in tokens[index + 1 : index + 3]
+    ):
+        return False, False, False
+    complement = any(v and v[0][1] in ("NOUN", "INFN") for v in analyses[index + 1 :])
+    complement = complement or any(w in ("мне", "нам") for w in tokens[index + 1 :])
+    return True, complement, verb[0] in PLAN_QUESTIONS
+
+
 def classify_rules(text, role, confirmed=False):
     """Scores are ranking heuristics, not calibrated probabilities."""
     t = normalize(text)
     if not t or len(t) > 1200 or t.startswith("/") or CONVERSATIONAL.search(t):
         return Decision(reason="conversation")
     if re.search(
-        r'[«»"“”]|\b(?:сказал|сказала|цитата|цитирую|например|представим|если бы|шутка|ахаха|хаха)\b',
+        r'[«»"“”]|\b(?:сказал|сказала|спросил|спросила|попросил|попросила|цитата|цитирую|например|представим|если бы|шутка|ахаха|хаха)\b',
         t,
     ):
         return Decision(intent="quote_or_hypothetical", reason="not a new instruction")
+    if "?" in t and (CANCEL.search(t) or DONE.search(t)):
+        return Decision(
+            intent="question", reason="asking about status, not changing it"
+        )
     if CANCEL.search(t):
         return Decision("cancel", confidence=0.95, decision="context")
     if DONE.search(t):
@@ -376,7 +548,13 @@ def classify_rules(text, role, confirmed=False):
     if re.search(r"\b(?:может быть|когда-нибудь|наверное|возможно|если)\b", t):
         return Decision(intent="uncertain", reason="uncertain")
     protective = bool(re.search(r"\bне забудь(?:те)?\b|\bне забыть\b", t))
-    if re.search(r"\bне\s+(?!забудь|забыть|позднее)", t):
+    polite = polite_conditional(t)
+    negative_text = (
+        t
+        if polite is None or not polite[0].startswith("не ")
+        else t[: polite.start()] + t[polite.start() + 2 :]
+    )
+    if re.search(r"\bне\s+(?!забудь|забыть|позднее)", negative_text):
         return Decision(intent="negation", reason="negative")
     if re.search(
         r"\b(?:он|она|они|ему|ей|петя|вася)\s+(?:долж\w*|будет|сделает|отправит)", t
@@ -406,15 +584,20 @@ def classify_rules(text, role, confirmed=False):
         for variants in analyses
     )
     infinitive = any(any(p[1] == "INFN" for p in variants) for variants in analyses)
+    future_request, future_complement, plan_question = future_question(
+        tokens, analyses, t
+    )
     explicit = t.startswith("напомни")
     request = bool(
-        re.search(r"\b(?:сможешь|можешь|мог бы|будь добр|прошу|пожалуйста)\b", t)
+        polite
+        or future_request
+        or re.search(r"\b(?:сможешь|можешь|будь добр|прошу|пожалуйста)\b", t)
     )
     obligation = bool(
         re.search(r"\b(?:нужно|надо|необходимо|должен|должна|дедлайн)\b", t)
     )
     collective = (
-        plural
+        (plural and first)
         or "давай" in tokens
         or bool(re.search(r"\b(?:созвон|встреча|обсудим|встречаемся)\b", t))
     )
@@ -429,6 +612,8 @@ def classify_rules(text, role, confirmed=False):
             0.93,
             "create" if assignee == "owner" else "ignore",
         )
+    if obligation and infinitive and "нам" in tokens:
+        collective = True
     if collective:
         return Decision(
             "joint_plan",
@@ -456,8 +641,10 @@ def classify_rules(text, role, confirmed=False):
             return Decision("delegation", "peer", text.strip(), 0.9, "ignore")
         if (
             len([w for w in tokens if w not in FILLERS]) < 2
+            or future_request
+            and (not future_complement or plan_question)
             or request
-            and not (imperative or infinitive)
+            and not (imperative or infinitive or future_request)
         ):
             return Decision(
                 "request",
@@ -497,7 +684,12 @@ def action_text(text, when):
     return re.sub(r"\s+", " ", t).strip(" ,.!?;:-")[:400] or text.strip()[:400]
 
 
-def classify(text, role, confirmed=False):
+def _classify_candidate(text, role, confirmed=False):
+    from memory_eligibility import exclusion
+
+    blocked = exclusion(text)
+    if blocked:
+        return Decision(reason=blocked)
     decision = classify_rules(text, role, confirmed)
     # Hard exclusions and assignee decisions always prevail over the learned score.
     if decision.intent not in ("conversation", "delegation"):
@@ -536,3 +728,11 @@ def classify(text, role, confirmed=False):
             "model suggestion; confirmation required",
         )
     return decision
+
+
+def classify(text, role, confirmed=False, mode="balanced"):
+    from memory_eligibility import eligibility
+
+    return eligibility(
+        text, role, _classify_candidate(text, role, confirmed), mode, confirmed
+    )

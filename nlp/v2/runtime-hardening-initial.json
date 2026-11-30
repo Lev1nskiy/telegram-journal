@@ -1,0 +1,50 @@
+[
+  {
+    "errors": [
+      {
+        "family": "courtesy",
+        "text": "\u0411\u0435\u0440\u0435\u0433\u0438\u0442\u0435 \u0441\u0435\u0431\u044f \u0441 \u0443\u0442\u0440\u0430",
+        "intent": "instruction",
+        "status": "PENDING",
+        "body": "\u0411\u0435\u0440\u0435\u0433\u0438\u0442\u0435 \u0441\u0435\u0431\u044f \u0441 \u0443\u0442\u0440\u0430"
+      },
+      {
+        "family": "support",
+        "text": "\u0423\u043b\u044b\u0431\u0430\u0439\u0441\u044f, \u0432\u0441\u0435 \u0445\u043e\u0440\u043e\u0448\u043e \u0432 \u043f\u043e\u043d\u0435\u0434\u0435\u043b\u044c\u043d\u0438\u043a",
+        "intent": "instruction",
+        "status": "SCHEDULED",
+        "body": "\u0423\u043b\u044b\u0431\u0430\u0439\u0441\u044f, \u0432\u0441\u0435 \u0445\u043e\u0440\u043e\u0448\u043e \u0432"
+      },
+      {
+        "family": "third_person",
+        "text": "\u0418\u043c \u043d\u0443\u0436\u043d\u043e \u043e\u0431\u043d\u043e\u0432\u0438\u0442\u044c \u043f\u0440\u0438\u043b\u043e\u0436\u0435\u043d\u0438\u0435 \u0434\u043b\u044f \u043f\u0435\u0440\u0435\u0435\u0437\u0434\u0430 \u0432 \u043f\u044f\u0442\u043d\u0438\u0446\u0443",
+        "intent": "obligation",
+        "status": "CANCELLED",
+        "body": "\u0418\u043c \u043d\u0443\u0436\u043d\u043e \u043e\u0431\u043d\u043e\u0432\u0438\u0442\u044c \u043f\u0440\u0438\u043b\u043e\u0436\u0435\u043d\u0438\u0435 \u0434\u043b\u044f \u043f\u0435\u0440\u0435\u0435\u0437\u0434\u0430 \u0432"
+      }
+    ],
+    "false_suggestion_families": {
+      "third_person": 24
+    },
+    "version": "2.4.5 RC",
+    "mock_network_only": true,
+    "messages": 1000,
+    "users": 5,
+    "ordinary_pool_unique": 15000,
+    "expected_tasks": 10,
+    "actual_tasks": 37,
+    "auto_tasks": 13,
+    "proposals": 24,
+    "false_auto_tasks": 3,
+    "false_proposals": 24,
+    "missing_tasks": 0,
+    "unexpected_terminal_tasks": 1,
+    "task_notifications": 13,
+    "false_notifications": 3,
+    "false_notifications_per_1000_ordinary": 3.0303030303030303,
+    "isolation_and_integrity": true,
+    "wall_seconds": 6.101317015999939,
+    "cpu_seconds": 6.536372138,
+    "peak_rss_mib": 113.03515625
+  }
+]

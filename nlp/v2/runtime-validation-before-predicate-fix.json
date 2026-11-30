@@ -1,0 +1,160 @@
+[
+  {
+    "errors": [],
+    "false_suggestion_families": {},
+    "version": "2.4.5 RC",
+    "mock_network_only": true,
+    "messages": 1000,
+    "users": 5,
+    "ordinary_pool_unique": 15000,
+    "expected_tasks": 10,
+    "actual_tasks": 10,
+    "auto_tasks": 10,
+    "proposals": 0,
+    "false_auto_tasks": 0,
+    "false_proposals": 0,
+    "missing_tasks": 0,
+    "unexpected_terminal_tasks": 0,
+    "task_notifications": 10,
+    "false_notifications": 0,
+    "false_notifications_per_1000_ordinary": 0.0,
+    "isolation_and_integrity": true,
+    "wall_seconds": 5.869846739999957,
+    "cpu_seconds": 6.512441225,
+    "peak_rss_mib": 112.88671875
+  },
+  {
+    "errors": [
+      {
+        "family": "immediate",
+        "text": "\u0422\u043e\u043b\u044c\u043a\u043e \u0447\u0442\u043e \u0432\u044b\u0448\u043b\u0438 \u043f\u043e\u0441\u043b\u0435 \u0443\u0436\u0438\u043d\u0430",
+        "intent": "instruction",
+        "status": "PENDING",
+        "body": "\u0422\u043e\u043b\u044c\u043a\u043e \u0447\u0442\u043e \u0432\u044b\u0448\u043b\u0438 \u043f\u043e\u0441\u043b\u0435 \u0443\u0436\u0438\u043d\u0430"
+      },
+      {
+        "family": "current_state",
+        "text": "\u041c\u044b \u0441\u0435\u0439\u0447\u0430\u0441 \u0435\u0434\u0435\u043c \u043d\u0430 \u0430\u0432\u0442\u043e\u0431\u0443\u0441\u0435 \u0441 \u0443\u0442\u0440\u0430",
+        "intent": "instruction",
+        "status": "PENDING",
+        "body": "\u041c\u044b \u0441\u0435\u0439\u0447\u0430\u0441 \u0435\u0434\u0435\u043c \u043d\u0430 \u0430\u0432\u0442\u043e\u0431\u0443\u0441\u0435 \u0441 \u0443\u0442\u0440\u0430"
+      },
+      {
+        "family": "current_state",
+        "text": "\u041c\u044b \u0441\u0435\u0439\u0447\u0430\u0441 \u0435\u0434\u0435\u043c \u043d\u0430 \u0430\u0432\u0442\u043e\u0431\u0443\u0441\u0435 \u0432 \u043f\u043e\u043d\u0435\u0434\u0435\u043b\u044c\u043d\u0438\u043a",
+        "intent": "instruction",
+        "status": "SCHEDULED",
+        "body": "\u041c\u044b \u0441\u0435\u0439\u0447\u0430\u0441 \u0435\u0434\u0435\u043c \u043d\u0430 \u0430\u0432\u0442\u043e\u0431\u0443\u0441\u0435 \u0432"
+      },
+      {
+        "family": "immediate",
+        "text": "\u0422\u043e\u043b\u044c\u043a\u043e \u0447\u0442\u043e \u0432\u044b\u0448\u043b\u0438 \u0432 \u043e\u0444\u0438\u0441\u0435",
+        "intent": "instruction",
+        "status": "PENDING",
+        "body": "\u0422\u043e\u043b\u044c\u043a\u043e \u0447\u0442\u043e \u0432\u044b\u0448\u043b\u0438 \u0432 \u043e\u0444\u0438\u0441\u0435"
+      }
+    ],
+    "false_suggestion_families": {},
+    "version": "2.4.5 RC",
+    "mock_network_only": true,
+    "messages": 5000,
+    "users": 5,
+    "ordinary_pool_unique": 15000,
+    "expected_tasks": 50,
+    "actual_tasks": 54,
+    "auto_tasks": 54,
+    "proposals": 0,
+    "false_auto_tasks": 4,
+    "false_proposals": 0,
+    "missing_tasks": 0,
+    "unexpected_terminal_tasks": 0,
+    "task_notifications": 54,
+    "false_notifications": 4,
+    "false_notifications_per_1000_ordinary": 0.8080808080808081,
+    "isolation_and_integrity": true,
+    "wall_seconds": 34.09777268200014,
+    "cpu_seconds": 41.880407728,
+    "peak_rss_mib": 127.01171875
+  },
+  {
+    "errors": [
+      {
+        "family": "immediate",
+        "text": "\u0422\u043e\u043b\u044c\u043a\u043e \u0447\u0442\u043e \u0432\u044b\u0448\u043b\u0438 \u043f\u043e\u0441\u043b\u0435 \u0443\u0436\u0438\u043d\u0430",
+        "intent": "instruction",
+        "status": "PENDING",
+        "body": "\u0422\u043e\u043b\u044c\u043a\u043e \u0447\u0442\u043e \u0432\u044b\u0448\u043b\u0438 \u043f\u043e\u0441\u043b\u0435 \u0443\u0436\u0438\u043d\u0430"
+      },
+      {
+        "family": "immediate",
+        "text": "\u0422\u043e\u043b\u044c\u043a\u043e \u0447\u0442\u043e \u0432\u044b\u0448\u043b\u0438 \u0432 \u043c\u0430\u0441\u0442\u0435\u0440\u0441\u043a\u043e\u0439",
+        "intent": "instruction",
+        "status": "PENDING",
+        "body": "\u0422\u043e\u043b\u044c\u043a\u043e \u0447\u0442\u043e \u0432\u044b\u0448\u043b\u0438 \u0432 \u043c\u0430\u0441\u0442\u0435\u0440\u0441\u043a\u043e\u0439"
+      },
+      {
+        "family": "immediate",
+        "text": "\u0422\u043e\u043b\u044c\u043a\u043e \u0447\u0442\u043e \u0432\u044b\u0448\u043b\u0438 \u0432 \u043f\u0430\u0440\u043a\u0435",
+        "intent": "instruction",
+        "status": "PENDING",
+        "body": "\u0422\u043e\u043b\u044c\u043a\u043e \u0447\u0442\u043e \u0432\u044b\u0448\u043b\u0438 \u0432 \u043f\u0430\u0440\u043a\u0435"
+      },
+      {
+        "family": "immediate",
+        "text": "\u0422\u043e\u043b\u044c\u043a\u043e \u0447\u0442\u043e \u0432\u044b\u0448\u043b\u0438 \u0441 \u0443\u0442\u0440\u0430",
+        "intent": "instruction",
+        "status": "PENDING",
+        "body": "\u0422\u043e\u043b\u044c\u043a\u043e \u0447\u0442\u043e \u0432\u044b\u0448\u043b\u0438 \u0441 \u0443\u0442\u0440\u0430"
+      },
+      {
+        "family": "current_state",
+        "text": "\u041c\u044b \u0441\u0435\u0439\u0447\u0430\u0441 \u0435\u0434\u0435\u043c \u043d\u0430 \u0430\u0432\u0442\u043e\u0431\u0443\u0441\u0435 \u0441 \u0443\u0442\u0440\u0430",
+        "intent": "instruction",
+        "status": "PENDING",
+        "body": "\u041c\u044b \u0441\u0435\u0439\u0447\u0430\u0441 \u0435\u0434\u0435\u043c \u043d\u0430 \u0430\u0432\u0442\u043e\u0431\u0443\u0441\u0435 \u0441 \u0443\u0442\u0440\u0430"
+      },
+      {
+        "family": "current_state",
+        "text": "\u041c\u044b \u0441\u0435\u0439\u0447\u0430\u0441 \u0435\u0434\u0435\u043c \u043d\u0430 \u0430\u0432\u0442\u043e\u0431\u0443\u0441\u0435 \u0432 \u043f\u043e\u043d\u0435\u0434\u0435\u043b\u044c\u043d\u0438\u043a",
+        "intent": "instruction",
+        "status": "SCHEDULED",
+        "body": "\u041c\u044b \u0441\u0435\u0439\u0447\u0430\u0441 \u0435\u0434\u0435\u043c \u043d\u0430 \u0430\u0432\u0442\u043e\u0431\u0443\u0441\u0435 \u0432"
+      },
+      {
+        "family": "immediate",
+        "text": "\u0422\u043e\u043b\u044c\u043a\u043e \u0447\u0442\u043e \u0432\u044b\u0448\u043b\u0438 \u0432\u043e \u0432\u0440\u0435\u043c\u044f \u043f\u0435\u0440\u0435\u0440\u044b\u0432\u0430",
+        "intent": "instruction",
+        "status": "PENDING",
+        "body": "\u0422\u043e\u043b\u044c\u043a\u043e \u0447\u0442\u043e \u0432\u044b\u0448\u043b\u0438 \u0432\u043e \u0432\u0440\u0435\u043c\u044f \u043f\u0435\u0440\u0435\u0440\u044b\u0432\u0430"
+      },
+      {
+        "family": "immediate",
+        "text": "\u0422\u043e\u043b\u044c\u043a\u043e \u0447\u0442\u043e \u0432\u044b\u0448\u043b\u0438 \u0432 \u043e\u0444\u0438\u0441\u0435",
+        "intent": "instruction",
+        "status": "PENDING",
+        "body": "\u0422\u043e\u043b\u044c\u043a\u043e \u0447\u0442\u043e \u0432\u044b\u0448\u043b\u0438 \u0432 \u043e\u0444\u0438\u0441\u0435"
+      }
+    ],
+    "false_suggestion_families": {},
+    "version": "2.4.5 RC",
+    "mock_network_only": true,
+    "messages": 10000,
+    "users": 5,
+    "ordinary_pool_unique": 15000,
+    "expected_tasks": 100,
+    "actual_tasks": 108,
+    "auto_tasks": 108,
+    "proposals": 0,
+    "false_auto_tasks": 8,
+    "false_proposals": 0,
+    "missing_tasks": 0,
+    "unexpected_terminal_tasks": 0,
+    "task_notifications": 108,
+    "false_notifications": 8,
+    "false_notifications_per_1000_ordinary": 0.8080808080808081,
+    "isolation_and_integrity": true,
+    "wall_seconds": 95.1858034070001,
+    "cpu_seconds": 126.51416675899999,
+    "peak_rss_mib": 132.15625
+  }
+]

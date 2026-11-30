@@ -1,0 +1,95 @@
+{
+  "2.4.4": {
+    "validation": {
+      "tp": 708,
+      "fp": 93,
+      "fn": 426,
+      "tn": 4299,
+      "valid_suggestions": 550,
+      "invalid_suggestions": 741,
+      "correct_assignee": 708,
+      "indirect_found": 137,
+      "indirect_total": 563,
+      "auto_precision": 0.8838951310861424,
+      "auto_recall": 0.6243386243386243,
+      "auto_f1": 0.7317829457364341,
+      "suggestion_precision": 0.42602633617350893,
+      "assignee_accuracy_positive": 0.6243386243386243,
+      "indirect_recall": 0.2433392539964476
+    },
+    "test": {
+      "tp": 1162,
+      "fp": 0,
+      "fn": 0,
+      "tn": 4704,
+      "valid_suggestions": 535,
+      "invalid_suggestions": 307,
+      "correct_assignee": 1162,
+      "indirect_found": 577,
+      "indirect_total": 577,
+      "auto_precision": 1.0,
+      "auto_recall": 1.0,
+      "auto_f1": 1.0,
+      "suggestion_precision": 0.6353919239904988,
+      "assignee_accuracy_positive": 1.0,
+      "indirect_recall": 1.0
+    },
+    "latency_seconds": {
+      "p50": 3.0734999995729595e-05,
+      "p95": 0.00026671700000235887,
+      "p99": 0.00042951899999366105
+    },
+    "cpu_seconds": 1.005340163,
+    "peak_rss_mib": 83.96875,
+    "nlp_sha256": "d9784bde0d62ec387d4cd4a41ffff3369f8725d2c4b9466c173e2b76a77a4733",
+    "gate_sha256": null,
+    "synthetic_only": true
+  },
+  "2.4.5": {
+    "validation": {
+      "tp": 1134,
+      "fp": 0,
+      "fn": 0,
+      "tn": 4392,
+      "valid_suggestions": 550,
+      "invalid_suggestions": 0,
+      "correct_assignee": 1134,
+      "indirect_found": 563,
+      "indirect_total": 563,
+      "auto_precision": 1.0,
+      "auto_recall": 1.0,
+      "auto_f1": 1.0,
+      "suggestion_precision": 1.0,
+      "assignee_accuracy_positive": 1.0,
+      "indirect_recall": 1.0
+    },
+    "test": {
+      "tp": 1162,
+      "fp": 0,
+      "fn": 0,
+      "tn": 4704,
+      "valid_suggestions": 358,
+      "invalid_suggestions": 0,
+      "correct_assignee": 1162,
+      "indirect_found": 577,
+      "indirect_total": 577,
+      "auto_precision": 1.0,
+      "auto_recall": 1.0,
+      "auto_f1": 1.0,
+      "suggestion_precision": 1.0,
+      "assignee_accuracy_positive": 1.0,
+      "indirect_recall": 1.0
+    },
+    "latency_seconds": {
+      "p50": 9.423999999569332e-05,
+      "p95": 0.00035686100000020815,
+      "p99": 0.000565059999999562
+    },
+    "cpu_seconds": 1.662949856,
+    "peak_rss_mib": 84.30859375,
+    "nlp_sha256": "5115f3fbdc84e5b9679751dfefb85ced6caecaf0d3a021567a7a36c1d4fb578a",
+    "gate_sha256": "e1d9e52e5b8bf37cb05132b930f781118be58ff3a71dc8eaec38f189d40fce9e",
+    "synthetic_only": true
+  },
+  "caveat": "Shared factored development corpus; no private messages, no independent live quality claim. STRICT suggestion delivery is tested in runtime stress separately."
+}

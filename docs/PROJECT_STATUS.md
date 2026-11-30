@@ -1,7 +1,5 @@
-# Статус 30.11.2026
+# Статус 2.4.5 RC · 01.12.2026
 
-Telegram Journal 2.4.4 RC — Intelligent Memory & Command UX, ветка release/servercheap-2.4.4, исходный SHA 3b3fbfc8526f7f2d15d574152f579e3596338372. Реализованы локальная морфология и проверенный classifier, исполнители обеих сторон, недатированные задачи, контекст/сроки/жизненный цикл/источник, owner-checked callbacks, штатное меню и единый command registry. Async ядро, хранилище и настройки доступа 2.4.3 сохранены.
+Memory Precision/Uncertainty и Cloud Voice код реализованы поверх 2.4.4. 199 unittest PASS, baseline 138 PASS, synthetic migration/old-code read и контроль multipart rollback PASS. Runtime stress 1000/5000/10000 на пяти профилях без ложных notices в финальном regression наборе. Синтетические scores не являются живой точностью.
 
-[QA](TEST_REPORT.md), [NLP](NLP_EVALUATION.md), [нагрузка](PERFORMANCE_REPORT.md), [релиз](RELEASE_2_4_4.md). Метрики синтетические, живое качество русского языка и вид меню требуют проверки. Исторические 100 тестов 2.4.3 воспроизведены отдельно; новые тесты добавлены, ни один старый сценарий не удалён. Одно старое ожидание числа уведомлений адаптировано к явному предложению peer joint-plan.
-
-Пользователь сообщал о живой работоспособности базовых функций/команд/двух профилей/создания напоминаний 2.4.3. Это не новый QA 2.4.4 и не подтверждение Deep Search, полноты архивов, ZIP/CSV, полной матрицы медиа или длительной эксплуатации. Полного root/systemd/age/decrypt прогона новой сборки нет. VPS не изменён, автоматического merge в main нет.
+Groq key/Free/ZDR организации и реальные ASR WER/CER — NOT RUN. Voice по умолчанию выключен. Новый серверный deploy/root/systemd/age restore/длительный живой QA не выполнены; рабочий VPS не изменён. [Полный релиз](RELEASE_2_4_5.md), [QA](QA_EVALUATION_2_4_5.md), [установка/откат](SERVERCHEAP_2_4_5.md), [Live QA](LIVE_QA_2_4_5.md).

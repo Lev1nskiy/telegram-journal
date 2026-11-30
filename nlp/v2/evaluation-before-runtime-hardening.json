@@ -1,0 +1,206 @@
+{
+  "training_seconds": 0.7683633009999085,
+  "threshold_selection": "validation only",
+  "grid": [
+    {
+      "threshold": 0.5,
+      "precision": 0.2856104651162791,
+      "recall": 0.34656084656084657,
+      "f1": 0.31314741035856575
+    },
+    {
+      "threshold": 0.6,
+      "precision": 0.2971071149335418,
+      "recall": 0.3350970017636684,
+      "f1": 0.31496062992125984
+    },
+    {
+      "threshold": 0.7,
+      "precision": 0.39275766016713093,
+      "recall": 0.24867724867724866,
+      "f1": 0.3045356371490281
+    },
+    {
+      "threshold": 0.8,
+      "precision": 0.6470588235294118,
+      "recall": 0.1746031746031746,
+      "f1": 0.275
+    },
+    {
+      "threshold": 0.85,
+      "precision": 0.925531914893617,
+      "recall": 0.15343915343915343,
+      "f1": 0.2632375189107413
+    },
+    {
+      "threshold": 0.9,
+      "precision": 1.0,
+      "recall": 0.042328042328042326,
+      "f1": 0.08121827411167512
+    },
+    {
+      "threshold": 0.95,
+      "precision": 1.0,
+      "recall": 0.001763668430335097,
+      "f1": 0.0035211267605633804
+    },
+    {
+      "threshold": 0.98,
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1": 0.0
+    }
+  ],
+  "selected": {
+    "threshold": 0.9,
+    "precision": 1.0,
+    "recall": 0.042328042328042326,
+    "f1": 0.08121827411167512
+  },
+  "probability_calibrated": false,
+  "labels": [
+    "ambiguous",
+    "negative",
+    "positive"
+  ],
+  "results": {
+    "validation": {
+      "classification": {
+        "ambiguous": {
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1-score": 0.0,
+          "support": 550.0
+        },
+        "negative": {
+          "precision": 0.7504868549172347,
+          "recall": 0.8024466423737636,
+          "f1-score": 0.7755974842767296,
+          "support": 3842.0
+        },
+        "positive": {
+          "precision": 0.27926657263751764,
+          "recall": 0.3492063492063492,
+          "f1-score": 0.3103448275862069,
+          "support": 1134.0
+        },
+        "accuracy": 0.6295693087224031,
+        "macro avg": {
+          "precision": 0.3432511425182508,
+          "recall": 0.3838843305267043,
+          "f1-score": 0.36198077062097883,
+          "support": 5526.0
+        },
+        "weighted avg": {
+          "precision": 0.5790913481655737,
+          "recall": 0.6295693087224031,
+          "f1-score": 0.6029273559670565,
+          "support": 5526.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          0,
+          287,
+          263
+        ],
+        [
+          0,
+          3083,
+          759
+        ],
+        [
+          0,
+          738,
+          396
+        ]
+      ],
+      "runtime_gate": {
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0,
+        "confusion_matrix": [
+          [
+            4392,
+            0
+          ],
+          [
+            0,
+            1134
+          ]
+        ],
+        "suggestions": 550
+      }
+    },
+    "test": {
+      "classification": {
+        "ambiguous": {
+          "precision": 0.531055900621118,
+          "recall": 0.31962616822429907,
+          "f1-score": 0.3990665110851809,
+          "support": 535.0
+        },
+        "negative": {
+          "precision": 0.8548085901027077,
+          "recall": 0.878388102662509,
+          "f1-score": 0.8664379510233053,
+          "support": 4169.0
+        },
+        "positive": {
+          "precision": 0.45714285714285713,
+          "recall": 0.49569707401032703,
+          "f1-score": 0.4756399669694467,
+          "support": 1162.0
+        },
+        "accuracy": 0.7516195022161609,
+        "macro avg": {
+          "precision": 0.6143357826222277,
+          "recall": 0.564570448299045,
+          "f1-score": 0.5803814763593109,
+          "support": 5866.0
+        },
+        "weighted avg": {
+          "precision": 0.7465073165650334,
+          "recall": 0.7516195022161609,
+          "f1-score": 0.7463985753264964,
+          "support": 5866.0
+        }
+      },
+      "confusion_matrix": [
+        [
+          171,
+          187,
+          177
+        ],
+        [
+          0,
+          3662,
+          507
+        ],
+        [
+          151,
+          435,
+          576
+        ]
+      ],
+      "runtime_gate": {
+        "precision": 0.9982817869415808,
+        "recall": 1.0,
+        "f1": 0.999140154772141,
+        "confusion_matrix": [
+          [
+            4702,
+            2
+          ],
+          [
+            0,
+            1162
+          ]
+        ],
+        "suggestions": 609
+      }
+    }
+  },
+  "runtime_selected": "morphology_and_semantic_gate",
+  "selection_reason": "Stage A model is evaluated but cannot replace deterministic exclusions; 20k factored corpus insufficient proof of improved live precision. No broad ML promotion."
+}

@@ -104,7 +104,7 @@ class DialogArchive:
                                'Прежние сроки и явные запреты сохранены. Доступ к чатам меняется в Telegram → '
                                'Автоматизация чатов. /dialogs — обнаруженные диалоги; '
                                '/archive_delete ID_чата — удалить сохранённое и прекратить хранение. '
-                               'Одноразовое и защищённое содержимое не копируется.')
+                               'Одноразовое и защищённое содержимое не копируется. Voice выключен по умолчанию. При отдельном разрешении обычное аудио отправляется в Groq, без истории и Telegram ID. /voice_status; /voice_off ID прекращает передачу; собеседник отзывает её через /voice_revoke в диалоге.')
             elif parts[0] == '/archive_delete' and len(parts) == 2 and re.fullmatch(r'[1-9][0-9]{0,15}', parts[1]):
                 self.revoke(owner, int(parts[1]))
             elif parts[0] == '/dialogs' and len(parts) == 1:
@@ -190,6 +190,10 @@ class DialogArchive:
 
     def revoke(self, owner, chat):
         scope = self.scope(owner, chat)
+        if getattr(self.store,"voice",None):
+            self.store.voice.cancel(chat)
+            self.store.forget("voice_owner",owner,chat)
+            self.store.forget("voice_peer",owner,chat)
         if self.store.memory:
             self.store.memory.disable(owner, chat)
         self.store.forget("ja_search", owner)
@@ -215,6 +219,8 @@ class DialogArchive:
     def route(self, owner, kind, msg, now):
         chat = msg["chat"]["id"]
         cid = msg["business_connection_id"]
+        if getattr(self.store, "voice", None):
+            self.store.voice.observe(owner, kind, msg, now)
         sender = msg.get("from") or {}
         if (kind == "business_message" and sender.get("id") == chat and not sender.get("is_bot")
                 and not msg.get("sender_business_bot")):

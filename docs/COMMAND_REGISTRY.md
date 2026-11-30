@@ -1,3 +1,5 @@
+> Дополнение 2.4.5 RC: [Memory Precision](MEMORY_PRECISION_2_4_5.md), [Voice architecture](VOICE_ARCHITECTURE_2_4_5.md), [release report](RELEASE_2_4_5.md). Ниже — сохранённая базовая архитектура 2.4.4. Локальный текстовый NLP не использует облако; обычная речь передаётся Groq только после отдельных разрешений и Free/ZDR pre-flight.
+
 # Реестр публичных команд 2.4.4
 
 Единственный источник — journal_commands.COMMANDS. Реестр используется реальной dispatch(), /help и меню. Все команды требуют текущего private owner, работа с диалогом/задачей дополнительно проверяет scope. Динамические /file_ID и /forget_ID сохранены как совместимые ссылки; диагностика и Probe скрыты.

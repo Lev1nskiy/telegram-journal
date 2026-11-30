@@ -50,12 +50,24 @@ class TaskMemoryMixin:
             CREATE INDEX IF NOT EXISTS jm_sources_task ON jm_sources(task);
             CREATE TRIGGER IF NOT EXISTS jm_source_remove AFTER DELETE ON jm_tasks
                 BEGIN DELETE FROM jm_sources WHERE task=OLD.identity; END;
+            CREATE TABLE IF NOT EXISTS jm_parts(source BLOB NOT NULL,task BLOB NOT NULL,PRIMARY KEY(source,task));
+            CREATE TRIGGER IF NOT EXISTS jm_parts_remove AFTER DELETE ON jm_tasks
+                BEGIN DELETE FROM jm_parts WHERE task=OLD.identity; END;
             CREATE TABLE IF NOT EXISTS jm_meta(name TEXT PRIMARY KEY,value INTEGER NOT NULL);
+            CREATE TRIGGER IF NOT EXISTS jm_rollback_parts BEFORE DELETE ON jm_tasks
+                WHEN EXISTS (SELECT 1 FROM jm_meta WHERE name='rollback245' AND value=1)
+                BEGIN
+                    DELETE FROM queue WHERE id IN (SELECT id FROM jm_delivery WHERE identity IN
+                        (SELECT task FROM jm_parts WHERE source IN (SELECT source FROM jm_parts WHERE task=OLD.identity)));
+                    DELETE FROM jm_tasks WHERE identity<>OLD.identity AND identity IN
+                        (SELECT task FROM jm_parts WHERE source IN (SELECT source FROM jm_parts WHERE task=OLD.identity));
+                END;
             CREATE TABLE IF NOT EXISTS jm_delivery(id INTEGER PRIMARY KEY,identity BLOB NOT NULL);
             CREATE TRIGGER IF NOT EXISTS jm_delivery_remove AFTER DELETE ON queue
                 BEGIN DELETE FROM jm_delivery WHERE id=OLD.id; END;
         """)
         with self.store.db:
+            self.store.db.execute("DELETE FROM jm_meta WHERE name='rollback245'")
             if not self.store.db.execute(
                 "SELECT 1 FROM jm_meta WHERE name='migration1'"
             ).fetchone():
@@ -150,6 +162,29 @@ class TaskMemoryMixin:
                 int(item["status"] in ACTIVE),
             ),
         )
+        # Legacy readers need an unsuffixed anchor even if the first clause was ignored.
+        self.store.db.execute(
+            "INSERT OR IGNORE INTO jm_sources VALUES (?,?)",
+            (
+                self.store.index(
+                    ("memory_source", owner, item["cid"], item["chat"], item["mid"])
+                ),
+                self.store.index(("memory_task", owner, item["id"])),
+            ),
+        )
+        for related in set(
+            item.get("related_ids", []) + [item.get("mid"), item.get("source_mid")]
+        ):
+            if type(related) is int:
+                self.store.db.execute(
+                    "INSERT OR IGNORE INTO jm_parts VALUES (?,?)",
+                    (
+                        self.store.index(
+                            ("memory_source", owner, item["cid"], item["chat"], related)
+                        ),
+                        self.store.index(("memory_task", owner, item["id"])),
+                    ),
+                )
         for mid in set(
             item.get("related_ids", [])
             + [item.get("mid"), item.get("source_mid"), item.get("related_mid")]
@@ -160,6 +195,11 @@ class TaskMemoryMixin:
                     (
                         self.store.index(
                             ("memory_source", owner, item["cid"], item["chat"], mid)
+                            + (
+                                (item["part"],)
+                                if item.get("part") and mid == item["mid"]
+                                else ()
+                            )
                         ),
                         self.store.index(("memory_task", owner, item["id"])),
                     ),
@@ -245,6 +285,9 @@ class TaskMemoryMixin:
         self.projection(owner)
 
     def disable(self, owner, chat):
+        if getattr(self.store, "voice", None):
+            self.store.voice.cancel(chat)
+            self.store.forget("voice_owner", owner, chat)
         self.store.forget("memory_enabled", owner, chat)
         for item in self.rows(owner, chat):
             self.discard_delivery(item)
@@ -256,6 +299,18 @@ class TaskMemoryMixin:
 
     def remove_sources(self, owner, chat, cid, message_ids):
         for mid in set(message_ids):
+            source = self.store.index(("memory_source", owner, cid, chat, mid))
+            for row in self.store.db.execute(
+                "SELECT task FROM jm_parts WHERE source=?", (source,)
+            ).fetchall():
+                self.store.db.execute(
+                    "DELETE FROM queue WHERE id IN (SELECT id FROM jm_delivery WHERE identity=?)",
+                    (row[0],),
+                )
+                self.store.db.execute(
+                    "DELETE FROM jm_tasks WHERE identity=? AND scope=?",
+                    (row[0], self.archive.scope(owner, chat)),
+                )
             key = self.store.index(("memory_source", owner, cid, chat, mid))
             row = self.store.db.execute(
                 "SELECT task FROM jm_sources WHERE identity=?", (key,)
@@ -271,6 +326,13 @@ class TaskMemoryMixin:
                 )
         self.projection(owner)
 
+    def mode(self, owner, chat=None):
+        return (
+            self.store.get("memory_mode", owner, chat)
+            or self.store.get("memory_mode", owner)
+            or "strict"
+        )
+
     def zone(self, owner):
         return self.store.get("memory_timezone", owner) or "Europe/Moscow"
 
@@ -278,7 +340,13 @@ class TaskMemoryMixin:
         when = item.get("temporal") or {}
         return (
             f"{prefix}\n{item['body']}\n\nСрок: {when.get('label', 'не указан')}\n"
-            f"Источник: {item['source_name']}\nТип: {LABELS.get(item['intent'], item['intent'])}\n"
+            f"Источник: {item['source_name']}"
+            + (
+                f" · голосовое {item.get('audio_duration', 0):.0f} с"
+                if item.get("source_type") == "voice"
+                else ""
+            )
+            + f"\nТип: {LABELS.get(item['intent'], item['intent'])}\n"
             f"Часовой пояс: {item.get('timezone', 'Europe/Moscow')}\nID: {item['id']} · /forget_{item['id']}"
         )
 
@@ -290,7 +358,11 @@ class TaskMemoryMixin:
             ("snooze", "Отложить на час"),
         ]
         if item["status"] == "NEEDS_CONFIRMATION":
-            actions = [("confirm", "Подтвердить"), ("cancel", "Отменить")]
+            actions = [
+                ("confirm", "Подтвердить"),
+                ("false_positive", "Это не задача"),
+                ("cancel", "Отменить"),
+            ]
         return {
             "inline_keyboard": [
                 [
@@ -305,6 +377,23 @@ class TaskMemoryMixin:
         }
 
     def notify_task(self, item, prefix=None):
+        if prefix is None and item["status"] == "NEEDS_CONFIRMATION":
+            if self.mode(item["owner"], item["chat"]) == "strict":
+                return
+            last = self.store.get("memory_suggestion_notice", item["owner"]) or 0
+            last_chat = (
+                self.store.get("memory_suggestion_notice", item["owner"], item["chat"])
+                or 0
+            )
+            if time.time() - last < 600 or time.time() - last_chat < 3600:
+                return
+            self.store.put(int(time.time()), "memory_suggestion_notice", item["owner"])
+            self.store.put(
+                int(time.time()),
+                "memory_suggestion_notice",
+                item["owner"],
+                item["chat"],
+            )
         boundary = self.archive.queue_boundary()
         prefix = prefix or (
             "⏰ Напоминание создано"
@@ -356,6 +445,42 @@ class TaskMemoryMixin:
         if not p:
             return False
         command = p[0]
+        if command == "/memory_mode":
+            from memory_eligibility import MODES
+
+            fields = text.split()
+            if len(fields) >= 2 and fields[1] in MODES:
+                chat = (
+                    int(fields[2]) if len(fields) == 3 and fields[2].isdigit() else None
+                )
+                if (
+                    len(fields) > 3
+                    or len(fields) == 3
+                    and chat is None
+                    or chat
+                    and not self.archive.access.allowed(owner, chat)
+                ):
+                    self.store.say(owner, "Диалог недоступен. /dialogs")
+                    return True
+                self.store.put(
+                    fields[1], "memory_mode", owner, *([chat] if chat else [])
+                )
+            self.store.send(
+                "sendMessage",
+                chat_id=owner,
+                text="Режим Memory: "
+                + self.mode(owner)
+                + ". STRICT — точные задачи; BALANCED — косвенные просьбы; EXTENDED — шире контекст. Существующие задачи сохранены.",
+                reply_markup={
+                    "inline_keyboard": [
+                        [
+                            {"text": m.upper(), "callback_data": "jmode:" + m}
+                            for m in MODES
+                        ]
+                    ]
+                },
+            )
+            return True
         if command in ("/tasks", "/reminders"):
             items = [
                 i
@@ -488,8 +613,21 @@ class TaskMemoryMixin:
             or ((query.get("message") or {}).get("chat") or {}).get("id") != owner
         ):
             return
+        if query.get("data", "").startswith("jmode:"):
+            from memory_eligibility import MODES
+
+            mode = query["data"][6:]
+            if mode in MODES:
+                self.store.put(mode, "memory_mode", owner)
+                self.store.send(
+                    "answerCallbackQuery",
+                    callback_query_id=query["id"],
+                    text="Режим: " + mode,
+                    _journal_owner=owner,
+                )
+            return
         match = re.fullmatch(
-            r"jm:(done|cancel|due|snooze|confirm):([0-9a-f]{12}):(\d{1,8})",
+            r"jm:(done|cancel|due|snooze|confirm|false_positive):([0-9a-f]{12}):(\d{1,8})",
             query.get("data", ""),
         )
         response = "Кнопка устарела или задача недоступна."
@@ -511,7 +649,20 @@ class TaskMemoryMixin:
                         self.update_task(item, when=when)
                         response = "Отложено на час."
                 else:
+                    item["feedback"] = {
+                        "false_positive": "misclassified",
+                        "cancel": "cancelled_by_user",
+                        "done": "completed_by_user",
+                        "confirm": "confirmed_by_user",
+                    }.get(action, action)
+                    if action == "false_positive":
+                        self.store.put(
+                            (self.store.get("memory_false_positives", owner) or 0) + 1,
+                            "memory_false_positives",
+                            owner,
+                        )
                     status = {
+                        "false_positive": "CANCELLED",
                         "done": "COMPLETED",
                         "cancel": "CANCELLED",
                         "confirm": "SCHEDULED" if item.get("due") else "PENDING",
@@ -526,10 +677,18 @@ class TaskMemoryMixin:
         )
 
     def observe(self, owner, message, policy, now, kind="business_message"):
+        from memory_multitask import clauses
+
+        for index, text in enumerate(clauses(message.get("text"))):
+            part = dict(message, text=text, _journal_part=index)
+            self._observe_one(owner, part, policy, now, kind)
+
+    def _observe_one(self, owner, message, policy, now, kind="business_message"):
         chat = message["chat"]["id"]
         cid = message["business_connection_id"]
         stamp = message.get("date")
         mid = message.get("message_id")
+        part = message.get("_journal_part", 0)
         enabled = self.store.get("memory_enabled", owner, chat)
         sender = (message.get("from") or {}).get("id")
         text = message.get("text")
@@ -553,12 +712,26 @@ class TaskMemoryMixin:
         if type(temporal_stamp) is not int or not stamp <= temporal_stamp <= now:
             return
         when = temporal(text, temporal_stamp, self.zone(owner))
-        decision = classify(text, "owner" if sender == owner else "peer")
+        decision = classify(
+            text, "owner" if sender == owner else "peer", mode=self.mode(owner, chat)
+        )
+        if message.get("_journal_needs_confirmation") and decision.decision == "create":
+            from dataclasses import replace
+
+            decision = replace(
+                decision, decision="suggest", reason="ASR_CONFIRMATION_REQUIRED"
+            )
+        self.last_reason = decision.reason or decision.intent.upper()
         items = [i for i in self.rows(owner, chat, active=True) if i["cid"] == cid]
         packed = self.store.db.execute(
             """SELECT t.data FROM jm_sources s JOIN jm_tasks t ON t.identity=s.task
             WHERE s.identity=? AND t.deadline>?""",
-            (self.store.index(("memory_source", owner, cid, chat, mid)), now),
+            (
+                self.store.index(
+                    ("memory_source", owner, cid, chat, mid) + ((part,) if part else ())
+                ),
+                now,
+            ),
         ).fetchone()
         source = [self.store.unpack(packed[0])] if packed else []
         if source:
@@ -576,7 +749,9 @@ class TaskMemoryMixin:
             return
         if kind == "edited_business_message":
             return  # Never retroactively import missed instructions.
-        if self.store.get("memory_seen", owner, cid, chat, mid):
+        if self.store.get(
+            "memory_seen", owner, cid, chat, mid, *([part] if part else [])
+        ):
             return
         reply = message.get("reply_to_message") or {}
         reply_mid = reply.get("message_id") if isinstance(reply, dict) else None
@@ -611,13 +786,17 @@ class TaskMemoryMixin:
             )
         }
         recent = [i for i in recent if set(i["related_ids"]) & window]
-        temporal_fragment = bool(
-            re.fullmatch(r"[\s\d:.,!?а-яА-Я-]+", text)
-        ) and not any(
-            p[1] in ("VERB", "INFN")
-            for word in re.findall(r"[а-я]+", normalize(text))
-            for p in __import__("journal_nlp").morphology(word)[:1]
-        )
+        from memory_eligibility import time_fragment, context_admissible
+
+        temporal_fragment = time_fragment(text)
+        if decision.decision == "context" and not context_admissible(
+            text, decision.intent
+        ):
+            return
+        if message.get("_journal_needs_confirmation") and (
+            decision.decision == "context" or temporal_fragment
+        ):
+            return
         contextual = (
             decision.decision == "context"
             or when.precision != "none"
@@ -628,7 +807,11 @@ class TaskMemoryMixin:
             candidates = related if reply_mid else recent
             if len(candidates) == 1:
                 item = candidates[0]
-                if not reply_mid and decision.intent in ("cancel", "complete"):
+                if not reply_mid and decision.intent in (
+                    "cancel",
+                    "complete",
+                    "reschedule",
+                ):
                     # A different named object is a different topic, even if only
                     # one nearby task exists. Bare "отбой/готово" can still link.
                     from journal_nlp import morphology
@@ -641,13 +824,32 @@ class TaskMemoryMixin:
                                 variants
                                 and variants[0][1] == "NOUN"
                                 and variants[0][0]
-                                not in ("задача", "вопрос", "отбой", "отмена")
+                                not in (
+                                    "задача",
+                                    "вопрос",
+                                    "отбой",
+                                    "отмена",
+                                    "час",
+                                    "минута",
+                                    "день",
+                                    "время",
+                                    "срок",
+                                    "неделя",
+                                    "месяц",
+                                    "понедельник",
+                                    "вторник",
+                                    "среда",
+                                    "четверг",
+                                    "пятница",
+                                    "суббота",
+                                    "воскресенье",
+                                )
                             ):
                                 result.add(variants[0][0])
                         return result
 
                     subject = nouns(text)
-                    if subject and not subject & nouns(item["body"]):
+                    if subject and not subject <= nouns(item["body"]):
                         return
                 if decision.intent == "cancel":
                     self.update_task(item, status="CANCELLED", mid=mid, now=now)
@@ -686,7 +888,7 @@ class TaskMemoryMixin:
                         mid=mid,
                         now=now,
                     )
-                elif when.precision != "none":
+                elif when.precision != "none" and (temporal_fragment or reply_mid):
                     combined = temporal(
                         (item.get("temporal_expression", "") + " " + text).strip(),
                         stamp,
@@ -721,6 +923,7 @@ class TaskMemoryMixin:
             return
         if (
             sender == owner
+            and not message.get("source_type") == "voice"
             and self.zone(owner) == "Europe/Moscow"
             and (
                 decision.decision == "create"
@@ -758,6 +961,29 @@ class TaskMemoryMixin:
                                 ),
                             )
                             break
+                    from memory_eligibility import eligibility
+
+                    checked = eligibility(
+                        item["body"],
+                        "owner",
+                        __import__("journal_nlp").Decision(
+                            decision.intent
+                            if decision.decision == "create"
+                            else "obligation",
+                            "owner",
+                            item["body"],
+                            0.95,
+                            "create",
+                        ),
+                        self.mode(owner, chat),
+                        True,
+                    )
+                    if checked.decision not in ("create", "suggest"):
+                        self.store.db.execute(
+                            "DELETE FROM jm_tasks WHERE identity=?",
+                            (self.store.index(("memory_task", owner, item["id"])),),
+                        )
+                        continue
                     item.update(
                         intent=decision.intent
                         if decision.decision == "create"
@@ -793,6 +1019,15 @@ class TaskMemoryMixin:
         if identical:
             self.update_task(identical[0], mid=mid, now=now, notify=False)
             return
+        if (
+            decision.decision == "suggest"
+            and sum(
+                i["status"] == "NEEDS_CONFIRMATION"
+                for i in self.rows(owner, active=True)
+            )
+            >= 20
+        ):
+            return
         ident = secrets.token_hex(6)
         status = (
             "NEEDS_CONFIRMATION"
@@ -808,6 +1043,21 @@ class TaskMemoryMixin:
             "cid": cid,
             "mid": mid,
             "source_mid": mid,
+            "part": part,
+            "source_type": message.get("source_type", "text"),
+            "source_message_time": stamp,
+            "source_author_id": sender,
+            **{
+                k: message[k]
+                for k in (
+                    "source_type",
+                    "audio_duration",
+                    "asr_provider",
+                    "asr_model",
+                    "transcript_status",
+                )
+                if k in message
+            },
             "related_mid": None,
             "related_ids": [mid],
             "body": body,
@@ -829,7 +1079,16 @@ class TaskMemoryMixin:
         }
         self.write(item)
         self.projection(owner)
-        self.store.put(True, "memory_seen", owner, cid, chat, mid, expires_at=deadline)
+        self.store.put(
+            True,
+            "memory_seen",
+            owner,
+            cid,
+            chat,
+            mid,
+            *([part] if part else []),
+            expires_at=deadline,
+        )
         self.notify_task(item)
 
     @staticmethod

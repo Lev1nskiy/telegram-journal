@@ -37,7 +37,7 @@ def manifest(root):
         if not path.is_file() or path.is_symlink() or digest(path) != match[1]:
             raise ValueError("Release file checksum mismatch")
         files[match[2]] = match[1]
-    required = {"bot_22_experimental.py", "dialog_archive.py", "reply_media_probe.py", "archive_media.py",
+    required = {"memory_eligibility.py", "memory_multitask.py", "voice_asr.py", "voice_memory.py", "voice_runtime.py", "bot_22_experimental.py", "dialog_archive.py", "reply_media_probe.py", "archive_media.py",
                 "archive_search.py", "journal_memory.py", "memory_tasks.py", "journal_nlp.py", "journal_commands.py", "journal_classifier.py",
                 "nlp/intent-v1.json.gz", "nlp/model-v1.sha256", "journal_accounts.py", "journal_diagnostics.py", "event_inspector.py",
                 "ops/release_files.py", "journal_runtime.py", "journal_transport.py", "journal_access.py", "ops/check_inbox.py", "ops/check_health.py"}
