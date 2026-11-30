@@ -284,7 +284,7 @@ class Experimental(unittest.TestCase):
             try:
                 with patch.object(bot, "__file__", str(root / "bot.py")),                      patch.object(bot, "read_token", return_value="MOCK_TOKEN"),                      patch.object(bot, "telegram", return_value=fake_call),                      patch.object(bot, "key_for", return_value=key),                      patch.object(diag.Diagnostics, "console", side_effect=OSError(MARKER)),                      contextlib.redirect_stdout(io.StringIO()) as output:
                     with self.assertRaisesRegex(bot.ApiError, "409"):
-                        bot.run()
+                        bot.run_connected_legacy("MOCK", fake_call, {"id": 99})
             finally:
                 os.umask(original_umask)
             self.assertEqual(offsets, [0, 8])

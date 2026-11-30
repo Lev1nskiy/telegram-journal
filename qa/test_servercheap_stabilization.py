@@ -189,7 +189,7 @@ class StabilizationTest(unittest.TestCase):
                         patch("time.monotonic", side_effect=lambda: elapsed[0]), \
                         contextlib.redirect_stdout(io.StringIO()):
                     with self.assertRaises(bot.ApiError):
-                        bot.run()
+                        bot.run_connected_legacy("MOCK", call, {"id": 99})
             finally:
                 os.umask(old_umask)
             self.assertEqual(polled_at, [145.0])

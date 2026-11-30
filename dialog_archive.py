@@ -196,7 +196,8 @@ class DialogArchive:
                 return True
             if text.startswith("/archive_consent "):
                 if offer and secrets.compare_digest(text.removeprefix("/archive_consent ").encode(), offer["code"].encode()):
-                    self.store.put({"mode": "active", "cid": cid, "since": int(now), "days": offer["days"]},
+                    self.store.put({"mode": "active", "cid": cid, "since": msg["date"] if type(msg.get("date")) is int and msg["date"] > 0 else int(now),
+                                    "since_message_id": msg.get("message_id"), "days": offer["days"]},
                                    "ja_policy", owner, chat)
                     self.store.forget("ja_offer", owner, chat)
                     self.store.say(owner, f"Согласие получено. Архив чата {chat} включён.")
@@ -215,6 +216,10 @@ class DialogArchive:
             for mid in ids:
                 self.mark_deleted(owner, scope, msg, mid, policy, now)
         else:
+            boundary = policy.get("since_message_id")
+            if (type(boundary) is int and msg.get("date") == policy["since"]
+                    and type(msg.get("message_id")) is int and msg["message_id"] <= boundary):
+                return True
             self.capture(owner, scope, kind, msg, policy, now)
             if self.store.memory and kind == "business_message" and not is_ephemeral(msg):
                 self.store.memory.observe(owner, msg, policy, now)
@@ -228,6 +233,9 @@ class DialogArchive:
         mid, stamp = msg.get("message_id"), msg.get("date")
         cid, chat = msg["business_connection_id"], msg["chat"]["id"]
         if type(mid) is not int or mid <= 0 or type(stamp) is not int or stamp < policy["since"]:
+            return
+        boundary = policy.get("since_message_id")
+        if type(boundary) is int and stamp == policy["since"] and mid <= boundary:
             return
         identity = self.store.index(("ja_message", owner, cid, chat, mid))
         row = self.select(identity)

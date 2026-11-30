@@ -17,7 +17,7 @@ class ReleaseTest(unittest.TestCase):
         self.app.mkdir()
         self.entries = ["bot_22_experimental.py", "dialog_archive.py", "reply_media_probe.py", "archive_media.py",
                         "archive_search.py", "journal_memory.py", "journal_accounts.py", "journal_diagnostics.py",
-                        "event_inspector.py", "ops/release_files.py"]
+                        "event_inspector.py", "ops/release_files.py", "journal_runtime.py", "journal_transport.py", "ops/check_inbox.py", "ops/check_health.py"]
         for name in self.entries:
             path = self.stage / name
             path.parent.mkdir(parents=True, exist_ok=True)

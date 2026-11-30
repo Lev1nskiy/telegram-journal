@@ -30,7 +30,7 @@ UPDATES = ["message", "business_connection", "business_message",
            "edited_business_message", "deleted_business_messages"]
 CACHE_SECONDS = 30 * 86400
 MAX_SEND_ATTEMPTS = 5
-VERSION = "2.4.1 RC"
+VERSION = "2.4.2 RC"
 DELIVERY_SLICE_SECONDS = 2.0
 MOSCOW = timezone(timedelta(hours=3))
 MESSAGE_CHARS = 1950  # Conservative limit for Telegram's UTF-16 length.
@@ -570,7 +570,9 @@ def read_token():
 
 
 def open_profile(path, key, diagnostics=None, fetch=None):
-    db = sqlite3.connect(path)
+    db = sqlite3.connect(path, timeout=5)
+    db.execute("PRAGMA journal_mode=WAL")
+    db.execute("PRAGMA busy_timeout=5000")
     store = Store(db, key)
     archive = DialogArchive(store, MEDIA, notification, format_time, path.parent)
     store.search = ArchiveSearch(store, notification, format_time)
@@ -597,6 +599,13 @@ def run():
 
 
 def run_connected(token, call, me):
+    import asyncio
+    from journal_runtime import serve
+    path = Path(__file__).resolve().with_name(f"journal-{me['id']}.sqlite3")
+    asyncio.run(serve(sys.modules[__name__], token, me, path, key_for(me['id'], path)))
+
+
+def run_connected_legacy(token, call, me):
     bot_id = me["id"]
     path = Path(__file__).resolve().with_name(f"journal-{bot_id}.sqlite3")
     fetch = lambda file_id, limit: fetch_file(call, token, file_id, limit)

@@ -219,6 +219,7 @@ class ProbeTest(unittest.TestCase):
         self.command("/archive_offer " + str(TEST_CHAT) + " 7")
         code = self.store.get("ja_offer", OWNER, TEST_CHAT)["code"]
         self.incoming(text="/archive_consent " + code)
+        self.now += 1
         self.arm()
         self.incoming(text="ordinary test message")
         self.drain()

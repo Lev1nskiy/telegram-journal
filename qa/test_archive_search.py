@@ -41,6 +41,7 @@ class SearchTest(unittest.TestCase):
         self.command(f"/archive_offer {chat} 7")
         code = self.store.get("ja_offer", 11, chat)["code"]
         self.message(9999, chat=chat, text="/archive_consent " + code)
+        self.now += 1  # Subsequent fixture messages belong to a later Telegram second.
         self.drain()
 
     def drain(self):

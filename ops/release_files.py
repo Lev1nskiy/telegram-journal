@@ -39,28 +39,54 @@ def manifest(root):
         files[match[2]] = match[1]
     required = {"bot_22_experimental.py", "dialog_archive.py", "reply_media_probe.py", "archive_media.py",
                 "archive_search.py", "journal_memory.py", "journal_accounts.py", "journal_diagnostics.py", "event_inspector.py",
-                "ops/release_files.py"}
+                "ops/release_files.py", "journal_runtime.py", "journal_transport.py", "ops/check_inbox.py", "ops/check_health.py"}
     if not required.issubset(files):
         raise ValueError("Incomplete release manifest")
     files["SHA256SUMS"] = digest(root / "SHA256SUMS")
     return files
 
 
-def atomic_copy(source, target):
-    missing_parent = not target.parent.exists()
-    target.parent.mkdir(parents=True, exist_ok=True, mode=0o755)
-    if missing_parent:
-        target.parent.chmod(0o755)
-    handle, temporary = tempfile.mkstemp(prefix=".journal-update-", dir=target.parent)
+def parent_fd(path):
+    """Walk directory descriptors without following mutable symlink components."""
+    path = path.absolute()
+    fd = os.open("/", os.O_RDONLY | os.O_DIRECTORY)
     try:
+        for part in path.parent.parts[1:]:
+            created = False
+            try:
+                os.mkdir(part, mode=0o755, dir_fd=fd)
+                created = True
+            except FileExistsError:
+                pass
+            child = os.open(part, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=fd)
+            if created:
+                os.fchmod(child, 0o755)
+            os.close(fd)
+            fd = child
+        return fd
+    except BaseException:
+        os.close(fd)
+        raise
+
+
+def atomic_copy(source, target):
+    fd = parent_fd(target)
+    temporary = ".journal-update-" + __import__("secrets").token_hex(12)
+    try:
+        handle = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644, dir_fd=fd)
         with os.fdopen(handle, "wb") as output, source.open("rb") as original:
             shutil.copyfileobj(original, output)
             output.flush()
+            os.fchmod(output.fileno(), 0o644)
             os.fsync(output.fileno())
-        os.chmod(temporary, 0o644)
-        os.replace(temporary, target)
+        os.replace(temporary, target.name, src_dir_fd=fd, dst_dir_fd=fd)
+        os.fsync(fd)
     finally:
-        Path(temporary).unlink(missing_ok=True)
+        try:
+            os.unlink(temporary, dir_fd=fd)
+        except FileNotFoundError:
+            pass
+        os.close(fd)
 
 
 def install(source, app, previous):
@@ -78,6 +104,7 @@ def install(source, app, previous):
             old = safe_path(previous, name)
             old.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(target, old)
+            old.chmod(0o644)
     descriptor_path = previous / "rollback.json"
     descriptor_path.write_text(json.dumps(descriptor, indent=2))
     for name in entries:
@@ -97,7 +124,14 @@ def rollback(app, previous):
     for name, info in descriptor.items():
         target = safe_path(app, name)
         if info["before"] is None:
-            target.unlink(missing_ok=True)
+            fd = parent_fd(target)
+            try:
+                try:
+                    os.unlink(target.name, dir_fd=fd)
+                except FileNotFoundError:
+                    pass
+            finally:
+                os.close(fd)
         else:
             atomic_copy(safe_path(previous, name), target)
 
