@@ -1,3 +1,3 @@
-# Voice test fixtures
+# Test audio
 
-Synthetic Ogg framing fixture for network-isolated tests. No private audio or real-ASR quality claim.
+silence.ogg — пять секунд синтетической тишины, ffmpeg/libopus, CC0-1.0. Используется для проверки framing, multipart и ограничений. Текст в HTTPX mock выдан эмулятором, не распознан из тишины; эти тесты не измеряют качество ASR.
