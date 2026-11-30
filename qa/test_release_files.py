@@ -15,7 +15,7 @@ class ReleaseTest(unittest.TestCase):
         self.stage, self.app, self.previous = (self.root / name for name in ("stage", "app", "previous"))
         self.stage.mkdir()
         self.app.mkdir()
-        self.entries = ["bot_22_experimental.py", "dialog_archive.py", "reply_media_probe.py", "archive_media.py",
+        self.entries = ["memory_eligibility.py", "memory_multitask.py", "voice_asr.py", "voice_memory.py", "voice_runtime.py", "bot_22_experimental.py", "dialog_archive.py", "reply_media_probe.py", "archive_media.py",
                         "archive_search.py", "journal_memory.py", "memory_tasks.py", "journal_nlp.py", "journal_commands.py", "journal_classifier.py",
                 "nlp/intent-v1.json.gz", "nlp/model-v1.sha256", "journal_accounts.py", "journal_diagnostics.py",
                         "event_inspector.py", "ops/release_files.py", "journal_runtime.py", "journal_transport.py", "journal_access.py", "ops/check_inbox.py", "ops/check_health.py"]
