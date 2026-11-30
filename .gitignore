@@ -3,6 +3,8 @@
 .env.*
 .journal-debug-chat
 .telegram-journal-keys/
+accounts-*/
+journal-*.lock
 *.key
 *.pem
 *.sqlite
@@ -15,6 +17,10 @@
 *.session-*
 *.log
 *.zip
+*.age
+*.age.sha256
+*.agekey
+*.partial
 __pycache__/
 *.py[cod]
 .venv/

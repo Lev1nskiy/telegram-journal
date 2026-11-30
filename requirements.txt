@@ -1,1 +1,1 @@
-cryptography>=42
+-r requirements.lock

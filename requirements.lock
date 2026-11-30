@@ -1,0 +1,4 @@
+# Deployment dependency set verified for Telegram Journal 2.4.1 RC.
+cryptography==50.0.0
+cffi==2.1.1
+pycparser==3.0
