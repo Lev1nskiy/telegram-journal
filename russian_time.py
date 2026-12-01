@@ -1,0 +1,54 @@
+"""Bounded colloquial Russian clocks shared by text, ASR, context and manual input."""
+import re
+from dataclasses import dataclass
+
+ORDINALS = dict(zip(('первого','второго','третьего','четвертого','пятого','шестого',
+                    'седьмого','восьмого','девятого','десятого','одиннадцатого','двенадцатого'), range(1,13)))
+CARDINALS = dict(zip(('один','два','три','четыре','пять','шесть','семь','восемь',
+                     'девять','десять','одиннадцать','двенадцать'), range(1,13)))
+ORD = '|'.join(sorted(ORDINALS,key=len,reverse=True))
+NUM = '|'.join(sorted(CARDINALS,key=len,reverse=True))
+CLOCK = re.compile(r'\b(?:(?:пол\s*|половин[ауы]\s+)('+ORD+r')|четверть\s+('+ORD+r')|'
+                   r'без\s+(десяти|пятнадцати|четверти|пяти|двадцати|\d{1,2})\s+('+NUM+r'|\d{1,2}))'
+                   r'(?:\s+(утра|дня|вечера|ночи))?\b', re.I)
+VAGUE = re.compile(r'\b(?:в начале (?:'+ORD+r')|к обеду|после обеда|под вечер|ближе к ночи)\b', re.I)
+RELATIVE = re.compile(r'\bчерез\s+(полтора\s+часа|четверть\s+часа)\b', re.I)
+
+
+@dataclass(frozen=True)
+class Rewrite:
+    text: str
+    expressions: tuple = ()
+    reason: str = ''
+
+
+def rewrite(text):
+    """An explicit half-day is required: a date alone cannot select 01:30 vs 13:30."""
+    matches=list(CLOCK.finditer(text))
+    if len(matches)>1:return Rewrite(text,tuple(m[0] for m in matches),'ambiguous')
+    if matches:
+        match=matches[0];half,quarter,amount,target,period=match.groups()
+        if not period:
+            periods=set(re.findall(r'\b(?:утра|дня|вечера|ночи)\b',text))
+            period=next(iter(periods)) if len(periods)==1 else None
+        if not period:return Rewrite(text,(match[0],),'unknown')
+        if half or quarter:
+            hour=(ORDINALS[half or quarter]-1)%12;minute=30 if half else 15
+        else:
+            value=int(target) if target.isdigit() else CARDINALS[target]
+            minutes=int(amount) if amount.isdigit() else {'десяти':10,'пятнадцати':15,'четверти':15,'пяти':5,'двадцати':20}[amount]
+            if not 1<=value<=12 or not 1<=minutes<=59:return Rewrite(text,(match[0],),'invalid')
+            hour=(value-1)%12;minute=60-minutes
+        if period in ('дня','вечера'):hour+=12
+        return Rewrite(text[:match.start()]+f'в {hour:02d}:{minute:02d}'+text[match.end():],(match[0],))
+    relative=RELATIVE.search(text)
+    if relative:
+        minutes={'полтора часа':90,'четверть часа':15}[relative[1]]
+        return Rewrite(text[:relative.start()]+f'через {minutes} минут'+text[relative.end():],(relative[0],))
+    vague=VAGUE.search(text)
+    if vague:return Rewrite(text,(vague[0],),'unknown')
+    return Rewrite(text)
+
+
+def remove_clock_spans(text):
+    return RELATIVE.sub(' ',VAGUE.sub(' ',CLOCK.sub(' ',text)))

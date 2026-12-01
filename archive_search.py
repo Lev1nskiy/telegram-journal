@@ -70,6 +70,11 @@ class ArchiveSearch:
                 scope = self.archive.scope(owner, chat)
                 query = optional[1].strip() if len(optional) == 2 else ""
             medium = FILE_CATEGORIES.get(normalize(query)) if files and query else None
+            matching='hybrid'
+            if not files and query.startswith('--exact '):matching='exact';query=query[8:].strip()
+            elif not files and query.startswith('--semantic '):
+                self.say(owner,'Поиск по смыслу пока не включён: ресурсная проверка локальной модели ещё не выполнена. Используй /search запрос или /search --exact фраза.')
+                return True
             if files and query and medium is None:
                 self.say(owner, "Файлы: /files или /files ID_чата. Фильтры: фото, видео, кружки, "
                                "голосовые, документы, гиф, стикеры, аудио. Пример: /files фото.")
@@ -78,7 +83,7 @@ class ArchiveSearch:
                 self.say(owner, "Поиск: /search слово или /search ID_чата запрос. "
                                "До 200 символов. Следующая страница: /search_next.")
                 return True
-            session = {"query": query, "terms": [] if files else normalize(query).split(), "mode": "files" if files else "search",
+            session = {"query": query, "matching":matching,"terms": [] if files else normalize(query).split(), "mode": "files" if files else "search",
                        "medium": medium, "cursor": None, "seen": [], "found": 0,
                        "scope": scope.hex() if scope is not None else None,
                        "until": int(time.time()) + SESSION_SECONDS}
@@ -137,7 +142,7 @@ class ArchiveSearch:
                 medium=data.get("media_type");label=self.archive.media_types[medium][1] if medium else "Текст"
                 body=data.get("message_text") or ""
                 raw="\n".join((body,data["sender_name"],data.get("sender_username") or "",label))
-                score=rank(query,raw,normalize(raw))
+                score=rank(query,raw,normalize(raw),mode=session.get('matching','hybrid'))
                 if score is None:continue
                 # IDs never reveal text; best version of each message wins deterministically.
                 order=(*score,-stamp,-version)

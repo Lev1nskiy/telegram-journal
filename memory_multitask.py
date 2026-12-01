@@ -114,6 +114,13 @@ def segments(text):
                 and len(re.findall(r'[а-яa-z]+',body[predicates[-1].end():token.start()],re.I))>=1):
             p=contextual_analysis(normalize(token[0]),None)
         if p[0] in {'давать','мочь','хотеть','забыть','попробовать','постараться'}:continue
+        # Ambiguous past/imperative forms such as 'пришли' need predicate-position
+        # evidence; prefer an imperative only when a concrete following object exists.
+        if (p[1]=='VERB' and p[5]=='past' and word_index+1<len(words)
+                and (word_index==0 or predicates)):
+            following=morphology(normalize(words[word_index+1][0]))
+            if following and following[0][1] in ('NOUN','NPRO','ADJF'):
+                p=next((v for v in analyses if v[1]=='VERB' and v[2]=='impr'),p)
         if p[1]=='VERB' and (p[2]=='impr' or p[5]=='futr' and p[3] in ('1per','2per')):
             predicates.append(token)
     prefix_cut=None
@@ -141,9 +148,23 @@ def segments(text):
         return [Segment(text,0,len(text))]
     boundaries=[0]+([prefix_cut] if prefix_cut else []);explicit_boundaries=[True] if prefix_cut else []
     previous=predicates[0]
+    # An initial date with a coordinated action group scopes both actions unless
+    # a later clause supplies its own date/time. Never distribute a trailing date.
+    leading_date=re.match(r'^\s*(сегодня|завтра|послезавтра)\s+(?!в\s|к\s|до\s)',body,re.I)
+    if not shared and leading_date and re.search(r'\s+и\s+',body,re.I):
+        tail=body[leading_date.end():]
+        if not re.search(r'\b(?:сегодня|завтра|послезавтра|через|в\s+\d|к\s+\d|до\s+\d)\b|\d{1,2}:\d{2}',tail,re.I):
+            shared=leading_date[1]
     temporal_start=re.compile(r'\b(?:сегодня|завтра|послезавтра|через|(?:до|после|к|в|на)\s+(?=\d|утр|вечер|обед|работ|пар|следующ|понедельник|вторник|сред|четверг|пятниц|суббот|воскресень|один|два|две|три|пят|шест|сем|восем|девят|десят))\b',re.I)
     for current in predicates[1:]:
         between=body[previous.end():current.start()]
+        previous_lemma=morphology(normalize(previous[0]))[0][0]
+        # Movement to a shop plus acquisition is one goal when connected by 'и'.
+        # A comma/потом or independent deadline makes it an explicit separate step.
+        if (previous_lemma in {'сходить','пойти','зайти','заехать'}
+                and re.fullmatch(r'\s+в\s+магазин\s+и\s+',between,re.I)
+                and morphology(normalize(current[0]))[0][0] in {'купить','взять'}):
+            continue
         # Infinitival purpose/condition is not an independent task.
         if re.search(r'\b(?:чтобы|ради того чтобы|что)\b',between,re.I):continue
         marks=list(re.finditer(r'[,;.!]|\b(?:и|а|но|зато|потом|затем)\b',between,re.I))
@@ -170,7 +191,7 @@ def segments(text):
         fragment=re.sub(r'\s+\b(?:и|а|но|зато|потом|затем)\s*$','',fragment,flags=re.I).rstrip()
         if not fragment:continue
         actual_end=actual_start+len(fragment)
-        if shared:fragment=shared+' '+fragment
+        if shared and not re.match(r'^'+re.escape(shared)+r'\b',fragment,re.I):fragment=shared+' '+fragment
         result.append(Segment(fragment,actual_start+offset,actual_end+offset,'shared' if shared else 'ambiguous' if ambiguous else 'local',shared))
     return result
 

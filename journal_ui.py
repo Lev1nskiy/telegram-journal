@@ -145,8 +145,10 @@ class JournalUI:
                 text = card.text
                 keys = []
                 if state['kind'] == 'edit':
-                    keys.append([button(label, callback('mode.'+mode)) for label, mode in [('Подробно','detailed'),('Встроенно','inline'),('Компактно','compact')]])
-                    keys.append([button('Свернуть ↑' if state['mode']=='detailed' else 'Раскрыть ↓', callback('mode.'+('compact' if state['mode']=='detailed' else 'detailed'))), button('История', callback('history'))])
+                    if state.get('collapsed'):
+                        text = text.split('\n\n',1)[0]
+                        card = Card(text, [], 1, 0)
+                    keys.append([button('Раскрыть ↓' if state.get('collapsed') else 'Свернуть ↑', callback('toggle')), button('История', callback('history'))])
                 elif rows: keys.append([button('История', callback('history'))])
             state['page'] = card.page
             if card.pages > 1:
@@ -183,10 +185,13 @@ class JournalUI:
             actions.append([button('Мои задачи',callback('nav.tasks'))])
             return Card(text,actions)
         if state['kind'] == 'settings':
+            from journal_broadcast import CATEGORIES, preferences
+            project = preferences(self.store)
             mode = self.mode(owner)
             return Card('<b>⚙️ Настройки · Внешний вид</b>\nУведомления: ' + {'detailed':'подробные','inline':'встроенные','compact':'компактные'}[mode]
-                        + '\nВыбор сохраняется для этого профиля. Переключение отдельной карточки не меняет настройку.',
+                        + '\nРедактирования всегда показывают отдельные «Было» и «Стало». Настройки профиля сохранены.\nУведомления проекта:',
                         [[button(('✓ ' if mode == m else '')+label, callback('default.'+m))] for m,label in [('detailed','Подробно'),('inline','Встроенно'),('compact','Компактно')]]
+                        + [[button(('✓ ' if project[k] else '○ ')+label,callback('project.'+k))] for k,label in CATEGORIES.items()]
                         + [[button('Задачи',callback('nav.tasks'))]])
         if state['kind'] == 'tasks':
             items = [item for item in memory.rows(owner) if self.task_allowed(owner, item)]
@@ -227,8 +232,11 @@ class JournalUI:
             self.ack(owner,query,'Карточка устарела или недоступна. /tasks'); return True
         state['message'] = message['message_id']
         response = 'Готово.'
-        if action.startswith('mode.') and state['kind'] == 'edit' and action[5:] in MODES:
-            state.update(mode=action[5:],page=0,history=False)
+        if action == 'toggle' and state['kind'] == 'edit':
+            state.update(collapsed=not state.get('collapsed'),page=0,history=False)
+        elif action.startswith('mode.') and state['kind'] == 'edit' and action[5:] in MODES:
+            # Old live cards remain usable; no legacy per-character presentation.
+            state.update(mode='detailed',collapsed=action[5:]!='detailed',page=0,history=False)
         elif action == 'history' and state['kind'] in ('edit','deleted'):
             state.update(history=True,page=0)
         elif action.startswith('version.') and state.get('history'):
@@ -239,6 +247,12 @@ class JournalUI:
         elif action.startswith('page.'): state['page']=int(action[5:])
         elif action.startswith('default.') and state['kind']=='settings' and action[8:] in MODES:
             self.store.put(action[8:],'notification_display_mode',owner)
+        elif action.startswith('project.') and state['kind']=='settings':
+            from journal_broadcast import CATEGORIES, preferences
+            category=action[8:]
+            if category not in CATEGORIES:return True
+            project=preferences(self.store);project[category]=not project[category]
+            self.store.put(project,'broadcast_preferences',owner)
         elif action.startswith('view.') and state['kind']=='tasks' and action[5:] in ('all','today','summary','scheduled'):
             state.update(view=action[5:],page=0,selected=None)
         elif action.startswith('select.') and state['kind']=='tasks':

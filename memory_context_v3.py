@@ -15,6 +15,8 @@ TIME_NOUNS.update({'январь','февраль','март','апрель','м
 CONTEXT_FILLERS=re.compile(r'\b(?:только|лучше|теперь|пожалуйста|именно|давай|давайте|нужны|нужно|нужен|нужна|срок|дедлайн)\b',re.I)
 
 def nouns(text):
+ from russian_time import remove_clock_spans
+ text=remove_clock_spans(normalize(text))
  values=set()
  for word in re.findall(r'[а-яa-z]+',normalize(text))[:120]:
   variants=morphology(word)
@@ -187,11 +189,10 @@ class CrossMessageContext:
    item['related_ids']=list(dict.fromkeys(item.get('related_ids',[])+[self.msg['message_id']]))[-32:]
    self.m.write(item);self.state['applied'].append(fingerprint);self.record('refinement');self.save();return True
   self.m.update_task(item,status=status,when=when,mid=self.msg['message_id'],now=self.now,notify=False)
-  prefix='🕒 Срок задачи перенесён' if old_due and when and when.due else '✏️ Задача дополнена'
+  prefix='🕒 Срок задачи обновлён' if when and when.due else '✏️ Задача дополнена'
   if intention in ('CANCEL_TASK','COMPLETE_TASK'):prefix='📌 Задача обновлена'
   # Existing renderer and scoped outbox tagging remain in force.
-  suffix=('\nПрежний срок: '+old_label+'\nНовый срок: '+when.label if when else '')
-  suffix+='\nИсточник уточнения: '+('голосовое сообщение' if self.msg.get('source_type')=='voice' else 'текстовое сообщение')
+  suffix=('\nБыло: '+old_label+'\nСтало: '+when.label if when else '')
   self.m.notify_task(item,prefix+suffix)
   self.state['applied'].append(fingerprint);self.record('refinement');self.save();self.reason=intention
   return True

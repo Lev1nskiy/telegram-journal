@@ -314,7 +314,9 @@ def time_fragment(text):
     """A date inside an unrelated sentence is not a deadline clarification."""
     from journal_nlp import normalize, NUMBERS, WEEKDAYS, MONTHS
 
-    t = normalize(text)
+    from russian_time import remove_clock_spans
+    original = normalize(text)
+    t = remove_clock_spans(original)
     words = re.findall(r"[а-яa-z]+", t)
     allowed = (
         set(NUMBERS)
@@ -380,7 +382,7 @@ def time_fragment(text):
             "давайте",
         }
     )
-    return bool(words) and all(w in allowed for w in words)
+    return bool(original) and (bool(words) or t != original) and all(w in allowed for w in words)
 
 
 def context_admissible(text, intent):

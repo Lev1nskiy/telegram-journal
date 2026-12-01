@@ -45,32 +45,18 @@ def edit_card(old, new, *, mode='detailed', page=0, zone='Europe/Moscow', conten
     ne = content_entities(new,after)
     if old and 'text_entities' not in old:
         oe=[];ne=[]
-    left, right, inline, changes = compare(before, after, oe, ne) if old else (atoms(before), atoms(after), atoms(after), 0)
+    # Source formatting is retained; diff operations never become display markup.
+    left, right = atoms(before, oe), atoms(after, ne)
     author = escape(new.get('sender_name') or 'Автор неизвестен')
     if new.get('sender_username'): author += ' · @' + escape(new['sender_username'])
     head = '<b>✏️ Сообщение изменено</b>\n' + author
-    if mode == 'detailed':
-        a, b = paginate(left), paginate(right); pages = max(len(a), len(b))
-        page = max(0, min(page, pages - 1))
-        first = markup(a[page]) if page < len(a) else '[Эта часть закончилась]'
-        second = markup(b[page]) if page < len(b) else '[Эта часть закончилась]'
-        text = head + '\n\n<b>Было · ' + clock(new.get('sent_at'), zone) + '</b>\n' + quote(first)
-        text += '\n<b>Стало · ' + clock(new.get('edited_at'), zone) + '</b>\n' + quote(second)
-    else:
-        if mode == 'compact':
-            values = []
-            for sign, source, kind in (('− ', left, 'delete'), ('+ ', right, 'insert')):
-                run=[]
-                for value in source + [None]:
-                    if value is not None and value.change==kind:run.append(value)
-                    elif run:
-                        values.extend(atoms(sign));values.extend(run);values.extend(atoms('\n'));run=[]
-            if not values: values = atoms('Предыдущая версия недоступна.' if old is None else 'Текст не изменился.')
-        else: values = inline
-        chunks = paginate(values, 2400); pages = len(chunks); page = max(0, min(page, pages - 1))
-        text = head + '\n\n' + quote(markup(chunks[page]))
-        text += '\n' + clock(new.get('sent_at'), zone) + ' → ' + clock(new.get('edited_at'), zone)
-    text += '\n' + ('Изменений: ' + str(changes) if old else 'Предыдущая версия недоступна')
+    a, b = paginate(left), paginate(right); pages = max(len(a), len(b))
+    page = max(0, min(page, pages - 1))
+    first = markup(a[page]) if page < len(a) else '[Эта часть закончилась]'
+    second = markup(b[page]) if page < len(b) else '[Эта часть закончилась]'
+    text = head + '\n\n<b>Было · ' + clock(new.get('sent_at'), zone) + '</b>\n' + quote(first)
+    text += '\n<b>Стало · ' + clock(new.get('edited_at'), zone) + '</b>\n' + quote(second)
+    if not old: text += '\nПредыдущая версия недоступна'
     if old and 'text_entities' not in old:text += '\nФормат прежней версии не сохранён.'
     if pages > 1: text += f' · часть {page + 1}/{pages}'
     return Card(text, [], pages, page)
@@ -90,10 +76,11 @@ def deletion_card(data, observed, *, page=0, zone='Europe/Moscow', content=None)
 
 def task_notification(item, prefix, labels):
     source = item.get('source_name') or 'Диалог'
-    if item.get('source_type') == 'voice': source += f" · голосовое {item.get('audio_duration', 0):.0f} с"
-    return (prefix + '\n' + item['body'] + '\n\nСрок: ' + (item.get('temporal') or {}).get('label', 'не указан')
-            + '\nИсточник: ' + source + '\nТип: ' + labels.get(item['intent'], item['intent'])
-            + '\nЧасовой пояс: ' + item.get('timezone', 'Europe/Moscow'))
+    if item.get('source_type') == 'voice': source += ' · голосовое'
+    title,*details=prefix.splitlines()
+    when=(item.get('temporal') or {}).get('label', 'не указан')
+    deadline='\n'.join(details) if details else 'Срок: '+when
+    return title+'\n'+item['body']+'\n'+deadline+'\nИсточник: '+source
 
 
 def task_manager(items, *, view='all', page=0, selected=None, zone='Europe/Moscow', now=0, callback=lambda a: a):
@@ -118,6 +105,8 @@ def task_manager(items, *, view='all', page=0, selected=None, zone='Europe/Mosco
             keys.append([button(('Свернуть' if selected == item['id'] else 'Действия') + f' · {index}', callback('select.' + item['id']))])
             if selected == item['id']:
                 lines += [quote(escape(item['body']))]
+                lines += ['Часовой пояс: '+escape(item.get('timezone',zone)),
+                          'Источник: '+escape(item.get('source_type','text'))]
                 rev = str(item['revision']); ident = item['id']
                 actions = [('done', '✓ Выполнить'), ('snooze', 'Отложить'), ('edit', 'Изменить'), ('cancel', 'Отменить')]
                 if item['status'] == 'NEEDS_CONFIRMATION': actions.insert(0, ('confirm', 'Подтвердить'))

@@ -1,0 +1,22 @@
+{
+  "format": 1,
+  "tree": "a0b6c2849362cc3eec4cbf1795b55c9be26e3d4c",
+  "entries": 368,
+  "git_blobs": "PASS",
+  "manifest_sha256": "0472cf581117de85a66d0e395dbf9b6af65c957398ca8365dccfafd5d52542fd",
+  "models": {
+    "nlp/intent-v1.json.gz": "e80f024dd7de65e223c370f13811beedfe41419cf8a70a9ab2f8941273c5172e",
+    "nlp/v2/eligibility-v2.json.gz": "cda534c3b7b0ec3564aaebfe4ba63128a33db60d711e142a16905c03d0f7e4a6",
+    "nlp/v3/actionability-v3.json.gz": "c930fcc9e34d737a92accfd70a23dcc6376ed378bd3e493d5c93966a1f851e1c"
+  },
+  "baseline": {
+    "commit": "996471ed245d709ec61c20b7510de46059fe1c7a",
+    "tree": "f020f4ac34f03a4888d150d27dfcf92be344e64f",
+    "entries": 338,
+    "manifest_sha256": "b2b5f31d2abcd9a9fcd0dfb70aa38112219d94eebc479ccaf56443a1119d1d27",
+    "result": "PASS"
+  },
+  "checkout": "PASS",
+  "git_archive": "PASS",
+  "result": "PASS"
+}

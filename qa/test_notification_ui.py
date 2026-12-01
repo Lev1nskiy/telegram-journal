@@ -67,9 +67,9 @@ class DiffTest(unittest.TestCase):
         old={'message_text':'Встреча в 12:00','sent_at':100,'sender_name':'Тест','text_entities':[]}
         new=dict(old,message_text='Встреча в 15:00',edited_at=200,sender_username='synthetic')
         detailed=edit_card(old,new);self.assertIn('Было',detailed.text);self.assertIn('Стало',detailed.text)
-        self.assertIn('<s>',detailed.text);self.assertIn('<u>',detailed.text)
-        inline=edit_card(old,new,mode='inline');self.assertEqual(inline.text.count('Встреча'),1)
-        compact=edit_card(old,new,mode='compact');self.assertNotIn('Встреча в',compact.text);self.assertIn('− ',compact.text);self.assertIn('+ ',compact.text)
+        self.assertNotIn('<s>',detailed.text);self.assertNotIn('<u>',detailed.text)
+        inline=edit_card(old,new,mode='inline');self.assertEqual(inline.text.count('Встреча'),2)
+        compact=edit_card(old,new,mode='compact');self.assertIn('Встреча в 12:00',compact.text);self.assertIn('Встреча в 15:00',compact.text)
         for card in (detailed,inline,compact):validate(card.text)
     def test_missing_original_and_deletion_observed_are_honest(self):
         card=edit_card(None,{'message_text':'новое','sent_at':100,'edited_at':200})
@@ -98,7 +98,7 @@ class UIIntegrationTest(unittest.TestCase):
         f.send('Нейтральный текст!',kind='edited_business_message',mid=1,edit_date=f.now,date=f.now-5)
         jobs=f.jobs();self.assertEqual(len(jobs),1);p=jobs[0][1]
         self.assertIn('Было',p['text']);self.assertNotIn('№',p['text']);self.assertNotIn('message_id',p['text'])
-        validate(p['text']);data=self.key(f,'Компактно');f.clear();self.query(f,data)
+        validate(p['text']);data=self.key(f,'Свернуть');f.clear();self.query(f,data)
         self.assertEqual([m for m,p in f.jobs()],['editMessageText','answerCallbackQuery'])
         self.assertNotIn('Было',f.jobs()[0][1]['text']);self.assertEqual(f.store.ui.mode(11),'detailed')
     def test_modes_history_and_full_content_are_paged(self):
@@ -113,7 +113,7 @@ class UIIntegrationTest(unittest.TestCase):
         self.assertEqual(f.store.ui.mode(11),'compact');self.assertEqual(f.store.ui.mode(22),'detailed')
         f.account.close();f.open();self.assertEqual(f.store.ui.mode(11),'compact')
         f.send('Ровный текст',mid=1);f.clear();f.send('Другой текст',mid=1,kind='edited_business_message',edit_date=f.now+1)
-        self.assertNotIn('Было',f.jobs()[0][1]['text'])
+        self.assertIn('Было',f.jobs()[0][1]['text'])
     def test_owner_forgery_stale_double_click_and_message_binding(self):
         f=self.fixture();f.command('/settings');data=self.key(f,'Компактно');f.clear();self.query(f,data,owner=22)
         self.assertEqual(f.jobs(),[]);self.assertEqual(f.store.ui.mode(11),'detailed')
@@ -178,7 +178,7 @@ class UIIntegrationTest(unittest.TestCase):
     def test_caption_formatting_only_edit_and_replay_dedup(self):
         f=self.fixture();f.send(None,mid=1,photo=[{'file_id':'synthetic','file_unique_id':'synthetic'}],caption='Подпись')
         f.clear();payload=dict(photo=[{'file_id':'synthetic','file_unique_id':'synthetic'}],caption='Подпись',caption_entities=[{'type':'bold','offset':0,'length':7}],edit_date=f.now+1)
-        f.send(None,mid=1,kind='edited_business_message',**payload);self.assertIn('<u>',f.jobs()[0][1]['text'])
+        f.send(None,mid=1,kind='edited_business_message',**payload);self.assertIn('<b>Подпись</b>',f.jobs()[0][1]['text']);self.assertNotIn('<u>',f.jobs()[0][1]['text'])
         f.clear();f.send(None,mid=1,kind='edited_business_message',**payload);self.assertEqual(f.jobs(),[])
     def test_retention_and_restricted_history_fail_closed(self):
         f=self.fixture();f.send('Текст',mid=1);f.clear();f.send('Правка',mid=1,kind='edited_business_message',edit_date=f.now+1)

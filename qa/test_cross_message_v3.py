@@ -30,7 +30,7 @@ class CrossMessageTest(unittest.TestCase):
      f=self.fixture();self.feed(f,'Скинь документы по проекту',first,1);ident=f.tasks()[0]['id'];f.clear()
      f.now+=10;self.feed(f,'Только завтра до трёх часов дня',second,2)
      self.assert_due(f,15);self.assertEqual(f.tasks()[0]['id'],ident)
-     self.assertEqual(len(f.jobs()),1);self.assertIn('Задача дополнена',f.jobs()[0][1]['text']);f.doCleanups()
+     self.assertEqual(len(f.jobs()),1);self.assertIn('Срок задачи обновлён',f.jobs()[0][1]['text']);f.doCleanups()
  def test_named_refinement_of_one_multitask_action_only(self):
   f=self.fixture();self.feed(f,'Купи продукты скинь документы оплати интернет','voice',1);ids=[t['id'] for t in f.tasks()]
   f.now+=5;self.feed(f,'Документы нужны завтра к трём','voice',2)

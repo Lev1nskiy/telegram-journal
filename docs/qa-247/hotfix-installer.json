@@ -1,0 +1,154 @@
+{
+  "format": 1,
+  "mode": "rootless namespace; actual Bash and release-file operations; mocked systemd/stat/pip/runuser/backup; no real root privilege",
+  "baseline": "996471ed245d709ec61c20b7510de46059fe1c7a",
+  "candidate_manifest_sha256": "0472cf581117de85a66d0e395dbf9b6af65c957398ca8365dccfafd5d52542fd",
+  "manifest_preserved": true,
+  "real_systemd_ubuntu_install": "NOT RUN",
+  "cases": [
+    {
+      "case": "success",
+      "status": "PASS",
+      "exit_code": 0,
+      "installed_version": "2.4.7",
+      "simulated_pid": 2222,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "explicit_rollback",
+      "status": "PASS",
+      "exit_code": 0,
+      "installed_version": "2.4.6",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "baseline",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.6",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "checksum",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.6",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "space",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.6",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "dependencies",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.6",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "tests",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.6",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "backup",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.6",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "stop",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.6",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "copy",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.6",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "migration",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.6",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "start",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.6",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "banner",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.6",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "health",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.6",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "interrupt",
+      "status": "PASS",
+      "exit_code": 143,
+      "installed_version": "2.4.6",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "rollback_descriptor",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.7",
+      "simulated_pid": 0,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    }
+  ]
+}
