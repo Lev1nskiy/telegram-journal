@@ -1,0 +1,236 @@
+{
+  "format": 1,
+  "source_commit": "a840ce7c0873103af48f1422f434834fce0dee16",
+  "source_tree": "a0b6c2849362cc3eec4cbf1795b55c9be26e3d4c",
+  "run_id": 46758964274,
+  "run_url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46758964274",
+  "regression": {
+    "os": "Ubuntu 24.04",
+    "python": "3.12.16",
+    "baseline": {
+      "commit": "996471ed245d709ec61c20b7510de46059fe1c7a",
+      "tests": 288,
+      "pass": 288,
+      "fail": 0,
+      "errors": 0,
+      "skip": 0,
+      "seconds": 32.181
+    },
+    "candidate": {
+      "tests": 311,
+      "pass": 311,
+      "fail": 0,
+      "errors": 0,
+      "skip": 0,
+      "seconds": 43.366
+    }
+  },
+  "release_integrity": {
+    "os": "Ubuntu 22.04",
+    "python": "3.12.16",
+    "manifest_entries": 368,
+    "git_blobs": "PASS",
+    "checkout": "PASS",
+    "git_archive": "PASS",
+    "installer_validator_checkout_archive": "PASS",
+    "baseline_entries": 338,
+    "model_checksums": 3,
+    "generator_regressions": 5,
+    "upgrade": "PASS",
+    "installer_cases": 16,
+    "installer_pass": 16,
+    "age_restore": "PASS",
+    "production": "NOT_TOUCHED"
+  },
+  "jobs": [
+    {
+      "id": 143042295107,
+      "name": "release-integrity",
+      "conclusion": "success",
+      "url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46758964274/job/143042295107",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Подготовить изолированную проверку релиза",
+          "conclusion": "success"
+        },
+        {
+          "name": "Git blobs, чистый Linux checkout и git archive",
+          "conclusion": "success"
+        },
+        {
+          "name": "Регрессии генератора и проверка повреждений",
+          "conclusion": "success"
+        },
+        {
+          "name": "Миграция 2.4.6, откат и повторное обновление",
+          "conclusion": "success"
+        },
+        {
+          "name": "16 сценариев установщика в отдельном namespace",
+          "conclusion": "success"
+        },
+        {
+          "name": "Реальные age encrypt, decrypt и restore тестовых данных",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 143042295812,
+      "name": "regression (candidate)",
+      "conclusion": "success",
+      "url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46758964274/job/143042295812",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run python -m pip install -r requirements.lock",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run python qa/report_suite_2451.py --output /tmp/unittest.json",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    },
+    {
+      "id": 143042296071,
+      "name": "regression (baseline)",
+      "conclusion": "success",
+      "url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46758964274/job/143042296071",
+      "steps": [
+        {
+          "name": "Set up job",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run python -m pip install -r requirements.lock",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run python qa/report_suite_2451.py --output /tmp/unittest.json",
+          "conclusion": "success"
+        },
+        {
+          "name": "Run actions/upload-artifact@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/setup-python@v5",
+          "conclusion": "success"
+        },
+        {
+          "name": "Post Run actions/checkout@v4",
+          "conclusion": "success"
+        },
+        {
+          "name": "Complete job",
+          "conclusion": "success"
+        }
+      ]
+    }
+  ],
+  "artifacts": [
+    {
+      "id": 15546877424,
+      "name": "qa-baseline",
+      "digest": "sha256:bc0b44ea2eea0623e2e77e2e515bda1af39aa53a65415f31c15ed824a0df65d0",
+      "url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46758964274/artifacts/15546877424"
+    },
+    {
+      "id": 15546048764,
+      "name": "release-integrity-247",
+      "digest": "sha256:9bacdb0a64d6e821cb56343ec73eb87c8314535b7dee0d1b276e2607f553e034",
+      "url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46758964274/artifacts/15546048764"
+    },
+    {
+      "id": 15545628120,
+      "name": "qa-candidate",
+      "digest": "sha256:124b1c44e6c025dd86c49793d92ee21541a43755e187369ce4b81f0b33086876",
+      "url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46758964274/artifacts/15545628120"
+    }
+  ],
+  "previous_attempts": [
+    {
+      "run_id": 46757733109,
+      "source": "2dec7f5018f6557ca3e0dd72b7972d553d3a0d48",
+      "installer": "FAIL; bwrap uid map Permission denied before Bash",
+      "integrity_upgrade_age": "PASS",
+      "baseline_tests": 288,
+      "candidate_tests": 311
+    },
+    {
+      "run_id": 46758431522,
+      "source": "c3e34a22a4f2c8cad7bb571ecd61cc0b59878e20",
+      "installer": "FAIL; tmpfs /opt hid setup-python interpreter before controller",
+      "integrity_upgrade_age": "PASS"
+    }
+  ],
+  "limitations": [
+    "real systemd VPS installation NOT_RUN",
+    "production data restore NOT_RUN",
+    "raw reports describe the source commit above; later documentation-only commits require their own manifest/CI verification"
+  ]
+}
