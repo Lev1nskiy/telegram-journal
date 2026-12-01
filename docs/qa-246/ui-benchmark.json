@@ -1,0 +1,278 @@
+{
+  "kind": "SYNTHETIC_RENDERING_NOT_TELEGRAM_LATENCY",
+  "baseline_sha": "636a20cb88a427b392017191150339fd00016f6a",
+  "notification_comparison": [
+    {
+      "case": "word",
+      "baseline_messages": 1,
+      "baseline_visible_utf16_all_messages": 120,
+      "candidate": {
+        "detailed": {
+          "visible_utf16_first_page": 191,
+          "pages": 1,
+          "initial_messages": 1,
+          "p50_ms": 0.3798064999500639,
+          "p95_ms": 2.054671999758284,
+          "p99_ms": 2.054671999758284
+        },
+        "inline": {
+          "visible_utf16_first_page": 163,
+          "pages": 1,
+          "initial_messages": 1,
+          "p50_ms": 0.27126300028612604,
+          "p95_ms": 0.415786000303342,
+          "p99_ms": 0.415786000303342
+        },
+        "compact": {
+          "visible_utf16_first_page": 155,
+          "pages": 1,
+          "initial_messages": 1,
+          "p50_ms": 0.2987549999033945,
+          "p95_ms": 0.7251120000546507,
+          "p99_ms": 0.7251120000546507
+        }
+      }
+    },
+    {
+      "case": "number",
+      "baseline_messages": 1,
+      "baseline_visible_utf16_all_messages": 131,
+      "candidate": {
+        "detailed": {
+          "visible_utf16_first_page": 202,
+          "pages": 1,
+          "initial_messages": 1,
+          "p50_ms": 0.4873439997936657,
+          "p95_ms": 4.72045500009699,
+          "p99_ms": 4.72045500009699
+        },
+        "inline": {
+          "visible_utf16_first_page": 165,
+          "pages": 1,
+          "initial_messages": 1,
+          "p50_ms": 0.3646494999429706,
+          "p95_ms": 0.6931030002306215,
+          "p99_ms": 0.6931030002306215
+        },
+        "compact": {
+          "visible_utf16_first_page": 160,
+          "pages": 1,
+          "initial_messages": 1,
+          "p50_ms": 0.4434674999629351,
+          "p95_ms": 0.770189000377286,
+          "p99_ms": 0.770189000377286
+        }
+      }
+    },
+    {
+      "case": "punctuation",
+      "baseline_messages": 1,
+      "baseline_visible_utf16_all_messages": 92,
+      "candidate": {
+        "detailed": {
+          "visible_utf16_first_page": 163,
+          "pages": 1,
+          "initial_messages": 1,
+          "p50_ms": 0.09709649975775392,
+          "p95_ms": 0.3278029998909915,
+          "p99_ms": 0.3278029998909915
+        },
+        "inline": {
+          "visible_utf16_first_page": 143,
+          "pages": 1,
+          "initial_messages": 1,
+          "p50_ms": 0.08834300001581141,
+          "p95_ms": 0.1497460002610751,
+          "p99_ms": 0.1497460002610751
+        },
+        "compact": {
+          "visible_utf16_first_page": 140,
+          "pages": 1,
+          "initial_messages": 1,
+          "p50_ms": 0.09807249989535194,
+          "p95_ms": 0.18368700011706096,
+          "p99_ms": 0.18368700011706096
+        }
+      }
+    },
+    {
+      "case": "emoji",
+      "baseline_messages": 1,
+      "baseline_visible_utf16_all_messages": 110,
+      "candidate": {
+        "detailed": {
+          "visible_utf16_first_page": 181,
+          "pages": 1,
+          "initial_messages": 1,
+          "p50_ms": 0.13007600000491948,
+          "p95_ms": 0.32864500008145114,
+          "p99_ms": 0.32864500008145114
+        },
+        "inline": {
+          "visible_utf16_first_page": 153,
+          "pages": 1,
+          "initial_messages": 1,
+          "p50_ms": 0.14126249993751117,
+          "p95_ms": 0.3031859996553976,
+          "p99_ms": 0.3031859996553976
+        },
+        "compact": {
+          "visible_utf16_first_page": 142,
+          "pages": 1,
+          "initial_messages": 1,
+          "p50_ms": 0.14713199993821036,
+          "p95_ms": 0.29899999981353176,
+          "p99_ms": 0.29899999981353176
+        }
+      }
+    },
+    {
+      "case": "multiline",
+      "baseline_messages": 1,
+      "baseline_visible_utf16_all_messages": 125,
+      "candidate": {
+        "detailed": {
+          "visible_utf16_first_page": 196,
+          "pages": 1,
+          "initial_messages": 1,
+          "p50_ms": 0.33253049991799344,
+          "p95_ms": 0.7870750000620319,
+          "p99_ms": 0.7870750000620319
+        },
+        "inline": {
+          "visible_utf16_first_page": 163,
+          "pages": 1,
+          "initial_messages": 1,
+          "p50_ms": 0.2681534999737778,
+          "p95_ms": 0.33253099991270574,
+          "p99_ms": 0.33253099991270574
+        },
+        "compact": {
+          "visible_utf16_first_page": 150,
+          "pages": 1,
+          "initial_messages": 1,
+          "p50_ms": 0.29804850009895745,
+          "p95_ms": 0.3852600002574036,
+          "p99_ms": 0.3852600002574036
+        }
+      }
+    },
+    {
+      "case": "link",
+      "baseline_messages": 1,
+      "baseline_visible_utf16_all_messages": 133,
+      "candidate": {
+        "detailed": {
+          "visible_utf16_first_page": 204,
+          "pages": 1,
+          "initial_messages": 1,
+          "p50_ms": 0.3987249999681808,
+          "p95_ms": 1.2931870001011703,
+          "p99_ms": 1.2931870001011703
+        },
+        "inline": {
+          "visible_utf16_first_page": 164,
+          "pages": 1,
+          "initial_messages": 1,
+          "p50_ms": 0.32709249990148237,
+          "p95_ms": 0.4483239999899524,
+          "p99_ms": 0.4483239999899524
+        },
+        "compact": {
+          "visible_utf16_first_page": 144,
+          "pages": 1,
+          "initial_messages": 1,
+          "p50_ms": 0.3247890001603082,
+          "p95_ms": 0.39779899998393375,
+          "p99_ms": 0.39779899998393375
+        }
+      }
+    },
+    {
+      "case": "long",
+      "baseline_messages": 5,
+      "baseline_visible_utf16_all_messages": 7407,
+      "candidate": {
+        "detailed": {
+          "visible_utf16_first_page": 2365,
+          "pages": 4,
+          "initial_messages": 1,
+          "p50_ms": 50.041037000028155,
+          "p95_ms": 63.385923999703664,
+          "p99_ms": 63.385923999703664
+        },
+        "inline": {
+          "visible_utf16_first_page": 2551,
+          "pages": 3,
+          "initial_messages": 1,
+          "p50_ms": 50.79107550000117,
+          "p95_ms": 57.088530999862996,
+          "p99_ms": 57.088530999862996
+        },
+        "compact": {
+          "visible_utf16_first_page": 2551,
+          "pages": 5,
+          "initial_messages": 1,
+          "p50_ms": 77.18132549985057,
+          "p95_ms": 82.85726699978113,
+          "p99_ms": 82.85726699978113
+        }
+      }
+    },
+    {
+      "case": "repeated",
+      "baseline_messages": 5,
+      "baseline_visible_utf16_all_messages": 7357,
+      "candidate": {
+        "detailed": {
+          "visible_utf16_first_page": 2362,
+          "pages": 4,
+          "initial_messages": 1,
+          "p50_ms": 46.321029000182534,
+          "p95_ms": 79.93579000003592,
+          "p99_ms": 79.93579000003592
+        },
+        "inline": {
+          "visible_utf16_first_page": 2548,
+          "pages": 2,
+          "initial_messages": 1,
+          "p50_ms": 40.63837599983344,
+          "p95_ms": 47.05880600022283,
+          "p99_ms": 47.05880600022283
+        },
+        "compact": {
+          "visible_utf16_first_page": 146,
+          "pages": 1,
+          "initial_messages": 1,
+          "p50_ms": 37.595590000137236,
+          "p95_ms": 41.933950999919034,
+          "p99_ms": 41.933950999919034
+        }
+      }
+    }
+  ],
+  "render_aggregate": {
+    "p50_ms": 0.33632650024628674,
+    "p95_ms": 62.27227199997287,
+    "p99_ms": 80.21230700023807
+  },
+  "task_manager_200_tasks": {
+    "p50_ms": 0.12920450012643414,
+    "p95_ms": 0.17428199998903438,
+    "p99_ms": 0.21647600033247727
+  },
+  "cpu_seconds": 3.850323247,
+  "wall_seconds": 4.619959617999939,
+  "peak_rss_mib": 23.34765625,
+  "clients": {
+    "iOS": "NOT_TESTED",
+    "Android": "NOT_TESTED",
+    "Desktop": "NOT_TESTED",
+    "light_dark": "NOT_TESTED"
+  },
+  "notes": [
+    "First-page sizes are not a reduction of retained content. All pages remain navigable.",
+    "Repeated case deliberately stresses exact sequence alignment. No Telegram/Groq requests.",
+    "RSS is this process high-water mark on the shared Linux executor, not VPS runtime RAM."
+  ]
+}
