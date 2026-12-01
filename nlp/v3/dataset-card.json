@@ -1,0 +1,36 @@
+{
+  "synthetic_only": true,
+  "rows": 30648,
+  "splits": {
+    "train": 20268,
+    "holdout": 4740,
+    "test": 3534,
+    "validation": 2106
+  },
+  "labels": {
+    "negative": 20184,
+    "positive": 10464
+  },
+  "families": 86,
+  "category_counts": {
+    "sarcasm": 3072,
+    "commitment": 3072,
+    "quote": 3072,
+    "explicit_reminder": 3072,
+    "multi_turn": 1344,
+    "uncertain": 6144,
+    "request": 3072,
+    "instruction": 4608,
+    "completed": 384,
+    "peer_promise": 768,
+    "asr": 768,
+    "multitask": 672,
+    "process": 384,
+    "conversation": 216
+  },
+  "conflicting_labels": 0,
+  "normalized_duplicates": 0,
+  "dataset_sha256": "7204fec18a5b2f73f7faa55962dcd2239efa9ea93c988c25f9b6a9984632b4b2",
+  "holdout_sha256": "8aa5f67da76ba9063b8389ac7af21e0bc824a6e2081fa7372ae5a9984dc3249e",
+  "limitations": "Factorized controlled scenarios, not 70k independently authored utterances. Family-disjoint splits; lexical/action frames recur. Not a live-quality estimate. Near-template generalization remains a risk."
+}

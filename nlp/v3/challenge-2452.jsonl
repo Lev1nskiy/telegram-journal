@@ -1,0 +1,57 @@
+{"expected_count": 0, "id": "509889c7abfc717b", "role": "peer", "text": "Сегодня весь район стоял в пробке"}
+{"expected_count": 0, "id": "f8b071957ef7cd38", "role": "peer", "text": "Скоро будем ужинать дома"}
+{"expected_count": 0, "id": "ab602c528f5cb1d5", "role": "peer", "text": "Ну давай, до связи"}
+{"expected_count": 0, "id": "ad2dc08000bd3762", "role": "peer", "text": "Спасибо, отдыхайте спокойно"}
+{"expected_count": 0, "id": "9b562fb1f20b610b", "role": "peer", "text": "Не волнуйся, мы уже дома"}
+{"expected_count": 0, "id": "2284440a761d6424", "role": "peer", "text": "Слышишь, это вообще забавно"}
+{"expected_count": 0, "id": "c6b69f281da57227", "role": "peer", "text": "Нам бы такой отпуск когда-нибудь"}
+{"expected_count": 0, "id": "4060fe4732d066df", "role": "peer", "text": "Обычно пропуск надо показывать охране"}
+{"expected_count": 0, "id": "ecd1641ec8f3c33c", "role": "peer", "text": "Ключ приходится вводить при каждом подключении"}
+{"expected_count": 0, "id": "88b761239451a9f4", "role": "peer", "text": "Он должен забрать заказ вечером"}
+{"expected_count": 0, "id": "971f2e523bc60fca", "role": "peer", "text": "Она обещала проверить таблицу"}
+{"expected_count": 0, "id": "2ee3ee2b4e547ad3", "role": "peer", "text": "В фильме сказали: перезапусти сервер завтра"}
+{"expected_count": 0, "id": "a057d9cca32ccfec", "role": "peer", "text": "Если бы удалось завтра сдать экзамен"}
+{"expected_count": 0, "id": "85ce0d3c87952fe8", "role": "peer", "text": "Не отправляй эту заявку"}
+{"expected_count": 0, "id": "56c5a75fefc50e16", "role": "peer", "text": "Отчёт уже передали руководителю"}
+{"expected_count": 0, "id": "a681f9720fc6cb22", "role": "peer", "text": "Работаем как обычно"}
+{"expected_count": 0, "id": "386efba86d04a643", "role": "peer", "text": "Мы сейчас обсуждаем кино"}
+{"expected_count": 0, "id": "ff4f32ab7f39bbbf", "role": "peer", "text": "Я завтра заберу посылку"}
+{"expected_count": 0, "id": "760b84e2171a82a4", "role": "peer", "text": "Какой же красивый закат"}
+{"expected_count": 0, "id": "5a750d39c39d177e", "role": "peer", "text": "Тебе понравилось выступление?"}
+{"expected_count": 0, "id": "8c985ef52a89f7bc", "role": "peer", "text": "Почему ты заплатишь за билет?"}
+{"expected_count": 0, "id": "a735289c80e6ee7e", "role": "peer", "text": "Это инструкция: надо выбрать папку"}
+{"expected_count": 0, "id": "e7e5c1e74ffc4c1e", "role": "owner", "text": "Фиг его знает, ещё прикину"}
+{"expected_count": 0, "id": "81b9b11d27d31f2e", "role": "owner", "text": "Пока не уверена, возьмусь ли за ремонт"}
+{"expected_count": 0, "id": "a74edb44190278eb", "role": "owner", "text": "Наверное обновлю драйвер потом"}
+{"expected_count": 0, "id": "0cb25cbfa57c7bd5", "role": "owner", "text": "Как-нибудь уточню расписание у диспетчера"}
+{"expected_count": 0, "id": "16f57e0d87d5876a", "role": "owner", "text": "Не обещаю, но перезапущу запасной сервис"}
+{"expected_count": 0, "id": "d5a802a2ee301056", "role": "owner", "text": "Может, закажу запчасть в понедельник"}
+{"expected_count": 0, "id": "bced46e84167388e", "role": "owner", "text": "Я уже оплатил абонемент"}
+{"expected_count": 0, "id": "497051f1ff98debc", "role": "owner", "text": "Я боюсь что завтра потеряю документы"}
+{"expected_count": 0, "id": "d2909e2dec5f243a", "role": "owner", "text": "Отправь мне новую анкету"}
+{"expected_count": 0, "id": "bb6d09f786e6647d", "role": "owner", "text": "Купи пожалуйста батарейки"}
+{"expected_count": 0, "id": "b3e93df2bde1d2a5", "role": "owner", "text": "Сейчас смотрю на готовый чертёж"}
+{"expected_count": 0, "id": "f49fd15db653c27b", "role": "owner", "text": "Вчера только обсуждали поездку"}
+{"expected_count": 1, "id": "d375e969a0761c2a", "role": "peer", "text": "Заполни заявку на пропуск"}
+{"expected_count": 1, "id": "45481f9982307ef2", "role": "peer", "text": "Согласуй чертёж с инженером"}
+{"expected_count": 1, "id": "3cdf141ce90a5a80", "role": "peer", "text": "Перепроверь таблицу расходов"}
+{"expected_count": 1, "id": "e3af8bb03bf1c8f7", "role": "peer", "text": "Закажи фильтр для кондиционера"}
+{"expected_count": 1, "id": "beae9596d5b68b60", "role": "peer", "text": "Зарегистрируй тестовый домен"}
+{"expected_count": 1, "id": "9f71380c6b2c3eb9", "role": "peer", "text": "Пришли подтверждение бронирования"}
+{"expected_count": 1, "id": "83b07daf5cbf3bc4", "role": "peer", "text": "Не забудь передать справку завтра"}
+{"expected_count": 1, "id": "7ee298bbaf9ddbd7", "role": "peer", "text": "Сможешь распечатать инструкцию?"}
+{"expected_count": 1, "id": "96fd54bada180fb5", "role": "peer", "text": "Не могла бы ты забрать заявление?"}
+{"expected_count": 1, "id": "fe815a58a04b63c1", "role": "peer", "text": "Ты загрузишь фотографии вечером?"}
+{"expected_count": 1, "id": "c2421f321039461e", "role": "peer", "text": "Не затруднит вас проверить анкету?"}
+{"expected_count": 1, "id": "e870671a41a9eb38", "role": "peer", "text": "Перепаяй разъём на плате"}
+{"expected_count": 1, "id": "f4ab9b9540ec9e4b", "role": "peer", "text": "Убей зависший процесс на тестовом сервере"}
+{"expected_count": 1, "id": "1be432fcecae8129", "role": "peer", "text": "Блять, оплати абонемент завтра"}
+{"expected_count": 3, "id": "153f717b495b1a15", "role": "peer", "text": "Проверь датчик отправь лог забери распечатку"}
+{"expected_count": 1, "id": "7663cebf0ebaeae1", "role": "owner", "text": "Я завтра отправлю счёт"}
+{"expected_count": 1, "id": "699f6edeb3896038", "role": "owner", "text": "Завтра точно подготовлю сводку"}
+{"expected_count": 1, "id": "3394bb13adb3259c", "role": "owner", "text": "Обещаю, распечатаю инструкцию"}
+{"expected_count": 1, "id": "60f5bdcf1cb7ffcf", "role": "owner", "text": "Я заберу посылку вечером"}
+{"expected_count": 1, "id": "23dd800aa31dd7db", "role": "owner", "text": "Я пришлю расписание через час"}
+{"expected_count": 1, "id": "c79f4b3d8db521b3", "role": "owner", "text": "Заебался, завтра обновлю драйвер"}
+{"expected_count": 1, "id": "cc68c69b68a62490", "role": "owner", "text": "Напомни через час проверить резервную копию"}
+{"expected_count": 1, "id": "88cf77342febe058", "role": "owner", "text": "Напомни мне завтра забрать справку"}

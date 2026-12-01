@@ -1,0 +1,6 @@
+{
+  "threshold": 0.7,
+  "model_sha256": "c930fcc9e34d737a92accfd70a23dcc6376ed378bd3e493d5c93966a1f851e1c",
+  "selected_on": "validation",
+  "use": "learned_suggestion_veto_only"
+}

@@ -1,0 +1,23 @@
+{
+  "rows": 12484,
+  "sha256": "726ab4eed5a38a6eb5213e9fdd0c9190027b75cb6b86bb703b5ae3f2f5c8c302",
+  "splits": {
+    "test": 2880,
+    "validation": 4320,
+    "holdout": 1924,
+    "train": 3360
+  },
+  "categories": {
+    "local_date": 1920,
+    "shared_date": 960,
+    "independent": 1920,
+    "different_dates": 1920,
+    "asr": 1920,
+    "mixed": 1920,
+    "ambiguous": 1920,
+    "objects_or_goal": 4
+  },
+  "families": 30,
+  "gold_source": "Structured action slots and independent datetime arithmetic; no runtime parser used",
+  "limitations": "Controlled factored combinations, not independently authored natural conversations; sparse object/goal controls, no claim of 15000 diverse natural utterances."
+}

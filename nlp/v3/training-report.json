@@ -1,0 +1,477 @@
+{
+  "format": 1,
+  "seed": 2452,
+  "train": 20268,
+  "validation": 2106,
+  "test_and_holdout_opened": false,
+  "dataset_sha256": "7204fec18a5b2f73f7faa55962dcd2239efa9ea93c988c25f9b6a9984632b4b2",
+  "experiments": [
+    {
+      "name": "word_lr",
+      "training_seconds": 0.19603726099990126,
+      "grid": [
+        {
+          "threshold": 0.5,
+          "precision": 0.9139072847682119,
+          "recall": 1.0,
+          "f1": 0.9550173010380623
+        },
+        {
+          "threshold": 0.7,
+          "precision": 0.9757281553398058,
+          "recall": 0.3641304347826087,
+          "f1": 0.5303430079155673
+        },
+        {
+          "threshold": 0.8,
+          "precision": 0.987146529562982,
+          "recall": 0.34782608695652173,
+          "f1": 0.5144005358338914
+        },
+        {
+          "threshold": 0.9,
+          "precision": 0.9708029197080292,
+          "recall": 0.12047101449275362,
+          "f1": 0.21434327155519742
+        },
+        {
+          "threshold": 0.95,
+          "precision": 0.2,
+          "recall": 0.0009057971014492754,
+          "f1": 0.0018034265103697023
+        },
+        {
+          "threshold": 0.98,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        {
+          "threshold": 0.99,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      ],
+      "selected": {
+        "threshold": 0.5,
+        "precision": 0.9139072847682119,
+        "recall": 1.0,
+        "f1": 0.9550173010380623
+      },
+      "pr_auc": 0.9579636905801909,
+      "brier": 0.09414562202120436,
+      "confusion_matrix": [
+        [
+          898,
+          104
+        ],
+        [
+          0,
+          1104
+        ]
+      ]
+    },
+    {
+      "name": "char_lr",
+      "training_seconds": 1.5118568110001434,
+      "grid": [
+        {
+          "threshold": 0.5,
+          "precision": 0.9273972602739726,
+          "recall": 0.6132246376811594,
+          "f1": 0.7382769901853872
+        },
+        {
+          "threshold": 0.7,
+          "precision": 0.9954648526077098,
+          "recall": 0.3976449275362319,
+          "f1": 0.568284789644013
+        },
+        {
+          "threshold": 0.8,
+          "precision": 0.9949494949494949,
+          "recall": 0.35688405797101447,
+          "f1": 0.5253333333333333
+        },
+        {
+          "threshold": 0.9,
+          "precision": 0.9973614775725593,
+          "recall": 0.3423913043478261,
+          "f1": 0.5097774780849629
+        },
+        {
+          "threshold": 0.95,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        {
+          "threshold": 0.98,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        {
+          "threshold": 0.99,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      ],
+      "selected": {
+        "threshold": 0.7,
+        "precision": 0.9954648526077098,
+        "recall": 0.3976449275362319,
+        "f1": 0.568284789644013
+      },
+      "pr_auc": 0.9590692458536223,
+      "brier": 0.12879811200908647,
+      "confusion_matrix": [
+        [
+          1000,
+          2
+        ],
+        [
+          665,
+          439
+        ]
+      ]
+    },
+    {
+      "name": "hybrid_lr_c05",
+      "training_seconds": 1.633640860000014,
+      "grid": [
+        {
+          "threshold": 0.5,
+          "precision": 0.9306260575296108,
+          "recall": 0.9963768115942029,
+          "f1": 0.9623797025371829
+        },
+        {
+          "threshold": 0.7,
+          "precision": 0.9872122762148338,
+          "recall": 0.3496376811594203,
+          "f1": 0.5163879598662208
+        },
+        {
+          "threshold": 0.8,
+          "precision": 0.9896907216494846,
+          "recall": 0.34782608695652173,
+          "f1": 0.514745308310992
+        },
+        {
+          "threshold": 0.9,
+          "precision": 0.8333333333333334,
+          "recall": 0.01358695652173913,
+          "f1": 0.026737967914438502
+        },
+        {
+          "threshold": 0.95,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        {
+          "threshold": 0.98,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        {
+          "threshold": 0.99,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      ],
+      "selected": {
+        "threshold": 0.5,
+        "precision": 0.9306260575296108,
+        "recall": 0.9963768115942029,
+        "f1": 0.9623797025371829
+      },
+      "pr_auc": 0.9694751985883374,
+      "brier": 0.1024978357221019,
+      "confusion_matrix": [
+        [
+          920,
+          82
+        ],
+        [
+          4,
+          1100
+        ]
+      ]
+    },
+    {
+      "name": "hybrid_lr_c1",
+      "training_seconds": 1.511033679999855,
+      "grid": [
+        {
+          "threshold": 0.5,
+          "precision": 0.9338983050847458,
+          "recall": 0.9981884057971014,
+          "f1": 0.9649737302977233
+        },
+        {
+          "threshold": 0.7,
+          "precision": 0.9878048780487805,
+          "recall": 0.36684782608695654,
+          "f1": 0.535006605019815
+        },
+        {
+          "threshold": 0.8,
+          "precision": 0.9896907216494846,
+          "recall": 0.34782608695652173,
+          "f1": 0.514745308310992
+        },
+        {
+          "threshold": 0.9,
+          "precision": 0.9835390946502057,
+          "recall": 0.2164855072463768,
+          "f1": 0.3548626577579807
+        },
+        {
+          "threshold": 0.95,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        {
+          "threshold": 0.98,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        {
+          "threshold": 0.99,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      ],
+      "selected": {
+        "threshold": 0.5,
+        "precision": 0.9338983050847458,
+        "recall": 0.9981884057971014,
+        "f1": 0.9649737302977233
+      },
+      "pr_auc": 0.9717433630720896,
+      "brier": 0.09494314037925361,
+      "confusion_matrix": [
+        [
+          924,
+          78
+        ],
+        [
+          2,
+          1102
+        ]
+      ]
+    },
+    {
+      "name": "hybrid_lr_c2",
+      "training_seconds": 1.5067760130000352,
+      "grid": [
+        {
+          "threshold": 0.5,
+          "precision": 0.9349871685201027,
+          "recall": 0.990036231884058,
+          "f1": 0.9617245930488342
+        },
+        {
+          "threshold": 0.7,
+          "precision": 0.9865470852017937,
+          "recall": 0.39855072463768115,
+          "f1": 0.567741935483871
+        },
+        {
+          "threshold": 0.8,
+          "precision": 0.9896907216494846,
+          "recall": 0.34782608695652173,
+          "f1": 0.514745308310992
+        },
+        {
+          "threshold": 0.9,
+          "precision": 0.9896907216494846,
+          "recall": 0.34782608695652173,
+          "f1": 0.514745308310992
+        },
+        {
+          "threshold": 0.95,
+          "precision": 0.8125,
+          "recall": 0.01177536231884058,
+          "f1": 0.023214285714285715
+        },
+        {
+          "threshold": 0.98,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        },
+        {
+          "threshold": 0.99,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      ],
+      "selected": {
+        "threshold": 0.5,
+        "precision": 0.9349871685201027,
+        "recall": 0.990036231884058,
+        "f1": 0.9617245930488342
+      },
+      "pr_auc": 0.969088093262825,
+      "brier": 0.08983180971230355,
+      "confusion_matrix": [
+        [
+          926,
+          76
+        ],
+        [
+          11,
+          1093
+        ]
+      ]
+    },
+    {
+      "name": "hybrid_svm_calibrated",
+      "training_seconds": 2.3956908529999055,
+      "grid": [
+        {
+          "threshold": 0.5,
+          "precision": 0.9523809523809523,
+          "recall": 0.6521739130434783,
+          "f1": 0.7741935483870968
+        },
+        {
+          "threshold": 0.7,
+          "precision": 0.9903713892709766,
+          "recall": 0.6521739130434783,
+          "f1": 0.7864554888039322
+        },
+        {
+          "threshold": 0.8,
+          "precision": 0.9929078014184397,
+          "recall": 0.6340579710144928,
+          "f1": 0.7739082365948038
+        },
+        {
+          "threshold": 0.9,
+          "precision": 0.9918864097363083,
+          "recall": 0.4429347826086957,
+          "f1": 0.6123982467125861
+        },
+        {
+          "threshold": 0.95,
+          "precision": 0.9894179894179894,
+          "recall": 0.338768115942029,
+          "f1": 0.50472334682861
+        },
+        {
+          "threshold": 0.98,
+          "precision": 0.92,
+          "recall": 0.020833333333333332,
+          "f1": 0.04074402125775022
+        },
+        {
+          "threshold": 0.99,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0
+        }
+      ],
+      "selected": {
+        "threshold": 0.7,
+        "precision": 0.9903713892709766,
+        "recall": 0.6521739130434783,
+        "f1": 0.7864554888039322
+      },
+      "pr_auc": 0.9531756157909692,
+      "brier": 0.09363672761857271,
+      "confusion_matrix": [
+        [
+          995,
+          7
+        ],
+        [
+          384,
+          720
+        ]
+      ]
+    },
+    {
+      "name": "morph_hybrid_lr",
+      "training_seconds": 7.431556482000133,
+      "grid": [
+        {
+          "threshold": 0.5,
+          "precision": 0.997289972899729,
+          "recall": 1.0,
+          "f1": 0.9986431478968792
+        },
+        {
+          "threshold": 0.7,
+          "precision": 1.0,
+          "recall": 1.0,
+          "f1": 1.0
+        },
+        {
+          "threshold": 0.8,
+          "precision": 1.0,
+          "recall": 0.8940217391304348,
+          "f1": 0.9440459110473458
+        },
+        {
+          "threshold": 0.9,
+          "precision": 1.0,
+          "recall": 0.6657608695652174,
+          "f1": 0.799347471451876
+        },
+        {
+          "threshold": 0.95,
+          "precision": 1.0,
+          "recall": 0.41032608695652173,
+          "f1": 0.581888246628131
+        },
+        {
+          "threshold": 0.98,
+          "precision": 1.0,
+          "recall": 0.348731884057971,
+          "f1": 0.5171255876427132
+        },
+        {
+          "threshold": 0.99,
+          "precision": 1.0,
+          "recall": 0.29257246376811596,
+          "f1": 0.452697967764541
+        }
+      ],
+      "selected": {
+        "threshold": 0.7,
+        "precision": 1.0,
+        "recall": 1.0,
+        "f1": 1.0
+      },
+      "pr_auc": 1.0,
+      "brier": 0.016209259969436417,
+      "confusion_matrix": [
+        [
+          1002,
+          0
+        ],
+        [
+          0,
+          1104
+        ]
+      ]
+    }
+  ],
+  "selected_lr": "morph_hybrid_lr",
+  "candidate_threshold": 0.7,
+  "candidate_artifact_sha256": "c930fcc9e34d737a92accfd70a23dcc6376ed378bd3e493d5c93966a1f851e1c",
+  "runtime_deployment": "NOT SELECTED; compare full pipeline before changing admission",
+  "peak_rss_mib": 655.71875
+}

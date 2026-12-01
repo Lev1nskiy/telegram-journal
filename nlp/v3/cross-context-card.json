@@ -1,0 +1,25 @@
+{
+  "rows": 6336,
+  "sha256": "aeaa514443256d8c296c7aa78cd98454daa098b288611887de79091cc7399c33",
+  "splits": {
+    "validation": 1344,
+    "holdout": 2112,
+    "train": 1056,
+    "test": 1824
+  },
+  "categories": {
+    "named_multitask": 576,
+    "move_deadline": 576,
+    "topic_shift": 576,
+    "cancel": 576,
+    "unrelated_subject": 576,
+    "set_deadline": 576,
+    "no_target": 576,
+    "complete": 576,
+    "chained_time": 576,
+    "content": 576,
+    "ambiguous": 576
+  },
+  "gold": "Authored dialog transitions, role/action slots, independent zone-aware datetime arithmetic",
+  "limitations": "6336 controlled factored scenarios; 48 recurring action frames and source-format families, not 20000 independently authored conversations. Split family-disjoint, lexical reuse remains. Reverse completion/midnight/revoke/restart have separate end-to-end tests."
+}
