@@ -131,17 +131,21 @@ def run_case(baseline,case):
            '--bind',str(f/'app'),'/opt/telegram-journal/app']
   command+=['--ro-bind',str(fixture_emulator),'/usr/sbin/runuser','--chdir','/run/fixture',
             '/bin/bash','/opt/telegram-journal-releases/2.4.5.1/ops/install_candidate.sh','age1syntheticfixture']
+  if case=='explicit_rollback':
+   script='/opt/telegram-journal-releases/2.4.5.1/ops/install_candidate.sh'
+   command=command[:-3]+['/bin/bash','-c','/bin/bash "$1" "$2" && for code in /var/backups/telegram-journal-code/release-*/code; do /bin/bash "$1" --rollback "$code"; done','fixture',script,'age1syntheticfixture']
   result=subprocess.run(command,capture_output=True,text=True,timeout=90)
   state=json.loads((f/'state.json').read_text());description=(f/'app/bot_22_experimental.py').read_text()
   current='2.4.5.1' if 'VERSION = "2.4.5.1 RC"' in description else '2.4.5'
-  expected_success=case=='success'
+  expected_success=case in ('success','explicit_rollback')
   keys_same=before=={p.name:hashlib.sha256(p.read_bytes()).hexdigest() for p in (f/'home/.telegram-journal-keys').glob('*')}
   passed=(result.returncode==0 if expected_success else result.returncode!=0) and keys_same and (f/'entered').exists()
   expected_phase={'baseline':'validate','checksum':'validate','space':'resources','dependencies':'runtime','tests':'tests',
                   'backup':'backup','stop':'stop','copy':'install','migration':'migration','start':'start','banner':'start',
                   'health':'health','interrupt':'install','rollback_descriptor':'install'}
   if not expected_success:passed &= 'phase='+expected_phase[case] in result.stderr
-  if case=='rollback_descriptor':passed &= state['pid']==0
+  if case=='explicit_rollback':passed &= current=='2.4.5' and state['pid']==1111
+  elif case=='rollback_descriptor':passed &= state['pid']==0
   elif expected_success:passed &= current=='2.4.5.1' and state['pid']==2222
   else:passed &= current=='2.4.5' and state['pid']==1111
   return {'case':case,'status':'PASS' if passed else 'FAIL','exit_code':result.returncode,
@@ -152,7 +156,7 @@ def run_case(baseline,case):
 def main():
  p=argparse.ArgumentParser();p.add_argument('--baseline-dir',type=Path,required=True);p.add_argument('--output',type=Path,required=True);a=p.parse_args()
  assert subprocess.check_output(['git','-C',str(a.baseline_dir),'rev-parse','HEAD'],text=True).strip()==BASE
- cases=('success','baseline','checksum','space','dependencies','tests','backup','stop','copy','migration','start','banner','health','interrupt','rollback_descriptor')
+ cases=('success','explicit_rollback','baseline','checksum','space','dependencies','tests','backup','stop','copy','migration','start','banner','health','interrupt','rollback_descriptor')
  report={'format':1,'mode':'rootless namespace; actual Bash and release-file operations; mocked systemd/stat/pip/runuser/backup; no real root privilege',
          'real_systemd_ubuntu_install':'NOT RUN','cases':[]}
  for case in cases:

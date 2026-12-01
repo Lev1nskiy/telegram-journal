@@ -118,6 +118,11 @@ class AutomaticVoiceTest(unittest.TestCase):
             m={'chat':{'id':22},'from':sender,'message_id':1,'date':self.f.now,'business_connection_id':'abc'}
             self.assertFalse(self.f.voice.allowed(m,self.f.now))
 
+    def test_first_live_voice_may_arrive_after_its_telegram_send_time(self):
+        self.f.voice_event(mid=5,date=self.f.now-1)
+        self.assertIsNotNone(self.f.claim())
+        self.assertEqual(self.f.store.get('voice_processing_epoch_2451',11),self.f.now-1)
+
     def test_optional_file_size_still_uses_bounded_download_lane(self):
         self.f.send(None,mid=5,voice={'file_id':'synthetic','duration':5})
         self.assertIsNotNone(self.f.claim())
