@@ -1,0 +1,971 @@
+{
+  "format": 1,
+  "python": "3.12.14",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "tests_run": 218,
+  "pass": 218,
+  "fail": 0,
+  "errors": 0,
+  "skip": 0,
+  "seconds": 25.034808938000012,
+  "result": "PASS",
+  "outcomes": [
+    {
+      "test": "test_application_backup.BackupTest.test_different_service_directory_is_rejected_before_reading_credentials",
+      "status": "PASS"
+    },
+    {
+      "test": "test_application_backup.BackupTest.test_encryption_pipe_contains_snapshot_key_and_configuration_not_live_wal",
+      "status": "PASS"
+    },
+    {
+      "test": "test_application_backup.BackupTest.test_failed_encryption_removes_partial_and_preserves_source",
+      "status": "PASS"
+    },
+    {
+      "test": "test_application_backup.BackupTest.test_original_key_validates_records_and_wrong_key_is_rejected",
+      "status": "PASS"
+    },
+    {
+      "test": "test_application_backup.BackupTest.test_service_context_selects_only_required_credentials_and_configuration",
+      "status": "PASS"
+    },
+    {
+      "test": "test_application_backup.BackupTest.test_symlink_cannot_expand_backup_scope",
+      "status": "PASS"
+    },
+    {
+      "test": "test_application_backup.BackupTest.test_wal_snapshot_excludes_uncommitted_changes_and_checks_integrity",
+      "status": "PASS"
+    },
+    {
+      "test": "test_archive_search.SearchTest.test_deleted_previous_versions_captions_and_cyrillic_are_searchable",
+      "status": "PASS"
+    },
+    {
+      "test": "test_archive_search.SearchTest.test_file_browser_filters_stored_media_and_one_tap_download_is_scoped",
+      "status": "PASS"
+    },
+    {
+      "test": "test_archive_search.SearchTest.test_owner_only_and_scoped_search_do_not_expose_another_chat",
+      "status": "PASS"
+    },
+    {
+      "test": "test_archive_search.SearchTest.test_pagination_deduplicates_message_versions_and_can_be_stopped",
+      "status": "PASS"
+    },
+    {
+      "test": "test_archive_search.SearchTest.test_revoke_expiry_and_owner_scope_are_rechecked",
+      "status": "PASS"
+    },
+    {
+      "test": "test_concurrency.ConcurrentTest.test_delayed_consent_uses_telegram_time_not_handler_time",
+      "status": "PASS"
+    },
+    {
+      "test": "test_concurrency.ConcurrentTest.test_expired_ingress_reports_fault_and_backpressure_does_not_advance",
+      "status": "PASS"
+    },
+    {
+      "test": "test_concurrency.ConcurrentTest.test_heavy_export_does_not_block_other_account_or_revoke",
+      "status": "PASS"
+    },
+    {
+      "test": "test_concurrency.ConcurrentTest.test_message_from_before_consent_same_second_is_not_imported_by_edit",
+      "status": "PASS"
+    },
+    {
+      "test": "test_concurrency.ConcurrentTest.test_multiple_batched_events_same_account_have_one_writer",
+      "status": "PASS"
+    },
+    {
+      "test": "test_concurrency.ConcurrentTest.test_order_isolation_media_and_replay",
+      "status": "PASS"
+    },
+    {
+      "test": "test_concurrency.ConcurrentTest.test_ordinary_media_download_is_encrypted_and_delivered",
+      "status": "PASS"
+    },
+    {
+      "test": "test_concurrency.ConcurrentTest.test_retry_503_and_429_are_persistent_and_local",
+      "status": "PASS"
+    },
+    {
+      "test": "test_concurrency.ConcurrentTest.test_slow_account_does_not_delay_other_command_or_ingress",
+      "status": "PASS"
+    },
+    {
+      "test": "test_concurrency.TransportTest.test_pool_api_errors_and_safe_messages",
+      "status": "PASS"
+    },
+    {
+      "test": "test_concurrency.TransportTest.test_protected_spool_does_not_keep_content_or_file_id",
+      "status": "PASS"
+    },
+    {
+      "test": "test_dialog_archive.ArchiveTest.test_consent_replay_edit_delete_restart_and_scope",
+      "status": "PASS"
+    },
+    {
+      "test": "test_dialog_archive.ArchiveTest.test_csv_export_contains_versions_and_excludes_expired_or_revoked_content",
+      "status": "PASS"
+    },
+    {
+      "test": "test_dialog_archive.ArchiveTest.test_download_work_survives_restart_and_result_after_revoke_is_discarded",
+      "status": "PASS"
+    },
+    {
+      "test": "test_dialog_archive.ArchiveTest.test_expiry_and_owner_wipe_do_not_touch_other_chat",
+      "status": "PASS"
+    },
+    {
+      "test": "test_dialog_archive.ArchiveTest.test_file_transport_never_uses_external_or_traversal_paths",
+      "status": "PASS"
+    },
+    {
+      "test": "test_dialog_archive.ArchiveTest.test_full_media_matrix_upload_retry_and_encrypted_bytes",
+      "status": "PASS"
+    },
+    {
+      "test": "test_dialog_archive.ArchiveTest.test_inspector_logs_field_presence_not_payload",
+      "status": "PASS"
+    },
+    {
+      "test": "test_dialog_archive.ArchiveTest.test_late_edit_after_retention_cannot_recreate_archive_after_restart",
+      "status": "PASS"
+    },
+    {
+      "test": "test_dialog_archive.ArchiveTest.test_memory_context_limits_split_tasks_and_ambiguous_topics",
+      "status": "PASS"
+    },
+    {
+      "test": "test_dialog_archive.ArchiveTest.test_memory_detects_commitments_and_confirmed_replies_in_scope",
+      "status": "PASS"
+    },
+    {
+      "test": "test_dialog_archive.ArchiveTest.test_memory_removes_pending_reminders_on_cancel_delete_and_revoke",
+      "status": "PASS"
+    },
+    {
+      "test": "test_dialog_archive.ArchiveTest.test_memory_survives_restart_and_sends_due_reminder_once",
+      "status": "PASS"
+    },
+    {
+      "test": "test_dialog_archive.ArchiveTest.test_network_failure_has_a_bounded_retry_budget",
+      "status": "PASS"
+    },
+    {
+      "test": "test_dialog_archive.ArchiveTest.test_protection_reply_metadata_timer_and_revoke",
+      "status": "PASS"
+    },
+    {
+      "test": "test_dialog_archive.ArchiveTest.test_rate_limit_and_permanent_failure_leave_queue_working",
+      "status": "PASS"
+    },
+    {
+      "test": "test_dialog_archive.ArchiveTest.test_retry_survives_restart_and_other_dialog_progresses",
+      "status": "PASS"
+    },
+    {
+      "test": "test_dialog_archive.ArchiveTest.test_revoke_clears_scoped_cache_and_pending_legacy_notifications",
+      "status": "PASS"
+    },
+    {
+      "test": "test_dialog_archive.ArchiveTest.test_upgrade_drops_unscoped_queue_and_blocks_old_cache_on_revoke",
+      "status": "PASS"
+    },
+    {
+      "test": "test_experimental.Experimental.test_authorization_api_errors_keep_existing_behavior",
+      "status": "PASS"
+    },
+    {
+      "test": "test_experimental.Experimental.test_gates_limits_and_configuration",
+      "status": "PASS"
+    },
+    {
+      "test": "test_experimental.Experimental.test_long_quotes_fit_and_preserve_text",
+      "status": "PASS"
+    },
+    {
+      "test": "test_experimental.Experimental.test_main_loop_ignores_diagnostic_sink_failure_and_keeps_cursor",
+      "status": "PASS"
+    },
+    {
+      "test": "test_experimental.Experimental.test_normal_media_keeps_identical_notifications_when_debug_is_on",
+      "status": "PASS"
+    },
+    {
+      "test": "test_experimental.Experimental.test_notification_quotes_author_and_times",
+      "status": "PASS"
+    },
+    {
+      "test": "test_experimental.Experimental.test_nulls_and_diagnostic_output_failure_do_not_break_journal",
+      "status": "PASS"
+    },
+    {
+      "test": "test_experimental.Experimental.test_protected_media_does_not_enter_attachment_queue",
+      "status": "PASS"
+    },
+    {
+      "test": "test_experimental.Experimental.test_synthetic_ephemeral_reply_shapes_not_live_results",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.ConcurrentMemoryTest.test_heavy_nlp_does_not_block_other_profile_or_callbacks",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_callback_owner_revision_and_queued_ack",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_complete_cancel_confirm_due_edit_and_terminal_replay",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_context_does_not_cross_dialogs",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_context_fragments_confirmation_single_task",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_context_move_and_cancellation",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_context_window_counts_unrelated_messages",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_deleted_source_expiry_and_memory_stays_permanent",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_disable_trigger_purges_new_tasks_and_queue",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_legacy_dict_context_settings_and_task_delete_tombstone",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_limits_ambiguous_deadline_and_source_not_found",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_new_source_edit_updates_and_replay_is_idempotent",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_old_code_projection_consumption_reconciles_on_return",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_private_payload_encrypted_and_owner_isolated",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_question_requests_create_real_tasks_and_replay_once",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_registry_dispatch_and_argument_hints_for_all_commands",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_relative_edit_uses_edit_timestamp_not_original_date",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_reply_cannot_confirm_peer_or_third_party_commitment",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_restart_and_due_once_keeps_actionable_task",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_revoke_removes_tasks_and_queued_content",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_stale_callback_and_cross_dialog_reply_cannot_mutate",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_status_question_cannot_complete_or_cancel_existing_task",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_timezone_changes_only_future_tasks",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_undated_request_owner_commitment_and_peer_delegation",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_unrelated_named_completion_and_cancel_do_not_change_task",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MemoryTest.test_unsupported_protected_content_not_used_by_memory",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MenuFailureTest.test_set_commands_and_menu_button_errors_are_nonfatal",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MenuTest.test_errors_retry_nonfatal_and_cancellation",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MenuTest.test_menu_idempotent_and_language_scopes",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.MenuTest.test_registry_and_actual_dispatch_no_internal_commands",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.ModelTest.test_dataset_groups_and_duplicates_are_separated",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.ModelTest.test_safe_json_inference_matches_exported_classifier",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.NLPTest.test_ambiguity_scores_and_bounded_normalization",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.NLPTest.test_calendar_windows_not_exact_and_unknown_time",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.NLPTest.test_future_second_person_requests_are_morphological",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.NLPTest.test_invalid_multiple_dates_dst_and_zones",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.NLPTest.test_numeric_and_past_ambiguity_is_not_an_instruction",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.NLPTest.test_polite_conditional_requests_preserve_assignee_and_case",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.NLPTest.test_relative_numerals",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.NLPTest.test_request_question_guards_keep_negation_and_other_people",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.NLPTest.test_required_negative_examples",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.NLPTest.test_required_positive_examples_and_owner_resolution",
+      "status": "PASS"
+    },
+    {
+      "test": "test_intelligent_memory.NLPTest.test_unknown_imperatives_not_a_fixed_list",
+      "status": "PASS"
+    },
+    {
+      "test": "test_memory_precision.PrecisionTest.test_conversation_never_confirms_or_moves_existing_task",
+      "status": "PASS"
+    },
+    {
+      "test": "test_memory_precision.PrecisionTest.test_correction_changes_deadline_without_duplicate",
+      "status": "PASS"
+    },
+    {
+      "test": "test_memory_precision.PrecisionTest.test_courtesy_with_date_still_not_a_practical_task",
+      "status": "PASS"
+    },
+    {
+      "test": "test_memory_precision.PrecisionTest.test_dative_third_party_is_never_an_owner_obligation",
+      "status": "PASS"
+    },
+    {
+      "test": "test_memory_precision.PrecisionTest.test_different_subtopic_does_not_cancel_named_task",
+      "status": "PASS"
+    },
+    {
+      "test": "test_memory_precision.PrecisionTest.test_embedded_future_is_not_an_owner_promise",
+      "status": "PASS"
+    },
+    {
+      "test": "test_memory_precision.PrecisionTest.test_gate_cannot_be_bypassed_by_learned_candidate",
+      "status": "PASS"
+    },
+    {
+      "test": "test_memory_precision.PrecisionTest.test_joint_plans_require_action_and_agreement",
+      "status": "PASS"
+    },
+    {
+      "test": "test_memory_precision.PrecisionTest.test_mode_change_keeps_existing_tasks_and_callback_owner",
+      "status": "PASS"
+    },
+    {
+      "test": "test_memory_precision.PrecisionTest.test_multi_action_same_source_dedup_and_deletion",
+      "status": "PASS"
+    },
+    {
+      "test": "test_memory_precision.PrecisionTest.test_multiple_actions_do_not_inherit_deadline",
+      "status": "PASS"
+    },
+    {
+      "test": "test_memory_precision.PrecisionTest.test_negative_analogues_full_pipeline_all_modes",
+      "status": "PASS"
+    },
+    {
+      "test": "test_memory_precision.PrecisionTest.test_past_and_present_ambiguity_cannot_impersonate_imperative",
+      "status": "PASS"
+    },
+    {
+      "test": "test_memory_precision.PrecisionTest.test_precision_keeps_real_polite_tasks_case_independent",
+      "status": "PASS"
+    },
+    {
+      "test": "test_memory_precision.PrecisionTest.test_reported_speech_cannot_escape_through_clause_split",
+      "status": "PASS"
+    },
+    {
+      "test": "test_memory_precision.PrecisionTest.test_rollback_anchor_exists_when_first_clause_was_ignored",
+      "status": "PASS"
+    },
+    {
+      "test": "test_memory_precision.PrecisionTest.test_rollback_mode_source_deletion_cascades_all_clauses",
+      "status": "PASS"
+    },
+    {
+      "test": "test_memory_precision.PrecisionTest.test_sensitivity_modes_have_distinct_admission_without_hard_exclusion_bypass",
+      "status": "PASS"
+    },
+    {
+      "test": "test_memory_precision.PrecisionTest.test_spoken_hours_and_composite_relative_numbers",
+      "status": "PASS"
+    },
+    {
+      "test": "test_memory_precision.PrecisionTest.test_strict_candidates_are_silent_listed_on_request",
+      "status": "PASS"
+    },
+    {
+      "test": "test_memory_precision.PrecisionTest.test_suggestion_rate_limit_never_suppresses_due_reminders",
+      "status": "PASS"
+    },
+    {
+      "test": "test_memory_precision.PrecisionTest.test_uncertain_commitments_and_minimal_pairs",
+      "status": "PASS"
+    },
+    {
+      "test": "test_memory_precision.PrecisionTest.test_uncertainty_does_not_swallow_separate_instruction",
+      "status": "PASS"
+    },
+    {
+      "test": "test_native_access.NativeAccessTest.test_disconnect_blocks_queued_exports_search_and_file_results",
+      "status": "PASS"
+    },
+    {
+      "test": "test_native_access.NativeAccessTest.test_edit_without_original_and_repeated_caption_edit",
+      "status": "PASS"
+    },
+    {
+      "test": "test_native_access.NativeAccessTest.test_first_event_auto_discovers_stores_and_stays_silent",
+      "status": "PASS"
+    },
+    {
+      "test": "test_native_access.NativeAccessTest.test_invalid_connection_cannot_change_owner_or_enable_anything",
+      "status": "PASS"
+    },
+    {
+      "test": "test_native_access.NativeAccessTest.test_media_result_after_disconnect_is_discarded",
+      "status": "PASS"
+    },
+    {
+      "test": "test_native_access.NativeAccessTest.test_migrated_old_boolean_rebinds_only_after_verified_new_connection",
+      "status": "PASS"
+    },
+    {
+      "test": "test_native_access.NativeAccessTest.test_native_memory_is_permanent_and_no_manual_switch",
+      "status": "PASS"
+    },
+    {
+      "test": "test_native_access.NativeAccessTest.test_old_archive_is_listed_without_a_fresh_message",
+      "status": "PASS"
+    },
+    {
+      "test": "test_native_access.NativeAccessTest.test_old_denial_and_retention_are_never_reset_by_event_or_reconnect",
+      "status": "PASS"
+    },
+    {
+      "test": "test_native_access.NativeAccessTest.test_ordinary_media_matrix_and_protected_payload_are_separate",
+      "status": "PASS"
+    },
+    {
+      "test": "test_native_access.NativeAccessTest.test_own_edit_is_quiet_but_own_delete_notifies",
+      "status": "PASS"
+    },
+    {
+      "test": "test_native_access.NativeAccessTest.test_reconnect_keeps_prior_versions_searchable_without_changing_deadlines",
+      "status": "PASS"
+    },
+    {
+      "test": "test_native_access.NativeAccessTest.test_standard_start_help_and_privacy_have_no_manual_offer_or_timer_flow",
+      "status": "PASS"
+    },
+    {
+      "test": "test_native_access.NativeAccessTest.test_unknown_batch_delete_is_deduplicated_and_does_not_invent_author",
+      "status": "PASS"
+    },
+    {
+      "test": "test_native_access.NativeRuntimeTest.test_archive_delete_alias_clears_pending_inbox_and_keeps_denial",
+      "status": "PASS"
+    },
+    {
+      "test": "test_native_access.NativeRuntimeTest.test_background_resolver_disable_cancels_export_without_event",
+      "status": "PASS"
+    },
+    {
+      "test": "test_native_access.NativeRuntimeTest.test_primary_and_new_users_auto_route_without_offers_and_remain_isolated",
+      "status": "PASS"
+    },
+    {
+      "test": "test_native_access.NativeRuntimeTest.test_stale_get_cannot_overwrite_newer_disconnect",
+      "status": "PASS"
+    },
+    {
+      "test": "test_public_accounts.PublicAccountsTest.test_account_consent_codes_and_revocation_are_isolated",
+      "status": "PASS"
+    },
+    {
+      "test": "test_public_accounts.PublicAccountsTest.test_one_polling_stream_registers_two_users_and_keeps_old_archive_private",
+      "status": "PASS"
+    },
+    {
+      "test": "test_public_accounts.PublicAccountsTest.test_replay_after_tenant_commit_keeps_a_single_welcome",
+      "status": "PASS"
+    },
+    {
+      "test": "test_release_files.ReleaseTest.test_corrupt_undo_source_cannot_half_restore_the_application",
+      "status": "PASS"
+    },
+    {
+      "test": "test_release_files.ReleaseTest.test_install_and_code_rollback_preserve_new_database_and_secrets",
+      "status": "PASS"
+    },
+    {
+      "test": "test_release_files.ReleaseTest.test_partial_install_has_complete_undo_information",
+      "status": "PASS"
+    },
+    {
+      "test": "test_release_files.ReleaseTest.test_private_paths_and_symlink_expansion_are_rejected",
+      "status": "PASS"
+    },
+    {
+      "test": "test_release_files.ReleaseTest.test_tampered_candidate_is_rejected_before_installation",
+      "status": "PASS"
+    },
+    {
+      "test": "test_reply_media_probe.ProbeTest.test_disabled_and_nonowner_cannot_arm",
+      "status": "PASS"
+    },
+    {
+      "test": "test_reply_media_probe.ProbeTest.test_exact_known_file_is_encrypted_and_export_is_owner_only",
+      "status": "PASS"
+    },
+    {
+      "test": "test_reply_media_probe.ProbeTest.test_export_expires_and_restart_clears_result",
+      "status": "PASS"
+    },
+    {
+      "test": "test_reply_media_probe.ProbeTest.test_mismatch_and_oversize_are_discarded",
+      "status": "PASS"
+    },
+    {
+      "test": "test_reply_media_probe.ProbeTest.test_only_configured_chat_is_eligible",
+      "status": "PASS"
+    },
+    {
+      "test": "test_reply_media_probe.ProbeTest.test_peer_consent_is_required_and_cannot_be_replayed",
+      "status": "PASS"
+    },
+    {
+      "test": "test_reply_media_probe.ProbeTest.test_reply_scope_and_original_sender_and_age_are_checked",
+      "status": "PASS"
+    },
+    {
+      "test": "test_reply_media_probe.ProbeTest.test_request_error_reports_code_without_secret_and_does_not_retry",
+      "status": "PASS"
+    },
+    {
+      "test": "test_reply_media_probe.ProbeTest.test_stage01_archive_remains_silent_and_idempotent",
+      "status": "PASS"
+    },
+    {
+      "test": "test_reply_media_probe.ProbeTest.test_stop_revoke_disconnect_and_expiry_discard_inflight_result",
+      "status": "PASS"
+    },
+    {
+      "test": "test_runtime_recovery.DeploymentSecurityTest.test_atomic_copy_does_not_follow_replaced_parent_symlink",
+      "status": "PASS"
+    },
+    {
+      "test": "test_runtime_recovery.DeploymentSecurityTest.test_health_never_reports_stale_or_internal_fault_as_healthy",
+      "status": "PASS"
+    },
+    {
+      "test": "test_runtime_recovery.DeploymentSecurityTest.test_installer_fails_closed_for_unprivileged_execution",
+      "status": "PASS"
+    },
+    {
+      "test": "test_runtime_recovery.DeploymentSecurityTest.test_privileged_health_reader_rejects_symlinks_and_oversized_input",
+      "status": "PASS"
+    },
+    {
+      "test": "test_runtime_recovery.DeploymentSecurityTest.test_public_code_remains_readable_with_installers_private_umask",
+      "status": "PASS"
+    },
+    {
+      "test": "test_runtime_recovery.RecoveryTest.test_actual_process_death_after_durable_ingest_recovers",
+      "status": "PASS"
+    },
+    {
+      "test": "test_runtime_recovery.RecoveryTest.test_committed_profile_with_unfinished_inbox_deduplicates",
+      "status": "PASS"
+    },
+    {
+      "test": "test_servercheap_stabilization.StabilizationTest.test_api_failures_keep_safe_distinct_categories",
+      "status": "PASS"
+    },
+    {
+      "test": "test_servercheap_stabilization.StabilizationTest.test_invalid_api_json_is_retryable_without_payload_leak",
+      "status": "PASS"
+    },
+    {
+      "test": "test_servercheap_stabilization.StabilizationTest.test_legacy_filters_chat_protection_and_nested_synthetic_ttl",
+      "status": "PASS"
+    },
+    {
+      "test": "test_servercheap_stabilization.StabilizationTest.test_legacy_replays_and_post_deletion_edits_do_not_resurrect",
+      "status": "PASS"
+    },
+    {
+      "test": "test_servercheap_stabilization.StabilizationTest.test_revoked_or_pending_legacy_policy_never_enters_legacy_cache",
+      "status": "PASS"
+    },
+    {
+      "test": "test_servercheap_stabilization.StabilizationTest.test_second_process_lock_blocks_before_database_open",
+      "status": "PASS"
+    },
+    {
+      "test": "test_servercheap_stabilization.StabilizationTest.test_slow_delivery_yields_to_polling_before_next_queue_job",
+      "status": "PASS"
+    },
+    {
+      "test": "test_stability_2451.AutomaticCoreTest.test_ambiguous_adjective_noun_is_valid_concrete_deliverable",
+      "status": "PASS"
+    },
+    {
+      "test": "test_stability_2451.AutomaticCoreTest.test_archive_access_revocation_still_wins_over_permanent_core",
+      "status": "PASS"
+    },
+    {
+      "test": "test_stability_2451.AutomaticCoreTest.test_auto_text_without_marker_or_old_toggle_then_restart",
+      "status": "PASS"
+    },
+    {
+      "test": "test_stability_2451.AutomaticCoreTest.test_command_menu_does_not_require_module_toggles",
+      "status": "PASS"
+    },
+    {
+      "test": "test_stability_2451.AutomaticCoreTest.test_conjunction_does_not_escape_hypothesis_or_split_objects",
+      "status": "PASS"
+    },
+    {
+      "test": "test_stability_2451.AutomaticCoreTest.test_habitual_infinitive_does_not_become_owner_or_peer_task",
+      "status": "PASS"
+    },
+    {
+      "test": "test_stability_2451.AutomaticCoreTest.test_required_negative_classes_stay_silent_in_runtime_handlers",
+      "status": "PASS"
+    },
+    {
+      "test": "test_stability_2451.AutomaticCoreTest.test_separate_actions_have_no_shared_invented_deadline",
+      "status": "PASS"
+    },
+    {
+      "test": "test_stability_2451.AutomaticVoiceTest.test_both_authors_without_any_module_permit_and_restart",
+      "status": "PASS"
+    },
+    {
+      "test": "test_stability_2451.AutomaticVoiceTest.test_disconnect_and_archive_delete_cancel_or_restrict",
+      "status": "PASS"
+    },
+    {
+      "test": "test_stability_2451.AutomaticVoiceTest.test_first_live_voice_may_arrive_after_its_telegram_send_time",
+      "status": "PASS"
+    },
+    {
+      "test": "test_stability_2451.AutomaticVoiceTest.test_missing_sender_and_invalid_shapes_do_not_crash_or_enqueue",
+      "status": "PASS"
+    },
+    {
+      "test": "test_stability_2451.AutomaticVoiceTest.test_old_archive_audio_not_imported_but_durable_queue_survives",
+      "status": "PASS"
+    },
+    {
+      "test": "test_stability_2451.AutomaticVoiceTest.test_optional_file_size_still_uses_bounded_download_lane",
+      "status": "PASS"
+    },
+    {
+      "test": "test_stability_2451.AutomaticVoiceTest.test_provider_attestation_expiry_does_not_affect_text_memory",
+      "status": "PASS"
+    },
+    {
+      "test": "test_stability_2451.ProviderFailureMatrix.test_all_http_failure_classes_are_sanitized",
+      "status": "PASS"
+    },
+    {
+      "test": "test_stability_2451.ProviderFailureMatrix.test_connection_reset_is_a_bounded_temporary_error",
+      "status": "PASS"
+    },
+    {
+      "test": "test_stability_2451.ReleaseResourceTest.test_no_space_fails_before_application_change",
+      "status": "PASS"
+    },
+    {
+      "test": "test_stability_2451.ReleaseResourceTest.test_release_baseline_is_exact_published_245_and_runtime_is_independent",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.MoreQualityTest.test_bounded_long_transcript_sentence_segmentation",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.MoreQualityTest.test_malformed_quality_is_rejected_without_exception",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.ProviderTest.test_auth_429_5xx_and_rejected_sanitized",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.ProviderTest.test_missing_key_and_free_tier_attestation_prevent_network",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.ProviderTest.test_multipart_ogg_ru_only_no_identifiers_or_prompt",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.ProviderTest.test_response_bound_and_no_redirects",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.ProviderTest.test_timeout_and_invalid_response",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.QualityTest.test_anomalous_and_nonfinite_metrics",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.QualityTest.test_good_missing_empty_language_noise_and_hallucination",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.QualityTest.test_real_ogg_opus_framing_duration",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.QuotaTest.test_global_slots_and_no_duration_overflow",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.QuotaTest.test_hourly_and_daily_audio_windows",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.QuotaTest.test_minute_day_and_restart_conservative_short_rounding",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.QuotaTest.test_parallel_atomic_reservations",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.QuotaTest.test_unknown_failures_are_not_refunded_and_clock_cannot_rewind",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.VoiceCommandTest.test_voice_status_and_removed_toggle_commands_are_inert",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.VoiceConcurrencyTest.test_invalid_key_disables_voice_without_disabling_journal",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.VoiceConcurrencyTest.test_real_voice_lane_429_waits_and_counts_reservation",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.VoiceConcurrencyTest.test_slow_asr_does_not_block_other_account_commands_or_text",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.VoiceConcurrencyTest.test_two_accounts_have_bounded_simultaneous_voice_requests",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.VoiceLifecycleExtraTest.test_expiry_removes_pending_audio_identifiers",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.VoiceLifecycleExtraTest.test_multiple_voice_actions_delete_all_from_one_source",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.VoiceLifecycleExtraTest.test_no_due_update_from_uncertain_transcript",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.VoiceLifecycleExtraTest.test_voice_uncertainty_does_not_create_task_or_notification",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.VoicePrivacyTriggerTest.test_legacy_disable_trigger_cleans_pending_voice_without_new_python_handler",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.VoiceProfileTest.test_both_participants_processed_and_protected_ephemeral_rejected",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.VoiceProfileTest.test_config_gates_the_lane_and_permit_is_not_needed",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.VoiceProfileTest.test_low_confidence_only_silent_candidate_and_conversation_none",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.VoiceProfileTest.test_multimodal_delayed_transcript_uses_original_time",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.VoiceProfileTest.test_original_timestamp_relative_deadline_and_owner_role",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.VoiceProfileTest.test_restart_reclaims_lease_no_history_import_and_isolation",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.VoiceProfileTest.test_source_delete_cancels_inflight",
+      "status": "PASS"
+    },
+    {
+      "test": "test_voice_intelligence.VoiceProfileTest.test_success_same_memory_source_and_dedup",
+      "status": "PASS"
+    }
+  ],
+  "source_sha256": {
+    "bot_22_experimental.py": "79ea306e27fbfac02cf39927542893c677c84fcdbc45741624d8b95a46552423",
+    "journal_runtime.py": "cbc53ad364d09cb060e82f033ccfbf7810688e31d57c4c8958fe12aa052d8cbc",
+    "memory_multitask.py": "6dd29fa443f95107cb1fdd2f177c855f1c524231ac120f9d625cb474ef6427c8",
+    "voice_asr.py": "fd82956472e6873fc8199629ea3c49c2221f6c508bc850799d337b964a7f3fa4",
+    "voice_runtime.py": "833de2415d1f4aa92e25eff1f514bd17d4cf90da4ab1a6d213453f092acaced0",
+    "journal_accounts.py": "0ec24283a719b3fc4d061907ad6f032dbd5f855235b3fd7961186f41d314d77f",
+    "journal_classifier.py": "61a0fd6d98da517e9e0172ca4715ef977146a462c777160573d3f4e654a712d6",
+    "memory_eligibility.py": "b4147f0d1092e429fdb356d95264ba68e4e2c51ca15c624083d4b1507d4526f0",
+    "event_inspector.py": "d3c9b892d6de54eefc6cd79c53b3b0330c8a110c061b6482cb76cc72f4d6b7c8",
+    "archive_search.py": "52488ec49159b157dd4da22022486eaba3e372ef5925f66c9f5ee20346fb3c16",
+    "journal_memory.py": "988387cf3f1517e2216a8da069f34b0cf8f17698b81a2dfa96f5d1e00d49586b",
+    "journal_transport.py": "996603bd92c29e553f58a39106d2988193defb718d1dfd39d673908a96c6f452",
+    "journal_commands.py": "d7d971cd7a5afdcc310412fde762ffa19e252dc28d77bbe063bd1d4b1070b795",
+    "dialog_archive.py": "a14f8ea5c9ac249f73535e796f8a4b5a1b9d8d8e07f879eaae91e4137c8b5129",
+    "reply_media_probe.py": "0f3c411aa6d8ac9a5d05957f82926f53475252c5d74dc5ae6ca5c43cd50185a3",
+    "archive_media.py": "7f15705336a7c69539595daf38397f32cf8082eac824ac684cf9fd69585f8a1b",
+    "journal_access.py": "7468084ed30597ce3931cc14ce54a76d67fa7f1ce5b1aa51ff62298c24b83b2d",
+    "voice_memory.py": "fd0a1c702b702c1d14054e05e986746043db0d24877e980fc04a5b63e2df8fba",
+    "memory_tasks.py": "1e1461bdb380a728ce2f4f70c21c4da9d0e7c091b08b3407ab7cdcec2cf15d93",
+    "journal_nlp.py": "5115f3fbdc84e5b9679751dfefb85ced6caecaf0d3a021567a7a36c1d4fb578a",
+    "journal_diagnostics.py": "2f9692d77437ffbde764ac704dd1ffa69f2439e5a17007eae13775ee5bebc0ba",
+    "qa/soak_core_2451.py": "36b771b6379596c1011c4569e40efb882b0ea0d86defaf6637f57276aca35b24",
+    "qa/verify_upgrade_2451.py": "fb84cebb5f8e51f39cffd497f983b29219c9162d5d75d5de4cf6a7c653eab5ab",
+    "qa/test_memory_precision.py": "770208037c96298161947d9d138ebd7a5a2aff8dd60694fa7194323f2c1026c8",
+    "qa/test_stability_2451.py": "33068612fbe3770eed46b83b096d034826ea826feca2949cb93d823276866ba3",
+    "qa/report_suite_2451.py": "40129cf10a99c44c7b63a192f7cbca273b1aea80aeadba1a848c85526fe2763d",
+    "qa/test_concurrency.py": "bf8ec91e5ba4bc15817db23b030ce5300ee047a2dae0e720b58dd314efb0eba0",
+    "qa/test_voice_intelligence.py": "34692141cf23477c9cd80672c2fd2ca059bf564a861cb350391b1ce3a851d0c0",
+    "qa/verify_rollback.py": "5f2b52ea4606da0bda1abff7898d86017f5ae52204dda6c0359d4de2c1aa8d54",
+    "qa/verify_backup_restore_2451.py": "4d532d835a60195918c36dcd0ba2c86ef290ec3a87acbab612872940c2791077",
+    "qa/test_archive_search.py": "486098d395878fa0f8cc816d3522cc90b6cdf810757b88c816f08b6a2f48f02b",
+    "qa/benchmark_concurrency.py": "d50309d2472b09b54e16bf8ecb48d92fe194904695113ed19315a25352982c26",
+    "qa/test_public_accounts.py": "974b6de6f3374e0502466f45a3b3864aa047c5ee7ea5527affe139c853d400d4",
+    "qa/test_reply_media_probe.py": "76dc9b970cfe30aa3502f6be352f070966f5518366cf808347905c72d734562d",
+    "qa/audit_probe_baseline.py": "2b2faf389f761c9b41c2a7a6a807b038cf08f8a98cb2853e4a50fd6bebdd9541",
+    "qa/verify_upgrade_242.py": "285fe44eeffc1ace0d3bc3a6e7a3504ba49771d3c2100e24ae6504285d4cd314",
+    "qa/verify_upgrade_244.py": "abe332769ca67fe71c8304c7d463156ca096e116aded26d2570711a3ede21689",
+    "qa/verify_installer_2451.py": "eda99df91d68f65129f2f6fc1688a828fa7150d6a24c0de4c9d683306d701e21",
+    "qa/verify_upgrade_245.py": "adf3331b336e81c2070760f34115e38925874f6d7443c025fff0f0253fa35a29",
+    "qa/test_release_files.py": "e8487a1f5f15e90b80a56bd229fee96efa81ae65d5d83add92d56ee27babe863",
+    "qa/test_application_backup.py": "7d9e79b3493237ec99bb741a66e7ddbcdaaf795878ee81e546890d91a097d74a",
+    "qa/benchmark_native_243.py": "6e5f202fbee47b93fc1cea64931cbb1b083224619b05d556ae8f6b0e766e78d3",
+    "qa/test_servercheap_stabilization.py": "ae269ceb55f1d2eaa44f66891c8362b49a8db274e1bd86e545bfe8e976cafea6",
+    "qa/test_dialog_archive.py": "974700111ef941d18e25ca50609c0ecbabef3a41b4a722eadcf1dcc5636b0b37",
+    "qa/benchmark_task_load_244.py": "03b1c437583e3cc2be2d46b60c5c900ad099baf20e62474b5de5a7d34eaf54f6",
+    "qa/test_runtime_recovery.py": "fd8d18b62ab31a14586cca0924a7ed10b0f4f92fd0c8d54b821aac0a9aea00ab",
+    "qa/verify_upgrade_243.py": "9430b0eab50fb1efcb2771ff7b7d9160bb93c7b216e0b4989d5d1b6cbe12b4d0",
+    "qa/measure_rss.py": "10ad3ec80b7d64cca03510013603357ff72e4cfb599652ab18c665abf82eedb6",
+    "qa/test_experimental.py": "16ac35e86c038acb18d9c963a5af12f55c4221fa94c927d6fa812325ff270953",
+    "qa/evaluate_frozen_2451.py": "5619abe4edea6f255cc947f2d81e0757cd121d5a04b0c68f7dd7c1801b3e2680",
+    "qa/benchmark_memory_244.py": "4da76e6af8ca4a2e6693dbbc6dfacfbad2768aaace24865de062fa44237866a5",
+    "qa/test_intelligent_memory.py": "612ee8be8ccfbfb2a6293a904ea3653ab776bd505c062db0e7be7ec84ee440b3",
+    "qa/verify_upgrade.py": "bf11e90a1288f8ec7f7d70793ffd27629f0a33c23ea8671cae169573eff38cc1",
+    "qa/test_regression_21.py": "993cc5ef48028d9eadd932a32e1792330d95dbd37e2196e4f47c9e3b81689269",
+    "qa/reproduce_consent_boundary.py": "3df2ff5397dfae7e04d79982841f628902296d4f4a8780fd12e9756e5523d522",
+    "qa/test_native_access.py": "5902fe42bac31bcb8320f61355c39ed7ea76d2d101dba4a62d6e81a3e9a3be83",
+    "ops/check_health.py": "13133e52f8fc74beee74c65b25e935d5f95dc3c12e29803d036b5ccf76b21531",
+    "ops/prepare_rollback_245.py": "d2924d8e9b871beefa9d2b363583372672865dc18e80f3da0b50b14f4c66cd46",
+    "ops/check_inbox.py": "3361514e9f66f0c9b215a706aae6cd7f396610d62b925910683836154e34cef0",
+    "ops/preflight_2451.py": "df9d82f3af90d4e3e2a6cf9dfd4f86f9afe8d944a9234bd36c70a20e93564d58",
+    "ops/migrate_2451.py": "b327e2139275cdf93c73a50c7a269dd5e0526cadc1750f663b0520e5bf07932c",
+    "ops/prepare_rollback_2451.py": "5c1dac9e41ecd64ffeefd689d4c516b8688f7c6f0be2fe6a471e2d28d1dbb897",
+    "ops/backup_application.py": "9c0c7a9a303181d1d19802518f84d98f7d4a6c8b20641a0590213d6c751238b0",
+    "ops/release_files.py": "6af12c6acd2c37b5e76411f32dc39bafe42c28a07c248bd993318a411433f021",
+    "tools/evaluate_runtime_nlp.py": "b2f9b4f2d87666187ab1f8a4c7cdeaf06a41b303726020cae1ed7f33bc406faa",
+    "tools/benchmark_cloud_asr.py": "040b683b9eddb8d8a3e819d8d82041b28db1ab00b6b52c8cc73ebe3d2df41752",
+    "tools/compare_memory_245.py": "23e30a5c9c20a3f8ec97fce11f5544863e44749df40ba9f4cb7f234058bdadcb",
+    "tools/train_memory_v2.py": "cc98cdc8901e758f3d8073bcb962a60bda9d131aab50fa9da7a7ea0912601322",
+    "tools/benchmark_voice_245.py": "bcd8526de15f5fec4067e2baca7245eec8f19d2be6b840863485ce6a4ecb7dc1",
+    "tools/evaluate_nlp.py": "86b142754d5a268b18ccd6a906f81921003d6955d6c5f2f458fc144611a28844",
+    "tools/evaluate_context.py": "2cd2ebd394c2a9264873b85d139382a3bb09ddcb9d538923d7c5bd2157c0b2c0",
+    "tools/evaluate_temporal.py": "d1bcf2e313600dc8d49bc2582dea6df650987decbbb603e89b22e99e3b7220c8",
+    "tools/build_nlp_dataset.py": "65ba5d901df3e84229eaf272d92ca495e2529c88f1f2ca4b07e3d93620e1b4a1",
+    "tools/build_voice_corpus.py": "99226919197eb81e35e0959b955b20d6e112e861c7b0d21f8adeaadbd5e6309e",
+    "tools/build_memory_v2.py": "ac4452cc97a82ed3d48abf37204d06457e350bb7c891a4b22b2727dc557c2833",
+    "tools/calibrate_nlp.py": "51141e7e36dd71b6d9f07b8584ccc7648307b9c1b904b69a4c279688d0874da2",
+    "tools/benchmark_stability_2451.py": "3d6605dfdf51ab365adaa91770fee3b81f2f980fa5b207e747274f6e3240cfaf",
+    "tools/benchmark_nlp_phases.py": "492b9913f23c16f96b718f2cc0f113ab69bc17c56ec541ce41235692a52489c2",
+    "tools/build_context_dataset.py": "8115b58bf06d3b2dfc2b3797f877797655cc395047e2972ae1e8b794be991f9a",
+    "tools/evaluate_challenge.py": "c6df8a2fed06c058dda51d53bcc31cc75cd8ca846dc1a28c663c6a992da8c21d",
+    "tools/compare_memory_2451.py": "448ddb10b196579d8420152b0fb45c938094d750b6aaa6e739468627f9aeda8d",
+    "tools/evaluate_memory_pipeline_245.py": "6537f406094010bcb98bad2e4b4ae74edb6e2f2a36fad9eacdfbab67100a49f0"
+  },
+  "real_telegram_groq": "NOT RUN; HTTPX mocks in unit/integration tests"
+}

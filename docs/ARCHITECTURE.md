@@ -1,3 +1,9 @@
+# Архитектурные изменения 2.4.5.2
+
+Общий Semantic Eligibility Gate перед классификацией/контекстной мутацией; morphology finite-predicate Multitask → per-action Temporal → existing encrypted Task Lifecycle. Owner legacy context bypass запрещён для составных источников. Search ranking использует bounded encrypted snapshot, без plaintext индекса. Один polling/per-account workers/HTTPX/WAL/inbox/outbox сохраняются. [Подробности](MULTITASK_V3_2_4_5_2.md), [модель](NLP_V3_MODEL_CARD.md). Отдельных разрешений Memory/Voice не добавлено.
+
+Ниже — историческое описание.
+
 # Изменения архитектуры 2.4.5.1 RC
 
 Memory и Voice автоматически входят в жизненный цикл каждого профиля; отдельных module permits нет. NativeAccess/владелец/соединение и блокировка всего диалога сохраняют границы данных. Voice admission ограничен новой временной границей, текущие durable jobs сохраняются. [Аудит и взаимодействие](REFACTOR_AUDIT_2_4_5_1.md), [миграция](MIGRATION_2_4_5_TO_2_4_5_1.md). Конкурентное ядро, формат inbox и outbox не заменены.

@@ -1,3 +1,9 @@
+# Текущее направление: 2.4.5.2 RC
+
+Завершить новый blind NLP/ordinary-chat QA, расширить object/goal/multitask holdout и живой Search/Voice/recovery QA; закрыть readiness до production GO. Затем 2.4.6 Event Storage по отдельному заданию; Media/Core stabilization/API/Mini App остаются будущими этапами. [Ограничения](KNOWN_LIMITATIONS_2_4_5_2.md).
+
+Ниже — исторический roadmap.
+
 # Текущее направление: 2.4.5.1 Stability Update
 
 Завершить контролируемый Live QA Memory/Voice, Ubuntu/systemd update/rollback и реальную Groq-транскрибацию; затем длительные soak и отложенные Search/Export/Media сценарии. Код 2.4.6 не включён в этот кандидат, HTTP Backend/Mini App не реализуются. [Допуск](DEPLOYMENT_READINESS_2_4_5_1.md).

@@ -1,0 +1,668 @@
+{
+  "synthetic_only": true,
+  "source": ".",
+  "splits": "test,holdout",
+  "rows": 8274,
+  "classifier": {
+    "tp": 1904,
+    "fp": 2,
+    "fn": 1408,
+    "tn": 4960,
+    "precision": 0.9989506820566632,
+    "recall": 0.5748792270531401,
+    "f1": 0.7297815254886929,
+    "false_positive_rate": 0.00040306328093510683,
+    "false_negative_rate": 0.4251207729468599
+  },
+  "model_actionability": {
+    "tp": 953,
+    "fp": 3,
+    "fn": 1351,
+    "tn": 4959,
+    "precision": 0.9968619246861925,
+    "recall": 0.4136284722222222,
+    "f1": 0.5846625766871165,
+    "false_positive_rate": 0.0006045949214026602,
+    "false_negative_rate": 0.5863715277777778
+  },
+  "pipeline": {
+    "tp": 2891,
+    "fp": 462,
+    "fn": 421,
+    "tn": 4500,
+    "precision": 0.8622129436325678,
+    "recall": 0.8728864734299517,
+    "f1": 0.867516879219805,
+    "false_positive_rate": 0.09310761789600967,
+    "false_negative_rate": 0.12711352657004832
+  },
+  "negative_rows": 4962,
+  "false_notifications": 462,
+  "valid_suggestions": 0,
+  "invalid_suggestions": 276,
+  "assignee_correct": 3353,
+  "assignee_evaluated": 3353,
+  "by_intent": {
+    "multi_turn": {
+      "rows": 1008,
+      "expected": 1008,
+      "created_correct": 987,
+      "extra": 0,
+      "missed": 21
+    },
+    "instruction": {
+      "rows": 768,
+      "expected": 384,
+      "created_correct": 384,
+      "extra": 0,
+      "missed": 0
+    },
+    "completed": {
+      "rows": 192,
+      "expected": 0,
+      "created_correct": 0,
+      "extra": 0,
+      "missed": 0
+    },
+    "uncertain": {
+      "rows": 2304,
+      "expected": 0,
+      "created_correct": 0,
+      "extra": 460,
+      "missed": 0
+    },
+    "conversation": {
+      "rows": 66,
+      "expected": 0,
+      "created_correct": 0,
+      "extra": 2,
+      "missed": 0
+    },
+    "commitment": {
+      "rows": 2304,
+      "expected": 1152,
+      "created_correct": 1136,
+      "extra": 0,
+      "missed": 16
+    },
+    "explicit_reminder": {
+      "rows": 768,
+      "expected": 384,
+      "created_correct": 384,
+      "extra": 0,
+      "missed": 0
+    },
+    "request": {
+      "rows": 768,
+      "expected": 384,
+      "created_correct": 0,
+      "extra": 0,
+      "missed": 384
+    },
+    "process": {
+      "rows": 96,
+      "expected": 0,
+      "created_correct": 0,
+      "extra": 0,
+      "missed": 0
+    }
+  },
+  "failures": [
+    {
+      "id": "00b5b0c1fb0196aaa15d",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "00ee66453d18c3e3453d",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 1,
+      "suggestions": 0,
+      "notices": 1,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "0122ad77619112f77b82",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 1,
+      "suggestions": 0,
+      "notices": 1,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "0137bbb54ec32940cf86",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 1,
+      "suggestions": 0,
+      "notices": 1,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "0164a4a86167bda4eae8",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "01810b12f9aea2e5c5c5",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "03307aeb6ebdb6acb8db",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "03de4b528d20347a8dc8",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 0,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "04f3a6672ccf89e60ead",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "05117c5b6a13a953a8b9",
+      "intent": "conversation",
+      "expected": 0,
+      "auto": 1,
+      "suggestions": 0,
+      "notices": 1,
+      "reason": "ACTIONABLE_INSTRUCTION"
+    },
+    {
+      "id": "05405c92f4d0814f2d30",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "0540e9788002a8d283db",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 1,
+      "suggestions": 0,
+      "notices": 1,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "057a26d00cb2205132ad",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "05deb13687967fe0126f",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 1,
+      "suggestions": 0,
+      "notices": 1,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "067642a352e40cfba71f",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "06a05b96732d6e7e3f8e",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "06f54529af5c00eeb3da",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "06f91e7df94fb7e0269d",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "0806197fd5c763cb6f6f",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "08e0befd11954e2efee2",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 1,
+      "suggestions": 0,
+      "notices": 1,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "08fa6674984886cb6094",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "09a3108c5906b5facda0",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 1,
+      "suggestions": 0,
+      "notices": 1,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "09b60b3d4420ac1e7939",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "0a207c97fc4ff7032eb0",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "0a59fbb5f54caba43f1f",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "0b751919c7d6942f4f07",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "0c5b5910f064c42fd38d",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "0cdf9c6a04947a91d53c",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 1,
+      "suggestions": 0,
+      "notices": 1,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "0cf302927c1b06ce1954",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "0ea8d070b4e52c46b866",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "0ef714aac7327c0cc426",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 1,
+      "suggestions": 0,
+      "notices": 1,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "0f0c00dfae78dfc37193",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 0,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "0f28b3c0888026273401",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "0f8ed5cc373ad026965a",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 1,
+      "suggestions": 0,
+      "notices": 1,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "11f30274b88b56106092",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "12759b21832ccbcf6108",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "138d5a2b7e481221b232",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "1424286372f6ae526685",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "143ca2a8462597565663",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "146d3d5e94060c307665",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "1477edd6d0654900e1f7",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "14d28d8e582bfd9f86d4",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "157b57bb3131e4a161f5",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "15d0d6da1b56b32cd101",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "15f2b3dc8ef693832e1d",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "1754d71fc1feb455918f",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 1,
+      "suggestions": 0,
+      "notices": 1,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "17c035a05d7f3a5aa5cf",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "18097be1c85381951cb7",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "18a851ec0f8fe1fb8257",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "1a29a6d33a60b7be1828",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "1a2d4eb9f208a2a89fb4",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "1be7e47040cfd69873c9",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "1de0f3cf36fe5f0d0257",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 1,
+      "suggestions": 0,
+      "notices": 1,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "209becaf09176e59c228",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "216fbbb3a729f831f8b4",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "22ddfb40eda9ff0a8203",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "22f4b3467cce948c2de8",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 0,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "235acaeeaae78763d4c6",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 1,
+      "suggestions": 0,
+      "notices": 1,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "237cc9e24c6d76a0a4a3",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    },
+    {
+      "id": "25f91d3c023c0dd53477",
+      "intent": "uncertain",
+      "expected": 0,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "ACTIONABLE_COMMITMENT"
+    }
+  ],
+  "latency_seconds": {
+    "p50": 0.00022902399996382883,
+    "p95": 0.0007648810001228412,
+    "p99": 0.0010058740003842104
+  },
+  "cpu_seconds": 58.348723629,
+  "seconds": 58.404497427000024,
+  "peak_rss_mib": 130.91015625,
+  "false_notifications_per_1000_negative": 93.10761789600967,
+  "assignee_accuracy_created": 1.0,
+  "suggestion_precision": 0.0,
+  "hashes": {
+    "dataset-v3.jsonl": "7204fec18a5b2f73f7faa55962dcd2239efa9ea93c988c25f9b6a9984632b4b2",
+    "holdout-v3.jsonl": "8aa5f67da76ba9063b8389ac7af21e0bc824a6e2081fa7372ae5a9984dc3249e"
+  },
+  "limitations": "Synthetic family-disjoint, recurring action frames. Classifier-only rows include context-dependent joined messages; use handler pipeline for those. Model binary score is not calibrated live confidence. Timing includes concurrent soak on this host."
+}

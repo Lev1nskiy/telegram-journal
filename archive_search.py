@@ -70,7 +70,7 @@ class ArchiveSearch:
                 self.store.say(owner, "Поиск: /search слово или /search ID_чата запрос. "
                                "До 200 символов. Следующая страница: /search_next.")
                 return True
-            session = {"terms": [] if files else normalize(query).split(), "mode": "files" if files else "search",
+            session = {"query": query, "terms": [] if files else normalize(query).split(), "mode": "files" if files else "search",
                        "medium": medium, "cursor": None, "seen": [], "found": 0,
                        "scope": scope.hex() if scope is not None else None,
                        "until": int(time.time()) + SESSION_SECONDS}
@@ -99,6 +99,79 @@ class ArchiveSearch:
         self.store.say(owner, "Эта архивная копия недоступна.")
 
     def page(self, owner, session):
+        if session.get("mode") == "files":
+            return self.legacy_page(owner, session)
+        return self.ranked_page(owner, session)
+
+    def ranked_page(self, owner, session):
+        from search_matching import rank
+        now=int(time.time())
+        if self.store.get("owner")!=owner or now>=session["until"]:
+            self.store.forget("ja_search",owner)
+            return
+        scope=bytes.fromhex(session["scope"]) if session["scope"] else None
+        seen=set(session.get("seen",[]));query=session.get("query") or " ".join(session["terms"])
+        if not session.get("ranked"):
+            condition="m.retain_until>?";args=[now]
+            if scope is not None:condition+=" AND m.scope=?";args.append(scope)
+            if session.get("cursor") is not None:
+                condition+=" AND (m.sent_sort,m.id,v.id)<(?,?,?)";args.extend(session["cursor"])
+            rows=self.store.db.execute(f"""SELECT m.sent_sort,m.id,v.id,m.scope,v.data,v.availability
+                FROM ja_messages m JOIN ja_versions v ON v.msg=m.id WHERE {condition}
+                ORDER BY m.sent_sort DESC,m.id DESC,v.id DESC LIMIT ?""",[*args,SCAN_LIMIT+1]).fetchall()
+            best={}
+            for stamp,ident,version,row_scope,blob,availability in rows[:SCAN_LIMIT]:
+                session["cursor"]=[stamp,ident,version]
+                if ident in seen or availability=="restricted":continue
+                data=self.store.unpack(blob);chat=data["chat_id"]
+                if row_scope!=self.archive.scope(owner,chat) or not self.archive.access.allowed(owner,chat):continue
+                if data.get("message_text") is None:continue
+                medium=data.get("media_type");label=self.archive.media_types[medium][1] if medium else "Текст"
+                body=data.get("message_text") or ""
+                raw="\n".join((body,data["sender_name"],data.get("sender_username") or "",label))
+                score=rank(query,raw,normalize(raw))
+                if score is None:continue
+                # IDs never reveal text; best version of each message wins deterministically.
+                order=(*score,-stamp,-version)
+                if ident not in best or order<best[ident][0]:best[ident]=(order,version,ident)
+            session["ranked"]=[[version,ident] for _,version,ident in sorted(best.values())][:MAX_RESULTS-session["found"]]
+            session["window_more"]=len(rows)>SCAN_LIMIT
+        hits=0
+        while session["ranked"] and hits<PAGE_SIZE and session["found"]<MAX_RESULTS:
+            version,ident=session["ranked"].pop(0)
+            row=self.store.db.execute("""SELECT m.scope,m.retain_until,m.latest,m.deleted,m.observation,v.data,v.availability
+                FROM ja_versions v JOIN ja_messages m ON m.id=v.msg WHERE v.id=? AND m.id=? AND m.retain_until>?""",(version,ident,now)).fetchone()
+            if not row:continue
+            row_scope,deadline,latest,deleted,observation,blob,availability=row
+            if ident in seen or availability=="restricted":continue
+            data=self.store.unpack(blob);chat=data["chat_id"]
+            if row_scope!=self.archive.scope(owner,chat) or not self.archive.access.allowed(owner,chat):continue
+            if scope is not None and row_scope!=scope:continue
+            body=data.get("message_text");medium=data.get("media_type")
+            if body is None:continue
+            label=self.archive.media_types[medium][1] if medium else "Текст"
+            details=[("Отправлено",data["sent_at"])]
+            if data.get("edited_at"):details.append(("Версия от",data["edited_at"]))
+            if deleted:details.append(("Удаление зафиксировано",self.store.unpack(observation).get("deletion_observed_at")))
+            snippet=excerpt(body,session["terms"])
+            if availability=="stored" and medium:snippet+=f"\n\nСкачать: /file_{version}"
+            boundary=self.archive.queue_boundary()
+            self.notify(self.store,owner,"🔎 Найдено · удалённое сообщение" if deleted else "🔎 Найдено в архиве",
+                        self.archive.author(data),data["message_id"],details=details,
+                        quotes=((label+(" · предыдущая версия" if version!=latest else ""),snippet),))
+            self.archive.tag(boundary,row_scope,min(deadline,session["until"]))
+            seen.add(ident);hits+=1;session["found"]+=1
+        more=bool(session["ranked"] or session.get("window_more")) and session["found"]<MAX_RESULTS
+        session["seen"]=sorted(seen)
+        if more:self.store.put(session,"ja_search",owner,expires_at=session["until"])
+        else:self.store.forget("ja_search",owner)
+        status=f"На этой странице: {hits}. Всего найдено: {session['found']}." if hits else "Больше совпадений на этом участке нет."
+        status+=" Продолжить: /search_next. Остановить: /search_stop." if more else " Поиск завершён."
+        if session["found"]>=MAX_RESULTS:status+=" Достигнут лимит 100 результатов; уточни запрос."
+        if session.get("window_more"):status+=" Проверяется окно до 1500 версий; следующая страница продолжит просмотр архива."
+        self.store.say(owner,status)
+
+    def legacy_page(self, owner, session):
         now = int(time.time())
         files = session.get("mode") == "files"
         scope = bytes.fromhex(session["scope"]) if session["scope"] else None

@@ -1,0 +1,77 @@
+{
+  "synthetic_only": true,
+  "versions": {
+    "v2": {
+      "rows": 21000,
+      "labels": {
+        "ambiguous": 2000,
+        "negative": 15000,
+        "positive": 4000
+      },
+      "splits": {
+        "train": 9608,
+        "test": 5866,
+        "validation": 5526
+      },
+      "duplicate_rows": 0,
+      "conflicting_label_groups": 0,
+      "exact_cross_split_groups": 0,
+      "families": 34,
+      "cross_split_families": 0,
+      "near_duplicate_sample": {
+        "owner": {
+          "sampled_eval_rows": 200,
+          "nearest_train_ratio_ge95": 0,
+          "nearest_train_ratio_ge90": 0
+        },
+        "peer": {
+          "sampled_eval_rows": 200,
+          "nearest_train_ratio_ge95": 0,
+          "nearest_train_ratio_ge90": 1
+        }
+      },
+      "hashes": {
+        "nlp/v2/dataset-v2.jsonl": "386370c010fc806b7b780a88560c3d53e40f7548c45eeb9a31ae34c9b19df281"
+      }
+    },
+    "v3": {
+      "rows": 30648,
+      "labels": {
+        "negative": 20184,
+        "positive": 10464
+      },
+      "splits": {
+        "train": 20268,
+        "test": 3534,
+        "validation": 2106,
+        "holdout": 4740
+      },
+      "duplicate_rows": 0,
+      "conflicting_label_groups": 0,
+      "exact_cross_split_groups": 0,
+      "families": 86,
+      "cross_split_families": 0,
+      "near_duplicate_sample": {
+        "owner": {
+          "sampled_eval_rows": 200,
+          "nearest_train_ratio_ge95": 34,
+          "nearest_train_ratio_ge90": 146
+        },
+        "peer": {
+          "sampled_eval_rows": 200,
+          "nearest_train_ratio_ge95": 47,
+          "nearest_train_ratio_ge90": 102
+        }
+      },
+      "hashes": {
+        "nlp/v3/dataset-v3.jsonl": "7204fec18a5b2f73f7faa55962dcd2239efa9ea93c988c25f9b6a9984632b4b2",
+        "nlp/v3/holdout-v3.jsonl": "8aa5f67da76ba9063b8389ac7af21e0bc824a6e2081fa7372ae5a9984dc3249e"
+      }
+    }
+  },
+  "semantic_audit": {
+    "v2_confirmed_example": "joint_invitation action label says download while utterance proposes a call; inherited V2 not relabelled silently",
+    "v3_policy": "slot-authored action/role labels, 48 recurring frames; family-disjoint patterns but not lexical independence. 216 ordinary-chat rows is sparse. Neither row count nor perfect development F1 establishes live quality.",
+    "multitask": "Separate structured gold, 12484 controlled scenarios; object/goal controls only 4. Exact character-boundary F1 not measured."
+  }
+}

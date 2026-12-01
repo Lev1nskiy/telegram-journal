@@ -285,6 +285,7 @@ class TaskMemoryMixin:
         self.projection(owner)
 
     def disable(self, owner, chat):
+        self.store.forget('memory_cross_v3',owner,chat)
         if getattr(self.store, "voice", None):
             self.store.voice.cancel(chat)
         self.store.forget("memory_enabled", owner, chat)
@@ -297,6 +298,13 @@ class TaskMemoryMixin:
         self.projection(owner)
 
     def remove_sources(self, owner, chat, cid, message_ids):
+        state=self.store.get('memory_cross_v3',owner,chat)
+        if state and state.get('cid')==cid:
+            # A deleted refinement must not be replayed after another ASR finishes.
+            state['events']=[e for e in state.get('events',[]) if e['mid'] not in message_ids]
+            if state['events']:
+                self.store.put(state,'memory_cross_v3',owner,chat,expires_at=max(e['date'] for e in state['events'])+3600)
+            else:self.store.forget('memory_cross_v3',owner,chat)
         for mid in set(message_ids):
             source = self.store.index(("memory_source", owner, cid, chat, mid))
             for row in self.store.db.execute(
@@ -676,11 +684,35 @@ class TaskMemoryMixin:
         )
 
     def observe(self, owner, message, policy, now, kind="business_message"):
-        from memory_multitask import clauses
-
-        for index, text in enumerate(clauses(message.get("text"))):
-            part = dict(message, text=text, _journal_part=index)
-            self._observe_one(owner, part, policy, now, kind)
+        from memory_context_v3 import CrossMessageContext
+        context=CrossMessageContext(self,owner,message,policy,now)
+        if kind=='business_message' and context.handle():
+            self.last_reason=context.reason
+            return
+        from memory_multitask import segments, action_key
+        parts=segments(message.get("text"));chat=message["chat"]["id"]
+        old=[i for i in self.rows(owner,chat) if i["cid"]==message["business_connection_id"] and i.get("source_mid",i["mid"])==message["message_id"]]
+        keys=[];counts={}
+        for segment in parts:
+            key=action_key(segment.text,message.get("edit_date",message.get("date",now)),self.zone(owner)) if isinstance(segment.text,str) else ''
+            ordinal=counts.get(key,0);counts[key]=ordinal+1;keys.append(key+':'+str(ordinal))
+        claimed=set();protected={i["id"] for i in old if i.get("action_key") in keys}
+        for index,(segment,key) in enumerate(zip(parts,keys)):
+            part=dict(message,text=segment.text,_journal_part=index,_journal_multitask=len(parts)>1,
+                      _journal_action_key=key,_journal_temporal_binding=segment.binding)
+            if kind=="edited_business_message" and old:
+                match=next((i for i in old if i.get("action_key")==key and i["id"] not in claimed),None)
+                if match is None:
+                    match=next((i for i in old if i.get("part",0)==index and i["id"] not in claimed and i["id"] not in protected),None)
+                if match:
+                    part["_journal_forced_task"]=match["id"];claimed.add(match["id"])
+                else:part["_journal_new_edit_action"]=True
+            self._observe_one(owner,part,policy,now,kind)
+        if kind=="edited_business_message" and old:
+            for item in old:
+                if item["id"] not in claimed and item["status"] in ACTIVE:
+                    self.update_task(item,status="CANCELLED",mid=message["message_id"],now=now)
+        if kind=='business_message':context.after()
 
     def _observe_one(self, owner, message, policy, now, kind="business_message"):
         chat = message["chat"]["id"]
@@ -710,6 +742,9 @@ class TaskMemoryMixin:
         if type(temporal_stamp) is not int or not stamp <= temporal_stamp <= now:
             return
         when = temporal(text, temporal_stamp, self.zone(owner))
+        if message.get("_journal_temporal_binding")=="ambiguous":
+            from dataclasses import replace
+            when=replace(when,due=None,end=None,precision="unknown",label="Уточни, к какому действию относится время")
         decision = classify(
             text, "owner" if sender == owner else "peer", mode=self.mode(owner, chat)
         )
@@ -720,6 +755,9 @@ class TaskMemoryMixin:
                 decision, decision="suggest", reason="ASR_CONFIRMATION_REQUIRED"
             )
         self.last_reason = decision.reason or decision.intent.upper()
+        from memory_eligibility import exclusion as semantic_exclusion
+        if semantic_exclusion(text):
+            return  # The same exclusion also blocks deadline/lifecycle/context mutation.
         items = [i for i in self.rows(owner, chat, active=True) if i["cid"] == cid]
         packed = self.store.db.execute(
             """SELECT t.data FROM jm_sources s JOIN jm_tasks t ON t.identity=s.task
@@ -732,22 +770,32 @@ class TaskMemoryMixin:
             ),
         ).fetchone()
         source = [self.store.unpack(packed[0])] if packed else []
+        if message.get("_journal_forced_task"):
+            forced=self.get_task(owner,message["_journal_forced_task"])
+            source=[forced] if forced else []
+        elif message.get("_journal_new_edit_action"):
+            source=[]
         if source:
             if kind == "edited_business_message" and source[0]["status"] in ACTIVE:
                 item = source[0]
+                previous_binding=item.get("temporal_binding","local")
+                item["action_key"]=message.get("_journal_action_key",item.get("action_key"))
+                item["temporal_binding"]=message.get("_journal_temporal_binding","local")
                 if decision.intent in ("negation", "cancel"):
                     self.update_task(item, status="CANCELLED", mid=mid, now=now)
                 elif decision.decision in ("create", "suggest"):
                     body = action_text(text, when)
-                    if item["body"] == body and item.get("due") == when.due:
+                    if (item["body"] == body and item.get("due") == when.due
+                            and previous_binding==item["temporal_binding"]
+                            and item.get("temporal",{}).get("precision")==when.precision):
                         return
                     item["body"] = body
                     if when.due is None or now < when.due < item["deadline"]:
                         self.update_task(item, when=when, mid=mid, now=now)
             return
-        if kind == "edited_business_message":
-            return  # Never retroactively import missed instructions.
-        if self.store.get(
+        if kind == "edited_business_message" and not message.get("_journal_new_edit_action"):
+            return  # No retroactive import when the original event never produced a task.
+        if not message.get("_journal_new_edit_action") and self.store.get(
             "memory_seen", owner, cid, chat, mid, *([part] if part else [])
         ):
             return
@@ -798,7 +846,6 @@ class TaskMemoryMixin:
         contextual = (
             decision.decision == "context"
             or when.precision != "none"
-            and decision.decision == "ignore"
             and temporal_fragment
         )
         if contextual:
@@ -880,6 +927,8 @@ class TaskMemoryMixin:
                     )
                     if other:
                         return
+                    if re.search(r"(?:беру|возьму).*на себя|займусь этим|это на мне",normalize(text)):
+                        item["assignee"] = "owner"
                     self.update_task(
                         item,
                         status="SCHEDULED" if item.get("due") else "PENDING",
@@ -922,6 +971,7 @@ class TaskMemoryMixin:
         if (
             sender == owner
             and not message.get("source_type") == "voice"
+            and not message.get("_journal_multitask")
             and self.zone(owner) == "Europe/Moscow"
             and (
                 decision.decision == "create"
@@ -1042,6 +1092,8 @@ class TaskMemoryMixin:
             "mid": mid,
             "source_mid": mid,
             "part": part,
+            "action_key":message.get("_journal_action_key"),
+            "temporal_binding":message.get("_journal_temporal_binding","local"),
             "source_type": message.get("source_type", "text"),
             "source_message_time": stamp,
             "source_author_id": sender,

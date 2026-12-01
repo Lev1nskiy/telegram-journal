@@ -473,7 +473,7 @@ class VoiceConcurrencyTest(unittest.IsolatedAsyncioTestCase):
                 lambda: any(
                     v[1] == "sendMessage"
                     and v[2].get("chat_id") == 22
-                    and "2.4.5.1" in v[2].get("text", "")
+                    and concurrent.bot.VERSION in v[2].get("text", "")
                     for v in self.api.sent
                 )
             )
@@ -601,7 +601,7 @@ class VoiceConcurrencyTest(unittest.IsolatedAsyncioTestCase):
         await self.processed()
         await self.until(
             lambda: any(
-                p.get("chat_id") == 22 and "2.4.5.1" in p.get("text", "")
+                p.get("chat_id") == 22 and concurrent.bot.VERSION in p.get("text", "")
                 for _, _, p in self.api.sent
             )
         )

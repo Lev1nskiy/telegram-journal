@@ -1,0 +1,660 @@
+{
+  "synthetic_only": true,
+  "splits": "test,holdout",
+  "rows": 4804,
+  "expected_actions": 16804,
+  "predicted_actions": 8094,
+  "matched_actions": 6519,
+  "action_count_exact_accuracy": 0.2599916736053289,
+  "segmentation_precision": 0.8054114158636027,
+  "segmentation_recall": 0.3879433468221852,
+  "segmentation_f1": 0.5236565185958711,
+  "segmentation_scope": "persisted action recovery using lemma-overlap alignment; exact character-boundary F1 NOT MEASURED",
+  "temporal_binding_accuracy": 0.38472982623184954,
+  "deadline_tp": 567,
+  "deadline_gold": 2640,
+  "deadline_predicted": 953,
+  "deadline_precision": 0.5949632738719832,
+  "deadline_recall": 0.21477272727272728,
+  "deadline_leakage": 386,
+  "deadline_leakage_rate": 0.04768964665184087,
+  "assignee_accuracy_on_matched": 1.0,
+  "false_merge_rate": 0.7400083263946711,
+  "false_split_rate": 0.0,
+  "duplicate_cases": 0,
+  "categories": {
+    "local_date": {
+      "rows": 960,
+      "passed": 413
+    },
+    "different_dates": {
+      "rows": 480,
+      "passed": 0
+    },
+    "asr": {
+      "rows": 1440,
+      "passed": 0
+    },
+    "mixed": {
+      "rows": 960,
+      "passed": 422
+    },
+    "independent": {
+      "rows": 480,
+      "passed": 410
+    },
+    "ambiguous": {
+      "rows": 480,
+      "passed": 0
+    },
+    "objects_or_goal": {
+      "rows": 4,
+      "passed": 4
+    }
+  },
+  "failures": [
+    {
+      "id": "000d7dedfb89a967453a",
+      "category": "different_dates",
+      "expected_count": 2,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "0015afa1b66ccab16c3c",
+      "category": "different_dates",
+      "expected_count": 3,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400,
+        1796216400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "0016123a170d7fa0e0a7",
+      "category": "asr",
+      "expected_count": 4,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "0019303b148b6d6a8331",
+      "category": "local_date",
+      "expected_count": 2,
+      "actual_count": 1,
+      "matched": 1,
+      "expected_due": [
+        null,
+        1796126400
+      ],
+      "actual_due": [
+        1796126400
+      ]
+    },
+    {
+      "id": "004b234404e36e3afaa3",
+      "category": "different_dates",
+      "expected_count": 5,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400,
+        1796216400,
+        1796306400,
+        1796396400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "005ef9877f1d0543950b",
+      "category": "asr",
+      "expected_count": 3,
+      "actual_count": 1,
+      "matched": 1,
+      "expected_due": [
+        null,
+        null,
+        null
+      ],
+      "actual_due": [
+        null
+      ]
+    },
+    {
+      "id": "0073e0152cf8d81c1149",
+      "category": "local_date",
+      "expected_count": 2,
+      "actual_count": 1,
+      "matched": 1,
+      "expected_due": [
+        null,
+        1796126400
+      ],
+      "actual_due": [
+        1796126400
+      ]
+    },
+    {
+      "id": "00b62ed19e642044579f",
+      "category": "local_date",
+      "expected_count": 4,
+      "actual_count": 1,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        1796126400,
+        null
+      ],
+      "actual_due": [
+        1796126400
+      ]
+    },
+    {
+      "id": "00bb94b498a6e467850e",
+      "category": "asr",
+      "expected_count": 5,
+      "actual_count": 1,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "actual_due": [
+        null
+      ]
+    },
+    {
+      "id": "00d68d147c88f0a15acd",
+      "category": "ambiguous",
+      "expected_count": 5,
+      "actual_count": 1,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "actual_due": [
+        null
+      ]
+    },
+    {
+      "id": "00dfeaa1ebef198ef9d2",
+      "category": "independent",
+      "expected_count": 3,
+      "actual_count": 1,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        null
+      ],
+      "actual_due": [
+        null
+      ]
+    },
+    {
+      "id": "00f4214354fcbcfa827e",
+      "category": "local_date",
+      "expected_count": 5,
+      "actual_count": 1,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        1796126400,
+        null,
+        null
+      ],
+      "actual_due": [
+        1796126400
+      ]
+    },
+    {
+      "id": "0105387f8ee5d126c9e9",
+      "category": "mixed",
+      "expected_count": 5,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "010a7e4cb3697b6e60e1",
+      "category": "ambiguous",
+      "expected_count": 4,
+      "actual_count": 1,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "actual_due": [
+        null
+      ]
+    },
+    {
+      "id": "011a21d1cfc8c6347f66",
+      "category": "different_dates",
+      "expected_count": 5,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400,
+        1796216400,
+        1796306400,
+        1796396400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "011b9c4ef5b5159e2cfb",
+      "category": "ambiguous",
+      "expected_count": 2,
+      "actual_count": 1,
+      "matched": 1,
+      "expected_due": [
+        null,
+        null
+      ],
+      "actual_due": [
+        null
+      ]
+    },
+    {
+      "id": "01216db5a88c4a995b0a",
+      "category": "asr",
+      "expected_count": 4,
+      "actual_count": 1,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "actual_due": [
+        null
+      ]
+    },
+    {
+      "id": "012ea202e3f0345ff8ad",
+      "category": "local_date",
+      "expected_count": 2,
+      "actual_count": 1,
+      "matched": 1,
+      "expected_due": [
+        null,
+        1796126400
+      ],
+      "actual_due": [
+        1796126400
+      ]
+    },
+    {
+      "id": "0137b0a5a9b91bd23efc",
+      "category": "asr",
+      "expected_count": 4,
+      "actual_count": 1,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "actual_due": [
+        null
+      ]
+    },
+    {
+      "id": "015b64f60d4c08bc3092",
+      "category": "local_date",
+      "expected_count": 2,
+      "actual_count": 1,
+      "matched": 1,
+      "expected_due": [
+        null,
+        1796126400
+      ],
+      "actual_due": [
+        1796126400
+      ]
+    },
+    {
+      "id": "017e06da665f0b6d1d58",
+      "category": "different_dates",
+      "expected_count": 5,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400,
+        1796216400,
+        1796306400,
+        1796396400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "0186e4fb282bc342c2db",
+      "category": "asr",
+      "expected_count": 3,
+      "actual_count": 1,
+      "matched": 1,
+      "expected_due": [
+        null,
+        null,
+        null
+      ],
+      "actual_due": [
+        null
+      ]
+    },
+    {
+      "id": "018d1728682f2347be18",
+      "category": "local_date",
+      "expected_count": 5,
+      "actual_count": 1,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        1796126400,
+        null,
+        null
+      ],
+      "actual_due": [
+        1796126400
+      ]
+    },
+    {
+      "id": "0191511a56683aded542",
+      "category": "asr",
+      "expected_count": 3,
+      "actual_count": 1,
+      "matched": 1,
+      "expected_due": [
+        null,
+        null,
+        null
+      ],
+      "actual_due": [
+        null
+      ]
+    },
+    {
+      "id": "0198cc7a5cda146040fe",
+      "category": "asr",
+      "expected_count": 3,
+      "actual_count": 1,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        null
+      ],
+      "actual_due": [
+        null
+      ]
+    },
+    {
+      "id": "01bf979dcb1256f83734",
+      "category": "mixed",
+      "expected_count": 2,
+      "actual_count": 1,
+      "matched": 1,
+      "expected_due": [
+        null,
+        null
+      ],
+      "actual_due": [
+        null
+      ]
+    },
+    {
+      "id": "01c808ea9a2e2df0c5aa",
+      "category": "local_date",
+      "expected_count": 4,
+      "actual_count": 1,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        1796126400,
+        null
+      ],
+      "actual_due": [
+        1796126400
+      ]
+    },
+    {
+      "id": "01caf038eeb81e1b0f41",
+      "category": "asr",
+      "expected_count": 4,
+      "actual_count": 1,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "actual_due": [
+        null
+      ]
+    },
+    {
+      "id": "01ceb261bba6f558fd3f",
+      "category": "mixed",
+      "expected_count": 3,
+      "actual_count": 1,
+      "matched": 1,
+      "expected_due": [
+        null,
+        null,
+        null
+      ],
+      "actual_due": [
+        null
+      ]
+    },
+    {
+      "id": "01cf02979a486b354b10",
+      "category": "different_dates",
+      "expected_count": 3,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400,
+        1796216400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "01f8a91a750ab4ab436c",
+      "category": "asr",
+      "expected_count": 4,
+      "actual_count": 1,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "actual_due": [
+        null
+      ]
+    },
+    {
+      "id": "01ff462cc5cfd7da0cf2",
+      "category": "different_dates",
+      "expected_count": 5,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400,
+        1796216400,
+        1796306400,
+        1796396400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "020a89b27cff595c6517",
+      "category": "ambiguous",
+      "expected_count": 5,
+      "actual_count": 1,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "actual_due": [
+        null
+      ]
+    },
+    {
+      "id": "0217458af573786ff77f",
+      "category": "asr",
+      "expected_count": 3,
+      "actual_count": 1,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        null
+      ],
+      "actual_due": [
+        null
+      ]
+    },
+    {
+      "id": "021f3c5228c92e09aa9e",
+      "category": "ambiguous",
+      "expected_count": 4,
+      "actual_count": 1,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "actual_due": [
+        null
+      ]
+    },
+    {
+      "id": "023da296938f99ca4107",
+      "category": "different_dates",
+      "expected_count": 2,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "02471228a73198ab392c",
+      "category": "ambiguous",
+      "expected_count": 5,
+      "actual_count": 1,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        null,
+        null,
+        null
+      ],
+      "actual_due": [
+        null
+      ]
+    },
+    {
+      "id": "0277763580e9ae0622b8",
+      "category": "local_date",
+      "expected_count": 2,
+      "actual_count": 1,
+      "matched": 1,
+      "expected_due": [
+        null,
+        1796126400
+      ],
+      "actual_due": [
+        1796126400
+      ]
+    },
+    {
+      "id": "029bd96dd17e42e5df56",
+      "category": "asr",
+      "expected_count": 3,
+      "actual_count": 1,
+      "matched": 1,
+      "expected_due": [
+        null,
+        null,
+        null
+      ],
+      "actual_due": [
+        null
+      ]
+    },
+    {
+      "id": "02a23a687e636fe2a48a",
+      "category": "asr",
+      "expected_count": 4,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        null,
+        null
+      ],
+      "actual_due": []
+    }
+  ],
+  "seconds": 39.82878722900023,
+  "dataset_sha256": "726ab4eed5a38a6eb5213e9fdd0c9190027b75cb6b86bb703b5ae3f2f5c8c302"
+}

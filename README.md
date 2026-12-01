@@ -1,8 +1,14 @@
-# Telegram Journal 2.4.5.1 RC — Permanent Memory & Cloud Voice
+# Telegram Journal 2.4.5.2 RC — Search & Context Intelligence
 
-Постоянные автоматические Memory и Voice без отдельных разрешений и команд включения. Stability Update поверх предоставленной редакции 2.4.5.1 и authentic baseline `release/servercheap-2.4.5`, `2b7a9eba5129d65d548d450a46225fe447801f41`. Целевая ветка `release/servercheap-2.4.5.1`. VPS не обновляется автоматически; main и ветка 2.4.6 не изменяются.
+Bugfix RC поверх authentic 2.4.5.1 `ebf1f93da7a56225943f50095ae2adcd8c7065e4`. Pragmatics/uncertainty/context, Multitask V3 с независимыми сроками, morphology/fuzzy Deep Search. Memory/Voice остаются постоянными автоматическими функциями без отдельных разрешений. Конкурентное ядро, данные, ключи и команды сохранены. VPS не изменялся, main не объединяется.
 
-[Текущий релиз](docs/RELEASE_2_4_5_1.md) · [QA](docs/QA_2_4_5_1.md) · [Допуск](docs/DEPLOYMENT_READINESS_2_4_5_1.md) · [Установка](docs/SERVERCHEAP_2_4_5_1.md) · [Откат](docs/ROLLBACK_2_4_5_1.md).
+[Release](docs/RELEASE_2_4_5_2.md) · [QA](docs/QA_2_4_5_2.md) · [Readiness](docs/DEPLOYMENT_READINESS_2_4_5_2.md) · [Установка](docs/SERVERCHEAP_2_4_5_2.md) · [Откат](docs/ROLLBACK_2_4_5_2.md) · [Multitask](docs/MULTITASK_V3_2_4_5_2.md) · [Поиск](docs/SEARCH_BENCHMARK_2_4_5_2.md).
+
+257 unittest PASS, 16 simulated installer scenarios PASS, synthetic migration/rollback и real age synthetic roundtrip PASS. Frozen first evaluation обнаружила ошибки; postrepair метрики не независимы. Новый полноценный blind/live QA ещё нужен; production GO не выдан. Semantic search не реализован. Подробные ограничения и raw reports приведены выше.
+
+## Сохранённый пользовательский контракт
+
+Ниже — прежнее описание автоматических Memory/Voice и совместимых команд2451; актуальные ограничения2452 определены release/readiness.
 
 ## Текстовый Memory
 

@@ -1,0 +1,58 @@
+{
+  "synthetic_only": true,
+  "splits": "train,validation",
+  "rows": 7680,
+  "expected_actions": 26880,
+  "predicted_actions": 26880,
+  "matched_actions": 26880,
+  "action_count_exact_accuracy": 1.0,
+  "segmentation_precision": 1.0,
+  "segmentation_recall": 1.0,
+  "segmentation_f1": 1.0,
+  "segmentation_scope": "persisted action recovery using lemma-overlap alignment; exact character-boundary F1 NOT MEASURED",
+  "temporal_binding_accuracy": 1.0,
+  "deadline_tp": 9360,
+  "deadline_gold": 9360,
+  "deadline_predicted": 9360,
+  "deadline_precision": 1.0,
+  "deadline_recall": 1.0,
+  "deadline_leakage": 0,
+  "deadline_leakage_rate": 0.0,
+  "assignee_accuracy_on_matched": 1.0,
+  "false_merge_rate": 0.0,
+  "false_split_rate": 0.0,
+  "duplicate_cases": 0,
+  "categories": {
+    "shared_date": {
+      "rows": 960,
+      "passed": 960
+    },
+    "independent": {
+      "rows": 1440,
+      "passed": 1440
+    },
+    "mixed": {
+      "rows": 960,
+      "passed": 960
+    },
+    "local_date": {
+      "rows": 960,
+      "passed": 960
+    },
+    "different_dates": {
+      "rows": 1440,
+      "passed": 1440
+    },
+    "ambiguous": {
+      "rows": 1440,
+      "passed": 1440
+    },
+    "asr": {
+      "rows": 480,
+      "passed": 480
+    }
+  },
+  "failures": [],
+  "seconds": 114.34657162800022,
+  "dataset_sha256": "726ab4eed5a38a6eb5213e9fdd0c9190027b75cb6b86bb703b5ae3f2f5c8c302"
+}

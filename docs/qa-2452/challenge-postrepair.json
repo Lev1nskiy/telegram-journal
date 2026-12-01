@@ -1,0 +1,474 @@
+{
+  "synthetic_only": true,
+  "rows": 57,
+  "frozen_sha256": "41cfada5fe197aaea8c6db8a50046f25e63a87469219c7e6cb3b976dad50e978",
+  "confusion": {
+    "tp": 25,
+    "fp": 0,
+    "fn": 0,
+    "tn": 34
+  },
+  "precision": 1.0,
+  "recall": 1.0,
+  "f1": 1.0,
+  "false_notifications_per_1000_negative": 0.0,
+  "results": [
+    {
+      "id": "509889c7abfc717b",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "f8b071957ef7cd38",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "ab602c528f5cb1d5",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "ad2dc08000bd3762",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "9b562fb1f20b610b",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "2284440a761d6424",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "c6b69f281da57227",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "4060fe4732d066df",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "ecd1641ec8f3c33c",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "88b761239451a9f4",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "971f2e523bc60fca",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "2ee3ee2b4e547ad3",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "a057d9cca32ccfec",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "85ce0d3c87952fe8",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "56c5a75fefc50e16",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "a681f9720fc6cb22",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "386efba86d04a643",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "ff4f32ab7f39bbbf",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "760b84e2171a82a4",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "5a750d39c39d177e",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "8c985ef52a89f7bc",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "a735289c80e6ee7e",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "e7e5c1e74ffc4c1e",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "81b9b11d27d31f2e",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "a74edb44190278eb",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "0cb25cbfa57c7bd5",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "16f57e0d87d5876a",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "d5a802a2ee301056",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "bced46e84167388e",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "497051f1ff98debc",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "d2909e2dec5f243a",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "bb6d09f786e6647d",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "b3e93df2bde1d2a5",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "f49fd15db653c27b",
+      "expected": 0,
+      "created": 0,
+      "all_tasks": 0,
+      "notices": 0,
+      "pass_case": true
+    },
+    {
+      "id": "d375e969a0761c2a",
+      "expected": 1,
+      "created": 1,
+      "all_tasks": 1,
+      "notices": 1,
+      "pass_case": true
+    },
+    {
+      "id": "45481f9982307ef2",
+      "expected": 1,
+      "created": 1,
+      "all_tasks": 1,
+      "notices": 1,
+      "pass_case": true
+    },
+    {
+      "id": "3cdf141ce90a5a80",
+      "expected": 1,
+      "created": 1,
+      "all_tasks": 1,
+      "notices": 1,
+      "pass_case": true
+    },
+    {
+      "id": "e3af8bb03bf1c8f7",
+      "expected": 1,
+      "created": 1,
+      "all_tasks": 1,
+      "notices": 1,
+      "pass_case": true
+    },
+    {
+      "id": "beae9596d5b68b60",
+      "expected": 1,
+      "created": 1,
+      "all_tasks": 1,
+      "notices": 1,
+      "pass_case": true
+    },
+    {
+      "id": "9f71380c6b2c3eb9",
+      "expected": 1,
+      "created": 1,
+      "all_tasks": 1,
+      "notices": 1,
+      "pass_case": true
+    },
+    {
+      "id": "83b07daf5cbf3bc4",
+      "expected": 1,
+      "created": 1,
+      "all_tasks": 1,
+      "notices": 1,
+      "pass_case": true
+    },
+    {
+      "id": "7ee298bbaf9ddbd7",
+      "expected": 1,
+      "created": 1,
+      "all_tasks": 1,
+      "notices": 1,
+      "pass_case": true
+    },
+    {
+      "id": "96fd54bada180fb5",
+      "expected": 1,
+      "created": 1,
+      "all_tasks": 1,
+      "notices": 1,
+      "pass_case": true
+    },
+    {
+      "id": "fe815a58a04b63c1",
+      "expected": 1,
+      "created": 1,
+      "all_tasks": 1,
+      "notices": 1,
+      "pass_case": true
+    },
+    {
+      "id": "c2421f321039461e",
+      "expected": 1,
+      "created": 1,
+      "all_tasks": 1,
+      "notices": 1,
+      "pass_case": true
+    },
+    {
+      "id": "e870671a41a9eb38",
+      "expected": 1,
+      "created": 1,
+      "all_tasks": 1,
+      "notices": 1,
+      "pass_case": true
+    },
+    {
+      "id": "f4ab9b9540ec9e4b",
+      "expected": 1,
+      "created": 1,
+      "all_tasks": 1,
+      "notices": 1,
+      "pass_case": true
+    },
+    {
+      "id": "1be432fcecae8129",
+      "expected": 1,
+      "created": 1,
+      "all_tasks": 1,
+      "notices": 1,
+      "pass_case": true
+    },
+    {
+      "id": "153f717b495b1a15",
+      "expected": 3,
+      "created": 3,
+      "all_tasks": 3,
+      "notices": 3,
+      "pass_case": true
+    },
+    {
+      "id": "7663cebf0ebaeae1",
+      "expected": 1,
+      "created": 1,
+      "all_tasks": 1,
+      "notices": 1,
+      "pass_case": true
+    },
+    {
+      "id": "699f6edeb3896038",
+      "expected": 1,
+      "created": 1,
+      "all_tasks": 1,
+      "notices": 1,
+      "pass_case": true
+    },
+    {
+      "id": "3394bb13adb3259c",
+      "expected": 1,
+      "created": 1,
+      "all_tasks": 1,
+      "notices": 1,
+      "pass_case": true
+    },
+    {
+      "id": "60f5bdcf1cb7ffcf",
+      "expected": 1,
+      "created": 1,
+      "all_tasks": 1,
+      "notices": 1,
+      "pass_case": true
+    },
+    {
+      "id": "23dd800aa31dd7db",
+      "expected": 1,
+      "created": 1,
+      "all_tasks": 1,
+      "notices": 1,
+      "pass_case": true
+    },
+    {
+      "id": "c79f4b3d8db521b3",
+      "expected": 1,
+      "created": 1,
+      "all_tasks": 1,
+      "notices": 1,
+      "pass_case": true
+    },
+    {
+      "id": "cc68c69b68a62490",
+      "expected": 1,
+      "created": 1,
+      "all_tasks": 1,
+      "notices": 1,
+      "pass_case": true
+    },
+    {
+      "id": "88cf77342febe058",
+      "expected": 1,
+      "created": 1,
+      "all_tasks": 1,
+      "notices": 1,
+      "pass_case": true
+    }
+  ],
+  "limitations": "57 hand-authored scenarios from the same developer; added after first V3 error analysis. Small fresh challenge, not 5000 independent natural conversations, no external audit."
+}

@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "baseline_sha": "ebf1f93da7a56225943f50095ae2adcd8c7065e4",
+  "profiles": 2,
+  "actual_key_files": 2,
+  "migration": "PASS",
+  "migration_idempotence": "PASS",
+  "rollback_old_code_read_and_return": "PASS",
+  "encrypted_data_and_owner_binding": "PASS",
+  "quota_reservations": "PASS",
+  "archive_refusals_retention_inbox_outbox_cursor": "PASS",
+  "terminal_voice_states": "PASS",
+  "rollback_active_voice_jobs": "retained unchanged",
+  "new_state_records": "none",
+  "production_database": "NOT RUN; synthetic copies only",
+  "synthetic_only": true
+}
