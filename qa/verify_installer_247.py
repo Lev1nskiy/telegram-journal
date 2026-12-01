@@ -129,8 +129,15 @@ def run_case(baseline,case):
 
   if case=='baseline':(f/'app/README.md').write_text('synthetic baseline mismatch')
   if case=='checksum':(f/'stage/README.md').write_text('synthetic checksum mismatch')
+  # setup-python размещает Python и зависимости в /opt/hostedtoolcache.
+  # Изолированный /opt скрывает их; возвращаем только read-only interpreter,
+  # сохраняя изоляцию каталогов приложения, runtime и отката.
+  interpreter_mounts=[]
+  for prefix in sorted({sys.prefix,sys.base_prefix}):
+   if Path('/opt') in Path(prefix).parents:
+    interpreter_mounts+=['--ro-bind',prefix,prefix]
   command=['bwrap','--unshare-user','--uid','0','--gid','0','--unshare-pid','--ro-bind','/','/',
-           '--proc','/proc','--dev','/dev','--tmpfs','/opt',
+           '--proc','/proc','--dev','/dev','--tmpfs','/opt',*interpreter_mounts,
            '--tmpfs','/var','--tmpfs','/etc','--ro-bind','/etc/passwd','/etc/passwd','--ro-bind','/etc/group','/etc/group','--tmpfs','/run','--ro-bind','/usr/bin','/run/host-bin','--bind',str(f/'bin'),'/usr/bin',
            '--bind',str(f),'/run/fixture','--bind',str(f/'stage'),'/opt/telegram-journal-releases/2.4.7',
            '--bind',str(f/'app'),'/opt/telegram-journal/app']
@@ -173,6 +180,7 @@ def main():
  for case in cases:
   report['cases'].append(run_case(a.baseline_dir,case));a.output.write_text(json.dumps(report,indent=2)+'\n')
   print(case,report['cases'][-1]['status'],flush=True)
+  if report['cases'][-1]['status']!='PASS':print(report['cases'][-1]['diagnostic'],flush=True)
  if any(r['status']!='PASS' for r in report['cases']):raise SystemExit(1)
 
 
