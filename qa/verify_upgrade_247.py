@@ -6,8 +6,9 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
-from qa import verify_upgrade_2452 as base
 ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT))
+from qa import verify_upgrade_2452 as base
 BASE='996471ed245d709ec61c20b7510de46059fe1c7a'
 
 

@@ -6,7 +6,7 @@ import argparse,hashlib,json,os,shutil,subprocess,sys,tempfile
 from pathlib import Path
 
 ROOT=Path(__file__).resolve().parents[1]
-BASE='ebf1f93da7a56225943f50095ae2adcd8c7065e4'
+BASE='996471ed245d709ec61c20b7510de46059fe1c7a'
 EMULATOR=r'''
 import json,os,runpy,shutil,signal,subprocess,sys,time
 from pathlib import Path
@@ -93,11 +93,16 @@ with patch('pathlib.Path.home',return_value=home):
 
 def copy_public(source,target):
  target.mkdir(parents=True)
- for p in source.rglob('*'):
-  if not p.is_file() or any(v.startswith('.') and v!='.gitignore' for v in p.relative_to(source).parts) or '__pycache__' in p.parts or p.suffix in ('.pyc','.pyo'):continue
-  dest=target/p.relative_to(source);dest.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(p,dest);dest.chmod(0o644)
- files=sorted(p for p in target.rglob('*') if p.is_file() and p.name!='SHA256SUMS')
- (target/'SHA256SUMS').write_text(''.join(hashlib.sha256(p.read_bytes()).hexdigest()+'  '+p.relative_to(target).as_posix()+'\n' for p in files))
+ # Копируем опубликованный манифест без пересоздания: иначе тест скрывает
+ # неверные суммы CRLF/LF. Инъекции checksum/baseline происходят только позже.
+ names=[]
+ for line in (source/'SHA256SUMS').read_text().splitlines():
+  expected,name=line.split('  ',1);p=Path(name)
+  if p.is_absolute() or '..' in p.parts or name in names:raise ValueError('Unsafe fixture manifest')
+  if hashlib.sha256((source/p).read_bytes()).hexdigest()!=expected:raise ValueError('Published manifest mismatch: '+name)
+  names.append(name)
+ for name in [*names,'SHA256SUMS']:
+  p=source/name;dest=target/name;dest.parent.mkdir(parents=True,exist_ok=True);shutil.copy2(p,dest);dest.chmod(0o644)
  for p in target.rglob('*'):
   if p.is_dir():p.chmod(0o755)
  target.chmod(0o755)
@@ -161,7 +166,10 @@ def main():
  EMULATOR=EMULATOR.replace('2.4.5.1',BASE_VERSION)
  cases=('success','explicit_rollback','baseline','checksum','space','dependencies','tests','backup','stop','copy','migration','start','banner','health','interrupt','rollback_descriptor')
  report={'format':1,'mode':'rootless namespace; actual Bash and release-file operations; mocked systemd/stat/pip/runuser/backup; no real root privilege',
+         'baseline':actual,'candidate_manifest_sha256':hashlib.sha256((ROOT/'SHA256SUMS').read_bytes()).hexdigest(),
+         'manifest_preserved':True,
          'real_systemd_ubuntu_install':'NOT RUN','cases':[]}
+ a.output.parent.mkdir(parents=True,exist_ok=True)
  for case in cases:
   report['cases'].append(run_case(a.baseline_dir,case));a.output.write_text(json.dumps(report,indent=2)+'\n')
   print(case,report['cases'][-1]['status'],flush=True)
