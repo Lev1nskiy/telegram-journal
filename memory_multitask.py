@@ -31,6 +31,23 @@ def clauses(text):
         text,
         flags=re.I,
     )
+    from journal_nlp import morphology, normalize
+
+    conjunctions = re.split(r"\s+и\s+", text, flags=re.I)
+    if (1 < len(conjunctions) <= 6
+            and not re.search(r"\b(?:если|предположим|допустим|мечтаю|шутка)\b",text,re.I)):
+        def predicate(part):
+            tokens=re.findall(r"[а-я]+",normalize(part))
+            return any((v:=morphology(word)) and v[0][1] == "VERB"
+                       for word in tokens)
+        # Do not split objects ("документы и билеты"), quotations or negation from its action.
+        from memory_eligibility import evidence, exclusion
+        hard_exclusion = exclusion(text) in {
+            "COURTESY_WITHOUT_DELIVERABLE", "HABIT_OR_GENERAL_RULE",
+            "WISH_OR_HYPOTHESIS", "THIRD_PARTY_OBLIGATION",
+        }
+        if all(predicate(part) for part in conjunctions) and not hard_exclusion:
+            return [piece for part in conjunctions for piece in clauses(part)]
     parts = re.split(
         r"\s*(?:;|,?\s+потом\s+|,?\s+затем\s+|[,.;]\s+(?:а|но|зато)\s+)\s*",
         text,

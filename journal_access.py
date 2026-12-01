@@ -86,7 +86,10 @@ class NativeAccess:
                       'days': DEFAULT_RETENTION_DAYS, 'source': 'telegram_native',
                       'discovered_at': int(now)}
             self.store.put(policy, 'ja_policy', owner, chat)
-            if self.store.memory and not self.store.get('memory_optout', owner, chat):
+            # Memory is a permanent core feature: a newly allowed dialog is always
+            # analysed. This marker is only the lower time bound of the scope and is
+            # never a per-dialog switch. Pre-2.4.5.1 opt-out keys are ignored, not read.
+            if self.store.memory:
                 self.store.put(msg.get('date') or int(now), 'memory_enabled', owner, chat)
         elif policy.get('mode') != 'active':
             # Missing policy is different from a historical explicit revocation.

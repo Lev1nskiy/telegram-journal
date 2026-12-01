@@ -30,7 +30,7 @@ UPDATES = ["message", "business_connection", "business_message",
            "edited_business_message", "deleted_business_messages"]
 CACHE_SECONDS = 30 * 86400
 MAX_SEND_ATTEMPTS = 5
-VERSION = "2.4.5 RC"
+VERSION = "2.4.5.1 RC"
 DELIVERY_SLICE_SECONDS = 2.0
 MOSCOW = timezone(timedelta(hours=3))
 MESSAGE_CHARS = 1950  # Conservative limit for Telegram's UTF-16 length.
@@ -389,7 +389,8 @@ def owner_command(store, owner, text):
     elif text.strip() == "/version":
         store.say(owner, f"Журнал {VERSION}. Уведомления о правках и удалениях. "
                   "Обычные входящие сохраняются тихо в доступных диалогах Telegram. "
-                  "Новые архивы — 30 дней; прежние сроки и явные запреты сохранены. /help")
+                  "Новые архивы — 30 дней; прежние сроки и явные запреты сохранены. "
+                  "Memory и распознавание голосовых включены постоянно. /help")
     elif text.split(maxsplit=1)[:1] == ["/timer"]:
         setting = re.fullmatch(r"/timer\s+([1-9][0-9]{0,15})\s+([0-9]{1,4})", text.strip())
         if not setting:
@@ -407,6 +408,8 @@ def owner_command(store, owner, text):
                   'Обычные сообщения, версии и вложения сохраняются автоматически, даже после удаления; '
                   'новые архивы хранятся 30 дней. Входящие не дублируются в уведомлениях. '
                   'Правки собеседника и зарегистрированные удаления приходят сюда. '
+                  'Задачи и напоминания распознаются автоматически: текст — локально, обычные '
+                  'голосовые — в Groq, без истории и Telegram ID. '
                   'Прежние запреты и сроки сохранены. /help — команды, /privacy — обработка данных.'
                   + (f'\nУправление открыто из диалога {managed[1]}.' if managed else ''))
 

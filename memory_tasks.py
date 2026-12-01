@@ -287,7 +287,6 @@ class TaskMemoryMixin:
     def disable(self, owner, chat):
         if getattr(self.store, "voice", None):
             self.store.voice.cancel(chat)
-            self.store.forget("voice_owner", owner, chat)
         self.store.forget("memory_enabled", owner, chat)
         for item in self.rows(owner, chat):
             self.discard_delivery(item)
@@ -689,12 +688,11 @@ class TaskMemoryMixin:
         stamp = message.get("date")
         mid = message.get("message_id")
         part = message.get("_journal_part", 0)
-        enabled = self.store.get("memory_enabled", owner, chat)
+        enabled = self.enabled_since(owner, chat)
         sender = (message.get("from") or {}).get("id")
         text = message.get("text")
         if (
-            not enabled
-            or sender not in (owner, chat)
+            sender not in (owner, chat)
             or self.restricted(message)
             or not isinstance(text, str)
             or type(stamp) is not int

@@ -53,6 +53,11 @@ def evidence(text):
     parsed = [(i, p[0]) for i, w in enumerate(tokens) if (p := morphology(w))]
     verbs = [(i, p) for i, p in parsed if p[1] in ("VERB", "INFN")]
     nouns = {p[0] for _, p in parsed if p[1] == "NOUN"}
+    # Substantivized document/object names can tie with adjectives (e.g. накладная).
+    for word in tokens:
+        variants=morphology(word)
+        if variants and variants[0][1]=="ADJF":
+            nouns.update(p[0] for p in variants if p[1]=="NOUN" and p[-1]>=0.15)
     time_hint = bool(
         re.search(
             r"\b(?:завтра|послезавтра|сегодня|через|вечер\w*|утр\w*|днем|понедельник\w*|вторник\w*|сред[уы]|четверг\w*|пятниц\w*|суббот\w*|воскресень\w*|недел\w*|дедлайн|до обеда|после обеда|после пар|после работы)\b|\d{1,2}:\d{2}",
@@ -137,6 +142,14 @@ def exclusion(text):
         t,
     ):
         return "THIRD_PARTY_OBLIGATION"
+    from journal_nlp import morphology
+    habitual_quantifier = any((v:=morphology(word)) and v[0][0]=="каждый" for word in tokens)
+    recurring_period = bool(nouns & {"день","утро","вечер","ночь","неделя","месяц","год"})
+    explicit_action = re.search(r"\b(?:напомни|не забудь|прошу|пожалуйста)\b",t)
+    personal_deadline = re.search(r"\b(?:завтра|послезавтра|через|до пятницы|до понедельника)\b|\d{1,2}:\d{2}",t)
+    if habitual_quantifier and recurring_period and not explicit_action and not personal_deadline:
+        if not any(p[2]=="impr" for _,p in verbs):
+            return "HABIT_OR_GENERAL_RULE"
     time_nouns = {
         "день",
         "ночь",

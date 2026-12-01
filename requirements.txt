@@ -1,2 +1,2 @@
-# Telegram Journal 2.4.5 RC: local Memory + existing async HTTPX for Groq; no local ASR runtime.
+# Telegram Journal 2.4.5.1 RC: local Memory + existing async HTTPX for Groq; no local ASR runtime.
 -r requirements.lock

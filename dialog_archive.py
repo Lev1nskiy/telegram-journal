@@ -104,7 +104,7 @@ class DialogArchive:
                                'Прежние сроки и явные запреты сохранены. Доступ к чатам меняется в Telegram → '
                                'Автоматизация чатов. /dialogs — обнаруженные диалоги; '
                                '/archive_delete ID_чата — удалить сохранённое и прекратить хранение. '
-                               'Одноразовое и защищённое содержимое не копируется. Voice выключен по умолчанию. При отдельном разрешении обычное аудио отправляется в Groq, без истории и Telegram ID. /voice_status; /voice_off ID прекращает передачу; собеседник отзывает её через /voice_revoke в диалоге.')
+                               'Одноразовое и защищённое содержимое не копируется. Memory и распознавание обычных голосовых включены постоянно: аудио доступного диалога отправляется в Groq без истории и Telegram ID. /voice_status — состояние; ограничить обработку — убрать доступ бота к чату в Telegram или /archive_delete ID_чата.')
             elif parts[0] == '/archive_delete' and len(parts) == 2 and re.fullmatch(r'[1-9][0-9]{0,15}', parts[1]):
                 self.revoke(owner, int(parts[1]))
             elif parts[0] == '/dialogs' and len(parts) == 1:
@@ -192,8 +192,6 @@ class DialogArchive:
         scope = self.scope(owner, chat)
         if getattr(self.store,"voice",None):
             self.store.voice.cancel(chat)
-            self.store.forget("voice_owner",owner,chat)
-            self.store.forget("voice_peer",owner,chat)
         if self.store.memory:
             self.store.memory.disable(owner, chat)
         self.store.forget("ja_search", owner)
