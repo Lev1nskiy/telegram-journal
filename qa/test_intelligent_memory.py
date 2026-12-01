@@ -615,7 +615,7 @@ class MenuTest(unittest.IsolatedAsyncioTestCase):
             self.assertLessEqual(len(c.description), 256)
             self.assertIn("/" + c.name, help_text())
             self.assertIn(
-                c.handler, ("owner", "archive", "memory", "search", "runtime", "voice")
+                c.handler, ("owner", "archive", "memory", "search", "runtime", "voice", "ui")
             )
         self.assertFalse(
             names
