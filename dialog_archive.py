@@ -329,7 +329,7 @@ class DialogArchive:
                         (version.lastrowid, rev_time, jo if previous is None else self.observed_update(ident, now),
                          ident))
         if kind == "edited_business_message" and sender["id"] != owner:
-            old = self.version(previous)
+            old = self.version(previous, message=ident, scope=scope)
             boundary = self.queue_boundary()
             self.notify(self.store, owner, "✏️ Сообщение изменено", self.author(data), mid,
                         quotes=((f"Было · отправлено {self.fmt_time(stamp)}",
@@ -340,11 +340,53 @@ class DialogArchive:
                 self.queue_media(owner, scope, deadline, previous, old)
             self.queue_media(owner, scope, deadline, version.lastrowid, data)
 
-    def version(self, version):
-        row = self.db.execute("SELECT data,availability FROM ja_versions WHERE id=?", (version,)).fetchone()
+    def observation(self, message):
+        """Authenticate encrypted identity against the materialized message row."""
+        row = self.db.execute("SELECT scope,identity,observation FROM ja_messages WHERE id=?",
+                              (message,)).fetchone()
         if row is None:
             return None
-        data = self.store.unpack(row[0])
+        try:
+            data = self.store.unpack(row[2])
+            owner = self.store.get("owner")
+            if (type(owner) is not int or not isinstance(data, dict)
+                    or type(data["chat_id"]) is not int or type(data["message_id"]) is not int
+                    or not isinstance(data["business_connection_id"], str)
+                    or row[0] != self.scope(owner, data["chat_id"])
+                    or row[1] != self.store.index(("ja_message", owner, data["business_connection_id"],
+                                                   data["chat_id"], data["message_id"]))):
+                raise ValueError
+        except (InvalidToken, ValueError, TypeError, KeyError):
+            raise sqlite3.DataError("Archive message identity mismatch") from None
+        return data
+
+    def version(self, version, *, message=None, scope=None):
+        """Verify both ciphertext and its association before releasing content.
+
+        Fernet alone authenticates a blob, not which SQLite row references it.
+        Existing HMAC revision/identity values let us check this without a new
+        ledger, key rotation, plaintext index or destructive migration.
+        """
+        row = self.db.execute("""SELECT v.data,v.availability,v.revision,v.msg,m.scope,m.sent_sort
+                                  FROM ja_versions v JOIN ja_messages m ON m.id=v.msg WHERE v.id=?""",
+                              (version,)).fetchone()
+        if row is None:
+            if version is not None and message is not None:
+                raise sqlite3.DataError("Archive version identity mismatch")
+            return None
+        try:
+            data = self.store.unpack(row[0])
+            observation = self.observation(row[3])
+            if (not isinstance(data, dict) or observation is None
+                    or (message is not None and row[3] != message)
+                    or (scope is not None and row[4] != scope)
+                    or row[2] != self.store.index(("ja_version", json.dumps(data, sort_keys=True)))
+                    or row[5] != data["sent_at"]
+                    or any(data[k] != observation[k] for k in
+                           ("business_connection_id", "chat_id", "message_id"))):
+                raise ValueError
+        except (InvalidToken, ValueError, TypeError, KeyError):
+            raise sqlite3.DataError("Archive version identity mismatch") from None
         data["content_availability"] = row[1]
         return data
 
@@ -353,8 +395,7 @@ class DialogArchive:
                                (MAX_MESSAGES - 1,)).fetchone()[0]
 
     def observed_update(self, ident, now):
-        data = self.store.unpack(self.db.execute("SELECT observation FROM ja_messages WHERE id=?",
-                                                 (ident,)).fetchone()[0])
+        data = self.observation(ident)
         data["updated_at"] = int(now)
         return self.store.pack(data)
 
@@ -367,8 +408,7 @@ class DialogArchive:
         deadline = row[1] if row else int(now) + policy["days"] * DAY
         if deadline <= now:
             return
-        observation = self.store.unpack(self.db.execute(
-            "SELECT observation FROM ja_messages WHERE id=?", (row[0],)).fetchone()[0]) if row else {
+        observation = self.observation(row[0]) if row else {
                 "created_at": int(now), "business_connection_id": cid, "chat_id": chat, "message_id": mid}
         observation["deletion_observed_at"] = int(now)
         observation["updated_at"] = int(now)
@@ -380,7 +420,7 @@ class DialogArchive:
             self.db.execute("""INSERT INTO ja_messages(scope,identity,sent_sort,retain_until,observation,deleted)
                               VALUES(?,?,?,?,?,1)""", (scope, identity, int(now), min(deadline, int(now) + DAY), blob))
         version = row[2] if row else None
-        data = self.version(version)
+        data = self.version(version, message=row[0] if row else None, scope=scope)
         boundary = self.queue_boundary()
         details = []
         if data:
@@ -431,11 +471,16 @@ class DialogArchive:
             self.db.execute("DELETE FROM queue WHERE id IN (SELECT id FROM ja_queue WHERE deadline<=?)", (now,))
             self.db.execute("DELETE FROM ja_messages WHERE retain_until<=?", (now,))
 
-    def open_media(self, version):
+    def open_media(self, version, *, scope=None):
+        context = self.version(version, scope=scope)
+        if context is None:
+            return None
         row = self.db.execute("SELECT media,digest,suffix FROM ja_versions WHERE id=? AND availability='stored'",
                               (version,)).fetchone()
         if row is None:
             return None
+        if context.get("message_text") is None or not context.get("file_id"):
+            raise sqlite3.DataError("Archive attachment identity mismatch")
         data = self.store.cipher.decrypt(row[0])
         if self.store.index(("ja_attachment", hashlib.sha256(data).hexdigest())) != row[1]:
             raise sqlite3.DataError("Archive attachment integrity failure")
@@ -463,20 +508,20 @@ class DialogArchive:
             return "sendDocument", ("document", "csv", data)
         if page == -1:
             try:
-                media = self.open_media(version)
+                media = self.open_media(version, scope=scope)
             except (InvalidToken, sqlite3.Error):
                 print("archive: attachment_integrity_failure", flush=True)
-                media = None
+                return "expired", None
             return ("sendDocument", ("document", *media)) if media else (None, None)
         if page:
             data = self.export(scope, page, int(time.time()))
             return "sendDocument", ("document", "zip", data)
         if version:
             try:
-                media = self.open_media(version)
+                media = self.open_media(version, scope=scope)
             except (InvalidToken, sqlite3.Error):
                 print("archive: attachment_integrity_failure", flush=True)
-                media = None
+                return "expired", None
             if media:
                 field = next(name for name in self.media_types if name in payload)
                 return None, (field, *media)
@@ -495,9 +540,9 @@ class DialogArchive:
         table = csv.writer(output, delimiter=";")
         table.writerow(("ID сообщения", "Версия", "Автор", "Username", "Тип", "Текст",
                         "Отправлено (МСК)", "Изменено (МСК)", "Удаление зафиксировано (МСК)", "Статус"))
-        for _, encrypted, _, version in self.export_rows(scope, page, now)[:PAGE]:
-            observation = self.store.unpack(encrypted)
-            data = self.version(version) if version is not None else None
+        for ident, encrypted, _, version in self.export_rows(scope, page, now)[:PAGE]:
+            observation = self.observation(ident)
+            data = self.version(version, message=ident, scope=scope) if version is not None else None
             if data is None:
                 data = {}
             removed = observation.get("deletion_observed_at")
@@ -532,7 +577,7 @@ class DialogArchive:
             current = None
             for ident, observation, retain_until, version in rows[:PAGE]:
                 if ident != current:
-                    item = self.store.unpack(observation)
+                    item = self.observation(ident)
                     item["retention_until"] = retain_until
                     item["is_deleted"] = "deletion_observed_at" in item
                     item["archive_status"] = "deleted" if item["is_deleted"] else "recorded"
@@ -540,14 +585,14 @@ class DialogArchive:
                     result["messages"].append(item)
                     current = ident
                 if version is not None:
-                    data = self.version(version)
+                    data = self.version(version, message=ident, scope=scope)
                     data["archive_version"] = version
                     data.pop("file_id", None)
                     data.pop("file_unique_id", None)
                     data["media_path"] = None
                     if data["content_availability"] == "stored" and media_bytes < MAX_EXPORT:
                         try:
-                            media = self.open_media(version)
+                            media = self.open_media(version, scope=scope)
                         except (InvalidToken, sqlite3.Error):
                             media = None
                         if media and media_bytes + len(media[1]) <= MAX_EXPORT:
@@ -574,7 +619,7 @@ class DialogArchive:
         if row is None:
             return False
         version, blob = row
-        data = self.store.unpack(blob)
+        data = self.version(version)
         if self.store.get("conn", data["business_connection_id"]) is not True:
             with self.db:
                 self.db.execute("UPDATE ja_versions SET availability='file_unavailable' WHERE id=?", (version,))
@@ -596,7 +641,7 @@ class DialogArchive:
                                 WHERE v.id=? AND m.retain_until>?""", (version, now)).fetchone()
         if not row:
             return
-        context = self.store.unpack(row[1])
+        context = self.version(version)
         if (not self.access.allowed(self.store.get('owner'), context['chat_id'])
                 or not self.access.connected(context['business_connection_id'])):
             return

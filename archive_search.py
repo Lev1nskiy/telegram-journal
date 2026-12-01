@@ -90,7 +90,9 @@ class ArchiveSearch:
             JOIN ja_messages m ON m.id=v.msg WHERE v.id=? AND v.availability='stored' AND m.retain_until>?""",
                                     (version, int(time.time()))).fetchone()
         if row:
-            data = self.store.unpack(row[0])
+            data = self.archive.version(version, scope=row[1])
+            if data is None:
+                return
             chat = data["chat_id"]
             policy = self.archive.policy(owner, chat)
             if row[1] == self.archive.scope(owner, chat) and self.archive.access.allowed(owner, chat):
@@ -123,7 +125,9 @@ class ArchiveSearch:
             session["cursor"] = [stamp, ident, version]
             if ident in seen or availability == "restricted":
                 continue
-            data = self.store.unpack(blob)
+            data = self.archive.version(version, message=ident, scope=row_scope)
+            if data is None:
+                continue
             chat = data["chat_id"]
             policy = self.archive.policy(owner, chat)
             if (row_scope != self.archive.scope(owner, chat) or not self.archive.access.allowed(owner, chat)

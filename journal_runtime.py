@@ -571,7 +571,7 @@ class Runtime:
         if not row:
             return None
         version, blob = row
-        data = account.store.unpack(blob)
+        data = archive.version(version)
         if not archive.access.allowed(account.store.get('owner'), data['chat_id']):
             return None
         used = account.store.db.execute('SELECT COALESCE(sum(length(media)),0) FROM ja_versions').fetchone()[0]
