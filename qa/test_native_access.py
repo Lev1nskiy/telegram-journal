@@ -82,7 +82,7 @@ class NativeAccessTest(unittest.TestCase):
         self.message(kind='deleted_business_messages',message_ids=[1,2])
         self.assertEqual(len(self.jobs()),2)
         notice=self.texts()
-        self.assertIn('Автор неизвестен',notice);self.assertIn('Удаление зафиксировано',notice)
+        self.assertIn('Автор неизвестен',notice);self.assertIn('Удаление зарегистрировано',notice)
         self.assertIn('Копии нет',notice);self.assertNotIn('удалил',notice)
 
     def test_own_edit_is_quiet_but_own_delete_notifies(self):

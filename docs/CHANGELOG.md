@@ -1,3 +1,10 @@
+# 2.4.6 RC — 2026-12-01
+
+- Native detailed/default, inline/compact edit cards, deterministic text/entity diff, deletion-observed timestamps and retained history.
+- Saved appearance and one-message task manager with current counters, task lifecycle/priority/category and Search/File navigation.
+- Opaque revisioned callbacks, current source authorization at dispatch, multi-dialog queue purge and UI-aware rollback to authentic 2.4.5.1/2.4.5.2.
+- Lightweight pinned regex dependency; no ASR/ML model change. Production not deployed; Live QA wait waived by owner; actual clients remain NOT_TESTED.
+
 # 2.4.5.1 RC — 01.12.2026
 
 - Постоянные Memory/Voice без отдельных разрешений и команд включения; старые переключатели не действуют.

@@ -206,6 +206,9 @@ class TaskMemoryMixin:
                 )
 
     def discard_delivery(self, item):
+        if getattr(self.store,'ui',None):
+            self.store.db.execute('DELETE FROM queue WHERE id IN (SELECT id FROM ju_delivery WHERE task=?)',
+                (self.store.index(('memory_task',item['owner'],item['id'])),))
         self.store.db.execute(
             "DELETE FROM queue WHERE id IN (SELECT id FROM jm_delivery WHERE identity=?)",
             (self.store.index(("memory_task", item["owner"], item["id"])),),
@@ -344,18 +347,8 @@ class TaskMemoryMixin:
         return self.store.get("memory_timezone", owner) or "Europe/Moscow"
 
     def render(self, item, prefix):
-        when = item.get("temporal") or {}
-        return (
-            f"{prefix}\n{item['body']}\n\nСрок: {when.get('label', 'не указан')}\n"
-            f"Источник: {item['source_name']}"
-            + (
-                f" · голосовое {item.get('audio_duration', 0):.0f} с"
-                if item.get("source_type") == "voice"
-                else ""
-            )
-            + f"\nТип: {LABELS.get(item['intent'], item['intent'])}\n"
-            f"Часовой пояс: {item.get('timezone', 'Europe/Moscow')}\nID: {item['id']} · /forget_{item['id']}"
-        )
+        from journal_renderer import task_notification
+        return task_notification(item, prefix, LABELS)
 
     def buttons(self, item):
         actions = [
@@ -412,7 +405,10 @@ class TaskMemoryMixin:
         payload = {"chat_id": item["owner"], "text": self.render(item, prefix)}
         if item["status"] in ACTIVE:
             payload["reply_markup"] = self.buttons(item)
-        self.store.send("sendMessage", **payload)
+        if getattr(self.store,'ui',None):
+            self.store.ui.task_notify(item,prefix)
+        else:
+            self.store.send("sendMessage", **payload)
         self.archive.tag(
             boundary, self.archive.scope(item["owner"], item["chat"]), item["deadline"]
         )

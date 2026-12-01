@@ -1,3 +1,7 @@
+# Immediate stage completed: 2.4.6 UI
+
+Following 2.4.5.2 automatic QA, work moved directly to the approved Notification UI 2.0/Task Manager V1 scope without waiting for Live QA. This does not authorize deployment. Subsequent Event Storage, Media optimization and stabilization remain future work, with Mini App deferred. See current [release](RELEASE_2_4_6.md); earlier planning below is historical.
+
 # Текущее направление: 2.4.5.2 RC
 
 Завершить новый blind NLP/ordinary-chat QA, расширить object/goal/multitask holdout и живой Search/Voice/recovery QA; закрыть readiness до production GO. Затем 2.4.6 Event Storage по отдельному заданию; Media/Core stabilization/API/Mini App остаются будущими этапами. [Ограничения](KNOWN_LIMITATIONS_2_4_5_2.md).

@@ -289,8 +289,13 @@ class Experimental(unittest.TestCase):
                 os.umask(original_umask)
             self.assertEqual(offsets, [0, 8])
             self.assertEqual(len(sent), 2)
-            self.assertIn("<blockquote>one</blockquote>", sent[1])
-            self.assertIn("<blockquote>two</blockquote>", sent[1])
+            # UI 2.0 preserves both source texts while decorating the precise diff.
+            from html import unescape
+            plain = unescape(re.sub(r"<[^>]+>", "", sent[1]))
+            self.assertIn("one", plain)
+            self.assertIn("two", plain)
+            self.assertIn("Было", plain)
+            self.assertIn("Стало", plain)
             self.assertIn(bot.VERSION, output.getvalue())
             self.assertNotIn(MARKER, output.getvalue())
 

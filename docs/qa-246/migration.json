@@ -1,0 +1,28 @@
+{
+  "result": "PASS",
+  "real_server": "NOT_TOUCHED",
+  "cases": [
+    {
+      "baseline": "2.4.5.1",
+      "sha": "ebf1f93da7a56225943f50095ae2adcd8c7065e4",
+      "profiles": 2,
+      "migration": "PASS",
+      "idempotent": "PASS",
+      "original_owner_keys_tasks_archive_inbox_quota": "PASS",
+      "rollback_read_old_code": "PASS",
+      "reupgrade_ui_preferences": "PASS",
+      "transient_ui_removed": "PASS"
+    },
+    {
+      "baseline": "2.4.5.2",
+      "sha": "636a20cb88a427b392017191150339fd00016f6a",
+      "profiles": 2,
+      "migration": "PASS",
+      "idempotent": "PASS",
+      "original_owner_keys_tasks_archive_inbox_quota": "PASS",
+      "rollback_read_old_code": "PASS",
+      "reupgrade_ui_preferences": "PASS",
+      "transient_ui_removed": "PASS"
+    }
+  ]
+}
