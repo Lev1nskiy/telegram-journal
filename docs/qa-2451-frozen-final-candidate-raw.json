@@ -1,0 +1,46 @@
+{
+  "format": 1,
+  "synthetic_only": true,
+  "frozen_sha256": "6506b0a4a028b63f3bc9e2e09d6a0d3657118a0b231c3d37e305a08048cb0bc2",
+  "rows": 106,
+  "totals": {
+    "tp": 25,
+    "fp": 0,
+    "fn": 1,
+    "tn": 82,
+    "valid_proposals": 0,
+    "invalid_proposals": 0,
+    "false_notifications": 0,
+    "negative_messages": 82,
+    "assignee_correct": 25,
+    "assignee_evaluated": 25,
+    "temporal_correct": 1,
+    "temporal_evaluated": 2,
+    "explicit_tp": 19,
+    "explicit_total": 20,
+    "indirect_tp": 6,
+    "indirect_total": 6
+  },
+  "auto_precision": 1.0,
+  "auto_recall": 0.9615384615384616,
+  "auto_f1": 0.9803921568627451,
+  "false_positive_rate": 0.0,
+  "false_negative_rate": 0.038461538461538464,
+  "proposal_precision": null,
+  "adjudicated_labels": [],
+  "false_notifications_per_1000_negative": 0.0,
+  "assignee_accuracy_on_created": 1.0,
+  "temporal_accuracy_explicit_gold": 0.5,
+  "explicit_recall": 0.95,
+  "indirect_recall": 1.0,
+  "failures": [
+    {
+      "id": "p13",
+      "expected_count": 1,
+      "actual_auto": 0,
+      "actual_proposals": 0,
+      "notices": 0
+    }
+  ],
+  "scope": "fresh synthetic holdout of 106 rows; author labels and handler-to-outbox, not independent live conversations"
+}

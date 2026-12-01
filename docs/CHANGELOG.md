@@ -1,3 +1,17 @@
+# 2.4.5.1 RC — 01.12.2026
+
+- Постоянные Memory/Voice без отдельных разрешений и команд включения; старые переключатели не действуют.
+- Исправлены lifecycle trigger voice, malformed author, необязательный размер файла, admission старых audio.
+- Разделение самостоятельных действий через «и», морфологическая неоднозначность и фильтр регулярных процессов.
+- Новый runtime/полный baseline 2.4.5, migration/rollback helpers, resource preflight, health.
+- Новые regression/frozen/runtime/installer/migration/age проверки; границы фактической проверки — [QA](QA_2_4_5_1.md).
+
+# 2.4.5.1 RC — Permanent Memory & Voice · 01.12.2026
+
+- Убраны команды согласия и выключения /memory_on, /memory_off, /voice_on, /voice_off, а также /voice_allow и /voice_revoke собеседника. Memory и распознавание обычных голосовых работают постоянно во всех доступных Telegram Business диалогах, включая профили, обновлённые с 2.4.x, без ручного включения.
+- Разрешённая область не меняется: обрабатываются только диалоги, к которым владелец разрешил доступ бота в Telegram → Автоматизация чатов; protected/ephemeral/paid не трогаются. Ограничить конкретный чат можно только отзывом доступа в Telegram или /archive_delete ID_чата.
+- Registry сокращён с 32 до 29 публичных команд; /voice_status, /memory_mode и весь жизненный цикл задач сохранены. Документация (README, PRIVACY, VOICE_ARCHITECTURE, COMMAND_REGISTRY, SERVERCHEAP, LIVE_QA, ARCHIVE_SEARCH, TASK_LIFECYCLE) приведена к новому контракту; QA-набор обновлён под перманентные функции.
+
 # 2.4.5 RC — Cloud Voice Intelligence & Multimodal Memory · 01.12.2026
 
 - Единый semantic admission для правил, ML, legacy/context и голосовых; исправлены ложные планы/этикет/привычки/третьи лица, неопределённые будущие намерения и морфологическая неоднозначность прошедшего/повелительного.

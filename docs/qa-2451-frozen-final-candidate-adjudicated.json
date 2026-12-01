@@ -1,0 +1,40 @@
+{
+  "format": 1,
+  "synthetic_only": true,
+  "frozen_sha256": "6506b0a4a028b63f3bc9e2e09d6a0d3657118a0b231c3d37e305a08048cb0bc2",
+  "rows": 106,
+  "totals": {
+    "tp": 25,
+    "fp": 0,
+    "fn": 0,
+    "tn": 83,
+    "valid_proposals": 0,
+    "invalid_proposals": 0,
+    "false_notifications": 0,
+    "negative_messages": 83,
+    "assignee_correct": 25,
+    "assignee_evaluated": 25,
+    "temporal_correct": 1,
+    "temporal_evaluated": 2,
+    "explicit_tp": 19,
+    "explicit_total": 19,
+    "indirect_tp": 6,
+    "indirect_total": 6
+  },
+  "auto_precision": 1.0,
+  "auto_recall": 1.0,
+  "auto_f1": 1.0,
+  "false_positive_rate": 0.0,
+  "false_negative_rate": 0.0,
+  "proposal_precision": null,
+  "adjudicated_labels": [
+    "p13"
+  ],
+  "false_notifications_per_1000_negative": 0.0,
+  "assignee_accuracy_on_created": 1.0,
+  "temporal_accuracy_explicit_gold": 0.5,
+  "explicit_recall": 1.0,
+  "indirect_recall": 1.0,
+  "failures": [],
+  "scope": "fresh synthetic holdout of 106 rows; author labels and handler-to-outbox, not independent live conversations"
+}

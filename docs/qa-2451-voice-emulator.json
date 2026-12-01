@@ -1,0 +1,75 @@
+{
+  "mock_only": true,
+  "audio_is_silence_control": true,
+  "mock_delay_seconds": 0.1,
+  "actual_cloud_wer": null,
+  "actual_cloud_cer": null,
+  "rows": [
+    {
+      "duration": 5,
+      "bytes": 1302,
+      "preparation_seconds": 0.00010852200011868263,
+      "httpx_mock_seconds": 0.10168155100018339,
+      "quality_memory_sqlite_seconds": 0.05257871999992858,
+      "end_to_end_seconds": 0.15735086099994078,
+      "cpu_seconds": 0.05721606700000001,
+      "tasks": 1,
+      "peak_rss_mib": 54.12109375
+    },
+    {
+      "duration": 15,
+      "bytes": 3572,
+      "preparation_seconds": 0.00012831000003643567,
+      "httpx_mock_seconds": 0.10121616900005392,
+      "quality_memory_sqlite_seconds": 0.0020400150001478323,
+      "end_to_end_seconds": 0.10519545900024241,
+      "cpu_seconds": 0.005080800999999996,
+      "tasks": 2,
+      "peak_rss_mib": 54.12109375
+    },
+    {
+      "duration": 30,
+      "bytes": 6977,
+      "preparation_seconds": 0.00011784499974965001,
+      "httpx_mock_seconds": 0.10088701899985608,
+      "quality_memory_sqlite_seconds": 0.002005965000080323,
+      "end_to_end_seconds": 0.10477564499979053,
+      "cpu_seconds": 0.004650589999999982,
+      "tasks": 3,
+      "peak_rss_mib": 54.12109375
+    },
+    {
+      "duration": 60,
+      "bytes": 13787,
+      "preparation_seconds": 0.00022034800031178747,
+      "httpx_mock_seconds": 0.10083838799982914,
+      "quality_memory_sqlite_seconds": 0.002309857000000193,
+      "end_to_end_seconds": 0.10534623500007001,
+      "cpu_seconds": 0.005235851000000014,
+      "tasks": 4,
+      "peak_rss_mib": 54.12109375
+    },
+    {
+      "duration": 180,
+      "bytes": 41027,
+      "preparation_seconds": 0.00030008700014150236,
+      "httpx_mock_seconds": 0.10106131800012008,
+      "quality_memory_sqlite_seconds": 0.002145562999885442,
+      "end_to_end_seconds": 0.10537510799986194,
+      "cpu_seconds": 0.0052563110000000135,
+      "tasks": 5,
+      "peak_rss_mib": 54.12109375
+    },
+    {
+      "duration": 300,
+      "bytes": 68267,
+      "preparation_seconds": 0.0004204550000395102,
+      "httpx_mock_seconds": 0.10091034400011267,
+      "quality_memory_sqlite_seconds": 0.002605257000141137,
+      "end_to_end_seconds": 0.10576573799971811,
+      "cpu_seconds": 0.005648955999999983,
+      "tasks": 6,
+      "peak_rss_mib": 54.24609375
+    }
+  ]
+}

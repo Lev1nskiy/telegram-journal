@@ -1,3 +1,5 @@
+> Исторический документ 2.4.5. Для текущей 2.4.5.1 используйте [релиз](RELEASE_2_4_5_1.md), [установку](SERVERCHEAP_2_4_5_1.md) и [Live QA](LIVE_QA_2_4_5_1.md). Старые команды обновления не применяются к новому кандидату.
+
 # Telegram Journal 2.4.5 RC — Cloud Voice Intelligence & Multimodal Memory
 
 База `release/servercheap-2.4.4`, **f44c0e8dcf81a42925dff6a8d8a60084db692fd7**. Ветка `release/servercheap-2.4.5`, PR направляется в 2.4.4, не автоматически в main. Итоговый опубликованный SHA сообщается отдельно после сравнения Git tree с проверенной сборкой, чтобы не создавать самоссылочный checksum. VPS не изменён.
@@ -10,7 +12,7 @@
 - Несколько самостоятельных частей, original source ID + internal part, source cleanup/rollback anchors; сроки не переносятся всем действиям. Источник/кнопки/Task Lifecycle и один scheduler сохранены.
 - Groq-only async voice lane: Ogg/Opus напрямую, ru/transcriptions/verbose_json, модель Turbo; no history prompt/translation/fallback. Off by default. Keyless startup, отдельные разрешения внешней передачи, repeated NativeAccess checks, encrypted profile jobs, lease/retries/expiry/revocation, org-wide persistent quota/cooldown/global slots, quality gate и bounded multimodal replay.
 - Voice status/Health отдельно от основного Journal, исходное время/автор/длительность/provider/model у задач. Обычная речь без задач не создаёт отдельный transcript push. Полная транскрипция после обработки по умолчанию не хранится.
-- Registry 32 публичных команд: прежние 28 + memory_mode/voice_status/voice_on/voice_off. Русское меню, /help и проверка callback ownership сохранены.
+- Registry 32 публичных команд: прежние 28 + memory_mode/voice_status/voice_on/voice_off. Русское меню, /help и проверка callback ownership сохранены. (В 2.4.5.1 voice_on/voice_off и memory_on/off удалены — см. CHANGELOG 2.4.5.1.)
 - Dataset V2 21000 synthetic rows (включая 1000 uncertainty), Stage-A safe JSON кандидат и воспроизводимое исследование. Кандидат хуже по validation и не включён для свободного admission. 18 synthetic Ogg-файлов, mock tests, opt-in real benchmark.
 - Runtime `/opt/journal-runtime-2.4.5`, pinned прежние лёгкие runtime-зависимости, root-safe installer, exact baseline, age backup с quota DB, additive migration и контролируемый undo. Локальных ASR/тяжёлых сервисов нет.
 
