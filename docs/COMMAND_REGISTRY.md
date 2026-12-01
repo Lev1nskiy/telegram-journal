@@ -1,3 +1,9 @@
+# Команды 2.4.5.2 RC
+
+Реестр/handlers/menu сохранены без новых публичных команд. /search и /search_next теперь ранжируют exact/normalized/morph/fuzzy внутри ограниченного окна. /tasks показывает независимые actions без срока и silent confirmations, /reminders — scheduled. Семантического search и новых module permission commands нет.
+
+Ниже — совместимый реестр2451.
+
 # Реестр команд 2.4.5.1 RC
 
 Единственный источник — `journal_commands.COMMANDS`; он используется /help, штатным Telegram-меню и dispatch. 28 публичных команд, все доступны только владельцу текущего профиля. Диалог/задача дополнительно проверяются по scope. Memory и Voice постоянны: отдельных permits/activation callbacks нет. Legacy `/memory_on`, `/memory_off`, `/voice_on`, `/voice_off`, `/voice_allow`, `/voice_revoke` не меняют состояние.
