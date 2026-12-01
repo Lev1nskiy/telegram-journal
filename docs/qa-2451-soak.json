@@ -1,0 +1,633 @@
+{
+  "format": 1,
+  "synthetic_only": true,
+  "source_hashes": {
+    "bot_22_experimental.py": "79ea306e27fbfac02cf39927542893c677c84fcdbc45741624d8b95a46552423",
+    "journal_runtime.py": "cbc53ad364d09cb060e82f033ccfbf7810688e31d57c4c8958fe12aa052d8cbc",
+    "memory_multitask.py": "6dd29fa443f95107cb1fdd2f177c855f1c524231ac120f9d625cb474ef6427c8",
+    "voice_asr.py": "fd82956472e6873fc8199629ea3c49c2221f6c508bc850799d337b964a7f3fa4",
+    "voice_runtime.py": "833de2415d1f4aa92e25eff1f514bd17d4cf90da4ab1a6d213453f092acaced0",
+    "journal_accounts.py": "0ec24283a719b3fc4d061907ad6f032dbd5f855235b3fd7961186f41d314d77f",
+    "journal_classifier.py": "61a0fd6d98da517e9e0172ca4715ef977146a462c777160573d3f4e654a712d6",
+    "memory_eligibility.py": "b4147f0d1092e429fdb356d95264ba68e4e2c51ca15c624083d4b1507d4526f0",
+    "event_inspector.py": "d3c9b892d6de54eefc6cd79c53b3b0330c8a110c061b6482cb76cc72f4d6b7c8",
+    "archive_search.py": "52488ec49159b157dd4da22022486eaba3e372ef5925f66c9f5ee20346fb3c16",
+    "journal_memory.py": "988387cf3f1517e2216a8da069f34b0cf8f17698b81a2dfa96f5d1e00d49586b",
+    "journal_transport.py": "996603bd92c29e553f58a39106d2988193defb718d1dfd39d673908a96c6f452",
+    "journal_commands.py": "d7d971cd7a5afdcc310412fde762ffa19e252dc28d77bbe063bd1d4b1070b795",
+    "dialog_archive.py": "a14f8ea5c9ac249f73535e796f8a4b5a1b9d8d8e07f879eaae91e4137c8b5129",
+    "reply_media_probe.py": "0f3c411aa6d8ac9a5d05957f82926f53475252c5d74dc5ae6ca5c43cd50185a3",
+    "archive_media.py": "7f15705336a7c69539595daf38397f32cf8082eac824ac684cf9fd69585f8a1b",
+    "journal_access.py": "7468084ed30597ce3931cc14ce54a76d67fa7f1ce5b1aa51ff62298c24b83b2d",
+    "voice_memory.py": "fd0a1c702b702c1d14054e05e986746043db0d24877e980fc04a5b63e2df8fba",
+    "memory_tasks.py": "1e1461bdb380a728ce2f4f70c21c4da9d0e7c091b08b3407ab7cdcec2cf15d93",
+    "journal_nlp.py": "5115f3fbdc84e5b9679751dfefb85ced6caecaf0d3a021567a7a36c1d4fb578a",
+    "journal_diagnostics.py": "2f9692d77437ffbde764ac704dd1ffa69f2439e5a17007eae13775ee5bebc0ba"
+  },
+  "state": "PASS",
+  "requested_seconds": 900,
+  "run": {
+    "users": 10,
+    "seconds": 900.7405858870002,
+    "samples": 8870,
+    "latency_seconds": {
+      "p50": 0.5365262749996873,
+      "p95": 0.9085973549999835,
+      "p99": 0.9186318639999627
+    },
+    "throughput": 9.847452350851169,
+    "cpu_seconds": 137.648547972,
+    "cpu_percent": 15.281708199753341,
+    "peak_rss_mib": 57.52734375,
+    "max_inbox": 10,
+    "max_tasks": 19,
+    "database_count": 12,
+    "integrity_ok": true,
+    "metrics": {
+      "accepted": 8870,
+      "processed": 8870
+    },
+    "internal_latencies": {
+      "queue_wait_seconds": {
+        "p50": 0.02446579933166504,
+        "p95": 0.05356907844543457,
+        "p99": 0.05859732627868652
+      },
+      "ingress_wait_seconds": {
+        "p50": 0.03252100944519043,
+        "p95": 0.0599820613861084,
+        "p99": 0.06593132019042969
+      },
+      "processing_seconds": {
+        "p50": 0.0063276849996327655,
+        "p95": 0.012549574999866309,
+        "p99": 0.015903956000329345
+      },
+      "outgoing_build_seconds": {
+        "p50": 1.4150999959383626e-05,
+        "p95": 0.00011655299977064715,
+        "p99": 0.00022628699980487
+      },
+      "send_wait_seconds": {
+        "p50": 0.3963751792907715,
+        "p95": 0.8465898036956787,
+        "p99": 0.8565731048583984
+      },
+      "http_seconds": {
+        "p50": 0.005678239000189933,
+        "p95": 0.006509456000003411,
+        "p99": 0.010723418999987189
+      },
+      "delivery_seconds": {
+        "p50": 0.403517484664917,
+        "p95": 0.8555271625518799,
+        "p99": 0.8665623664855957
+      }
+    },
+    "inbox_remaining": 0,
+    "outbox": {
+      "count": 10,
+      "oldest_created": 1796106326.8561282
+    },
+    "observations": [
+      {
+        "elapsed": 0.5218369190001795,
+        "rss_mib": 41.29296875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 10.756332682999982,
+        "rss_mib": 41.99609375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 20.942649232999884,
+        "rss_mib": 42.3125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 31.118518842999947,
+        "rss_mib": 42.359375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 41.298535279000134,
+        "rss_mib": 42.66796875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 51.4721805690001,
+        "rss_mib": 43.015625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 61.61735622800006,
+        "rss_mib": 43.19140625,
+        "open_profiles": 16,
+        "tasks": 1
+      },
+      {
+        "elapsed": 71.78473698300013,
+        "rss_mib": 43.24609375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 81.95687729200017,
+        "rss_mib": 43.8828125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 92.09773902799998,
+        "rss_mib": 44.1796875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 102.28287369700001,
+        "rss_mib": 44.234375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 112.43726596199986,
+        "rss_mib": 44.28515625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 122.579937427,
+        "rss_mib": 44.44921875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 132.70144827600006,
+        "rss_mib": 44.765625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 142.8431721070001,
+        "rss_mib": 44.78125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 153.03647760900003,
+        "rss_mib": 44.96875,
+        "open_profiles": 16,
+        "tasks": 2
+      },
+      {
+        "elapsed": 163.21380028600015,
+        "rss_mib": 45.296875,
+        "open_profiles": 16,
+        "tasks": 1
+      },
+      {
+        "elapsed": 173.35542323900017,
+        "rss_mib": 45.43359375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 183.5084875460002,
+        "rss_mib": 45.453125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 193.66903411700014,
+        "rss_mib": 45.58203125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 203.86931706299993,
+        "rss_mib": 45.828125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 214.0362057809998,
+        "rss_mib": 45.875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 224.2367218190002,
+        "rss_mib": 46.0859375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 234.4090603069999,
+        "rss_mib": 46.26953125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 244.54120860400008,
+        "rss_mib": 46.51171875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 254.78449103699995,
+        "rss_mib": 46.57421875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 264.913670077,
+        "rss_mib": 46.66015625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 275.0412606770001,
+        "rss_mib": 46.8828125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 285.1627087669999,
+        "rss_mib": 47.078125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 295.35797590799984,
+        "rss_mib": 47.171875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 305.48545105699986,
+        "rss_mib": 47.27734375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 315.6012805969999,
+        "rss_mib": 47.53515625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 325.75317441900006,
+        "rss_mib": 47.65625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 335.8980775660002,
+        "rss_mib": 47.734375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 346.013163908,
+        "rss_mib": 48.046875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 356.163455977,
+        "rss_mib": 48.30078125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 366.307937822,
+        "rss_mib": 48.4765625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 376.43471484500014,
+        "rss_mib": 48.60546875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 386.6331391120002,
+        "rss_mib": 48.91796875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 396.78589610400013,
+        "rss_mib": 49.02734375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 406.94766444200013,
+        "rss_mib": 49.09375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 417.1036046250001,
+        "rss_mib": 49.265625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 427.274842498,
+        "rss_mib": 49.4296875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 437.402490383,
+        "rss_mib": 49.55078125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 447.561772347,
+        "rss_mib": 49.7109375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 457.7347748359998,
+        "rss_mib": 50.171875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 467.87599660000024,
+        "rss_mib": 50.24609375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 478.03227096,
+        "rss_mib": 50.45703125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 488.165245184,
+        "rss_mib": 50.5859375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 498.3137253740001,
+        "rss_mib": 50.7578125,
+        "open_profiles": 16,
+        "tasks": 1
+      },
+      {
+        "elapsed": 508.4317302499999,
+        "rss_mib": 50.890625,
+        "open_profiles": 16,
+        "tasks": 1
+      },
+      {
+        "elapsed": 518.6315948360002,
+        "rss_mib": 51.0234375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 528.7774734730001,
+        "rss_mib": 51.2109375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 538.9306166050001,
+        "rss_mib": 51.359375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 549.078388723,
+        "rss_mib": 51.42578125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 559.2214544920002,
+        "rss_mib": 51.609375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 569.411558795,
+        "rss_mib": 51.83984375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 579.5252789760002,
+        "rss_mib": 51.859375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 589.7380893999998,
+        "rss_mib": 52.0,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 599.9597138069998,
+        "rss_mib": 52.33203125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 610.19575945,
+        "rss_mib": 52.4140625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 620.333376736,
+        "rss_mib": 52.67578125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 630.51930502,
+        "rss_mib": 52.80078125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 640.6715379990001,
+        "rss_mib": 52.953125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 650.836477675,
+        "rss_mib": 53.09765625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 660.9842126110002,
+        "rss_mib": 53.16015625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 671.1589368790001,
+        "rss_mib": 53.3203125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 681.288730455,
+        "rss_mib": 53.546875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 691.5202777519999,
+        "rss_mib": 53.60546875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 701.6886410480001,
+        "rss_mib": 53.83203125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 711.8411376069998,
+        "rss_mib": 54.07421875,
+        "open_profiles": 16,
+        "tasks": 2
+      },
+      {
+        "elapsed": 721.9976322490002,
+        "rss_mib": 54.29296875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 732.2298680570002,
+        "rss_mib": 54.4140625,
+        "open_profiles": 16,
+        "tasks": 1
+      },
+      {
+        "elapsed": 742.3888045130002,
+        "rss_mib": 54.61328125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 752.5304344780002,
+        "rss_mib": 54.890625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 762.6434462870002,
+        "rss_mib": 55.09765625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 772.7822374400002,
+        "rss_mib": 55.11328125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 782.9384191170002,
+        "rss_mib": 55.4609375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 793.1486047660001,
+        "rss_mib": 55.484375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 803.2809357410001,
+        "rss_mib": 55.58203125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 813.4019923750002,
+        "rss_mib": 55.671875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 823.5953028929998,
+        "rss_mib": 56.01171875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 833.7856231169999,
+        "rss_mib": 56.125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 843.945554158,
+        "rss_mib": 56.19921875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 854.0767802730002,
+        "rss_mib": 56.40234375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 864.2207170450001,
+        "rss_mib": 56.6640625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 874.3944328420002,
+        "rss_mib": 56.6796875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 884.525546075,
+        "rss_mib": 56.85546875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 894.6488440570001,
+        "rss_mib": 57.03515625,
+        "open_profiles": 16,
+        "tasks": 1
+      }
+    ],
+    "mixed": null,
+    "slow_recipient_seconds": 0,
+    "other_response_seconds": 0.369833639999797
+  },
+  "source_unchanged": true
+}

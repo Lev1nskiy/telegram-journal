@@ -46,3 +46,11 @@ python qa/soak_core_2451.py --seconds 900 --output /tmp/soak.json
 Первоначальный 900-секундный прогон завершён (8880 accepted/processed, integrity PASS), но RSS вырос 41.35→129.01 МиБ. Обнаружено неограниченное сохранение истории `key_for` в MagicMock самого benchmark. Этот замер не доказывает стабильную RAM приложения. Harness изменён на plain replacement без истории вызовов; повторный замер публикуется отдельно. Исходный результат сохранён в [raw instrumentation report](qa-2451-soak-original-instrumentation.json).
 
 Короткая paired нагрузка повторена после финального first-live исправления. Authentic baseline использует собственный исходный test harness, candidate — исправление истории key lookup mock; поэтому измерения RSS/CPU включают различие инструмента и не изолируют только runtime. Сравнение остаётся ориентировочным.
+
+## Завершённый финальный 15-минутный прогон
+
+Финальный runtime source не изменился в течение 900.74 с; 10 synthetic profiles, 8870 команд, accepted=processed=8870, SQLite integrity PASS. p50/p95/p99=536.5/908.6/918.6 мс. CPU process 15.3%, Peak RSS 57.53 МиБ. Inbox в конце пуст, snapshot outbox содержит 10 durable записей.
+
+RSS наблюдений вырос 41.29→57.04 МиБ, число открытых profile connections оставалось 16, число зарегистрированных coroutine ограничено. Удаление истории key lookup из MagicMock существенно уменьшило артефакт первоначального измерения (до 129 МиБ), но оставшийся рост **не объявляется устранённой утечкой или доказанной стабильной RAM**. Harness продолжает хранить историю отправок для latency; вклад приложения и наблюдателя не разделён. Нужен дальнейший bounded-observer/длительный профилирующий QA. Это ограничивает production sign-off, не отменяя фактические PASS integrity/processing/source provenance.
+
+[Final raw soak](qa-2451-soak.json). Промежуточный прогон, во время которого исправлялся first-live voice cutoff, получил source_unchanged=false и исключён из результатов финального кода; он не засчитан как PASS.
