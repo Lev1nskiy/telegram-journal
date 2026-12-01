@@ -40,9 +40,6 @@ async def main():
                 11,
                 22,
             )
-            s.put(now - 2, "memory_enabled", 11, 22)
-            s.put({"at": now - 2, "cid": "synthetic"}, "voice_owner", 11, 22)
-            s.put({"at": now - 2, "cid": "synthetic", "mid": 0}, "voice_peer", 11, 22)
         index = 0
 
         async def handler(request):
