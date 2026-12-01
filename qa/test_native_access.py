@@ -149,15 +149,17 @@ class NativeAccessTest(unittest.TestCase):
             self.assertTrue(text)
         self.command('/start');self.assertIn('Автоматизация чатов',self.texts())
 
-    def test_native_memory_default_and_explicit_optout_survive_restart(self):
+    def test_native_memory_is_permanent_and_no_manual_switch(self):
         self.message(text='Напомни завтра в 18:00 отправить отчёт',**{'from':{'id':11}})
         self.assertEqual(len(self.store.memory.pending(11)),1)
+        # Per-dialog toggles were removed: /memory_off is inert and Memory keeps running.
         self.command('/memory_off 9011')
-        self.account.close();self.account=bot.open_profile(self.path,self.key);self.store=self.account.store
-        self.now+=1
         self.message(mid=2,text='Напомни завтра в 19:00 отправить отчёт',**{'from':{'id':11}})
+        self.assertEqual(len(self.store.memory.pending(11)),2)
+        self.assertIsNone(self.store.get('memory_optout',11,9011))
+        # The only way to stop processing is revoking the archived dialog.
+        self.command('/archive_delete 9011')
         self.assertEqual(self.store.memory.pending(11),[])
-        self.assertTrue(self.store.get('memory_optout',11,9011))
 
     def test_ordinary_media_matrix_and_protected_payload_are_separate(self):
         for i,field in enumerate(bot.MEDIA,1):

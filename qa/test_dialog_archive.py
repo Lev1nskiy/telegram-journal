@@ -200,7 +200,6 @@ class ArchiveTest(unittest.TestCase):
 
         self.grant()
         self.store.memory = JournalMemory(self.store, self.archive, bot.format_time)
-        self.dm("/memory_on 22")
         self.queue()
         phrase = "Напомни мне завтра в 18:00 отправить отчёт"
         self.message(1, text=phrase)
@@ -227,7 +226,6 @@ class ArchiveTest(unittest.TestCase):
 
         self.grant()
         self.store.memory = JournalMemory(self.store, self.archive, bot.format_time)
-        self.dm("/memory_on 22")
         for mid in (1, 2, 3):
             self.message(mid, author=11, text=f"Напомни мне завтра в 18:00 задача {mid}")
         self.queue()
@@ -247,7 +245,6 @@ class ArchiveTest(unittest.TestCase):
 
         self.grant()
         self.store.memory = JournalMemory(self.store, self.archive, bot.format_time)
-        self.dm("/memory_on 22")
         self.queue()
         self.message(1, author=11, text="Завтра в 18:00 созвон с Кириллом")
         self.message(2, author=11, text="Через 30 минут скину отчёт")
@@ -277,7 +274,6 @@ class ArchiveTest(unittest.TestCase):
         self.grant()
         self.grant(chat=33)
         self.store.memory = JournalMemory(self.store, self.archive, bot.format_time)
-        self.dm("/memory_on 22")
         self.message(1, text="Завтра нужно отправить отчёт")
         self.message(2, text="В 18:00")
         self.message(3, chat=33, text="Отчёт послезавтра в 20:00")

@@ -255,11 +255,6 @@ class VoiceProfileTest(unittest.TestCase):
         self.addCleanup(self.env.stop)
         self.voice = self.store.voice
         self.voice.config = replace(config(), verified_at=self.now)
-        with self.store.db:
-            self.store.put({"at": self.now - 1, "cid": "abc"}, "voice_owner", 11, 22)
-            self.store.put(
-                {"at": self.now - 1, "cid": "abc", "mid": 0}, "voice_peer", 11, 22
-            )
 
     def voice_event(self, mid=1, sender=22, **extra):
         self.send(
@@ -279,7 +274,7 @@ class VoiceProfileTest(unittest.TestCase):
         with self.store.db:
             return self.voice.claim(self.now)
 
-    def test_no_external_permission_no_jobs_then_allowed_voice(self):
+    def test_config_gates_the_lane_and_permit_is_not_needed(self):
         self.voice_event()
         self.assertIsNone(self.claim_without_setup())
         self.prepare()
@@ -295,14 +290,14 @@ class VoiceProfileTest(unittest.TestCase):
         with self.store.db:
             return self.store.voice.claim(self.now)
 
-    def test_peer_consent_author_boundary_protected_ephemeral(self):
+    def test_both_participants_processed_and_protected_ephemeral_rejected(self):
+        # Voice is permanent: no /voice_allow or /voice_revoke exists, owner and
+        # peer audio are both processed inside an allowed dialog.
         self.prepare()
-        self.store.forget("voice_peer", 11, 22)
-        self.voice_event()
-        self.assertIsNone(self.claim())
-        self.send("/voice_allow", mid=3)
+        self.voice_event(sender=11)
+        self.assertIsNotNone(self.claim())
         self.voice_event(mid=2)
-        self.assertIsNone(self.claim())
+        self.assertIsNotNone(self.claim())
         for i, extra in enumerate(
             (
                 {"has_protected_content": True},
@@ -346,15 +341,14 @@ class VoiceProfileTest(unittest.TestCase):
         self.assertEqual(self.tasks()[0]["status"], "NEEDS_CONFIRMATION")
         self.assertEqual(self.jobs(), [])
 
-    def test_revoke_or_source_delete_cancels_inflight(self):
+    def test_source_delete_cancels_inflight(self):
         self.prepare()
         self.voice_event()
         key, data, _ = self.claim()
-        self.send("/voice_revoke", mid=2)
+        self.send(None, kind="deleted_business_messages", message_ids=[1])
         with self.store.db:
             self.voice.complete(key, data, "Купи молоко", "GOOD", self.now)
         self.assertEqual(self.tasks(), [])
-        self.prepare()
         self.voice_event(mid=4)
         job = self.claim()
         self.assertIsNotNone(job)
@@ -452,9 +446,6 @@ class VoiceConcurrencyTest(unittest.IsolatedAsyncioTestCase):
                     11,
                     chat,
                 )
-                s.put(now - 2, "memory_enabled", 11, chat)
-                s.put({"at": now - 2, "cid": "11"}, "voice_owner", 11, chat)
-                s.put({"at": now - 2, "cid": "11", "mid": 0}, "voice_peer", 11, chat)
                 s.voice.config = config()
                 m = {
                     "message_id": 5,
@@ -482,7 +473,7 @@ class VoiceConcurrencyTest(unittest.IsolatedAsyncioTestCase):
                 lambda: any(
                     v[1] == "sendMessage"
                     and v[2].get("chat_id") == 22
-                    and "2.4.5" in v[2].get("text", "")
+                    and "2.4.5.1" in v[2].get("text", "")
                     for v in self.api.sent
                 )
             )
@@ -540,9 +531,6 @@ class VoiceConcurrencyTest(unittest.IsolatedAsyncioTestCase):
                     owner,
                     chat,
                 )
-                s.put(now - 2, "memory_enabled", owner, chat)
-                s.put({"at": now - 2, "cid": cid}, "voice_owner", owner, chat)
-                s.put({"at": now - 2, "cid": cid, "mid": 0}, "voice_peer", owner, chat)
                 s.voice.config = config()
                 m = {
                     "message_id": 5,
@@ -613,7 +601,7 @@ class VoiceConcurrencyTest(unittest.IsolatedAsyncioTestCase):
         await self.processed()
         await self.until(
             lambda: any(
-                p.get("chat_id") == 22 and "2.4.5" in p.get("text", "")
+                p.get("chat_id") == 22 and "2.4.5.1" in p.get("text", "")
                 for _, _, p in self.api.sent
             )
         )
@@ -676,7 +664,7 @@ class VoiceLifecycleExtraTest(unittest.TestCase):
         self.assertEqual(self.tasks(), before)
         self.assertEqual(self.jobs(), [])
 
-    def test_expiry_and_memory_off_remove_pending_audio_identifiers(self):
+    def test_expiry_removes_pending_audio_identifiers(self):
         self.prepare()
         self.voice_event()
         self.assertIsNotNone(self.claim())
@@ -716,7 +704,7 @@ class VoicePrivacyTriggerTest(unittest.TestCase):
     voice_event = VoiceProfileTest.voice_event
     claim = VoiceProfileTest.claim
 
-    def test_legacy_memory_off_cleans_pending_voice_without_new_python_handler(self):
+    def test_legacy_disable_trigger_cleans_pending_voice_without_new_python_handler(self):
         self.prepare()
         self.voice_event()
         from journal_memory import LegacyMemory
@@ -757,14 +745,14 @@ class VoiceCommandTest(unittest.TestCase):
     voice_event = VoiceProfileTest.voice_event
     claim = VoiceProfileTest.claim
 
-    def test_registry_dispatch_voice_commands_and_own_status(self):
+    def test_voice_status_and_removed_toggle_commands_are_inert(self):
         self.prepare()
         self.voice_event()
         self.command("/voice_status")
         self.assertIn("Ваши задания", self.jobs()[-1][1]["text"])
         self.assertIn("PENDING: 1", self.jobs()[-1][1]["text"])
+        # /voice_on and /voice_off are removed: they must not change any state.
         self.command("/voice_off 22")
-        self.assertIsNone(self.claim())
-        self.now += 1
+        self.assertIsNotNone(self.claim())
         self.command("/voice_on 22")
-        self.assertEqual(self.store.get("voice_owner", 11, 22)["cid"], "abc")
+        self.assertIsNone(self.store.get("voice_owner", 11, 22))
