@@ -1,0 +1,658 @@
+{
+  "synthetic_only": true,
+  "source": "../baseline-2451",
+  "splits": "test,holdout",
+  "rows": 8274,
+  "classifier": {
+    "tp": 1856,
+    "fp": 5,
+    "fn": 1456,
+    "tn": 4957,
+    "precision": 0.9973132724341752,
+    "recall": 0.5603864734299517,
+    "f1": 0.7175720085057028,
+    "false_positive_rate": 0.001007658202337767,
+    "false_negative_rate": 0.4396135265700483
+  },
+  "model_actionability": null,
+  "pipeline": {
+    "tp": 1856,
+    "fp": 373,
+    "fn": 1456,
+    "tn": 4589,
+    "precision": 0.8326603858232391,
+    "recall": 0.5603864734299517,
+    "f1": 0.6699151777657463,
+    "false_positive_rate": 0.07517130189439743,
+    "false_negative_rate": 0.4396135265700483
+  },
+  "negative_rows": 4962,
+  "false_notifications": 373,
+  "valid_suggestions": 1995,
+  "invalid_suggestions": 0,
+  "assignee_correct": 2229,
+  "assignee_evaluated": 2229,
+  "by_intent": {
+    "multi_turn": {
+      "rows": 1008,
+      "expected": 1008,
+      "created_correct": 0,
+      "extra": 0,
+      "missed": 1008
+    },
+    "instruction": {
+      "rows": 768,
+      "expected": 384,
+      "created_correct": 368,
+      "extra": 0,
+      "missed": 16
+    },
+    "completed": {
+      "rows": 192,
+      "expected": 0,
+      "created_correct": 0,
+      "extra": 0,
+      "missed": 0
+    },
+    "uncertain": {
+      "rows": 2304,
+      "expected": 0,
+      "created_correct": 0,
+      "extra": 368,
+      "missed": 0
+    },
+    "conversation": {
+      "rows": 66,
+      "expected": 0,
+      "created_correct": 0,
+      "extra": 5,
+      "missed": 0
+    },
+    "commitment": {
+      "rows": 2304,
+      "expected": 1152,
+      "created_correct": 1104,
+      "extra": 0,
+      "missed": 48
+    },
+    "explicit_reminder": {
+      "rows": 768,
+      "expected": 384,
+      "created_correct": 384,
+      "extra": 0,
+      "missed": 0
+    },
+    "request": {
+      "rows": 768,
+      "expected": 384,
+      "created_correct": 0,
+      "extra": 0,
+      "missed": 384
+    },
+    "process": {
+      "rows": 96,
+      "expected": 0,
+      "created_correct": 0,
+      "extra": 0,
+      "missed": 0
+    }
+  },
+  "failures": [
+    {
+      "id": "000f0b5170301a5ee808",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "001cdff4054e3204d221",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "00400ec357f9439745a2",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "01d00349174b1a9c7404",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "023fb8d2c8aedf3e88b9",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "029be3d01dfdb6096f02",
+      "intent": "instruction",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 0,
+      "notices": 0,
+      "reason": "RESCHEDULE"
+    },
+    {
+      "id": "02da03d7313d9fd39490",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "030bd6c0d8551efe457b",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "033233e6e03fde1ccac1",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "0380180afb9312b3279a",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "03b8d07bc12e26d0f296",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "03d17f0802aa7f2e21d6",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "03de4b528d20347a8dc8",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 1,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "0406933eaf9f21b7ff0e",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "0460c809e8f836106791",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "04a44eb9969521f06d53",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "04d17b596fe2fbb86c3c",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "05117c5b6a13a953a8b9",
+      "intent": "conversation",
+      "expected": 0,
+      "auto": 1,
+      "suggestions": 0,
+      "notices": 1,
+      "reason": "ACTIONABLE_INSTRUCTION"
+    },
+    {
+      "id": "051c33c3e210b504b6e9",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "052cdf0fa745359fa52e",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "05307ea386587feb5ec9",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "0545a4fa05b7761229b8",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "057dcaacbe9c405a4da3",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "05a0edf55a4211a0d17a",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "05cc11bb1bdeb5216e18",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "05f875109b112083c66a",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "05fa0b8d0717e5a5dcfd",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "0668c1b51506fccf87b7",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "06a4061f8cba2ca515a6",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "06b60eee591ab6c64df4",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "06cade37ca46d820697e",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "06d57fcd2f1b767f074f",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "072c19ae6a7badfa3949",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "078c9171a3337fc636b8",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "07ae5e8612b9ea03ee40",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "07dc00d92f2d9a5db986",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "0807fb18aea612517da3",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "0838c645b5673c3c7936",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "085483a39fa3d875c15b",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "08602050c039b19915ed",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "08d4fd3b6e7000a9515f",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "08e140eee6f42f827d96",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "090978f5ae0d5d774da7",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "094b58df0eb68bac8ef9",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "097f6f223174d998fba3",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "099252f366e348a71845",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "099ce6b6cedc792d19ba",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "09d54706d2f674cf7a38",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "09dcedbf98152382fbcd",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "09e7ad3002fbc61a178d",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "09e88a3b8275b3a12ca9",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "09ff193c590f897e317b",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "0a4653983c33d6ab1404",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "0a5c3344b28e175286ff",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "0a7eda9162ee19f8d5cf",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "0a80c624eb3c45fbea31",
+      "intent": "instruction",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 0,
+      "notices": 0,
+      "reason": "CONVERSATION"
+    },
+    {
+      "id": "0ab5af28a2cdb65a58e5",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "0ad63beba0dcfc82a0b8",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "0b287fc1f9ca90dfbe7c",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    },
+    {
+      "id": "0b577ba2bf8155ece8b5",
+      "intent": "multi_turn",
+      "expected": 1,
+      "auto": 0,
+      "suggestions": 2,
+      "notices": 0,
+      "reason": "CONFIRMATION"
+    }
+  ],
+  "latency_seconds": {
+    "p50": 0.00017136799988293205,
+    "p95": 0.0006568389999301871,
+    "p99": 0.0008999339997899369
+  },
+  "cpu_seconds": 42.405555535,
+  "seconds": 42.4293599939997,
+  "peak_rss_mib": 128.3203125,
+  "false_notifications_per_1000_negative": 75.17130189439742,
+  "assignee_accuracy_created": 1.0,
+  "suggestion_precision": 1.0,
+  "hashes": {
+    "dataset-v3.jsonl": "7204fec18a5b2f73f7faa55962dcd2239efa9ea93c988c25f9b6a9984632b4b2",
+    "holdout-v3.jsonl": "8aa5f67da76ba9063b8389ac7af21e0bc824a6e2081fa7372ae5a9984dc3249e"
+  },
+  "limitations": "Synthetic family-disjoint, recurring action frames. Classifier-only rows include context-dependent joined messages; use handler pipeline for those. Model binary score is not calibrated live confidence. Timing includes concurrent soak on this host."
+}

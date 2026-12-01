@@ -1,0 +1,434 @@
+{
+  "synthetic_only": true,
+  "source": "/workspace/scratch/cbeb9e914a93/telegram-journal-2452",
+  "ablated": false,
+  "depth": 20,
+  "splits": "test,holdout",
+  "rows": 3936,
+  "expected_changes": 2304,
+  "true_updates": 2304,
+  "false_updates": 0,
+  "missed_updates": 0,
+  "reference_accuracy": 1.0,
+  "enrichment_precision": 1.0,
+  "enrichment_recall": 1.0,
+  "temporal_accuracy_on_changed": 1.0,
+  "negative_rows": 1632,
+  "false_update_rate": 0.0,
+  "wrong_sibling_rows": 0,
+  "duplicate_rows": 0,
+  "task_count_accuracy": 1.0,
+  "notification_count_accuracy": 0.975609756097561,
+  "latency_seconds": {
+    "p50": 0.002676538000059736,
+    "p95": 0.005362405000028048,
+    "p99": 0.007443824000006316
+  },
+  "seconds": 46.12301144100002,
+  "cpu_seconds": 46.116153136,
+  "peak_rss_mib": 80.49609375,
+  "failures": [
+    {
+      "id": "00a6bc4395f1d2a2517c",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "014626e6a1a9257a1435",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "01d3b86283d605a4d3db",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "04e412ae71848b804764",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "077271f67cf94870d4ed",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "07df40880d0c4174f86f",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "08845e0b4ec0381c405c",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "0932d0ec5afbea1b6b2c",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "0a3b27ca390314bea102",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "0bead8ebecfe5703ce8a",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "0e73222c6ba775c0a8ef",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "117aa551864d4c32f855",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "11b833482c459add15e1",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "1373734fb3528a9fdd01",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "167add8e3e797d80bc51",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "18bb17ee5713c3d7ccb2",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "1e0aba0c4126923717fa",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "1eaacd93f114d43b6e70",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "25e8f7295ad1abe09088",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "2ed0f93976cf7538ba2c",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "2f8916bd52a383ceb554",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "302a697497d965404c3f",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "30ea1610ac811395b8e8",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "310232d6835343fa2a89",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "331551d2e310d6f5910c",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "36f14eb80390fde81d16",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "400e2090a603301c5173",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "41cdafc61e3acff837db",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "42bb5b810ff2ab1b1a6e",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "4673d7360b12ec9db971",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "47ae940da082d9f175e5",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "4ae13aa3dbeebd5e4e07",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "4bbc709c5c356c0d4baf",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "4bf000f972df18d27165",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "4dac5bee7868303aeffc",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "4ea71a8006c88d43b23e",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "505c283f445c13e5cd96",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "58fa11b69a43c515ea9b",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "5b7c443a736a7400247e",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "5bdd6cee55a70ceb1bfb",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    }
+  ],
+  "dataset_sha256": "aeaa514443256d8c296c7aa78cd98454daa098b288611887de79091cc7399c33",
+  "limitations": "Controlled factored dialogs, same-developer labels. Mock VoiceProfile completion, no real Groq or client Live QA. Reference accuracy conditional on expected changes; all pipeline misses count. No claim of human-independent audit."
+}

@@ -1,0 +1,434 @@
+{
+  "synthetic_only": true,
+  "source": "../baseline-2451",
+  "ablated": false,
+  "depth": 20,
+  "splits": "test,holdout",
+  "rows": 3936,
+  "expected_changes": 2304,
+  "true_updates": 644,
+  "false_updates": 0,
+  "missed_updates": 1660,
+  "reference_accuracy": 0.2795138888888889,
+  "enrichment_precision": 1.0,
+  "enrichment_recall": 0.2795138888888889,
+  "temporal_accuracy_on_changed": 0.359375,
+  "negative_rows": 1632,
+  "false_update_rate": 0.0,
+  "wrong_sibling_rows": 0,
+  "duplicate_rows": 0,
+  "task_count_accuracy": 0.823170731707317,
+  "notification_count_accuracy": 0.5426829268292683,
+  "latency_seconds": {
+    "p50": 0.0019174259999772403,
+    "p95": 0.003887970999926438,
+    "p99": 0.004768818000002284
+  },
+  "seconds": 38.83633570500001,
+  "cpu_seconds": 38.827239595,
+  "peak_rss_mib": 78.265625,
+  "failures": [
+    {
+      "id": "00375500cbbd24d96296",
+      "category": "move_deadline",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": 1796205600,
+      "actual_due": 1796216400,
+      "expected_notices": 2,
+      "actual_notices": 1
+    },
+    {
+      "id": "0077ba4ef7b0114bd705",
+      "category": "move_deadline",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": 1796205600,
+      "actual_due": 1796216400,
+      "expected_notices": 2,
+      "actual_notices": 1
+    },
+    {
+      "id": "0098ed3e39078a87382d",
+      "category": "set_deadline",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": 1796205600,
+      "actual_due": null,
+      "expected_notices": 2,
+      "actual_notices": 1
+    },
+    {
+      "id": "00a6bc4395f1d2a2517c",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "00b8f8bb4a4d9b75f07c",
+      "category": "set_deadline",
+      "expected_count": 1,
+      "actual_count": 0,
+      "expected_due": 1796205600,
+      "actual_due": null,
+      "expected_notices": 2,
+      "actual_notices": 0
+    },
+    {
+      "id": "014626e6a1a9257a1435",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "016837c443637cf74b77",
+      "category": "set_deadline",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": 1796205600,
+      "actual_due": null,
+      "expected_notices": 2,
+      "actual_notices": 1
+    },
+    {
+      "id": "01819d329081087b7d92",
+      "category": "named_multitask",
+      "expected_count": 3,
+      "actual_count": 1,
+      "expected_due": 1796205600,
+      "actual_due": null,
+      "expected_notices": 4,
+      "actual_notices": 1
+    },
+    {
+      "id": "0185a1d6bd54d8075991",
+      "category": "named_multitask",
+      "expected_count": 3,
+      "actual_count": 1,
+      "expected_due": 1796205600,
+      "actual_due": null,
+      "expected_notices": 4,
+      "actual_notices": 1
+    },
+    {
+      "id": "01aeb26d00d3a2356f21",
+      "category": "named_multitask",
+      "expected_count": 3,
+      "actual_count": 1,
+      "expected_due": 1796205600,
+      "actual_due": null,
+      "expected_notices": 4,
+      "actual_notices": 1
+    },
+    {
+      "id": "01b36856d05f0ba13c6e",
+      "category": "set_deadline",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": 1796205600,
+      "actual_due": null,
+      "expected_notices": 2,
+      "actual_notices": 2
+    },
+    {
+      "id": "01bc13e9f17422091806",
+      "category": "move_deadline",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": 1796212800,
+      "actual_due": 1796223600,
+      "expected_notices": 2,
+      "actual_notices": 1
+    },
+    {
+      "id": "01d3b86283d605a4d3db",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "0253ce9f51f201cfb2ff",
+      "category": "chained_time",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": 1796212800,
+      "actual_due": null,
+      "expected_notices": 3,
+      "actual_notices": 1
+    },
+    {
+      "id": "02c07b8d180497865db1",
+      "category": "move_deadline",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": 1796205600,
+      "actual_due": 1796216400,
+      "expected_notices": 2,
+      "actual_notices": 1
+    },
+    {
+      "id": "02cf0cf0c8d30cd40f2f",
+      "category": "chained_time",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": 1796212800,
+      "actual_due": null,
+      "expected_notices": 3,
+      "actual_notices": 1
+    },
+    {
+      "id": "02d23c3f907b2b487856",
+      "category": "ambiguous",
+      "expected_count": 2,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 2,
+      "actual_notices": 1
+    },
+    {
+      "id": "02ecd76928a9dd2f4638",
+      "category": "named_multitask",
+      "expected_count": 3,
+      "actual_count": 1,
+      "expected_due": 1796205600,
+      "actual_due": null,
+      "expected_notices": 4,
+      "actual_notices": 1
+    },
+    {
+      "id": "034cfdf0056cae243f5c",
+      "category": "move_deadline",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": 1796212800,
+      "actual_due": 1796223600,
+      "expected_notices": 2,
+      "actual_notices": 1
+    },
+    {
+      "id": "036392da587c72b51dd2",
+      "category": "chained_time",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": 1796212800,
+      "actual_due": null,
+      "expected_notices": 3,
+      "actual_notices": 1
+    },
+    {
+      "id": "03889e8f344ff6047b5b",
+      "category": "named_multitask",
+      "expected_count": 3,
+      "actual_count": 1,
+      "expected_due": 1796205600,
+      "actual_due": null,
+      "expected_notices": 4,
+      "actual_notices": 1
+    },
+    {
+      "id": "0395ea23705109a79461",
+      "category": "ambiguous",
+      "expected_count": 2,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 2,
+      "actual_notices": 1
+    },
+    {
+      "id": "03977899ec311d385b11",
+      "category": "move_deadline",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": 1796205600,
+      "actual_due": 1796216400,
+      "expected_notices": 2,
+      "actual_notices": 1
+    },
+    {
+      "id": "03b7e1be4deb882fa608",
+      "category": "chained_time",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": 1796212800,
+      "actual_due": null,
+      "expected_notices": 3,
+      "actual_notices": 1
+    },
+    {
+      "id": "03dd2fde8314f95836fb",
+      "category": "ambiguous",
+      "expected_count": 2,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 2,
+      "actual_notices": 1
+    },
+    {
+      "id": "041c653acee1028151f0",
+      "category": "named_multitask",
+      "expected_count": 3,
+      "actual_count": 1,
+      "expected_due": 1796205600,
+      "actual_due": null,
+      "expected_notices": 4,
+      "actual_notices": 1
+    },
+    {
+      "id": "0453a6350a65d62afac9",
+      "category": "named_multitask",
+      "expected_count": 3,
+      "actual_count": 1,
+      "expected_due": 1796205600,
+      "actual_due": null,
+      "expected_notices": 4,
+      "actual_notices": 1
+    },
+    {
+      "id": "04592e9ee3c9de095944",
+      "category": "move_deadline",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": 1796212800,
+      "actual_due": 1796223600,
+      "expected_notices": 2,
+      "actual_notices": 1
+    },
+    {
+      "id": "04636bc9ea34da2aa14c",
+      "category": "named_multitask",
+      "expected_count": 3,
+      "actual_count": 1,
+      "expected_due": 1796205600,
+      "actual_due": null,
+      "expected_notices": 4,
+      "actual_notices": 1
+    },
+    {
+      "id": "0476655e823179b77eef",
+      "category": "move_deadline",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": 1796212800,
+      "actual_due": 1796223600,
+      "expected_notices": 2,
+      "actual_notices": 1
+    },
+    {
+      "id": "047b39a1084895a7023b",
+      "category": "named_multitask",
+      "expected_count": 3,
+      "actual_count": 1,
+      "expected_due": 1796205600,
+      "actual_due": null,
+      "expected_notices": 4,
+      "actual_notices": 1
+    },
+    {
+      "id": "048dbcb9645d77708b2b",
+      "category": "set_deadline",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": 1796205600,
+      "actual_due": null,
+      "expected_notices": 2,
+      "actual_notices": 1
+    },
+    {
+      "id": "04b7a6ca44b33f018e3f",
+      "category": "move_deadline",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": 1796205600,
+      "actual_due": 1796216400,
+      "expected_notices": 2,
+      "actual_notices": 1
+    },
+    {
+      "id": "04e412ae71848b804764",
+      "category": "topic_shift",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 1,
+      "actual_notices": 2
+    },
+    {
+      "id": "051085cb8679d94695b1",
+      "category": "chained_time",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": 1796212800,
+      "actual_due": null,
+      "expected_notices": 3,
+      "actual_notices": 1
+    },
+    {
+      "id": "0517deff0c785a664d25",
+      "category": "chained_time",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": 1796212800,
+      "actual_due": null,
+      "expected_notices": 3,
+      "actual_notices": 1
+    },
+    {
+      "id": "055dd89cba73d0a44a29",
+      "category": "set_deadline",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": 1796212800,
+      "actual_due": null,
+      "expected_notices": 2,
+      "actual_notices": 1
+    },
+    {
+      "id": "057905821d650cc89754",
+      "category": "ambiguous",
+      "expected_count": 2,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 2,
+      "actual_notices": 1
+    },
+    {
+      "id": "057a0e7cf513e71c7576",
+      "category": "content",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_due": null,
+      "actual_due": null,
+      "expected_notices": 2,
+      "actual_notices": 2
+    },
+    {
+      "id": "0582bc3dcb436e308faf",
+      "category": "named_multitask",
+      "expected_count": 3,
+      "actual_count": 1,
+      "expected_due": 1796205600,
+      "actual_due": null,
+      "expected_notices": 4,
+      "actual_notices": 1
+    }
+  ],
+  "dataset_sha256": "aeaa514443256d8c296c7aa78cd98454daa098b288611887de79091cc7399c33",
+  "limitations": "Controlled factored dialogs, same-developer labels. Mock VoiceProfile completion, no real Groq or client Live QA. Reference accuracy conditional on expected changes; all pipeline misses count. No claim of human-independent audit."
+}

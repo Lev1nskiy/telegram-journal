@@ -1,0 +1,61 @@
+{
+  "synthetic_only": true,
+  "source": "../baseline-2451",
+  "runs": [
+    {
+      "messages": 1000,
+      "profiles": 5,
+      "expected_tasks": 5,
+      "created_tasks": 5,
+      "false_notifications": 0,
+      "false_per_1000_ordinary": 0.0,
+      "restart_integrity": true,
+      "duplicates": 0,
+      "seconds": 1.0525754199998119,
+      "cpu_seconds": 1.0500371179999999,
+      "latency_seconds": {
+        "p50": 0.0008094800000435498,
+        "p95": 0.001118135000069742,
+        "p99": 0.0013721779996558325
+      },
+      "peak_rss_mib": 62.40625
+    },
+    {
+      "messages": 5000,
+      "profiles": 5,
+      "expected_tasks": 25,
+      "created_tasks": 25,
+      "false_notifications": 0,
+      "false_per_1000_ordinary": 0.0,
+      "restart_integrity": true,
+      "duplicates": 0,
+      "seconds": 5.663156042000082,
+      "cpu_seconds": 5.662388526,
+      "latency_seconds": {
+        "p50": 0.0008684070003255329,
+        "p95": 0.0014315250000436208,
+        "p99": 0.0018935399998554203
+      },
+      "peak_rss_mib": 65.82421875
+    },
+    {
+      "messages": 10000,
+      "profiles": 5,
+      "expected_tasks": 50,
+      "created_tasks": 50,
+      "false_notifications": 0,
+      "false_per_1000_ordinary": 0.0,
+      "restart_integrity": true,
+      "duplicates": 0,
+      "seconds": 13.96924479800009,
+      "cpu_seconds": 13.965464880999999,
+      "latency_seconds": {
+        "p50": 0.0009514419998595258,
+        "p95": 0.0018794990000969847,
+        "p99": 0.002693353999802639
+      },
+      "peak_rss_mib": 68.32421875
+    }
+  ],
+  "limitations": "Five real encrypted profiles, deterministic chat traffic, no Telegram/Groq. Queue is inspected and drained between batches; not a production throughput estimate."
+}

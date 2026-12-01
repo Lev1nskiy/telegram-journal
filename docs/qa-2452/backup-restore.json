@@ -1,1 +1,14 @@
-{"synthetic_only":true,"snapshot":"PASS","encryption_decryption":"PASS","production_backup":"NOT RUN"}
+{
+  "format": 1,
+  "real_age_version": "v1.2.1",
+  "synthetic_only": true,
+  "snapshot": "PASS",
+  "encryption_decryption": "PASS",
+  "profile_restore_original_key_and_owner": "PASS",
+  "task_restore": "PASS",
+  "quota_restore": "PASS",
+  "configuration_restore": "PASS",
+  "encrypted_records_verified": 13,
+  "encrypted_bytes": 8861,
+  "production_backup": "NOT RUN"
+}

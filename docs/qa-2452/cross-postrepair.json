@@ -1,0 +1,33 @@
+{
+  "synthetic_only": true,
+  "source": "/workspace/scratch/cbeb9e914a93/telegram-journal-2452",
+  "ablated": false,
+  "depth": 20,
+  "splits": "test,holdout",
+  "rows": 3936,
+  "expected_changes": 2304,
+  "true_updates": 2304,
+  "false_updates": 0,
+  "missed_updates": 0,
+  "reference_accuracy": 1.0,
+  "enrichment_precision": 1.0,
+  "enrichment_recall": 1.0,
+  "temporal_accuracy_on_changed": 1.0,
+  "negative_rows": 1632,
+  "false_update_rate": 0.0,
+  "wrong_sibling_rows": 0,
+  "duplicate_rows": 0,
+  "task_count_accuracy": 1.0,
+  "notification_count_accuracy": 1.0,
+  "latency_seconds": {
+    "p50": 0.0026637989999471756,
+    "p95": 0.005652799000017694,
+    "p99": 0.00792917400008264
+  },
+  "seconds": 47.50790081599996,
+  "cpu_seconds": 47.476241296,
+  "peak_rss_mib": 78.40234375,
+  "failures": [],
+  "dataset_sha256": "aeaa514443256d8c296c7aa78cd98454daa098b288611887de79091cc7399c33",
+  "limitations": "Controlled factored dialogs, same-developer labels. Mock VoiceProfile completion, no real Groq or client Live QA. Reference accuracy conditional on expected changes; all pipeline misses count. No claim of human-independent audit."
+}

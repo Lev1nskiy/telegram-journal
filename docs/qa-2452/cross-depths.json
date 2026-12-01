@@ -1,0 +1,66 @@
+{
+  "runs": [
+    {
+      "depth": 5,
+      "rows": 240,
+      "reference_accuracy": 1.0,
+      "enrichment_precision": 1.0,
+      "enrichment_recall": 1.0,
+      "false_update_rate": 0.0,
+      "latency_seconds": {
+        "p50": 0.0028152970000974165,
+        "p95": 0.005864277000000584,
+        "p99": 0.008230158000060328
+      },
+      "cpu_seconds": 2.85970719,
+      "peak_rss_mib": 63.3828125
+    },
+    {
+      "depth": 10,
+      "rows": 240,
+      "reference_accuracy": 1.0,
+      "enrichment_precision": 1.0,
+      "enrichment_recall": 1.0,
+      "false_update_rate": 0.0,
+      "latency_seconds": {
+        "p50": 0.0030570920000627666,
+        "p95": 0.006067723000001024,
+        "p99": 0.008217037999997956
+      },
+      "cpu_seconds": 3.087802483,
+      "peak_rss_mib": 63.375
+    },
+    {
+      "depth": 20,
+      "rows": 240,
+      "reference_accuracy": 1.0,
+      "enrichment_precision": 1.0,
+      "enrichment_recall": 1.0,
+      "false_update_rate": 0.0,
+      "latency_seconds": {
+        "p50": 0.0026722819999349667,
+        "p95": 0.005316130999972302,
+        "p99": 0.007766540000034183
+      },
+      "cpu_seconds": 2.647451605,
+      "peak_rss_mib": 63.44921875
+    },
+    {
+      "depth": 50,
+      "rows": 240,
+      "reference_accuracy": 1.0,
+      "enrichment_precision": 1.0,
+      "enrichment_recall": 1.0,
+      "false_update_rate": 0.0,
+      "latency_seconds": {
+        "p50": 0.0027051619999838294,
+        "p95": 0.005243291999931898,
+        "p99": 0.006423078000011628
+      },
+      "cpu_seconds": 2.646110428,
+      "peak_rss_mib": 63.45703125
+    }
+  ],
+  "selected": "selective reference matching within configured max50 events /1h, not a larger archive scan",
+  "limitations": "Short validation dialogs do not establish an optimal depth for long natural conversations. All depths share controlled source templates; a 50-event cap is a resource limit, not a quality claim."
+}

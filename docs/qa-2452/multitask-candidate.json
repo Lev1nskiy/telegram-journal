@@ -1,0 +1,596 @@
+{
+  "synthetic_only": true,
+  "splits": "test,holdout",
+  "rows": 4804,
+  "expected_actions": 16804,
+  "predicted_actions": 16568,
+  "matched_actions": 16568,
+  "action_count_exact_accuracy": 0.985428809325562,
+  "segmentation_precision": 1.0,
+  "segmentation_recall": 0.985955724827422,
+  "segmentation_f1": 0.9929282032841903,
+  "segmentation_scope": "persisted action recovery using lemma-overlap alignment; exact character-boundary F1 NOT MEASURED",
+  "temporal_binding_accuracy": 0.985955724827422,
+  "deadline_tp": 2487,
+  "deadline_gold": 2640,
+  "deadline_predicted": 2487,
+  "deadline_precision": 1.0,
+  "deadline_recall": 0.9420454545454545,
+  "deadline_leakage": 0,
+  "deadline_leakage_rate": 0.0,
+  "assignee_accuracy_on_matched": 1.0,
+  "false_merge_rate": 0.014571190674437969,
+  "false_split_rate": 0.0,
+  "duplicate_cases": 0,
+  "categories": {
+    "local_date": {
+      "rows": 960,
+      "passed": 925
+    },
+    "different_dates": {
+      "rows": 480,
+      "passed": 445
+    },
+    "asr": {
+      "rows": 1440,
+      "passed": 1440
+    },
+    "mixed": {
+      "rows": 960,
+      "passed": 960
+    },
+    "independent": {
+      "rows": 480,
+      "passed": 480
+    },
+    "ambiguous": {
+      "rows": 480,
+      "passed": 480
+    },
+    "objects_or_goal": {
+      "rows": 4,
+      "passed": 4
+    }
+  },
+  "failures": [
+    {
+      "id": "056dd8d2b403b7e378e8",
+      "category": "different_dates",
+      "expected_count": 3,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400,
+        1796216400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "0a8aa48bfea43f2e974f",
+      "category": "local_date",
+      "expected_count": 2,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        null,
+        1796126400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "1875981c63f8d337f280",
+      "category": "different_dates",
+      "expected_count": 4,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400,
+        1796216400,
+        1796306400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "1bc250ef060f0059e033",
+      "category": "local_date",
+      "expected_count": 5,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        1796126400,
+        null,
+        null
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "1e160c0d59a2b5bb0fe0",
+      "category": "different_dates",
+      "expected_count": 4,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400,
+        1796216400,
+        1796306400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "1ea19de739314af2d66f",
+      "category": "different_dates",
+      "expected_count": 4,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400,
+        1796216400,
+        1796306400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "1eddb28b14119dd55c9b",
+      "category": "different_dates",
+      "expected_count": 4,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400,
+        1796216400,
+        1796306400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "206fd61183a38b7a0433",
+      "category": "local_date",
+      "expected_count": 2,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        null,
+        1796126400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "21f193925894c2181d59",
+      "category": "local_date",
+      "expected_count": 4,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        1796126400,
+        null
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "24f6947ae1e2ab36bf57",
+      "category": "different_dates",
+      "expected_count": 2,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "2b30b7bb79fc30c4850a",
+      "category": "different_dates",
+      "expected_count": 5,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400,
+        1796216400,
+        1796306400,
+        1796396400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "2de62cc3e78d4a0ae916",
+      "category": "local_date",
+      "expected_count": 4,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        1796126400,
+        null
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "2f631a57c8aabf20b4c4",
+      "category": "different_dates",
+      "expected_count": 3,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400,
+        1796216400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "2fe496e14ab4481636ef",
+      "category": "local_date",
+      "expected_count": 4,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        1796126400,
+        null
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "3058a0db32bdfdfae258",
+      "category": "local_date",
+      "expected_count": 4,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        1796126400,
+        null
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "3373496af8a4d0b9177d",
+      "category": "different_dates",
+      "expected_count": 2,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "3cddf688395279f5812b",
+      "category": "different_dates",
+      "expected_count": 5,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400,
+        1796216400,
+        1796306400,
+        1796396400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "3e4fd927bf2d424bcda7",
+      "category": "different_dates",
+      "expected_count": 5,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400,
+        1796216400,
+        1796306400,
+        1796396400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "4686e7cea176150ea5e5",
+      "category": "different_dates",
+      "expected_count": 2,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "4cc345f4012e6354e5f6",
+      "category": "local_date",
+      "expected_count": 5,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        1796126400,
+        null,
+        null
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "4f0578e9c10b359fb512",
+      "category": "different_dates",
+      "expected_count": 2,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "52e04891660e42b678c9",
+      "category": "different_dates",
+      "expected_count": 4,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400,
+        1796216400,
+        1796306400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "58e4cc858c4768405fa2",
+      "category": "local_date",
+      "expected_count": 2,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        null,
+        1796126400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "5d5eca8403671326006b",
+      "category": "local_date",
+      "expected_count": 2,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        null,
+        1796126400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "6102af678ee862c6e77d",
+      "category": "local_date",
+      "expected_count": 3,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        null,
+        1796126400,
+        null
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "6286f86fa1d98ec64e7d",
+      "category": "different_dates",
+      "expected_count": 3,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400,
+        1796216400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "6a56e5353299325e8761",
+      "category": "local_date",
+      "expected_count": 2,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        null,
+        1796126400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "6d21d136a3adb1b8d7fc",
+      "category": "different_dates",
+      "expected_count": 4,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400,
+        1796216400,
+        1796306400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "6efcea62ba0afb8e0922",
+      "category": "different_dates",
+      "expected_count": 4,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400,
+        1796216400,
+        1796306400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "7090f15eedc26dbf2cd4",
+      "category": "different_dates",
+      "expected_count": 2,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "73a87a05be16fd041a5f",
+      "category": "local_date",
+      "expected_count": 2,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        null,
+        1796126400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "75a3b9ba3d7f56554363",
+      "category": "local_date",
+      "expected_count": 3,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        null,
+        1796126400,
+        null
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "821802ed9e6810351813",
+      "category": "local_date",
+      "expected_count": 5,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        1796126400,
+        null,
+        null
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "85380fda04d093f1ae9f",
+      "category": "different_dates",
+      "expected_count": 2,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "876f9dc1c0b8ca344039",
+      "category": "local_date",
+      "expected_count": 4,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        1796126400,
+        null
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "889ba5579cbac943e115",
+      "category": "local_date",
+      "expected_count": 4,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        1796126400,
+        null
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "8ef604e2ab22c70a87c9",
+      "category": "different_dates",
+      "expected_count": 4,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400,
+        1796216400,
+        1796306400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "9111a9d23c386f665ec6",
+      "category": "different_dates",
+      "expected_count": 2,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        1796029200,
+        1796126400
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "949d13d7026757dec2a3",
+      "category": "local_date",
+      "expected_count": 5,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        1796126400,
+        null,
+        null
+      ],
+      "actual_due": []
+    },
+    {
+      "id": "985de5280d9a74e420ab",
+      "category": "local_date",
+      "expected_count": 5,
+      "actual_count": 0,
+      "matched": 0,
+      "expected_due": [
+        null,
+        null,
+        1796126400,
+        null,
+        null
+      ],
+      "actual_due": []
+    }
+  ],
+  "seconds": 68.13842822400011,
+  "dataset_sha256": "726ab4eed5a38a6eb5213e9fdd0c9190027b75cb6b86bb703b5ae3f2f5c8c302"
+}
