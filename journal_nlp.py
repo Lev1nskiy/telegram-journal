@@ -191,8 +191,20 @@ def morphology(word):
                 p.tag.tense,
                 p.score,
             )
-            for p in warmup().parse(word)[:4]
+            for p in warmup().parse(word)[:12]
         )
+
+
+def contextual_analysis(word, previous=None):
+    """Resolve a noun/verb ambiguity only at a plausible predicate position."""
+    variants=morphology(word)
+    if not variants:return None
+    best=variants[0]
+    if best[1] not in ("NOUN","ADJF"):return best
+    if isinstance(previous,str) and previous.isdigit():previous=None
+    if previous not in (None,"я","мы","ты","вы","не","завтра","сегодня","послезавтра","потом","затем","точно","обязательно","ну"):
+        return best
+    return next((p for p in variants if p[1]=="VERB" and (p[2]=="impr" or p[5]=="futr") and p[-1]>=0.05),best)
 
 
 @dataclass
@@ -295,7 +307,7 @@ def temporal(text, stamp, zone="Europe/Moscow"):
     words = re.search(
         r"\b(?:к|до|в)\s+("
         + number
-        + r")(?:\s*(утра|дня|вечера|ночи))?(?:\s+час(?:а|ов)?)?\b",
+        + r")(?:\s+час(?:а|ов)?)?(?:\s*(утра|дня|вечера|ночи))?\b",
         t,
     )
     if words and named and words.start() <= named.start() < words.end():
@@ -417,7 +429,7 @@ class Decision:
     reason: str = ""
 
 
-POLITE_CONDITIONAL = re.compile(r"\b(?:не )?мог(?:ла|ли)? бы\b")
+POLITE_CONDITIONAL = re.compile(r"\b(?:(?:не )?мог(?:ла|ли)? бы|не затруднит (?:тебя|вас))\b")
 QUESTION_WORDS = {
     "почему",
     "зачем",
@@ -542,7 +554,11 @@ def classify_rules(text, role, confirmed=False):
     if DONE.search(t):
         return Decision("complete", confidence=0.9, decision="context")
     if MOVE.search(t):
-        return Decision("reschedule", confidence=0.85, decision="context")
+        from memory_eligibility import time_fragment
+        if time_fragment(t) or re.search(r"\b(?:срок|встреч[ау]|созвон|дедлайн|напоминание)\b",t):
+            return Decision("reschedule", confidence=0.85, decision="context")
+    if re.fullmatch(r"(?:я )?(?:беру|возьму) (?:это )?на себя[.! ]*|(?:я )?займусь этим[.! ]*|это на мне[.! ]*",t):
+        return Decision("confirmation", "owner" if role == "owner" else "peer", confidence=0.95, decision="context")
     if CONFIRM.match(t):
         return Decision("confirmation", confidence=0.9, decision="context")
     if re.search(r"\b(?:может быть|когда-нибудь|наверное|возможно|если)\b", t):
@@ -576,7 +592,7 @@ def classify_rules(text, role, confirmed=False):
         for index, variants in enumerate(analyses)
     )
     first = any(
-        any(p[3] == "1per" and p[5] == "futr" and p[-1] >= 0.1 for p in variants)
+        any(p[3] == "1per" and p[5] == "futr" and p[-1] >= 0.05 for p in variants)
         for variants in analyses
     )
     plural = any(
@@ -719,6 +735,14 @@ def _classify_candidate(text, role, confirmed=False):
         and label in ("instruction", "request", "joint_plan")
         and rank >= 0.9
     ):
+        from journal_classifier import actionability_model
+        guard = actionability_model()
+        if guard is not None:
+            candidate, threshold = guard
+            predicted, score = candidate.predict(normalize(text), role)
+            positive = score if predicted == "positive" else 1-score
+            if positive < threshold:
+                return Decision(reason="LEARNED_NON_ACTIONABLE_SUGGESTION")
         return Decision(
             label,
             "joint" if label == "joint_plan" else "owner",

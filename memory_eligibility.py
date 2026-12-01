@@ -48,9 +48,11 @@ STATE = {
 def evidence(text):
     from journal_nlp import normalize, morphology
 
-    t = normalize(text)
-    tokens = re.findall(r"[а-яa-z]+", t)[:120]
-    parsed = [(i, p[0]) for i, w in enumerate(tokens) if (p := morphology(w))]
+    from memory_pragmatics import semantic_text
+    t = normalize(semantic_text(text))
+    tokens = re.findall(r"[а-яa-z0-9]+", t)[:120]
+    from journal_nlp import contextual_analysis
+    parsed = [(i,p) for i,w in enumerate(tokens) if (p:=contextual_analysis(w,tokens[i-1] if i else None))]
     verbs = [(i, p) for i, p in parsed if p[1] in ("VERB", "INFN")]
     nouns = {p[0] for _, p in parsed if p[1] == "NOUN"}
     # Substantivized document/object names can tie with adjectives (e.g. накладная).
@@ -69,6 +71,7 @@ def evidence(text):
 
 def uncertain_intention(text):
     t, tokens, verbs, nouns, dated = evidence(text)
+
     if re.search(
         r"\b(?:хз|фиг знает|фиг его знает|не уверен|не уверена|пока не решил|пока не решила|как-нибудь|может потом|кто его знает|сам не знаю|вряд ли|не обещаю|сомневаюсь)\b",
         t,
@@ -120,7 +123,21 @@ def uncertain_intention(text):
 def exclusion(text):
     from journal_nlp import CONVERSATIONAL
 
+    from memory_pragmatics import exclusion as pragmatic_exclusion
+    pragmatic = pragmatic_exclusion(text)
+    if pragmatic:
+        return pragmatic
     t, tokens, verbs, nouns, dated = evidence(text)
+    reporting = any(p[0] in {'сказать','написать','спросить','попросить','процитировать','цитировать'}
+                    and p[1]=='VERB' and p[2]!='impr' for _,p in verbs)
+    if reporting and (':' in t or re.search(r'[«»"“”]',t)):
+        return 'REPORTED_SPEECH_NOT_NEW_TASK'
+    if re.fullmatch(r'(?:ну\s+)?(?:давай(?:те)?[,! ]*\s*)?(?:до связи|до скорого|до встречи)[!. ]*',t):
+        return 'SOCIAL_FAREWELL'
+    # Attention-getting imperatives need a concrete complement or scheduled action.
+    if (verbs and all(p[0] in {'слушать','слышать','смотреть'} for _,p in verbs)
+            and not nouns and not dated):
+        return 'DISCOURSE_WITHOUT_ACTION_TARGET'
     if not tokens or len(t) > 1200 or t.startswith("/"):
         return "NO_ACTION_TEXT"
     uncertainty = uncertain_intention(text)
@@ -359,6 +376,8 @@ def time_fragment(text):
             "переносим",
             "срок",
             "теперь",
+            "давай",
+            "давайте",
         }
     )
     return bool(words) and all(w in allowed for w in words)
@@ -371,6 +390,8 @@ def context_admissible(text, intent):
     if exclusion(text):
         return False
     if intent == "confirmation":
+        if re.fullmatch(r"(?:я )?(?:беру|возьму) (?:это )?на себя[.! ]*|(?:я )?займусь этим[.! ]*|это на мне[.! ]*",t):
+            return True
         return bool(
             re.fullmatch(
                 r"(?:да(?:,? (?:давай|договорились))?|хорошо|ок(?:ей)?|ладно|согласен|согласна|подтверждаю|договорились|подходит|сделаю)(?:\s+по\s+[а-я0-9 -]+)?[.! ]*",

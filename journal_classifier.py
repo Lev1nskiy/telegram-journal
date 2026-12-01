@@ -18,6 +18,9 @@ class IntentModel:
     def __init__(self, artifact):
         if artifact.get("format") != 1 or artifact.get("morph_features"):
             raise ValueError("Unsupported model")
+        self.feature_kind = artifact.get("feature_kind", "baseline")
+        if self.feature_kind not in ("baseline", "role_morph_v3"):
+            raise ValueError("Unsupported feature kind")
         self.classes = artifact["classes"]
         self.weights = artifact["coef"]
         self.bias = artifact["intercept"]
@@ -50,6 +53,9 @@ class IntentModel:
 
     def predict(self, text, role):
         source = (role + " " + text + " ").lower()
+        if self.feature_kind == "role_morph_v3":
+            from nlp_features_v3 import feature_text
+            source = feature_text(text,role)
         features = {}
         offset = 0
         for v in self.vectors:
@@ -106,3 +112,33 @@ def model():
                 _DISABLED = True
                 print("memory: classifier_unavailable_using_morphology", flush=True)
         return _MODEL
+
+_ACTION_MODEL = None
+_ACTION_DISABLED = False
+_ACTION_LOCK = threading.Lock()
+
+
+def actionability_model():
+    """V3 may veto a learned suggestion; it never grants admission past semantic rules."""
+    global _ACTION_MODEL, _ACTION_DISABLED
+    with _ACTION_LOCK:
+        if _ACTION_DISABLED:return None
+        if _ACTION_MODEL is None:
+            try:
+                folder=Path(__file__).resolve().parent/'nlp/v3'
+                raw=(folder/'actionability-v3.json.gz').read_bytes()
+                digest=hashlib.sha256(raw).hexdigest()
+                metadata=json.loads((folder/'actionability-v3-threshold.json').read_text())
+                if len(raw)>4*1024**2 or digest!=(folder/'actionability-v3.sha256').read_text().strip() or metadata['model_sha256']!=digest:
+                    raise ValueError('Checksum')
+                with gzip.open(folder/'actionability-v3.json.gz','rb') as stream:data=stream.read(16*1024**2+1)
+                if len(data)>16*1024**2:raise ValueError('Oversize')
+                threshold=float(metadata['threshold'])
+                if not 0.5<=threshold<=0.99:raise ValueError('Threshold')
+                parsed=IntentModel(json.loads(data))
+                if parsed.classes!=['negative','positive']:raise ValueError('Classes')
+                _ACTION_MODEL=(parsed,threshold)
+            except (OSError,ValueError,KeyError,TypeError):
+                _ACTION_DISABLED=True
+                print('memory: v3_suggestion_guard_unavailable',flush=True)
+        return _ACTION_MODEL

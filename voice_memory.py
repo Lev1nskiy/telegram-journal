@@ -110,6 +110,12 @@ class VoiceProfile:
         if type(chat) is not int or not cid:
             return
         if kind == "deleted_business_messages":
+            values=self.store.get('voice_context',owner,chat) or []
+            deleted=set(message.get('message_ids',[]))
+            values=[v for v in values if v['message_id'] not in deleted]
+            if values:
+                self.store.put(values,'voice_context',owner,chat,expires_at=max(v['date'] for v in values)+3600)
+            else:self.store.forget('voice_context',owner,chat)
             for mid in message.get("message_ids", []):
                 self.store.db.execute(
                     "DELETE FROM jv_jobs WHERE id=?",
