@@ -1,0 +1,381 @@
+{
+  "format": 1,
+  "kind": "synthetic regression; mock ASR; not independent holdout",
+  "source": ".",
+  "corpus_sha256": "90f211e7c93bee7047d72eff23747fd540ed31913a9b15603cd9ad4446afece1",
+  "total": 28,
+  "pass": 20,
+  "seconds": 3.0576530000107596,
+  "outcomes": [
+    {
+      "group": "segmentation",
+      "source": "text",
+      "text": "Купи молоко, отправь документы, оплати интернет",
+      "expected_count": 3,
+      "actual_count": 3,
+      "expected_deadlines": [
+        false,
+        false,
+        false
+      ],
+      "actual_deadlines": [
+        false,
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "group": "segmentation",
+      "source": "text",
+      "text": "Купи молоко отправь документы оплати интернет",
+      "expected_count": 3,
+      "actual_count": 3,
+      "expected_deadlines": [
+        false,
+        false,
+        false
+      ],
+      "actual_deadlines": [
+        false,
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "group": "segmentation",
+      "source": "text",
+      "text": "Купи молоко пришли документы оплати интернет",
+      "expected_count": 3,
+      "actual_count": 3,
+      "expected_deadlines": [
+        false,
+        false,
+        false
+      ],
+      "actual_deadlines": [
+        false,
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "group": "segmentation",
+      "source": "text",
+      "text": "Купи мидии, отправь документы завтра в 15:00, оплати квартиру",
+      "expected_count": 3,
+      "actual_count": 3,
+      "expected_deadlines": [
+        false,
+        true,
+        false
+      ],
+      "actual_deadlines": [
+        false,
+        true,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "group": "segmentation",
+      "source": "text",
+      "text": "Купи молоко и хлеб, потом отправь документы",
+      "expected_count": 2,
+      "actual_count": 2,
+      "expected_deadlines": [
+        false,
+        false
+      ],
+      "actual_deadlines": [
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "group": "segmentation",
+      "source": "text",
+      "text": "Купи молоко, хлеб и яйца",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_deadlines": [
+        false
+      ],
+      "actual_deadlines": [
+        false
+      ],
+      "pass": true
+    },
+    {
+      "group": "segmentation",
+      "source": "text",
+      "text": "Сходи в магазин и купи молоко",
+      "expected_count": 1,
+      "actual_count": 2,
+      "expected_deadlines": [
+        false
+      ],
+      "actual_deadlines": [
+        false,
+        false
+      ],
+      "pass": false
+    },
+    {
+      "group": "segmentation",
+      "source": "text",
+      "text": "Завтра купи молоко и отправь документы",
+      "expected_count": 2,
+      "actual_count": 2,
+      "expected_deadlines": [
+        true,
+        true
+      ],
+      "actual_deadlines": [
+        true,
+        false
+      ],
+      "pass": false
+    },
+    {
+      "group": "segmentation",
+      "source": "text",
+      "text": "Если бы мы отправили документы",
+      "expected_count": 0,
+      "actual_count": 0,
+      "expected_deadlines": [],
+      "actual_deadlines": [],
+      "pass": true
+    },
+    {
+      "group": "segmentation",
+      "source": "text",
+      "text": "Иди нахуй",
+      "expected_count": 0,
+      "actual_count": 0,
+      "expected_deadlines": [],
+      "actual_deadlines": [],
+      "pass": true
+    },
+    {
+      "group": "segmentation",
+      "source": "voice",
+      "text": "Купи молоко, отправь документы, оплати интернет",
+      "expected_count": 3,
+      "actual_count": 3,
+      "expected_deadlines": [
+        false,
+        false,
+        false
+      ],
+      "actual_deadlines": [
+        false,
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "group": "segmentation",
+      "source": "voice",
+      "text": "Купи молоко отправь документы оплати интернет",
+      "expected_count": 3,
+      "actual_count": 3,
+      "expected_deadlines": [
+        false,
+        false,
+        false
+      ],
+      "actual_deadlines": [
+        false,
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "group": "segmentation",
+      "source": "voice",
+      "text": "Купи молоко пришли документы оплати интернет",
+      "expected_count": 3,
+      "actual_count": 3,
+      "expected_deadlines": [
+        false,
+        false,
+        false
+      ],
+      "actual_deadlines": [
+        false,
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "group": "segmentation",
+      "source": "voice",
+      "text": "Купи мидии, отправь документы завтра в 15:00, оплати квартиру",
+      "expected_count": 3,
+      "actual_count": 3,
+      "expected_deadlines": [
+        false,
+        true,
+        false
+      ],
+      "actual_deadlines": [
+        false,
+        true,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "group": "segmentation",
+      "source": "voice",
+      "text": "Купи молоко и хлеб, потом отправь документы",
+      "expected_count": 2,
+      "actual_count": 2,
+      "expected_deadlines": [
+        false,
+        false
+      ],
+      "actual_deadlines": [
+        false,
+        false
+      ],
+      "pass": true
+    },
+    {
+      "group": "segmentation",
+      "source": "voice",
+      "text": "Купи молоко, хлеб и яйца",
+      "expected_count": 1,
+      "actual_count": 1,
+      "expected_deadlines": [
+        false
+      ],
+      "actual_deadlines": [
+        false
+      ],
+      "pass": true
+    },
+    {
+      "group": "segmentation",
+      "source": "voice",
+      "text": "Сходи в магазин и купи молоко",
+      "expected_count": 1,
+      "actual_count": 2,
+      "expected_deadlines": [
+        false
+      ],
+      "actual_deadlines": [
+        false,
+        false
+      ],
+      "pass": false
+    },
+    {
+      "group": "segmentation",
+      "source": "voice",
+      "text": "Завтра купи молоко и отправь документы",
+      "expected_count": 2,
+      "actual_count": 2,
+      "expected_deadlines": [
+        true,
+        true
+      ],
+      "actual_deadlines": [
+        true,
+        false
+      ],
+      "pass": false
+    },
+    {
+      "group": "segmentation",
+      "source": "voice",
+      "text": "Если бы мы отправили документы",
+      "expected_count": 0,
+      "actual_count": 0,
+      "expected_deadlines": [],
+      "actual_deadlines": [],
+      "pass": true
+    },
+    {
+      "group": "segmentation",
+      "source": "voice",
+      "text": "Иди нахуй",
+      "expected_count": 0,
+      "actual_count": 0,
+      "expected_deadlines": [],
+      "actual_deadlines": [],
+      "pass": true
+    },
+    {
+      "group": "cross_message",
+      "first": "text",
+      "second": "text",
+      "phrase": "Завтра в 15:00",
+      "pass": true,
+      "due": 1796212800
+    },
+    {
+      "group": "cross_message",
+      "first": "text",
+      "second": "text",
+      "phrase": "Завтра в полтретьего дня",
+      "pass": false,
+      "due": null
+    },
+    {
+      "group": "cross_message",
+      "first": "text",
+      "second": "voice",
+      "phrase": "Завтра в 15:00",
+      "pass": true,
+      "due": 1796212800
+    },
+    {
+      "group": "cross_message",
+      "first": "text",
+      "second": "voice",
+      "phrase": "Завтра в полтретьего дня",
+      "pass": false,
+      "due": null
+    },
+    {
+      "group": "cross_message",
+      "first": "voice",
+      "second": "text",
+      "phrase": "Завтра в 15:00",
+      "pass": true,
+      "due": 1796212800
+    },
+    {
+      "group": "cross_message",
+      "first": "voice",
+      "second": "text",
+      "phrase": "Завтра в полтретьего дня",
+      "pass": false,
+      "due": null
+    },
+    {
+      "group": "cross_message",
+      "first": "voice",
+      "second": "voice",
+      "phrase": "Завтра в 15:00",
+      "pass": true,
+      "due": 1796212800
+    },
+    {
+      "group": "cross_message",
+      "first": "voice",
+      "second": "voice",
+      "phrase": "Завтра в полтретьего дня",
+      "pass": false,
+      "due": null
+    }
+  ]
+}
