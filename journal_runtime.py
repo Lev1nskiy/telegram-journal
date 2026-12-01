@@ -196,6 +196,10 @@ class Runtime:
         self.connection_checked = {}
         from voice_runtime import VoiceRuntime
         self.voice = VoiceRuntime(self)
+        from journal_broadcast import BroadcastManager
+        self.broadcast = BroadcastManager(self)
+        from journal_storage import MediaBudget
+        self.media_budget = MediaBudget(self.path.parent,self.bot_id)
         logging.getLogger('httpx').setLevel(logging.WARNING)
         logging.getLogger('httpcore').setLevel(logging.WARNING)
 
@@ -323,7 +327,13 @@ class Runtime:
             owner, connection = await self.route(update)
             if owner is not None:
                 async with self.owner_locks[owner]:
-                    revoked = await self.work(owner, self.apply, update, received, connection)
+                    if self.central.get('broadcast_update', ident):
+                        revoked = None
+                    elif await self.broadcast.handle(update):
+                        with self.db:self.central.put(True,'broadcast_update',ident,expires_at=int(time.time())+2*86400)
+                        revoked = None
+                    else:
+                        revoked = await self.work(owner, self.apply, update, received, connection)
                 if self.command_menu and 'message' in update:self.command_menu.ensure(owner,((update.get('message') or {}).get('from') or {}).get('language_code'))
                 self.existing_owners.add(owner)
                 self.idle_until[owner] = 0
@@ -602,6 +612,15 @@ class Runtime:
         if not candidate:
             return
         version, file_id, budget = candidate
+        budget,charge = self.media_budget.claim(budget)
+        if not budget:
+            self.metrics.count('media_global_budget');return
+        try:
+            await self.download_claimed(owner,version,file_id,budget)
+        finally:
+            self.media_budget.release(charge)
+
+    async def download_claimed(self,owner,version,file_id,budget):
         def context(account):
             data = account.store.archive.version(version)
             return data and data['business_connection_id']
@@ -677,6 +696,7 @@ class Runtime:
                 self.spawn(self.process_row(row), self.handling, row[0])
             owners = [r[0] for r in self.db.execute('SELECT user_id FROM journal_accounts ORDER BY next_tick,user_id')]
             self.voice.schedule_many(owners)
+            if not self.handling:self.broadcast.schedule_tick()
             for owner in owners:
                 if owner not in self.sending and len(self.sending) < self.config.senders and max(self.send_after[owner], self.idle_until[owner]) <= time.time():
                     self.sending.add(owner)
@@ -721,6 +741,7 @@ class Runtime:
             # Finish outstanding DB operations instead of closing connections in another thread.
             if self.tasks:
                 await asyncio.gather(*list(self.tasks), return_exceptions=True)
+            await self.broadcast.close()
             for pool, count in ((self.pool, self.config.workers), (self.primary_pool, 1), *((p, 1) for p in self.export_pools)):
                 barrier = threading.Barrier(count)
                 def close_worker():

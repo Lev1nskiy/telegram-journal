@@ -1,3 +1,11 @@
+# Telegram Journal 2.4.7 RC — development snapshot
+
+Current review branch: `release/servercheap-2.4.7`, based on authentic 2.4.6 `996471ed245d709ec61c20b7510de46059fe1c7a`. Readable edit notifications, conversational time/context fixes, bounded fuzzy query correction, persistent admin campaign queue and media download admission guard are implemented. **287 scoped Windows checks PASS** and **28/28 fixed-corpus scenarios** pass. Linux full acceptance, installer/migration/age checks and remaining feature scope are pending. This is a Draft review snapshot, not a production-ready declaration. No server or real recipients were changed.
+
+[Current scope](docs/RELEASE_2_4_7.md) · [QA](docs/QA_2_4_7.md) · [Audit](docs/AUDIT_2_4_7.md) · [Broadcast commands](docs/BROADCAST_MANAGER_V1.md) · [Readiness](docs/DEPLOYMENT_READINESS_2_4_7.md)
+
+Earlier release documentation follows.
+
 # Telegram Journal 2.4.6 RC — Notification UI 2.0 & Task Manager V1
 
 Current candidate: `release/servercheap-2.4.6`, based on published 2.4.5.2 (`636a20cb88a427b392017191150339fd00016f6a`, PR #11). `/settings` chooses detailed (default), inline or compact notifications. `/tasks` opens the native task manager; `/reminders` filters scheduled tasks. Exact diff/history, saved appearance and existing-card actions are implemented. Memory/Voice stay automatic; existing Telegram access, privacy, retention and technical provider gates remain.

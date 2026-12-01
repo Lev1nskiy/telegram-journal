@@ -217,6 +217,19 @@ class Temporal:
 
 
 def temporal(text, stamp, zone="Europe/Moscow"):
+    from dataclasses import replace
+    from russian_time import rewrite
+    value = rewrite(normalize(text))
+    if value.reason:
+        return Temporal(precision=value.reason, expression='  '.join(value.expressions),
+                        label='Уточни время: ' + ', '.join(value.expressions))
+    result = _temporal(value.text, stamp, zone)
+    if value.expressions:
+        result = replace(result, expression='  '.join(value.expressions))
+    return result
+
+
+def _temporal(text, stamp, zone="Europe/Moscow"):
     """Approximate clock windows are explicit product defaults, never exact claims."""
     t = normalize(text)
     now = datetime.fromtimestamp(stamp, ZoneInfo(zone))

@@ -30,7 +30,7 @@ UPDATES = ["message", "business_connection", "business_message",
            "edited_business_message", "deleted_business_messages"]
 CACHE_SECONDS = 30 * 86400
 MAX_SEND_ATTEMPTS = 5
-VERSION = "2.4.6 RC"
+VERSION = "2.4.7 RC"
 DELIVERY_SLICE_SECONDS = 2.0
 MOSCOW = timezone(timedelta(hours=3))
 MESSAGE_CHARS = 1950  # Conservative limit for Telegram's UTF-16 length.
@@ -391,6 +391,8 @@ def owner_command(store, owner, text):
         store.say(owner, f"Для новых сообщений чата {chat_id} учтён таймер {days} дн. Входящие сохраняются тихо."
                   if days else f"Для новых сообщений чата {chat_id} установлен обычный срок хранения.")
     elif text.startswith("/start"):
+        store.put(True, 'broadcast_started', owner)
+        store.forget('broadcast_blocked', owner)
         summary = store.archive.access.summary() if store.archive else ''
         store.say(owner, 'Твой Journal готов. ' + summary + '\n'
                   'Подключи этого бота в Telegram → Автоматизация чатов и выбери доступные диалоги. '
