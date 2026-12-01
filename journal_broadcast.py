@@ -9,28 +9,15 @@ import re
 import secrets
 import time
 from urllib.parse import urlsplit
+from broadcast_audience import CATEGORIES, preferences, profile_facts, BroadcastAudienceRegistry, delivery_result
 
-CATEGORIES = {'updates':'Обновления','service':'Сервисные объявления','news':'Новости'}
-TERMINAL = {'CANCELLED','COMPLETED','PARTIAL','FAILED'}
+TERMINAL = {'CANCELLED','COMPLETED','PARTIAL','FAILED','COMPLETED_WITH_ZERO_RECIPIENTS'}
 MAX_RECIPIENTS = 10000
 
 
 def configured_admins(value=None):
     value=os.environ.get('JOURNAL_BROADCAST_ADMINS','') if value is None else value
     return frozenset(int(v) for v in value.split(',') if re.fullmatch(r'[1-9]\d{0,15}',v.strip()) for v in [v.strip()])
-
-
-def preferences(store):
-    saved=store.get('broadcast_preferences',store.get('owner')) or {}
-    return {category:saved.get(category,True) is True for category in CATEGORIES}
-
-
-def profile_facts(account, category):
-    store=account.store;owner=store.get('owner')
-    connections=[cid for cid in (store.get('jn_connections') or []) if store.get('conn',cid) is True]
-    return {'eligible':bool(store.get('broadcast_started',owner) and connections
-                           and not store.get('broadcast_blocked',owner) and preferences(store)[category]),
-            'connections':connections}
 
 
 def payload_from(message):
@@ -67,6 +54,7 @@ class BroadcastManager:
         self.runtime=runtime;self.store=runtime.central;self.db=runtime.db
         self.admins=configured_admins() if admins is None else frozenset(admins)
         self.task=None;self.next_send=0.;self.round_robin=''
+        self.audience=BroadcastAudienceRegistry(runtime)
         self.db.executescript('''
           CREATE TABLE IF NOT EXISTS jb_campaigns(id TEXT PRIMARY KEY,state TEXT NOT NULL,
             due REAL NOT NULL,revision INTEGER NOT NULL,data BLOB NOT NULL,deployment TEXT UNIQUE);
@@ -74,10 +62,19 @@ class BroadcastManager:
             status TEXT NOT NULL,due REAL NOT NULL DEFAULT 0,attempts INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY(campaign,recipient));
           CREATE INDEX IF NOT EXISTS jb_due ON jb_deliveries(status,due,campaign);
+          CREATE TABLE IF NOT EXISTS jb_recipient_rate(recipient INTEGER PRIMARY KEY,next_at REAL NOT NULL);
         ''')
+        existing={row[1] for row in self.db.execute('PRAGMA table_info(jb_deliveries)')}
+        for name,kind in (('error','TEXT'),('http_code','INTEGER'),('updated','REAL')):
+            if name not in existing:self.db.execute(f'ALTER TABLE jb_deliveries ADD COLUMN {name} {kind}')
         with self.db:
             # Crash between HTTP and commit has unknowable external outcome.
             self.db.execute("UPDATE jb_deliveries SET status='UNKNOWN_DELIVERY' WHERE status='SENDING'")
+        from broadcast_automation import initialize
+        from deployment_events import DeploymentInbox
+        initialize(self)
+        self.deployment_inbox=DeploymentInbox(self)
+        self.deployment_task=None;self.next_deployment_check=0
 
     def admin(self,owner):
         if type(owner) is not int or owner not in self.admins:raise PermissionError('Доступ только администратору.')
@@ -96,6 +93,8 @@ class BroadcastManager:
     def create(self,owner,category='news',*,version=None):
         self.admin(owner)
         if category not in CATEGORIES:raise ValueError('Неизвестная категория.')
+        if self.db.execute('SELECT count(*) FROM jb_campaigns').fetchone()[0]>=10000:
+            raise ValueError('Достигнут лимит истории кампаний. Нужна отдельная проверка хранения; история не удаляется автоматически.')
         if self.db.execute("SELECT count(*) FROM jb_campaigns WHERE state='DRAFT'").fetchone()[0]>=50:
             raise ValueError('Слишком много черновиков; отмени лишние.')
         ident=secrets.token_hex(6)
@@ -121,40 +120,43 @@ class BroadcastManager:
         campaign['revision']+=1;campaign.pop('previewed',None);self.save(campaign)
 
     async def eligible(self,owner,category,refresh=False):
-        facts=await self.runtime.work(owner,profile_facts,category)
-        if not facts['eligible']:return False
-        if refresh:
-            # A fresh Telegram connection check immediately precedes every delivery.
-            if not any([await self.runtime.refresh_access(owner,cid,force=True) for cid in facts['connections']]):return False
-            return (await self.runtime.work(owner,profile_facts,category))['eligible']
-        return True
+        return (await self.audience.resolve(owner,category,refresh))['eligible']
 
     async def recipients(self,category):
-        owners=[r[0] for r in self.db.execute('SELECT user_id FROM journal_accounts ORDER BY user_id LIMIT ?',(MAX_RECIPIENTS+1,))]
-        if len(owners)>MAX_RECIPIENTS:raise ValueError('Больше 10000 профилей: требуется разбиение аудитории.')
-        result=[]
-        for owner in owners:
-            if await self.eligible(owner,category):result.append(owner)
-        return result
+        return (await self.audience.snapshot(category,limit=MAX_RECIPIENTS))['recipients']
 
     async def preview(self,owner,ident):
         campaign=self.get(owner,ident)
         if campaign['state']!='DRAFT' or not campaign.get('payload'):raise ValueError('Сначала добавь содержимое.')
-        recipients=await self.recipients(campaign['category'])
-        campaign.update(previewed=campaign['revision'],recipient_count=len(recipients));self.save(campaign)
+        audience=await self.audience.snapshot(campaign['category'],limit=MAX_RECIPIENTS)
+        current=self.get(owner,ident)
+        if current['state']!='DRAFT' or current['revision']!=campaign['revision']:raise ValueError('Черновик изменился. Повтори предпросмотр.')
+        from hashlib import sha256
+        import json
+        campaign['audience_digest']=sha256(json.dumps(sorted(audience['addresses'].items())).encode()).hexdigest()
+        campaign.update(previewed=campaign['revision'],recipient_count=audience['eligible'],audience_summary={k:v for k,v in audience.items() if k not in ('recipients','addresses')});self.save(campaign)
         await self.enqueue(owner,campaign['method'],campaign['payload'])
-        await self.say(owner,f"Предпросмотр · {ident}\nКатегория: {CATEGORIES[campaign['category']]}\nПодходящих получателей сейчас: {len(recipients)}\nОтправка только после подтверждения.",
-            [[self.button('Подтвердить',campaign,'confirm'),self.button('Отменить',campaign,'cancel')]])
+        reasons={'PROFILE_INCOMPLETE':'Неполные профили','NO_ACTIVE_CONNECTION':'Без активного подключения','NOTIFICATION_DISABLED':'Отключили категорию','BOT_BLOCKED':'Заблокировали бота','PRIVATE_CHAT_UNAVAILABLE':'Личный чат недоступен','PLATFORM_RESTRICTED':'Ограничены платформой','DELIVERY_UNKNOWN':'Нужна проверка доставки'}
+        exclusions='\n'.join(f'{reasons[k]}: {v}' for k,v in audience['excluded'].items() if v)
+        await self.say(owner,f"📢 Предпросмотр · {ident}\nКатегория: {CATEGORIES[campaign['category']]}\n👥 Профилей: {audience['profiles']}\n✅ С активным подключением: {audience['active_profiles']}\n{exclusions}\n📨 Получат сейчас: {audience['eligible']}\nОтправка только после подтверждения.",
+            __import__('broadcast_admin').campaign_keyboard(self,campaign,owner))
 
     async def confirm(self,owner,ident,revision):
         campaign=self.get(owner,ident)
         if (campaign['state']!='DRAFT' or campaign['revision']!=revision
                 or campaign.get('previewed')!=revision):raise ValueError('Черновик изменился или уже подтверждён. Повтори предпросмотр.')
-        recipients=await self.recipients(campaign['category'])
+        audience=await self.audience.snapshot(campaign['category'],limit=MAX_RECIPIENTS)
+        recipients=audience['recipients']
+        from hashlib import sha256
+        import json
+        if campaign.get('audience_digest')!=sha256(json.dumps(sorted(audience['addresses'].items())).encode()).hexdigest():
+            raise ValueError('Аудитория изменилась. Обнови предпросмотр перед подтверждением.')
         campaign=self.get(owner,ident)  # Recheck after await: cancel/edit may have happened.
         if campaign['state']!='DRAFT' or campaign['revision']!=revision:raise ValueError('Черновик изменился.')
         if self.db.execute("SELECT count(*) FROM jb_deliveries WHERE status IN ('PENDING','RETRY','SENDING')").fetchone()[0]+len(recipients)>20000:
             raise ValueError('Очередь рассылок заполнена.')
+        if self.db.execute('SELECT count(*) FROM jb_deliveries').fetchone()[0]+len(recipients)>200000:
+            raise ValueError('Достигнут бюджет хранения истории доставок. Требуется проверка оператором; история сохранена.')
         with self.db:
             self.db.executemany("INSERT OR IGNORE INTO jb_deliveries(campaign,recipient,status) VALUES (?,?,'PENDING')",((ident,user) for user in recipients))
             campaign.update(state='SCHEDULED' if campaign['due']>time.time() else 'RUNNING',revision=revision+1,confirmed_by=owner)
@@ -174,20 +176,47 @@ class BroadcastManager:
         with self.db:
             campaign.update(state='CANCELLED',revision=campaign['revision']+1,finished=time.time());self.save(campaign)
             self.db.execute("UPDATE jb_deliveries SET status='SKIPPED' WHERE campaign=? AND status IN ('PENDING','RETRY')",(ident,))
+        from broadcast_automation import request_report
+        request_report(self,ident)
+
+    def pause(self,owner,ident,revision=None):
+        campaign=self.get(owner,ident)
+        if revision is not None and campaign['revision']!=revision:raise ValueError('Кнопка устарела.')
+        if campaign['state'] not in ('RUNNING','SCHEDULED'):raise ValueError('Можно приостановить активную или запланированную кампанию.')
+        campaign.update(state='PAUSED',revision=campaign['revision']+1,paused_at=time.time());self.save(campaign)
+        return campaign
+
+    def resume(self,owner,ident,revision=None):
+        campaign=self.get(owner,ident)
+        if revision is not None and campaign['revision']!=revision:raise ValueError('Кнопка устарела.')
+        if campaign['state']!='PAUSED':raise ValueError('Кампания не приостановлена.')
+        campaign.update(state='SCHEDULED' if campaign['due']>time.time() else 'RUNNING',revision=campaign['revision']+1)
+        self.save(campaign);self.finish_campaign(ident)
+        return campaign
 
     def stats(self,owner,ident):
         campaign=self.get(owner,ident)
         counts=dict(self.db.execute('SELECT status,count(*) FROM jb_deliveries WHERE campaign=? GROUP BY status',(ident,)))
+        errors=dict(self.db.execute('SELECT error,count(*) FROM jb_deliveries WHERE campaign=? AND error IS NOT NULL GROUP BY error',(ident,)))
+        attempts=self.db.execute('SELECT COALESCE(sum(attempts),0) FROM jb_deliveries WHERE campaign=?',(ident,)).fetchone()[0]
         return {'id':ident,'state':campaign['state'],'created':campaign['created'],'due':campaign['due'],
-                'started':campaign.get('started'),'finished':campaign.get('finished'),'counts':counts,'total':sum(counts.values())}
+                'started':campaign.get('started'),'finished':campaign.get('finished'),'counts':counts,'total':sum(counts.values()),
+                'errors':errors,'attempts':attempts,'audience':campaign.get('audience_summary',{}),
+                'seconds':max(0,campaign.get('finished',time.time())-campaign.get('started',campaign['created']))}
 
     def finish_campaign(self,ident):
         counts=dict(self.db.execute('SELECT status,count(*) FROM jb_deliveries WHERE campaign=? GROUP BY status',(ident,)))
         if any(counts.get(s,0) for s in ('PENDING','RETRY','SENDING')):return
         row=self.db.execute('SELECT data,state FROM jb_campaigns WHERE id=?',(ident,)).fetchone()
         if not row or row[1] in TERMINAL:return
-        campaign=self.store.unpack(row[0]);campaign['state']='PARTIAL' if counts.get('FAILED') or counts.get('UNKNOWN_DELIVERY') else 'COMPLETED'
+        campaign=self.store.unpack(row[0]);campaign['state']='COMPLETED_WITH_ZERO_RECIPIENTS' if not counts else 'PARTIAL' if counts.get('FAILED') or counts.get('UNKNOWN_DELIVERY') else 'COMPLETED'
         campaign['finished']=time.time();self.save(campaign)
+        from broadcast_automation import request_report
+        request_report(self,ident)
+
+    async def ingest_deployment(self,verified):
+        from broadcast_automation import ingest
+        return await ingest(self,verified)
 
     async def enqueue(self,owner,method,payload):
         def send(account):
@@ -204,6 +233,8 @@ class BroadcastManager:
         return {'text':label,'callback_data':f"jb:{campaign['id']}:{campaign['revision']}:{action}"}
 
     async def handle(self,update):
+        from broadcast_admin import handle as handle_panel
+        if await handle_panel(self,update):return True
         from journal_accounts import Accounts
         message=update.get('message') or {};query=update.get('callback_query') or {}
         owner=Accounts.private_sender(message) if message else Accounts.callback_sender(query,self.runtime.bot_id)
@@ -221,6 +252,7 @@ class BroadcastManager:
                 match=re.fullmatch(r'jb:([0-9a-f]{12}):(\d+):(confirm|cancel|preview)',data)
                 if not match:raise ValueError('Кнопка недоступна.')
                 ident,revision,action=match.groups()
+                if self.get(owner,ident)['owner']!=owner:raise PermissionError('Эта кнопка принадлежит другому администратору.')
                 if action=='confirm':await self.confirm(owner,ident,int(revision));await self.say(owner,'Рассылка подтверждена. /broadcast_stats '+ident)
                 elif action=='cancel':self.cancel(owner,ident,int(revision));await self.say(owner,'Рассылка отменена.')
                 else:await self.preview(owner,ident)
@@ -260,11 +292,24 @@ class BroadcastManager:
         return True
 
     def schedule_tick(self):
+        if (not self.deployment_task or self.deployment_task.done()) and time.monotonic()>=self.next_deployment_check:
+            self.next_deployment_check=time.monotonic()+2
+            self.deployment_task=asyncio.create_task(self.check_deployments())
         if self.task and not self.task.done() or time.monotonic()<self.next_send:return
         self.next_send=time.monotonic()+.2  # <=5 broadcast sends/s, below shared transport limit.
-        self.task=asyncio.create_task(self.step())
+        self.task=asyncio.create_task(self.safe_step())
+
+    async def check_deployments(self):
+        try:await self.deployment_inbox.step()
+        except Exception:self.runtime.metrics.count('deployment_event_read_failed')
+
+    async def safe_step(self):
+        try:await self.step()
+        except Exception:self.runtime.metrics.count('broadcast_worker_failed')
 
     async def step(self):
+        from broadcast_automation import tick
+        await tick(self)
         now=time.time()
         row=self.db.execute("""SELECT j.campaign,j.recipient,j.attempts,c.data,c.state FROM jb_deliveries j
           JOIN jb_campaigns c ON c.id=j.campaign WHERE c.state IN ('RUNNING','SCHEDULED') AND c.due<=?
@@ -272,22 +317,30 @@ class BroadcastManager:
           ORDER BY (j.campaign>?) DESC,j.campaign,j.due,j.recipient LIMIT 1""",(now,now,self.round_robin)).fetchone()
         if not row:return
         ident,recipient,attempts,blob,_=row;campaign=self.store.unpack(blob);self.round_robin=ident
+        cooldown=self.db.execute('SELECT next_at FROM jb_recipient_rate WHERE recipient=?',(recipient,)).fetchone()
+        if cooldown and cooldown[0]>now:
+            with self.db:self.db.execute('UPDATE jb_deliveries SET due=? WHERE campaign=? AND recipient=?',(cooldown[0],ident,recipient))
+            return
         # Reminder/normal outbox for the recipient takes precedence.
         def busy(account):return bool(account.store.db.execute('SELECT 1 FROM queue LIMIT 1').fetchone())
         if await self.runtime.work(recipient,busy):return
-        status='SKIPPED';retry_at=0;blocked=False;claimed=False
+        status='SKIPPED';retry_at=0;blocked=False;claimed=False;error_category=None;http_code=None;facts={}
         try:
-            eligible=await self.eligible(recipient,campaign['category'],refresh=True)
+            facts=await self.audience.resolve(recipient,campaign['category'],refresh=True)
+            eligible=facts['eligible']
             current=self.db.execute('SELECT state FROM jb_campaigns WHERE id=?',(ident,)).fetchone()[0]
             if current not in ('RUNNING','SCHEDULED'):return
             if eligible:
                 with self.db:
                     self.db.execute("UPDATE jb_deliveries SET status='SENDING',attempts=attempts+1 WHERE campaign=? AND recipient=?",(ident,recipient))
+                    self.db.execute('INSERT INTO jb_recipient_rate VALUES (?,?) ON CONFLICT(recipient) DO UPDATE SET next_at=excluded.next_at',(recipient,now+1))
                     campaign.update(state='RUNNING',started=campaign.get('started',now));self.save(campaign)
                 claimed=True
-                await self.runtime.api.call(campaign['method'],chat_id=recipient,**campaign['payload'])
+                await self.runtime.api.call(campaign['method'],chat_id=facts['private_chat_id'],**campaign['payload'])
                 status='API_ACCEPTED'
+            else:error_category=facts['reason']
         except self.runtime.bot.ApiError as error:
+            http_code=error.code;error_category=error.category
             if error.code==429 and attempts<4:
                 status='RETRY';retry_at=now+max(1,error.retry,2**attempts)
             elif error.code==403:status='FAILED';blocked=True
@@ -298,7 +351,7 @@ class BroadcastManager:
             # Includes a failed eligibility read. No content/exception text is logged.
             status='UNKNOWN_DELIVERY' if claimed else 'FAILED'
         with self.db:
-            self.db.execute('UPDATE jb_deliveries SET status=?,due=? WHERE campaign=? AND recipient=?',(status,retry_at,ident,recipient))
+            self.db.execute('UPDATE jb_deliveries SET status=?,due=?,error=?,http_code=?,updated=? WHERE campaign=? AND recipient=?',(status,retry_at,error_category,http_code,time.time(),ident,recipient))
             if status=='RETRY' and not claimed:
                 self.db.execute('UPDATE jb_deliveries SET attempts=attempts+1 WHERE campaign=? AND recipient=?',(ident,recipient))
             self.finish_campaign(ident)
@@ -307,6 +360,10 @@ class BroadcastManager:
                 with account.store.db:account.store.put(True,'broadcast_blocked',recipient)
             await self.runtime.work(recipient,block)
         self.runtime.metrics.count('broadcast_'+status.lower())
+        if status=='API_ACCEPTED':await self.runtime.work(recipient,delivery_result,'API_ACCEPTED',None,facts.get('private_chat_id'))
 
     async def close(self):
         if self.task:await self.task
+        if self.deployment_task:
+            self.deployment_task.cancel()
+            await asyncio.gather(self.deployment_task,return_exceptions=True)

@@ -329,11 +329,15 @@ class Runtime:
                 async with self.owner_locks[owner]:
                     if self.central.get('broadcast_update', ident):
                         revoked = None
-                    elif await self.broadcast.handle(update):
-                        with self.db:self.central.put(True,'broadcast_update',ident,expires_at=int(time.time())+2*86400)
-                        revoked = None
                     else:
-                        revoked = await self.work(owner, self.apply, update, received, connection)
+                        if Accounts.private_sender(update.get('message') or {}) == owner:
+                            from broadcast_audience import observe_private
+                            await self.work(owner,observe_private,owner,received)
+                        if await self.broadcast.handle(update):
+                            with self.db:self.central.put(True,'broadcast_update',ident,expires_at=int(time.time())+2*86400)
+                            revoked = None
+                        else:
+                            revoked = await self.work(owner, self.apply, update, received, connection)
                 if self.command_menu and 'message' in update:self.command_menu.ensure(owner,((update.get('message') or {}).get('from') or {}).get('language_code'))
                 self.existing_owners.add(owner)
                 self.idle_until[owner] = 0

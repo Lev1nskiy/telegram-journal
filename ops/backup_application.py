@@ -28,6 +28,25 @@ class BackupError(Exception):
     pass
 
 
+def deployment_configuration(key=Path('/etc/telegram-journal/deployment.key'),
+                             directory=Path('/var/lib/telegram-journal-deployments')):
+    """Ключ издателя и подписанные подтверждения сохраняются только внутри age."""
+    candidates=[]
+    if key.exists() or key.is_symlink():candidates.append(key)
+    if directory.exists() or directory.is_symlink():
+        if directory.is_symlink() or not directory.is_dir():raise BackupError('Unsafe deployment directory')
+        entries=list(__import__('itertools').islice(directory.glob('event-*.json'),10001))
+        if len(entries)>10000:raise BackupError('Deployment history budget exceeded')
+        candidates.extend(p for p in (directory/'deployment.pub',directory/'installed.json') if p.exists() or p.is_symlink())
+        candidates.extend(entries)
+    for path in candidates:
+        for component in [*reversed(path.parents),path]:
+            info=component.lstat()
+            if info.st_uid!=0 or info.st_mode&0o022 or stat.S_ISLNK(info.st_mode):raise BackupError('Untrusted deployment configuration')
+        if not path.is_file() or path==key and path.stat().st_mode&0o077:raise BackupError('Unsafe deployment key or configuration')
+    return candidates
+
+
 def snapshot(source, target, timeout=30):
     deadline = time.monotonic() + timeout
 
@@ -163,6 +182,8 @@ def main():
         raise BackupError("Backup directory must be owned by root with mode 0700")
     environment, service_files = service_context(args.service, app) if args.service else ({}, [])
     args.include.extend(service_files)
+    args.include.extend(deployment_configuration())
+    args.include=list(dict.fromkeys(args.include))
     key_dir = args.key_dir or Path(environment.get("HOME") or pwd.getpwnam(args.user).pw_dir) / ".telegram-journal-keys"
     if not (app / ".bot-token").is_file() and not environment.get("BOT_TOKEN"):
         raise BackupError("No token file or selected service token is included in the snapshot")
