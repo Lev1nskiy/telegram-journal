@@ -1,0 +1,1367 @@
+{
+  "format": 1,
+  "transport": "HTTPX MockTransport; synthetic only; no Telegram or Groq",
+  "baseline_sha": "2b7a9eba5129d65d548d450a46225fe447801f41",
+  "runs": [
+    {
+      "users": 2,
+      "baseline": {
+        "users": 2,
+        "seconds": 2.1008986130000267,
+        "samples": 2,
+        "latency_seconds": {
+          "p50": 0.0231007940001291,
+          "p95": 0.07343377000006512,
+          "p99": 0.07343377000006512
+        },
+        "throughput": 0.9519735924543516,
+        "cpu_seconds": 0.251057619,
+        "cpu_percent": 11.950011173623295,
+        "peak_rss_mib": 66.19921875,
+        "max_inbox": 6,
+        "max_tasks": 6,
+        "database_count": 4,
+        "integrity_ok": true,
+        "metrics": {
+          "accepted": 8,
+          "processed": 8,
+          "memory_reason_CONVERSATION": 4
+        },
+        "internal_latencies": {
+          "queue_wait_seconds": {
+            "p50": 0.008562326431274414,
+            "p95": 0.22069168090820312,
+            "p99": 0.22069168090820312
+          },
+          "ingress_wait_seconds": {
+            "p50": 0.1788792610168457,
+            "p95": 0.22380971908569336,
+            "p99": 0.22380971908569336
+          },
+          "processing_seconds": {
+            "p50": 0.004228571999647102,
+            "p95": 0.17016010300039852,
+            "p99": 0.17016010300039852
+          },
+          "outgoing_build_seconds": {
+            "p50": 0.0001540090001981298,
+            "p95": 0.0005434790000435896,
+            "p99": 0.0005434790000435896
+          },
+          "send_wait_seconds": {
+            "p50": 0.7594666481018066,
+            "p95": 1.7441306114196777,
+            "p99": 1.7441306114196777
+          },
+          "http_seconds": {
+            "p50": 0.005548915999952442,
+            "p95": 0.006127943000137748,
+            "p99": 0.006127943000137748
+          },
+          "delivery_seconds": {
+            "p50": 0.765894889831543,
+            "p95": 1.7505524158477783,
+            "p99": 1.7505524158477783
+          }
+        },
+        "inbox_remaining": 0,
+        "outbox": {
+          "count": 2,
+          "oldest_created": 1796105777.6451116
+        },
+        "observations": [
+          {
+            "elapsed": 0.07534800800021912,
+            "rss_mib": 37.19921875,
+            "open_profiles": 6,
+            "tasks": 0
+          }
+        ],
+        "mixed": {
+          "events": 6,
+          "notifications": 4,
+          "seconds": 2.0252108099998622,
+          "notification_seconds": {
+            "p50": 1.0184346139999434,
+            "p95": 2.023327637999955,
+            "p99": 2.023327637999955
+          }
+        },
+        "slow_recipient_seconds": 0,
+        "other_response_seconds": 0.023101144000065688
+      },
+      "candidate": {
+        "users": 2,
+        "seconds": 2.105021103999661,
+        "samples": 2,
+        "latency_seconds": {
+          "p50": 0.020317492999765818,
+          "p95": 0.07035899499987863,
+          "p99": 0.07035899499987863
+        },
+        "throughput": 0.9501092393800162,
+        "cpu_seconds": 0.197680686,
+        "cpu_percent": 9.39091231077899,
+        "peak_rss_mib": 66.56640625,
+        "max_inbox": 6,
+        "max_tasks": 6,
+        "database_count": 4,
+        "integrity_ok": true,
+        "metrics": {
+          "accepted": 8,
+          "processed": 8,
+          "memory_reason_CONVERSATION": 4
+        },
+        "internal_latencies": {
+          "queue_wait_seconds": {
+            "p50": 0.011543750762939453,
+            "p95": 0.16731905937194824,
+            "p99": 0.16731905937194824
+          },
+          "ingress_wait_seconds": {
+            "p50": 0.12855887413024902,
+            "p95": 0.17171835899353027,
+            "p99": 0.17171835899353027
+          },
+          "processing_seconds": {
+            "p50": 0.006639350000114064,
+            "p95": 0.11701622000009593,
+            "p99": 0.11701622000009593
+          },
+          "outgoing_build_seconds": {
+            "p50": 0.0001820809998207551,
+            "p95": 0.0005811349997202342,
+            "p99": 0.0005811349997202342
+          },
+          "send_wait_seconds": {
+            "p50": 0.8009319305419922,
+            "p95": 1.8014616966247559,
+            "p99": 1.8014616966247559
+          },
+          "http_seconds": {
+            "p50": 0.005572311999912927,
+            "p95": 0.005971675000182586,
+            "p99": 0.005971675000182586
+          },
+          "delivery_seconds": {
+            "p50": 0.8073945045471191,
+            "p95": 1.8076837062835693,
+            "p99": 1.8076837062835693
+          }
+        },
+        "inbox_remaining": 0,
+        "outbox": {
+          "count": 2,
+          "oldest_created": 1796105779.907846
+        },
+        "observations": [
+          {
+            "elapsed": 0.07327044599969668,
+            "rss_mib": 37.44921875,
+            "open_profiles": 5,
+            "tasks": 0
+          }
+        ],
+        "mixed": {
+          "events": 6,
+          "notifications": 4,
+          "seconds": 2.031595656999798,
+          "notification_seconds": {
+            "p50": 1.0069621339998776,
+            "p95": 2.0297912329997416,
+            "p99": 2.0297912329997416
+          }
+        },
+        "slow_recipient_seconds": 0,
+        "other_response_seconds": 0.07035943499977293
+      }
+    },
+    {
+      "users": 5,
+      "baseline": {
+        "users": 5,
+        "seconds": 2.273065240000051,
+        "samples": 5,
+        "latency_seconds": {
+          "p50": 0.14396682999995392,
+          "p95": 0.24489965499969912,
+          "p99": 0.24489965499969912
+        },
+        "throughput": 2.1996728963220993,
+        "cpu_seconds": 0.33812001199999997,
+        "cpu_percent": 14.875068522010059,
+        "peak_rss_mib": 69.00390625,
+        "max_inbox": 15,
+        "max_tasks": 16,
+        "database_count": 7,
+        "integrity_ok": true,
+        "metrics": {
+          "accepted": 20,
+          "processed": 20,
+          "memory_reason_CONVERSATION": 10
+        },
+        "internal_latencies": {
+          "queue_wait_seconds": {
+            "p50": 0.13411593437194824,
+            "p95": 0.19795560836791992,
+            "p99": 0.19795560836791992
+          },
+          "ingress_wait_seconds": {
+            "p50": 0.14365935325622559,
+            "p95": 0.19939827919006348,
+            "p99": 0.19939827919006348
+          },
+          "processing_seconds": {
+            "p50": 0.00957962399979806,
+            "p95": 0.09780596200016589,
+            "p99": 0.09780596200016589
+          },
+          "outgoing_build_seconds": {
+            "p50": 0.0002142690000255243,
+            "p95": 0.0006129220000730129,
+            "p99": 0.0006129220000730129
+          },
+          "send_wait_seconds": {
+            "p50": 0.6550180912017822,
+            "p95": 1.6643147468566895,
+            "p99": 1.6643147468566895
+          },
+          "http_seconds": {
+            "p50": 0.005574034000346728,
+            "p95": 0.005918675999964762,
+            "p99": 0.0059725060000346275
+          },
+          "delivery_seconds": {
+            "p50": 0.7571637630462646,
+            "p95": 1.752631425857544,
+            "p99": 1.752631425857544
+          }
+        },
+        "inbox_remaining": 0,
+        "outbox": {
+          "count": 5,
+          "oldest_created": 1796105782.3710833
+        },
+        "observations": [
+          {
+            "elapsed": 0.25486007499966945,
+            "rss_mib": 40.49609375,
+            "open_profiles": 16,
+            "tasks": 0
+          }
+        ],
+        "mixed": {
+          "events": 15,
+          "notifications": 10,
+          "seconds": 2.0180174850002004,
+          "notification_seconds": {
+            "p50": 1.0015889250003056,
+            "p95": 2.012266307000118,
+            "p99": 2.012266307000118
+          }
+        },
+        "slow_recipient_seconds": 0,
+        "other_response_seconds": 0.043855847000031645
+      },
+      "candidate": {
+        "users": 5,
+        "seconds": 2.3029227009997157,
+        "samples": 5,
+        "latency_seconds": {
+          "p50": 0.14684395099993708,
+          "p95": 0.24715995799988377,
+          "p99": 0.24715995799988377
+        },
+        "throughput": 2.171154072096933,
+        "cpu_seconds": 0.369099206,
+        "cpu_percent": 16.02742488229289,
+        "peak_rss_mib": 69.08984375,
+        "max_inbox": 15,
+        "max_tasks": 16,
+        "database_count": 7,
+        "integrity_ok": true,
+        "metrics": {
+          "accepted": 20,
+          "processed": 20,
+          "memory_reason_CONVERSATION": 10
+        },
+        "internal_latencies": {
+          "queue_wait_seconds": {
+            "p50": 0.1363835334777832,
+            "p95": 0.19897723197937012,
+            "p99": 0.19897723197937012
+          },
+          "ingress_wait_seconds": {
+            "p50": 0.1487584114074707,
+            "p95": 0.20085644721984863,
+            "p99": 0.20085644721984863
+          },
+          "processing_seconds": {
+            "p50": 0.01241101699997671,
+            "p95": 0.09558972499962692,
+            "p99": 0.09558972499962692
+          },
+          "outgoing_build_seconds": {
+            "p50": 0.00035590000015872647,
+            "p95": 0.001478931000292505,
+            "p99": 0.001478931000292505
+          },
+          "send_wait_seconds": {
+            "p50": 0.6871383190155029,
+            "p95": 1.7018444538116455,
+            "p99": 1.7018444538116455
+          },
+          "http_seconds": {
+            "p50": 0.005519602999811468,
+            "p95": 0.005896214000131295,
+            "p99": 0.006081488999825524
+          },
+          "delivery_seconds": {
+            "p50": 0.7914583683013916,
+            "p95": 1.829432487487793,
+            "p99": 1.829432487487793
+          }
+        },
+        "inbox_remaining": 0,
+        "outbox": {
+          "count": 5,
+          "oldest_created": 1796105784.8456237
+        },
+        "observations": [
+          {
+            "elapsed": 0.250797510999746,
+            "rss_mib": 40.48828125,
+            "open_profiles": 16,
+            "tasks": 0
+          }
+        ],
+        "mixed": {
+          "events": 15,
+          "notifications": 10,
+          "seconds": 2.0519522740000866,
+          "notification_seconds": {
+            "p50": 1.0377183290001994,
+            "p95": 2.043066132000149,
+            "p99": 2.043066132000149
+          }
+        },
+        "slow_recipient_seconds": 0,
+        "other_response_seconds": 0.09722669199982192
+      }
+    },
+    {
+      "users": 10,
+      "baseline": {
+        "users": 10,
+        "seconds": 2.5872559399999773,
+        "samples": 10,
+        "latency_seconds": {
+          "p50": 0.26960182699986035,
+          "p95": 0.51919328699978,
+          "p99": 0.51919328699978
+        },
+        "throughput": 3.8650988660982986,
+        "cpu_seconds": 0.750103097,
+        "cpu_percent": 28.99222629671522,
+        "peak_rss_mib": 69.55078125,
+        "max_inbox": 30,
+        "max_tasks": 19,
+        "database_count": 12,
+        "integrity_ok": true,
+        "metrics": {
+          "accepted": 40,
+          "processed": 40,
+          "memory_reason_CONVERSATION": 20
+        },
+        "internal_latencies": {
+          "queue_wait_seconds": {
+            "p50": 0.16247344017028809,
+            "p95": 0.2671177387237549,
+            "p99": 0.2876245975494385
+          },
+          "ingress_wait_seconds": {
+            "p50": 0.16941285133361816,
+            "p95": 0.273571252822876,
+            "p99": 0.29025745391845703
+          },
+          "processing_seconds": {
+            "p50": 0.012921737999931793,
+            "p95": 0.10136784799988163,
+            "p99": 0.10176033300012932
+          },
+          "outgoing_build_seconds": {
+            "p50": 0.00033414699964851025,
+            "p95": 0.0029156779996810656,
+            "p99": 0.003526916999817331
+          },
+          "send_wait_seconds": {
+            "p50": 0.3975489139556885,
+            "p95": 1.4347920417785645,
+            "p99": 1.4408400058746338
+          },
+          "http_seconds": {
+            "p50": 0.005560483999943244,
+            "p95": 0.0064438879999215715,
+            "p99": 0.015193026999895665
+          },
+          "delivery_seconds": {
+            "p50": 0.550602912902832,
+            "p95": 1.6710293292999268,
+            "p99": 1.7806637287139893
+          }
+        },
+        "inbox_remaining": 0,
+        "outbox": {
+          "count": 10,
+          "oldest_created": 1796105787.6126626
+        },
+        "observations": [
+          {
+            "elapsed": 0.5271135160000995,
+            "rss_mib": 41.1875,
+            "open_profiles": 16,
+            "tasks": 0
+          }
+        ],
+        "mixed": {
+          "events": 30,
+          "notifications": 20,
+          "seconds": 2.0599372090000543,
+          "notification_seconds": {
+            "p50": 1.0216980750001312,
+            "p95": 2.0083341990002737,
+            "p99": 2.058314153000083
+          }
+        },
+        "slow_recipient_seconds": 0,
+        "other_response_seconds": 0.06844743800002107
+      },
+      "candidate": {
+        "users": 10,
+        "seconds": 2.5817588429999887,
+        "samples": 10,
+        "latency_seconds": {
+          "p50": 0.26616575099978945,
+          "p95": 0.5167103529997803,
+          "p99": 0.5167103529997803
+        },
+        "throughput": 3.873328458664272,
+        "cpu_seconds": 0.7678526029999999,
+        "cpu_percent": 29.741453392593385,
+        "peak_rss_mib": 69.5703125,
+        "max_inbox": 30,
+        "max_tasks": 19,
+        "database_count": 12,
+        "integrity_ok": true,
+        "metrics": {
+          "accepted": 40,
+          "processed": 40,
+          "memory_reason_CONVERSATION": 20
+        },
+        "internal_latencies": {
+          "queue_wait_seconds": {
+            "p50": 0.16452431678771973,
+            "p95": 0.2702033519744873,
+            "p99": 0.2906177043914795
+          },
+          "ingress_wait_seconds": {
+            "p50": 0.17049551010131836,
+            "p95": 0.27667856216430664,
+            "p99": 0.29331350326538086
+          },
+          "processing_seconds": {
+            "p50": 0.013364470999931655,
+            "p95": 0.10390232600002491,
+            "p99": 0.10472542999968937
+          },
+          "outgoing_build_seconds": {
+            "p50": 0.00022835999970993726,
+            "p95": 0.0014601729999412782,
+            "p99": 0.0016419630001109908
+          },
+          "send_wait_seconds": {
+            "p50": 0.4114186763763428,
+            "p95": 1.4466121196746826,
+            "p99": 1.4487354755401611
+          },
+          "http_seconds": {
+            "p50": 0.005538060999697336,
+            "p95": 0.00619519300016691,
+            "p99": 0.006482716999926197
+          },
+          "delivery_seconds": {
+            "p50": 0.5325479507446289,
+            "p95": 1.7153871059417725,
+            "p99": 1.7255501747131348
+          }
+        },
+        "inbox_remaining": 0,
+        "outbox": {
+          "count": 10,
+          "oldest_created": 1796105790.4284534
+        },
+        "observations": [
+          {
+            "elapsed": 0.5202321589999883,
+            "rss_mib": 41.328125,
+            "open_profiles": 16,
+            "tasks": 0
+          }
+        ],
+        "mixed": {
+          "events": 30,
+          "notifications": 20,
+          "seconds": 2.061278143999971,
+          "notification_seconds": {
+            "p50": 1.0398201749999316,
+            "p95": 2.0066896969997288,
+            "p99": 2.057604597000136
+          }
+        },
+        "slow_recipient_seconds": 0,
+        "other_response_seconds": 0.11598988199966698
+      }
+    },
+    {
+      "users": 25,
+      "baseline": {
+        "users": 25,
+        "seconds": 3.991849864999949,
+        "samples": 25,
+        "latency_seconds": {
+          "p50": 0.7104466320001848,
+          "p95": 1.2605922480001936,
+          "p99": 1.3108084489999783
+        },
+        "throughput": 6.262760586062352,
+        "cpu_seconds": 2.001844451,
+        "cpu_percent": 50.14829010860171,
+        "peak_rss_mib": 70.40234375,
+        "max_inbox": 75,
+        "max_tasks": 19,
+        "database_count": 27,
+        "integrity_ok": true,
+        "metrics": {
+          "accepted": 100,
+          "processed": 100,
+          "memory_reason_CONVERSATION": 50
+        },
+        "internal_latencies": {
+          "queue_wait_seconds": {
+            "p50": 0.27564525604248047,
+            "p95": 0.5894627571105957,
+            "p99": 0.6353363990783691
+          },
+          "ingress_wait_seconds": {
+            "p50": 0.2950620651245117,
+            "p95": 0.617692232131958,
+            "p99": 0.6547787189483643
+          },
+          "processing_seconds": {
+            "p50": 0.01631664800015642,
+            "p95": 0.0498520300002383,
+            "p99": 0.10910370999999941
+          },
+          "outgoing_build_seconds": {
+            "p50": 0.00010542700010773842,
+            "p95": 0.0017835339999692224,
+            "p99": 0.003189145999840548
+          },
+          "send_wait_seconds": {
+            "p50": 0.37447500228881836,
+            "p95": 1.5388741493225098,
+            "p99": 1.631575345993042
+          },
+          "http_seconds": {
+            "p50": 0.005559080999773869,
+            "p95": 0.006700349999846367,
+            "p99": 0.008256194999830768
+          },
+          "delivery_seconds": {
+            "p50": 0.7839846611022949,
+            "p95": 1.9202640056610107,
+            "p99": 2.0181658267974854
+          }
+        },
+        "inbox_remaining": 0,
+        "outbox": {
+          "count": 13,
+          "oldest_created": 1796105794.2866745
+        },
+        "observations": [
+          {
+            "elapsed": 1.3199689039997793,
+            "rss_mib": 42.5,
+            "open_profiles": 16,
+            "tasks": 0
+          }
+        ],
+        "mixed": {
+          "events": 75,
+          "notifications": 50,
+          "seconds": 2.671615526000096,
+          "notification_seconds": {
+            "p50": 1.4135551700001088,
+            "p95": 2.5633971970000857,
+            "p99": 2.663481142999899
+          }
+        },
+        "slow_recipient_seconds": 0,
+        "other_response_seconds": 0.1633495219998622
+      },
+      "candidate": {
+        "users": 25,
+        "seconds": 3.9226183220002895,
+        "samples": 25,
+        "latency_seconds": {
+          "p50": 0.6504708830002528,
+          "p95": 1.2014905530004398,
+          "p99": 1.2506943680000404
+        },
+        "throughput": 6.373294046934336,
+        "cpu_seconds": 1.809585333,
+        "cpu_percent": 46.13207772091435,
+        "peak_rss_mib": 69.9140625,
+        "max_inbox": 75,
+        "max_tasks": 19,
+        "database_count": 27,
+        "integrity_ok": true,
+        "metrics": {
+          "accepted": 100,
+          "processed": 100,
+          "memory_reason_CONVERSATION": 50
+        },
+        "internal_latencies": {
+          "queue_wait_seconds": {
+            "p50": 0.25764966011047363,
+            "p95": 0.5532424449920654,
+            "p99": 0.5742697715759277
+          },
+          "ingress_wait_seconds": {
+            "p50": 0.2850966453552246,
+            "p95": 0.5591433048248291,
+            "p99": 0.5820586681365967
+          },
+          "processing_seconds": {
+            "p50": 0.013426087999960146,
+            "p95": 0.03855715700001383,
+            "p99": 0.11744433000012577
+          },
+          "outgoing_build_seconds": {
+            "p50": 0.00010013899964178563,
+            "p95": 0.0010521250001147564,
+            "p99": 0.0013055430003987567
+          },
+          "send_wait_seconds": {
+            "p50": 0.370098352432251,
+            "p95": 1.589559555053711,
+            "p99": 1.6827232837677002
+          },
+          "http_seconds": {
+            "p50": 0.005565270999795757,
+            "p95": 0.0063454920000367565,
+            "p99": 0.007090424999660172
+          },
+          "delivery_seconds": {
+            "p50": 0.7511575222015381,
+            "p95": 1.9638416767120361,
+            "p99": 2.070366144180298
+          }
+        },
+        "inbox_remaining": 0,
+        "outbox": {
+          "count": 13,
+          "oldest_created": 1796105798.248603
+        },
+        "observations": [
+          {
+            "elapsed": 1.2521444250000968,
+            "rss_mib": 42.1796875,
+            "open_profiles": 16,
+            "tasks": 1
+          }
+        ],
+        "mixed": {
+          "events": 75,
+          "notifications": 50,
+          "seconds": 2.6699025670000083,
+          "notification_seconds": {
+            "p50": 1.4156014430000141,
+            "p95": 2.5658380750001015,
+            "p99": 2.665871402999983
+          }
+        },
+        "slow_recipient_seconds": 0,
+        "other_response_seconds": 0.10123679100024674
+      }
+    },
+    {
+      "users": 50,
+      "baseline": {
+        "users": 50,
+        "seconds": 7.758995747999961,
+        "samples": 50,
+        "latency_seconds": {
+          "p50": 1.2631840479998573,
+          "p95": 2.4128462459998445,
+          "p99": 2.513577983000232
+        },
+        "throughput": 6.444132929559668,
+        "cpu_seconds": 4.421152115,
+        "cpu_percent": 56.98098386172774,
+        "peak_rss_mib": 72.3984375,
+        "max_inbox": 150,
+        "max_tasks": 19,
+        "database_count": 52,
+        "integrity_ok": true,
+        "metrics": {
+          "accepted": 200,
+          "processed": 200,
+          "memory_reason_CONVERSATION": 100
+        },
+        "internal_latencies": {
+          "queue_wait_seconds": {
+            "p50": 0.5950849056243896,
+            "p95": 1.1840040683746338,
+            "p99": 1.2457163333892822
+          },
+          "ingress_wait_seconds": {
+            "p50": 0.6037516593933105,
+            "p95": 1.206655740737915,
+            "p99": 1.2514135837554932
+          },
+          "processing_seconds": {
+            "p50": 0.014353627999753371,
+            "p95": 0.03160822800009555,
+            "p99": 0.1554768780001723
+          },
+          "outgoing_build_seconds": {
+            "p50": 0.00010863199986488326,
+            "p95": 0.0011679879999064724,
+            "p99": 0.0022580400000151712
+          },
+          "send_wait_seconds": {
+            "p50": 1.179725170135498,
+            "p95": 3.3217623233795166,
+            "p99": 3.5055112838745117
+          },
+          "http_seconds": {
+            "p50": 0.00556913699983852,
+            "p95": 0.006389698000020871,
+            "p99": 0.006658348000200931
+          },
+          "delivery_seconds": {
+            "p50": 1.5599656105041504,
+            "p95": 3.7052323818206787,
+            "p99": 3.8832075595855713
+          }
+        },
+        "inbox_remaining": 0,
+        "outbox": {
+          "count": 13,
+          "oldest_created": 1796105804.441585
+        },
+        "observations": [
+          {
+            "elapsed": 2.5234737779996976,
+            "rss_mib": 43.3359375,
+            "open_profiles": 16,
+            "tasks": 0
+          }
+        ],
+        "mixed": {
+          "events": 150,
+          "notifications": 100,
+          "seconds": 5.234972372000357,
+          "notification_seconds": {
+            "p50": 2.7373293450000347,
+            "p95": 4.980704319000324,
+            "p99": 5.182148882000092
+          }
+        },
+        "slow_recipient_seconds": 0,
+        "other_response_seconds": 0.16329882199988788
+      },
+      "candidate": {
+        "users": 50,
+        "seconds": 7.835238195999864,
+        "samples": 50,
+        "latency_seconds": {
+          "p50": 1.2778090040001189,
+          "p95": 2.4273231960000885,
+          "p99": 2.5280692409996846
+        },
+        "throughput": 6.381426926564476,
+        "cpu_seconds": 4.668874107,
+        "cpu_percent": 59.588157886298944,
+        "peak_rss_mib": 70.63671875,
+        "max_inbox": 150,
+        "max_tasks": 20,
+        "database_count": 52,
+        "integrity_ok": true,
+        "metrics": {
+          "accepted": 200,
+          "processed": 200,
+          "memory_reason_CONVERSATION": 100
+        },
+        "internal_latencies": {
+          "queue_wait_seconds": {
+            "p50": 0.6672723293304443,
+            "p95": 1.4184107780456543,
+            "p99": 1.461078405380249
+          },
+          "ingress_wait_seconds": {
+            "p50": 0.7258491516113281,
+            "p95": 1.4290904998779297,
+            "p99": 1.4772164821624756
+          },
+          "processing_seconds": {
+            "p50": 0.016132018999996944,
+            "p95": 0.04454981399976532,
+            "p99": 0.11089258799984236
+          },
+          "outgoing_build_seconds": {
+            "p50": 0.00010418500005471287,
+            "p95": 0.001738046000355098,
+            "p99": 0.002837741999883292
+          },
+          "send_wait_seconds": {
+            "p50": 1.0785069465637207,
+            "p95": 3.1954755783081055,
+            "p99": 3.4128520488739014
+          },
+          "http_seconds": {
+            "p50": 0.005542648000300687,
+            "p95": 0.006582714999694872,
+            "p99": 0.009743178000007902
+          },
+          "delivery_seconds": {
+            "p50": 1.424088954925537,
+            "p95": 3.5566701889038086,
+            "p99": 3.7569844722747803
+          }
+        },
+        "inbox_remaining": 0,
+        "outbox": {
+          "count": 13,
+          "oldest_created": 1796105812.7364173
+        },
+        "observations": [
+          {
+            "elapsed": 2.535075316000075,
+            "rss_mib": 42.6953125,
+            "open_profiles": 14,
+            "tasks": 2
+          }
+        ],
+        "mixed": {
+          "events": 150,
+          "notifications": 100,
+          "seconds": 5.299489944000015,
+          "notification_seconds": {
+            "p50": 2.792787338999915,
+            "p95": 5.041440258999955,
+            "p99": 5.241638916999818
+          }
+        },
+        "slow_recipient_seconds": 0,
+        "other_response_seconds": 0.1774142919998667
+      }
+    },
+    {
+      "users": 100,
+      "baseline": {
+        "users": 100,
+        "seconds": 15.71004470600019,
+        "samples": 100,
+        "latency_seconds": {
+          "p50": 2.5354956880000827,
+          "p95": 4.7846239669997885,
+          "p99": 4.984995108000021
+        },
+        "throughput": 6.365354260373725,
+        "cpu_seconds": 10.555165689,
+        "cpu_percent": 67.18736888742673,
+        "peak_rss_mib": 76.79296875,
+        "max_inbox": 300,
+        "max_tasks": 19,
+        "database_count": 102,
+        "integrity_ok": true,
+        "metrics": {
+          "accepted": 400,
+          "processed": 400,
+          "memory_reason_CONVERSATION": 200
+        },
+        "internal_latencies": {
+          "queue_wait_seconds": {
+            "p50": 1.1125009059906006,
+            "p95": 2.4966979026794434,
+            "p99": 2.6822447776794434
+          },
+          "ingress_wait_seconds": {
+            "p50": 1.1497128009796143,
+            "p95": 2.533994197845459,
+            "p99": 2.7039332389831543
+          },
+          "processing_seconds": {
+            "p50": 0.01520677100006651,
+            "p95": 0.03722421000020404,
+            "p99": 0.08193692600025315
+          },
+          "outgoing_build_seconds": {
+            "p50": 0.00010389499993834761,
+            "p95": 0.0016507559998899524,
+            "p99": 0.002497526999832189
+          },
+          "send_wait_seconds": {
+            "p50": 2.4108238220214844,
+            "p95": 7.178996324539185,
+            "p99": 7.497934341430664
+          },
+          "http_seconds": {
+            "p50": 0.005549928000164073,
+            "p95": 0.006448921999890445,
+            "p99": 0.008530027999768208
+          },
+          "delivery_seconds": {
+            "p50": 2.7927963733673096,
+            "p95": 7.527809143066406,
+            "p99": 7.834064245223999
+          }
+        },
+        "inbox_remaining": 0,
+        "outbox": {
+          "count": 32,
+          "oldest_created": 1796105824.031116
+        },
+        "observations": [
+          {
+            "elapsed": 5.034670501000164,
+            "rss_mib": 45.0,
+            "open_profiles": 14,
+            "tasks": 3
+          }
+        ],
+        "mixed": {
+          "events": 300,
+          "notifications": 200,
+          "seconds": 10.674634865999906,
+          "notification_seconds": {
+            "p50": 5.673044459000266,
+            "p95": 10.172850316000222,
+            "p99": 10.573580733000199
+          }
+        },
+        "slow_recipient_seconds": 0,
+        "other_response_seconds": 0.2357492920000368
+      },
+      "candidate": {
+        "users": 100,
+        "seconds": 16.14760248699986,
+        "samples": 100,
+        "latency_seconds": {
+          "p50": 2.850818899999922,
+          "p95": 5.100357450000047,
+          "p99": 5.2999859350002225
+        },
+        "throughput": 6.192869813367538,
+        "cpu_seconds": 11.111100248000001,
+        "cpu_percent": 68.80959731913978,
+        "peak_rss_mib": 71.5703125,
+        "max_inbox": 300,
+        "max_tasks": 19,
+        "database_count": 102,
+        "integrity_ok": true,
+        "metrics": {
+          "accepted": 400,
+          "processed": 400,
+          "memory_reason_CONVERSATION": 200
+        },
+        "internal_latencies": {
+          "queue_wait_seconds": {
+            "p50": 1.095581293106079,
+            "p95": 2.462333917617798,
+            "p99": 2.630218505859375
+          },
+          "ingress_wait_seconds": {
+            "p50": 1.1073517799377441,
+            "p95": 2.489734411239624,
+            "p99": 2.6467812061309814
+          },
+          "processing_seconds": {
+            "p50": 0.01566380299982484,
+            "p95": 0.03759935100015355,
+            "p99": 0.054433991000223614
+          },
+          "outgoing_build_seconds": {
+            "p50": 0.00011776499968618737,
+            "p95": 0.0012993640002605389,
+            "p99": 0.0035063870000158204
+          },
+          "send_wait_seconds": {
+            "p50": 2.6175570487976074,
+            "p95": 7.357002258300781,
+            "p99": 7.767524480819702
+          },
+          "http_seconds": {
+            "p50": 0.005558465999911277,
+            "p95": 0.006556225000167615,
+            "p99": 0.010788623000280495
+          },
+          "delivery_seconds": {
+            "p50": 3.009493827819824,
+            "p95": 7.715059280395508,
+            "p99": 7.98644495010376
+          }
+        },
+        "inbox_remaining": 0,
+        "outbox": {
+          "count": 13,
+          "oldest_created": 1796105840.717203
+        },
+        "observations": [
+          {
+            "elapsed": 5.3560333639998134,
+            "rss_mib": 43.4296875,
+            "open_profiles": 14,
+            "tasks": 7
+          }
+        ],
+        "mixed": {
+          "events": 300,
+          "notifications": 200,
+          "seconds": 10.789146959999925,
+          "notification_seconds": {
+            "p50": 5.782334070000161,
+            "p95": 10.282554340999923,
+            "p99": 10.683138069000051
+          }
+        },
+        "slow_recipient_seconds": 0,
+        "other_response_seconds": 0.2368198009999105
+      }
+    }
+  ],
+  "slow_45": {
+    "baseline": {
+      "users": 2,
+      "seconds": 45.089381389999744,
+      "samples": 2,
+      "latency_seconds": {
+        "p50": 0.02742676100024255,
+        "p95": 45.08410723299994,
+        "p99": 45.08410723299994
+      },
+      "throughput": 0.04435634152309694,
+      "cpu_seconds": 0.821833507,
+      "cpu_percent": 1.8226763855808241,
+      "peak_rss_mib": 39.2265625,
+      "max_inbox": 2,
+      "max_tasks": 8,
+      "database_count": 4,
+      "integrity_ok": true,
+      "metrics": {
+        "accepted": 2,
+        "processed": 2
+      },
+      "internal_latencies": {
+        "queue_wait_seconds": {
+          "p50": 0.0015020370483398438,
+          "p95": 0.0015020370483398438,
+          "p99": 0.0015020370483398438
+        },
+        "ingress_wait_seconds": {
+          "p50": 0.01151132583618164,
+          "p95": 0.01151132583618164,
+          "p99": 0.01151132583618164
+        },
+        "processing_seconds": {
+          "p50": 0.009376141999837273,
+          "p95": 0.009376141999837273,
+          "p99": 0.009376141999837273
+        },
+        "outgoing_build_seconds": {
+          "p50": 4.7990999973990256e-05,
+          "p95": 4.7990999973990256e-05,
+          "p99": 4.7990999973990256e-05
+        },
+        "send_wait_seconds": {
+          "p50": 0.010913848876953125,
+          "p95": 0.010913848876953125,
+          "p99": 0.010913848876953125
+        },
+        "http_seconds": {
+          "p50": 0.006076162000226759,
+          "p95": 0.006076162000226759,
+          "p99": 0.006076162000226759
+        },
+        "delivery_seconds": {
+          "p50": 0.018383264541625977,
+          "p95": 0.018383264541625977,
+          "p99": 0.018383264541625977
+        }
+      },
+      "inbox_remaining": 0,
+      "outbox": {
+        "count": 1,
+        "oldest_created": 1796105849.4049728
+      },
+      "observations": [
+        {
+          "elapsed": 45.08925361899992,
+          "rss_mib": 38.24609375,
+          "open_profiles": 8,
+          "tasks": 0
+        }
+      ],
+      "mixed": null,
+      "slow_recipient_seconds": 45,
+      "other_response_seconds": 0.027427081000041653
+    },
+    "candidate": {
+      "users": 2,
+      "seconds": 45.084316859999944,
+      "samples": 2,
+      "latency_seconds": {
+        "p50": 0.024069404999863764,
+        "p95": 45.07524904799993,
+        "p99": 45.07524904799993
+      },
+      "throughput": 0.04436132427625748,
+      "cpu_seconds": 0.7877138659999999,
+      "cpu_percent": 1.7472015123265217,
+      "peak_rss_mib": 39.44921875,
+      "max_inbox": 2,
+      "max_tasks": 6,
+      "database_count": 4,
+      "integrity_ok": true,
+      "metrics": {
+        "accepted": 2,
+        "processed": 2
+      },
+      "internal_latencies": {
+        "queue_wait_seconds": {
+          "p50": 0.0016252994537353516,
+          "p95": 0.0016252994537353516,
+          "p99": 0.0016252994537353516
+        },
+        "ingress_wait_seconds": {
+          "p50": 0.010155439376831055,
+          "p95": 0.010155439376831055,
+          "p99": 0.010155439376831055
+        },
+        "processing_seconds": {
+          "p50": 0.007726196000021446,
+          "p95": 0.007726196000021446,
+          "p99": 0.007726196000021446
+        },
+        "outgoing_build_seconds": {
+          "p50": 1.651499997024075e-05,
+          "p95": 1.651499997024075e-05,
+          "p99": 1.651499997024075e-05
+        },
+        "send_wait_seconds": {
+          "p50": 0.00834202766418457,
+          "p95": 0.00834202766418457,
+          "p99": 0.00834202766418457
+        },
+        "http_seconds": {
+          "p50": 0.006509436000214919,
+          "p95": 0.006509436000214919,
+          "p99": 0.006509436000214919
+        },
+        "delivery_seconds": {
+          "p50": 0.015308141708374023,
+          "p95": 0.015308141708374023,
+          "p99": 0.015308141708374023
+        }
+      },
+      "inbox_remaining": 0,
+      "outbox": {
+        "count": 1,
+        "oldest_created": 1796105894.7535586
+      },
+      "observations": [
+        {
+          "elapsed": 45.08410810999976,
+          "rss_mib": 38.40234375,
+          "open_profiles": 8,
+          "tasks": 0
+        }
+      ],
+      "mixed": null,
+      "slow_recipient_seconds": 45,
+      "other_response_seconds": 0.02406992599981095
+    }
+  },
+  "soak_candidate": {
+    "users": 10,
+    "seconds": 2.565082918999906,
+    "samples": 10,
+    "latency_seconds": {
+      "p50": 0.26844627399987075,
+      "p95": 0.5184160519997931,
+      "p99": 0.5184160519997931
+    },
+    "throughput": 3.8985094500956237,
+    "cpu_seconds": 0.732540523,
+    "cpu_percent": 28.55816151493491,
+    "peak_rss_mib": 69.07421875,
+    "max_inbox": 30,
+    "max_tasks": 19,
+    "database_count": 12,
+    "integrity_ok": true,
+    "metrics": {
+      "accepted": 40,
+      "processed": 40,
+      "memory_reason_CONVERSATION": 20
+    },
+    "internal_latencies": {
+      "queue_wait_seconds": {
+        "p50": 0.17875289916992188,
+        "p95": 0.28256893157958984,
+        "p99": 0.30267763137817383
+      },
+      "ingress_wait_seconds": {
+        "p50": 0.18436074256896973,
+        "p95": 0.2935967445373535,
+        "p99": 0.30506324768066406
+      },
+      "processing_seconds": {
+        "p50": 0.011259333999987575,
+        "p95": 0.12815214500005823,
+        "p99": 0.1286058599998796
+      },
+      "outgoing_build_seconds": {
+        "p50": 0.000258124000083626,
+        "p95": 0.001606060000085563,
+        "p99": 0.004503620999912528
+      },
+      "send_wait_seconds": {
+        "p50": 0.39545750617980957,
+        "p95": 1.4453675746917725,
+        "p99": 1.4759624004364014
+      },
+      "http_seconds": {
+        "p50": 0.005528256000161491,
+        "p95": 0.006106746000114072,
+        "p99": 0.006395376000000397
+      },
+      "delivery_seconds": {
+        "p50": 0.5317072868347168,
+        "p95": 1.7414987087249756,
+        "p99": 1.7495849132537842
+      }
+    },
+    "inbox_remaining": 0,
+    "outbox": {
+      "count": 10,
+      "oldest_created": 1796105940.7141285
+    },
+    "observations": [
+      {
+        "elapsed": 0.5188449289998971,
+        "rss_mib": 41.03515625,
+        "open_profiles": 16,
+        "tasks": 1
+      }
+    ],
+    "mixed": {
+      "events": 30,
+      "notifications": 20,
+      "seconds": 2.045776192000176,
+      "notification_seconds": {
+        "p50": 1.0241752940000879,
+        "p95": 1.9856118590000733,
+        "p99": 2.0350316349999957
+      }
+    },
+    "slow_recipient_seconds": 0,
+    "other_response_seconds": 0.16941310399988652
+  },
+  "soak_baseline": {
+    "users": 10,
+    "seconds": 2.5867195969999557,
+    "samples": 10,
+    "latency_seconds": {
+      "p50": 0.2782906540001022,
+      "p95": 0.5284554230001959,
+      "p99": 0.5284554230001959
+    },
+    "throughput": 3.865900274462633,
+    "cpu_seconds": 0.782299162,
+    "cpu_percent": 30.24290545087688,
+    "peak_rss_mib": 69.5859375,
+    "max_inbox": 30,
+    "max_tasks": 19,
+    "database_count": 12,
+    "integrity_ok": true,
+    "metrics": {
+      "accepted": 40,
+      "processed": 40,
+      "memory_reason_CONVERSATION": 20
+    },
+    "internal_latencies": {
+      "queue_wait_seconds": {
+        "p50": 0.15434765815734863,
+        "p95": 0.2861959934234619,
+        "p99": 0.30658698081970215
+      },
+      "ingress_wait_seconds": {
+        "p50": 0.1615610122680664,
+        "p95": 0.30269312858581543,
+        "p99": 0.3104739189147949
+      },
+      "processing_seconds": {
+        "p50": 0.01767832499990618,
+        "p95": 0.09993632499981686,
+        "p99": 0.1002878280000914
+      },
+      "outgoing_build_seconds": {
+        "p50": 0.000429328999871359,
+        "p95": 0.0019448439998086542,
+        "p99": 0.0023309080002036353
+      },
+      "send_wait_seconds": {
+        "p50": 0.38192200660705566,
+        "p95": 1.4307098388671875,
+        "p99": 1.433274745941162
+      },
+      "http_seconds": {
+        "p50": 0.005640614000185451,
+        "p95": 0.006136551000054169,
+        "p99": 0.006498800999906962
+      },
+      "delivery_seconds": {
+        "p50": 0.6126506328582764,
+        "p95": 1.639854907989502,
+        "p99": 1.7110650539398193
+      }
+    },
+    "inbox_remaining": 0,
+    "outbox": {
+      "count": 10,
+      "oldest_created": 1796105943.5039427
+    },
+    "observations": [
+      {
+        "elapsed": 0.5363199199996416,
+        "rss_mib": 41.27734375,
+        "open_profiles": 16,
+        "tasks": 0
+      }
+    ],
+    "mixed": {
+      "events": 30,
+      "notifications": 20,
+      "seconds": 2.0502044869999736,
+      "notification_seconds": {
+        "p50": 1.0267285119998633,
+        "p95": 2.0021499219997168,
+        "p99": 2.0494980849998683
+      }
+    },
+    "slow_recipient_seconds": 0,
+    "other_response_seconds": 0.2287028789996839
+  }
+}

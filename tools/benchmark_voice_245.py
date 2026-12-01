@@ -3,7 +3,7 @@
 Timings are controlled-emulator measurements, not real Groq speed or WER.
 """
 
-import asyncio, json, os, resource, subprocess, sys, tempfile, time
+import argparse, asyncio, json, os, resource, subprocess, sys, tempfile, time
 from pathlib import Path
 from dataclasses import replace
 from unittest.mock import patch
@@ -22,6 +22,9 @@ from voice_asr import (
 
 
 async def main():
+    parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--output',type=Path,default=Path(__file__).resolve().parents[1]/'nlp/v2/voice-emulator-benchmark.json')
+    args=parser.parse_args()
     rows = []
     with tempfile.TemporaryDirectory() as f:
         root = Path(f)
@@ -40,9 +43,6 @@ async def main():
                 11,
                 22,
             )
-            s.put(now - 2, "memory_enabled", 11, 22)
-            s.put({"at": now - 2, "cid": "synthetic"}, "voice_owner", 11, 22)
-            s.put({"at": now - 2, "cid": "synthetic", "mid": 0}, "voice_peer", 11, 22)
         index = 0
 
         async def handler(request):
@@ -152,9 +152,7 @@ async def main():
         "actual_cloud_cer": None,
         "rows": rows,
     }
-    (
-        Path(__file__).resolve().parents[1] / "nlp/v2/voice-emulator-benchmark.json"
-    ).write_text(json.dumps(output, indent=2) + "\n")
+    args.output.write_text(json.dumps(output, indent=2) + "\n")
     print(json.dumps(output, indent=2))
 
 

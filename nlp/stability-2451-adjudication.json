@@ -1,0 +1,7 @@
+{
+  "p13": {
+    "label": "negative",
+    "expected_count": 0,
+    "reason": "The owner says Не забудь to the peer: delegation, not an owner reminder. Frozen initial label incorrectly assigned owner action."
+  }
+}

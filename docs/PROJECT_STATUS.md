@@ -1,5 +1,7 @@
-# Статус 2.4.5 RC · 01.12.2026
+# Статус 2.4.5.1 RC · 01.12.2026
 
-Memory Precision/Uncertainty и Cloud Voice код реализованы поверх 2.4.4. 199 unittest PASS, baseline 138 PASS, synthetic migration/old-code read и контроль multipart rollback PASS. Runtime stress 1000/5000/10000 на пяти профилях без ложных notices в финальном regression наборе. Синтетические scores не являются живой точностью.
+218/218 unittest PASS (199 адаптированных существующих + 19 новых), 0 FAIL/SKIP. Memory/Voice автоматические и постоянные, отдельных разрешений модулей нет. Исправлены подтверждённые lifecycle/admission/NLP/installer дефекты. Синтетические миграция/откат, реальный age roundtrip, runtime stress и namespace installer failure-injection пройдены.
 
-Groq key/Free/ZDR организации и реальные ASR WER/CER — NOT RUN. Voice по умолчанию выключен. Новый серверный deploy/root/systemd/age restore/длительный живой QA не выполнены; рабочий VPS не изменён. [Полный релиз](RELEASE_2_4_5.md), [QA](QA_EVALUATION_2_4_5.md), [установка/откат](SERVERCHEAP_2_4_5.md), [Live QA](LIVE_QA_2_4_5.md).
+Реальные Groq ASR/WER/CER, Ubuntu/systemd install, production DB/restore и полный Live QA не выполнены. GO для контролируемого RC QA; автоматическое production обновление не выполняется. [QA](QA_2_4_5_1.md), [производительность](PERFORMANCE_2_4_5_1.md), [допуск](DEPLOYMENT_READINESS_2_4_5_1.md), [релиз](RELEASE_2_4_5_1.md), [установка](SERVERCHEAP_2_4_5_1.md).
+
+Финальный 15-минутный core soak завершён: 8870 событий, integrity/source hashes PASS; residual RSS growth 41.29→57.04 МиБ требует отдельного профилирования. Ни реальная cloud-транскрибация, ни стабильная production RAM не объявлены подтверждёнными.

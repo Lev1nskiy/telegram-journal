@@ -1,0 +1,634 @@
+{
+  "format": 1,
+  "synthetic_only": true,
+  "source_hashes": {
+    "bot_22_experimental.py": "79ea306e27fbfac02cf39927542893c677c84fcdbc45741624d8b95a46552423",
+    "journal_runtime.py": "cbc53ad364d09cb060e82f033ccfbf7810688e31d57c4c8958fe12aa052d8cbc",
+    "memory_multitask.py": "6dd29fa443f95107cb1fdd2f177c855f1c524231ac120f9d625cb474ef6427c8",
+    "voice_asr.py": "fd82956472e6873fc8199629ea3c49c2221f6c508bc850799d337b964a7f3fa4",
+    "voice_runtime.py": "833de2415d1f4aa92e25eff1f514bd17d4cf90da4ab1a6d213453f092acaced0",
+    "journal_accounts.py": "0ec24283a719b3fc4d061907ad6f032dbd5f855235b3fd7961186f41d314d77f",
+    "journal_classifier.py": "61a0fd6d98da517e9e0172ca4715ef977146a462c777160573d3f4e654a712d6",
+    "memory_eligibility.py": "b4147f0d1092e429fdb356d95264ba68e4e2c51ca15c624083d4b1507d4526f0",
+    "event_inspector.py": "d3c9b892d6de54eefc6cd79c53b3b0330c8a110c061b6482cb76cc72f4d6b7c8",
+    "archive_search.py": "52488ec49159b157dd4da22022486eaba3e372ef5925f66c9f5ee20346fb3c16",
+    "journal_memory.py": "988387cf3f1517e2216a8da069f34b0cf8f17698b81a2dfa96f5d1e00d49586b",
+    "journal_transport.py": "996603bd92c29e553f58a39106d2988193defb718d1dfd39d673908a96c6f452",
+    "journal_commands.py": "d7d971cd7a5afdcc310412fde762ffa19e252dc28d77bbe063bd1d4b1070b795",
+    "dialog_archive.py": "a14f8ea5c9ac249f73535e796f8a4b5a1b9d8d8e07f879eaae91e4137c8b5129",
+    "reply_media_probe.py": "0f3c411aa6d8ac9a5d05957f82926f53475252c5d74dc5ae6ca5c43cd50185a3",
+    "archive_media.py": "7f15705336a7c69539595daf38397f32cf8082eac824ac684cf9fd69585f8a1b",
+    "journal_access.py": "7468084ed30597ce3931cc14ce54a76d67fa7f1ce5b1aa51ff62298c24b83b2d",
+    "voice_memory.py": "7f6275f1442f5b8a5b2c8a10468f8b456db9dbf7b4d3be1d5ddf4cabcd002146",
+    "memory_tasks.py": "1e1461bdb380a728ce2f4f70c21c4da9d0e7c091b08b3407ab7cdcec2cf15d93",
+    "journal_nlp.py": "5115f3fbdc84e5b9679751dfefb85ced6caecaf0d3a021567a7a36c1d4fb578a",
+    "journal_diagnostics.py": "2f9692d77437ffbde764ac704dd1ffa69f2439e5a17007eae13775ee5bebc0ba"
+  },
+  "state": "PASS",
+  "requested_seconds": 900,
+  "run": {
+    "users": 10,
+    "seconds": 900.760158027,
+    "samples": 8880,
+    "latency_seconds": {
+      "p50": 0.5625766240000303,
+      "p95": 0.9072043409998969,
+      "p99": 0.9182995969999865
+    },
+    "throughput": 9.858340115142864,
+    "cpu_seconds": 128.337932569,
+    "cpu_percent": 14.247736361930999,
+    "peak_rss_mib": 130.23828125,
+    "max_inbox": 10,
+    "max_tasks": 19,
+    "database_count": 12,
+    "integrity_ok": true,
+    "metrics": {
+      "accepted": 8880,
+      "processed": 8880
+    },
+    "internal_latencies": {
+      "queue_wait_seconds": {
+        "p50": 0.02424931526184082,
+        "p95": 0.05400419235229492,
+        "p99": 0.06167340278625488
+      },
+      "ingress_wait_seconds": {
+        "p50": 0.03119182586669922,
+        "p95": 0.06329751014709473,
+        "p99": 0.07179570198059082
+      },
+      "processing_seconds": {
+        "p50": 0.006044052000106603,
+        "p95": 0.01238090300012118,
+        "p99": 0.015585611000005883
+      },
+      "outgoing_build_seconds": {
+        "p50": 1.408099979016697e-05,
+        "p95": 0.00013723399979426176,
+        "p99": 0.0003795949996856507
+      },
+      "send_wait_seconds": {
+        "p50": 0.5617389678955078,
+        "p95": 0.8287687301635742,
+        "p99": 0.89076828956604
+      },
+      "http_seconds": {
+        "p50": 0.005637460999878385,
+        "p95": 0.006384100000104809,
+        "p99": 0.007841851999728533
+      },
+      "delivery_seconds": {
+        "p50": 0.612591028213501,
+        "p95": 0.8904852867126465,
+        "p99": 0.9066355228424072
+      }
+    },
+    "inbox_remaining": 0,
+    "outbox": {
+      "count": 10,
+      "oldest_created": 1796105103.0610483
+    },
+    "observations": [
+      {
+        "elapsed": 0.55132830499997,
+        "rss_mib": 41.3515625,
+        "open_profiles": 16,
+        "tasks": 1
+      },
+      {
+        "elapsed": 10.683455160999983,
+        "rss_mib": 42.66796875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 20.803287259999934,
+        "rss_mib": 43.703125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 30.95749983399992,
+        "rss_mib": 44.7890625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 41.0978196210001,
+        "rss_mib": 46.19921875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 51.25252071199998,
+        "rss_mib": 47.1484375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 61.39240668399998,
+        "rss_mib": 48.125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 71.58487733400011,
+        "rss_mib": 49.37109375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 81.84653215899993,
+        "rss_mib": 50.11328125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 92.03418346700005,
+        "rss_mib": 51.1875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 102.21477259700009,
+        "rss_mib": 52.47265625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 112.40664285399998,
+        "rss_mib": 53.2734375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 122.53982591399995,
+        "rss_mib": 54.20703125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 132.639771033,
+        "rss_mib": 55.56640625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 142.77057985500005,
+        "rss_mib": 56.36328125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 152.91017833799992,
+        "rss_mib": 57.30859375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 163.0298512050001,
+        "rss_mib": 58.6640625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 173.1618807289999,
+        "rss_mib": 59.24609375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 183.28485823000005,
+        "rss_mib": 60.25390625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 193.41015129800007,
+        "rss_mib": 61.39453125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 203.55133743800002,
+        "rss_mib": 62.17578125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 213.70010327499995,
+        "rss_mib": 63.08984375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 223.82959417200004,
+        "rss_mib": 64.15625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 234.01893166700006,
+        "rss_mib": 65.03515625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 244.16176138600008,
+        "rss_mib": 65.875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 254.26280727099993,
+        "rss_mib": 66.76953125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 264.433382124,
+        "rss_mib": 68.203125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 274.56486511,
+        "rss_mib": 68.89453125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 284.6428114790001,
+        "rss_mib": 69.7734375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 294.7332246200001,
+        "rss_mib": 70.828125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 304.83805933200006,
+        "rss_mib": 71.9609375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 314.95440407,
+        "rss_mib": 72.73046875,
+        "open_profiles": 16,
+        "tasks": 1
+      },
+      {
+        "elapsed": 325.11899238699993,
+        "rss_mib": 73.63671875,
+        "open_profiles": 16,
+        "tasks": 1
+      },
+      {
+        "elapsed": 335.243795074,
+        "rss_mib": 74.73046875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 345.43375738500004,
+        "rss_mib": 75.91796875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 355.5299459790001,
+        "rss_mib": 76.6484375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 365.6601764060001,
+        "rss_mib": 77.5390625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 375.80838091600003,
+        "rss_mib": 78.625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 385.9432336919999,
+        "rss_mib": 79.8671875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 396.0576265039999,
+        "rss_mib": 80.67578125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 406.1593683809999,
+        "rss_mib": 81.484375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 416.26465061199997,
+        "rss_mib": 82.4765625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 426.43049879299997,
+        "rss_mib": 83.47265625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 436.54104181699995,
+        "rss_mib": 84.5390625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 446.64116403599996,
+        "rss_mib": 85.5390625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 456.77287480100017,
+        "rss_mib": 86.34765625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 466.9290445889999,
+        "rss_mib": 87.484375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 477.0667572220002,
+        "rss_mib": 88.546875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 487.20527303899985,
+        "rss_mib": 89.9921875,
+        "open_profiles": 16,
+        "tasks": 2
+      },
+      {
+        "elapsed": 497.3337934550002,
+        "rss_mib": 91.3359375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 507.45660527899986,
+        "rss_mib": 91.95703125,
+        "open_profiles": 14,
+        "tasks": 2
+      },
+      {
+        "elapsed": 517.5712649949999,
+        "rss_mib": 93.05078125,
+        "open_profiles": 16,
+        "tasks": 1
+      },
+      {
+        "elapsed": 527.701403707,
+        "rss_mib": 94.12109375,
+        "open_profiles": 16,
+        "tasks": 2
+      },
+      {
+        "elapsed": 537.82344111,
+        "rss_mib": 95.2734375,
+        "open_profiles": 16,
+        "tasks": 2
+      },
+      {
+        "elapsed": 547.9688175580002,
+        "rss_mib": 96.5234375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 558.139197488,
+        "rss_mib": 97.25390625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 568.2800227330001,
+        "rss_mib": 98.16015625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 578.412382233,
+        "rss_mib": 99.140625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 588.5452009640001,
+        "rss_mib": 100.18359375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 598.8405769859999,
+        "rss_mib": 101.2421875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 609.0087222260001,
+        "rss_mib": 102.8046875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 619.1375752639999,
+        "rss_mib": 103.98046875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 629.2996742600001,
+        "rss_mib": 104.3203125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 639.4685383439999,
+        "rss_mib": 105.1640625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 649.5795973410002,
+        "rss_mib": 106.04296875,
+        "open_profiles": 16,
+        "tasks": 1
+      },
+      {
+        "elapsed": 659.7197783939998,
+        "rss_mib": 106.9375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 669.852305659,
+        "rss_mib": 107.91015625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 679.9697254320001,
+        "rss_mib": 109.171875,
+        "open_profiles": 16,
+        "tasks": 1
+      },
+      {
+        "elapsed": 690.1512943939999,
+        "rss_mib": 110.5625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 700.3350736539999,
+        "rss_mib": 111.4609375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 710.4883324720001,
+        "rss_mib": 111.91015625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 720.6676680329999,
+        "rss_mib": 112.8125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 730.8744421700001,
+        "rss_mib": 113.80859375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 741.022201218,
+        "rss_mib": 114.69921875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 751.1719015350002,
+        "rss_mib": 115.875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 761.3258231070001,
+        "rss_mib": 117.05078125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 771.4668288830001,
+        "rss_mib": 118.17578125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 781.9786246030001,
+        "rss_mib": 119.1953125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 792.1328443310001,
+        "rss_mib": 119.72265625,
+        "open_profiles": 16,
+        "tasks": 1
+      },
+      {
+        "elapsed": 802.289333815,
+        "rss_mib": 120.5625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 812.4403721740002,
+        "rss_mib": 121.39453125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 822.5596607569998,
+        "rss_mib": 122.46875,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 832.6841134650001,
+        "rss_mib": 123.37890625,
+        "open_profiles": 16,
+        "tasks": 1
+      },
+      {
+        "elapsed": 842.806920456,
+        "rss_mib": 124.390625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 852.953562246,
+        "rss_mib": 125.69140625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 863.0591226419999,
+        "rss_mib": 126.8828125,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 873.4018251270002,
+        "rss_mib": 127.59765625,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 883.5333367340002,
+        "rss_mib": 128.12109375,
+        "open_profiles": 16,
+        "tasks": 0
+      },
+      {
+        "elapsed": 893.6875093340002,
+        "rss_mib": 129.0078125,
+        "open_profiles": 16,
+        "tasks": 0
+      }
+    ],
+    "mixed": null,
+    "slow_recipient_seconds": 0,
+    "other_response_seconds": 0.2503627680000591
+  },
+  "source_unchanged": true,
+  "instrumentation_caveat": "Original benchmark used MagicMock side_effect for frequent key_for calls; retained call history affects RSS. Integrity and throughput remain measured; leak conclusion unavailable."
+}

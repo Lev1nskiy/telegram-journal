@@ -2,7 +2,6 @@
 
 import secrets
 import time
-from dataclasses import replace
 from voice_asr import VoiceConfig, FreeTierQuotaManager
 
 ACTIVE_VOICE = ("PENDING", "PROCESSING", "WAITING_FOR_QUOTA", "TRANSCRIBED")
@@ -36,61 +35,24 @@ class VoiceProfile:
     def command(self, owner, text):
         if self.owner() != owner:
             return True
-        p = text.split()
-        cmd = p[0] if p else ""
-        if cmd not in ("/voice_status", "/voice_on", "/voice_off"):
+        if text.split()[:1] != ["/voice_status"]:
             return False
-        if cmd == "/voice_status":
-            import os
+        import os
 
-            reason = (
-                getattr(self, "provider_state", None)
-                or self.config.unavailable(os.environ.get("GROQ_API_KEY", ""))
-                or "READY_AFTER_DIALOG_PERMISSION"
-            )
-            counts = dict(
-                self.store.db.execute(
-                    "SELECT state,count(*) FROM jv_jobs GROUP BY state"
-                )
-            )
-            self.store.say(
-                owner,
-                "Voice · Groq / "
-                + self.config.model
-                + " · "
-                + reason
-                + "\nВаши задания: "
-                + ", ".join(k + ": " + str(v) for k, v in counts.items())
-                + "\nПередаются только разрешенные обычные голосовые. /voice_on ID /voice_off ID. Согласие собеседника: /voice_allow в исходном диалоге; отзыв: /voice_revoke.",
-            )
-            return True
-        if len(p) != 2 or not p[1].isdigit():
-            self.store.say(owner, "Формат: " + cmd + " ID_чата")
-            return True
-        chat = int(p[1])
-        policy = self.store.archive.policy(owner, chat)
-        if cmd == "/voice_off":
-            self.store.forget("voice_owner", owner, chat)
-            self.cancel(chat)
-            self.store.say(
-                owner,
-                "Облачная обработка диалога выключена, ожидающие задания отменены.",
-            )
-            return True
-        if not self.store.archive.access.allowed(owner, chat) or not self.store.get(
-            "memory_enabled", owner, chat
-        ):
-            self.store.say(
-                owner, "Нужен доступный диалог с включенным Memory. /dialogs"
-            )
-            return True
-        self.store.put(
-            {"at": int(time.time()), "cid": policy["cid"]}, "voice_owner", owner, chat
+        reason = (
+            getattr(self, "provider_state", None)
+            or self.config.unavailable(os.environ.get("GROQ_API_KEY", ""))
+            or "READY"
         )
-        self.store.say(
-            owner,
-            "Вы разрешили отправлять ваши обычные голосовые из этого диалога в Groq для задач. Для речи собеседника он должен сам отправить /voice_allow здесь в исходном диалоге. Только новые сообщения, срок разрешения 30 дней. /voice_off ID прекращает обработку.",
+        counts = dict(
+            self.store.db.execute("SELECT state,count(*) FROM jv_jobs GROUP BY state")
         )
+        self.store.say(owner, "Voice · Groq / " + self.config.model + " · " + reason
+                       + "\nВаши задания: " + ", ".join(k+": "+str(v) for k,v in counts.items())
+                       + "\nMemory и Voice работают автоматически в доступных диалогах. "
+                         "Распознавание новых обычных голосовых зависит от доступа Telegram, "
+                         "ключа, проверки Free/ZDR и квот. Отдельные команды включения не нужны. "
+                         "Прекратить обработку чата: /archive_delete ID или убрать доступ бота в Telegram.")
         return True
 
     def cancel(self, chat):
@@ -115,54 +77,36 @@ class VoiceProfile:
 
     def allowed(self, message, now):
         owner = self.owner()
-        chat = message["chat"]["id"]
-        sender = message["from"]["id"]
-        cid = message["business_connection_id"]
-        stamp = message["date"]
+        if not isinstance(message,dict):
+            return False
+        chat_value=message.get("chat")
+        sender_value=message.get("from")
+        if not isinstance(chat_value,dict) or not isinstance(sender_value,dict):
+            return False
+        chat=chat_value.get("id");sender=sender_value.get("id")
+        cid=message.get("business_connection_id");stamp=message.get("date")
+        if (type(owner) is not int or type(chat) is not int or type(sender) is not int
+                or type(stamp) is not int or type(message.get("message_id")) is not int
+                or message["message_id"]<=0 or not isinstance(cid,str) or not cid
+                or sender_value.get("is_bot") or message.get("sender_business_bot")):
+            return False
         if (
             not self.store.archive.access.allowed(owner, chat)
             or self.store.get("conn", cid) is not True
-            or not self.store.get("memory_enabled", owner, chat)
         ):
             return False
         policy = self.store.archive.policy(owner, chat)
-        if (
-            policy.get("cid") != cid
-            or not max(
-                policy.get("since", now + 1),
-                self.store.get("memory_enabled", owner, chat),
-            )
-            <= stamp
-            <= now
-        ):
+        if policy.get("cid") != cid or not policy.get("since", now + 1) <= stamp <= now:
             return False
-        permit = self.store.get("voice_owner", owner, chat)
-        if (
-            not isinstance(permit, dict)
-            or permit.get("cid") != cid
-            or not permit.get("at", now + 1) < stamp < permit["at"] + 30 * 86400
-            or now >= permit["at"] + 30 * 86400
-        ):
-            return False
-        if sender == owner:
-            return True
-        if sender != chat:
-            return False
-        peer = self.store.get("voice_peer", owner, chat)
-        return (
-            isinstance(peer, dict)
-            and peer.get("cid") == cid
-            and peer.get("mid", 0) < message["message_id"]
-            and peer.get("at", now + 1) <= stamp < peer["at"] + 30 * 86400
-            and now < peer["at"] + 30 * 86400
-        )
+        # Voice is a permanent core feature: no per-dialog permit exists any more.
+        # The remaining scope is the allowed dialog and a participant inside it.
+        return sender in (owner, chat)
 
     def observe(self, owner, kind, message, now):
         if self.owner() != owner:
             return
         chat = (message.get("chat") or {}).get("id")
         cid = message.get("business_connection_id")
-        sender = (message.get("from") or {}).get("id")
         if type(chat) is not int or not cid:
             return
         if kind == "deleted_business_messages":
@@ -183,34 +127,6 @@ class VoiceProfile:
             return
         text = message.get("text")
         text = text.strip()[:1200] if isinstance(text, str) else ""
-        if (
-            sender == chat
-            and not (message.get("from") or {}).get("is_bot")
-            and not message.get("sender_business_bot")
-            and not self.store.memory.restricted(message)
-        ):
-            if text == "/voice_revoke":
-                self.store.forget("voice_peer", owner, chat)
-                self.cancel(chat)
-                self.store.say(
-                    owner,
-                    "Собеседник отозвал передачу речи в Groq. Ожидающие задания удалены.",
-                )
-                return
-            if text == "/voice_allow" and self.store.archive.access.allowed(
-                owner, chat
-            ):
-                self.store.put(
-                    {"cid": cid, "at": message["date"], "mid": message["message_id"]},
-                    "voice_peer",
-                    owner,
-                    chat,
-                )
-                self.store.say(
-                    owner,
-                    "Согласие собеседника на Groq зарегистрировано на 30 дней. Отзыв: /voice_revoke в исходном диалоге.",
-                )
-                return
         if text and not text.startswith("/"):
             if self.store.db.execute(
                 "SELECT 1 FROM jv_jobs WHERE scope=? AND state IN ('PENDING','PROCESSING','WAITING_FOR_QUOTA') LIMIT 1",
@@ -249,6 +165,14 @@ class VoiceProfile:
             or self.store.memory.restricted(message)
         ):
             return
+        boundary = self.store.get("voice_processing_epoch_2451", owner)
+        if type(boundary) is not int:
+            # Fresh profiles may receive their first live update a few seconds late.
+            # The installer pins existing profiles to deployment time separately.
+            boundary = min(int(now), message["date"])
+            self.store.put(boundary, "voice_processing_epoch_2451", owner)
+        if message["date"] < boundary:
+            return  # New live admission only; never sweep archived audio.
         import os
 
         if self.config.unavailable(
@@ -260,8 +184,8 @@ class VoiceProfile:
         if (
             type(duration) is not int
             or not 0 < duration <= self.config.max_duration
-            or type(size) is not int
-            or not 0 < size <= self.config.max_file_size
+            or (size is not None and (type(size) is not int
+                                      or not 0 < size <= self.config.max_file_size))
         ):
             return
         key = self.store.index(("voice", owner, cid, chat, message["message_id"]))

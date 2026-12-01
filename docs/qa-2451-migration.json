@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "baseline_sha": "2b7a9eba5129d65d548d450a46225fe447801f41",
+  "profiles": 2,
+  "actual_key_files": 2,
+  "migration": "PASS",
+  "migration_idempotence": "PASS",
+  "rollback_old_code_read_and_return": "PASS",
+  "encrypted_data_and_owner_binding": "PASS",
+  "quota_reservations": "PASS",
+  "archive_refusals_retention_inbox_outbox_cursor": "PASS",
+  "terminal_voice_states": "PASS",
+  "rollback_active_voice_jobs": "2 CANCELLED; not erased",
+  "new_state_records": "one live-admission time boundary/profile",
+  "production_database": "NOT RUN; synthetic copies only",
+  "synthetic_only": true
+}

@@ -1,0 +1,37 @@
+{
+  "ops/install_candidate.sh": {
+    "runtime=": [
+      13
+    ],
+    "baseline_2_4_4.sha256": [
+      64,
+      83
+    ],
+    "prepare_rollback_245.py": [
+      67,
+      122
+    ]
+  },
+  "voice_memory.py": {
+    "CREATE TRIGGER": [],
+    "def allowed": [
+      83
+    ],
+    "voice.get(\"file_size\")": [
+      171
+    ]
+  },
+  "bot_22_experimental.py": {
+    "VERSION =": [
+      33
+    ]
+  },
+  "SHA256SUMS": {
+    "crlf_lines": 235,
+    "backslash_lines": 206,
+    "self_entry_lines": [
+      214
+    ],
+    "entries": 235
+  }
+}

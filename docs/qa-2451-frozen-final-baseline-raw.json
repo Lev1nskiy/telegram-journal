@@ -1,0 +1,81 @@
+{
+  "format": 1,
+  "synthetic_only": true,
+  "frozen_sha256": "6506b0a4a028b63f3bc9e2e09d6a0d3657118a0b231c3d37e305a08048cb0bc2",
+  "rows": 106,
+  "totals": {
+    "tp": 22,
+    "fp": 1,
+    "fn": 4,
+    "tn": 80,
+    "valid_proposals": 0,
+    "invalid_proposals": 1,
+    "false_notifications": 1,
+    "negative_messages": 82,
+    "assignee_correct": 22,
+    "assignee_evaluated": 22,
+    "temporal_correct": 1,
+    "temporal_evaluated": 2,
+    "explicit_tp": 16,
+    "explicit_total": 20,
+    "indirect_tp": 6,
+    "indirect_total": 6
+  },
+  "auto_precision": 0.9565217391304348,
+  "auto_recall": 0.8461538461538461,
+  "auto_f1": 0.8979591836734695,
+  "false_positive_rate": 0.012195121951219513,
+  "false_negative_rate": 0.15384615384615385,
+  "proposal_precision": 0.0,
+  "adjudicated_labels": [],
+  "false_notifications_per_1000_negative": 12.195121951219512,
+  "assignee_accuracy_on_created": 1.0,
+  "temporal_accuracy_explicit_gold": 0.5,
+  "explicit_recall": 0.8,
+  "indirect_recall": 1.0,
+  "failures": [
+    {
+      "id": "n34-owner",
+      "expected_count": 0,
+      "actual_auto": 1,
+      "actual_proposals": 0,
+      "notices": 1
+    },
+    {
+      "id": "n34-peer",
+      "expected_count": 0,
+      "actual_auto": 0,
+      "actual_proposals": 1,
+      "notices": 0
+    },
+    {
+      "id": "p10",
+      "expected_count": 1,
+      "actual_auto": 0,
+      "actual_proposals": 0,
+      "notices": 0
+    },
+    {
+      "id": "p13",
+      "expected_count": 1,
+      "actual_auto": 0,
+      "actual_proposals": 0,
+      "notices": 0
+    },
+    {
+      "id": "p19",
+      "expected_count": 2,
+      "actual_auto": 1,
+      "actual_proposals": 0,
+      "notices": 1
+    },
+    {
+      "id": "p20",
+      "expected_count": 2,
+      "actual_auto": 1,
+      "actual_proposals": 0,
+      "notices": 1
+    }
+  ],
+  "scope": "fresh synthetic holdout of 106 rows; author labels and handler-to-outbox, not independent live conversations"
+}

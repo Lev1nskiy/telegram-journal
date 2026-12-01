@@ -48,7 +48,8 @@ async def exercise(users, duration=0, slow=0, native=False):
                 result=await super().call(method,**params)
                 return httpx.Response(200,json={"ok":True,"result":result})
         api=API()
-        with patch.object(bot,'key_for',side_effect=lambda key,path:keys.setdefault(key,Fernet.generate_key())):
+        # A plain replacement avoids MagicMock retaining every key lookup during long soaks.
+        with patch.object(bot,'key_for',new=lambda key,path:keys.setdefault(key,Fernet.generate_key())):
             r=Runtime(bot,root/'journal-99.sqlite3',Fernet.generate_key(),99,api)
             task=asyncio.create_task(r.run())
             cpu=time.process_time();started=time.monotonic();ticks=0;max_inbox=0;max_tasks=0;latency=[];observations=[]

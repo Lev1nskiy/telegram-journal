@@ -1,4 +1,4 @@
-# 2.4.5 RC runtime: no local ASR, SDK, sklearn or TTS dependency.
+# 2.4.5.1 RC runtime: no local ASR, SDK, sklearn or TTS dependency.
 anyio==4.16.0
 certifi==2026.11.20
 cffi==2.1.1

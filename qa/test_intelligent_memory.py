@@ -462,15 +462,14 @@ class MemoryTest(unittest.TestCase):
         self.assertEqual(self.tasks(), [])
         self.assertNotIn("Купи молоко", repr(self.jobs()))
 
-    def test_deleted_source_expiry_and_memory_off(self):
+    def test_deleted_source_expiry_and_memory_stays_permanent(self):
         mid = self.send("Купи молоко")
         self.send("", kind="deleted_business_messages", message_ids=[mid])
         self.assertEqual(self.tasks(), [])
         self.send("Купи хлеб")
-        self.command("/memory_off 22")
-        self.assertEqual(self.tasks(), [])
-        self.command("/memory_on 22")
         self.send("Купи воду")
+        # Per-dialog toggles were removed: Memory keeps running without any command.
+        self.assertEqual(len(self.tasks()), 2)
         self.now += 31 * 86400
         self.memory.step(self.now)
         self.assertEqual(self.tasks(), [])
@@ -580,7 +579,7 @@ class MemoryTest(unittest.TestCase):
             if command.syntax and not command.syntax.startswith("["):
                 self.assertIn("Формат:", self.jobs()[0][1]["text"], command.name)
 
-    def test_legacy_memory_off_trigger_purges_new_tasks_and_queue(self):
+    def test_disable_trigger_purges_new_tasks_and_queue(self):
         from journal_memory import LegacyMemory
 
         self.send("Купи молоко")
@@ -619,7 +618,14 @@ class MenuTest(unittest.IsolatedAsyncioTestCase):
                 c.handler, ("owner", "archive", "memory", "search", "runtime", "voice")
             )
         self.assertFalse(
-            names & {"debug_on", "probe_on", "archive_offer", "timer", "pair"}
+            names
+            & {
+                "debug_on",
+                "probe_on",
+                "archive_offer",
+                "timer",
+                "pair",
+            }
         )
 
     async def test_menu_idempotent_and_language_scopes(self):

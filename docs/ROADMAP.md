@@ -1,3 +1,9 @@
+# Текущее направление: 2.4.5.1 Stability Update
+
+Завершить контролируемый Live QA Memory/Voice, Ubuntu/systemd update/rollback и реальную Groq-транскрибацию; затем длительные soak и отложенные Search/Export/Media сценарии. Код 2.4.6 не включён в этот кандидат, HTTP Backend/Mini App не реализуются. [Допуск](DEPLOYMENT_READINESS_2_4_5_1.md).
+
+Исторический roadmap:
+
 # Roadmap после 2.4.5
 
 | Версия | Направление | Статус |

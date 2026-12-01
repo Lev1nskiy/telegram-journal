@@ -58,8 +58,6 @@ COMMANDS = tuple(
             "Memory",
         ),
         ("task_edit", "Изменить текст задачи", "memory", "ID новый текст", "Memory"),
-        ("memory_on", "Включить Memory в диалоге", "memory", "ID_чата", "Memory"),
-        ("memory_off", "Выключить Memory в диалоге", "memory", "ID_чата", "Memory"),
         (
             "memory_context",
             "Настроить окно контекста",
@@ -68,9 +66,13 @@ COMMANDS = tuple(
             "Memory",
         ),
         ("memory_mode", "Точность Memory: strict/balanced/extended", "memory", "[режим] [ID_чата]", "Memory"),
-        ("voice_status", "Статус обработки моих голосовых", "voice", "", "Voice"),
-        ("voice_on", "Разрешить Groq для своего аудио", "voice", "ID_чата", "Voice"),
-        ("voice_off", "Прекратить облачную обработку", "voice", "ID_чата", "Voice"),
+        (
+            "voice_status",
+            "Статус распознавания голосовых",
+            "voice",
+            "",
+            "Voice",
+        ),
         ("timezone", "Часовой пояс новых задач", "memory", "[Europe/Moscow]", "Memory"),
         ("privacy", "Конфиденциальность и хранение", "archive", "", "Приватность"),
         (

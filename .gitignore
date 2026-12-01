@@ -26,3 +26,12 @@ __pycache__/
 .venv/
 
 .journal-health*
+
+*.rar
+*.tar.gz
+*.tar
+venv/
+.venv*/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/

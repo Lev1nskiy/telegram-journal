@@ -116,6 +116,15 @@ class LegacyMemory:
         self.store.forget("memory_enabled", owner, chat)
         self.save(owner, [item for item in self.pending(owner) if item["chat"] != chat])
 
+    def enabled_since(self, owner, chat):
+        """Memory runs permanently; the stored marker only bounds the time window.
+
+        A missing marker means "enabled", so dialogs that never had a manual
+        opt-in keep working after the upgrade and a fresh profile needs no command.
+        """
+        value = self.store.get("memory_enabled", owner, chat)
+        return value if type(value) is int and value > 0 else 0
+
     def context_settings(self, owner, chat):
         value = self.store.get("memory_context", owner, chat) or DEFAULT_CONTEXT
         if isinstance(value, dict):value=(value.get('messages'),value.get('hours'))
@@ -156,24 +165,6 @@ class LegacyMemory:
                 self.store.put([count, hours], "memory_context", owner, chat)
             count, hours = self.context_settings(owner, chat)
             self.store.say(owner, f"Окно Memory · до {count} сообщений за {hours} ч.")
-        elif command in ("/memory_on", "/memory_off"):
-            if len(parts) != 2 or re.fullmatch(r"[1-9][0-9]{0,15}", parts[1]) is None:
-                self.store.say(owner, f"Формат: {command} ID_чата")
-                return True
-            chat = int(parts[1])
-            policy = self.archive.policy(owner, chat)
-            if command == "/memory_off":
-                self.store.put(True, 'memory_optout', owner, chat)
-                self.disable(owner, chat)
-                self.store.say(owner, "Memory выключен. Ожидающие напоминания этого диалога отменены.")
-            elif policy.get("mode") == "active" and self.store.get("conn", policy["cid"]) is True:
-                self.store.forget('memory_optout', owner, chat)
-                if not self.store.get("memory_enabled", owner, chat):
-                    self.store.put(int(time.time()), "memory_enabled", owner, chat)
-                self.store.say(owner, "Memory включён. Задачи: /tasks, напоминания: /reminders. "
-                               "Время московское. Список: /reminders. Окно: /memory_context ID_чата.")
-            else:
-                self.store.say(owner, "Для Memory нужен доступный архив диалога и подключение Telegram.")
         else:
             return False
         return True
@@ -181,16 +172,15 @@ class LegacyMemory:
     def active(self, owner, item):
         chat = item["chat"]
         policy = self.archive.policy(owner, chat)
-        return (bool(self.store.get("memory_enabled", owner, chat))
-                and policy.get("mode") == "active" and policy.get("cid") == item["cid"]
+        return (policy.get("mode") == "active" and policy.get("cid") == item["cid"]
                 and self.store.get("conn", item["cid"]) is True)
 
     def observe(self, owner, message, policy, now):
         chat = message["chat"]["id"]
-        enabled = self.store.get("memory_enabled", owner, chat)
+        enabled = self.enabled_since(owner, chat)
         sender = message.get("from") or {}
         stamp, mid = message.get("date"), message.get("message_id")
-        if (not enabled or sender.get("id") != owner or self.restricted(message)
+        if (sender.get("id") != owner or self.restricted(message)
                 or type(stamp) is not int or type(mid) is not int or mid <= 0
                 or not max(enabled, policy["since"]) <= stamp <= now
                 or not isinstance(message.get("text"), str)):

@@ -1,0 +1,151 @@
+{
+  "format": 1,
+  "mode": "rootless namespace; actual Bash and release-file operations; mocked systemd/stat/pip/runuser/backup; no real root privilege",
+  "real_systemd_ubuntu_install": "NOT RUN",
+  "cases": [
+    {
+      "case": "success",
+      "status": "PASS",
+      "exit_code": 0,
+      "installed_version": "2.4.5.1",
+      "simulated_pid": 2222,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "explicit_rollback",
+      "status": "PASS",
+      "exit_code": 0,
+      "installed_version": "2.4.5",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "baseline",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.5",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "checksum",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.5",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "space",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.5",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "dependencies",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.5",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "tests",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.5",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "backup",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.5",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "stop",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.5",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "copy",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.5",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "migration",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.5",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "start",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.5",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "banner",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.5",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "health",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.5",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "interrupt",
+      "status": "PASS",
+      "exit_code": 143,
+      "installed_version": "2.4.5",
+      "simulated_pid": 1111,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    },
+    {
+      "case": "rollback_descriptor",
+      "status": "PASS",
+      "exit_code": 1,
+      "installed_version": "2.4.5.1",
+      "simulated_pid": 0,
+      "keys_unchanged": true,
+      "diagnostic": ""
+    }
+  ]
+}
