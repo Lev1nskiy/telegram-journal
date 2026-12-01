@@ -1,3 +1,11 @@
+# Telegram Journal 2.4.6 RC — Notification UI 2.0 & Task Manager V1
+
+Current candidate: `release/servercheap-2.4.6`, based on published 2.4.5.2 (`636a20cb88a427b392017191150339fd00016f6a`, PR #11). `/settings` chooses detailed (default), inline or compact notifications. `/tasks` opens the native task manager; `/reminders` filters scheduled tasks. Exact diff/history, saved appearance and existing-card actions are implemented. Memory/Voice stay automatic; existing Telegram access, privacy, retention and technical provider gates remain.
+
+[Release](docs/RELEASE_2_4_6.md) · [UI behavior and limits](docs/NOTIFICATION_UI_2.md) · [QA](docs/QA_2_4_6.md) · [Update/rollback](docs/SERVERCHEAP_2_4_6.md). Production VPS was not changed. Client rendering and real Groq ASR remain NOT_TESTED; the owner waived waiting for Live QA.
+
+Earlier release documentation follows.
+
 # Telegram Journal 2.4.5.2 RC — Search & Context Intelligence
 
 Bugfix RC поверх authentic 2.4.5.1 `ebf1f93da7a56225943f50095ae2adcd8c7065e4`. Pragmatics/uncertainty/context, Multitask V3 с независимыми сроками, morphology/fuzzy Deep Search. Memory/Voice остаются постоянными автоматическими функциями без отдельных разрешений. Конкурентное ядро, данные, ключи и команды сохранены. VPS не изменялся, main не объединяется.

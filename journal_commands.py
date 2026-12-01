@@ -44,8 +44,9 @@ COMMANDS = tuple(
             "ID_чата [страница]",
             "Архив",
         ),
-        ("reminders", "Мои запланированные напоминания", "memory", "", "Memory"),
-        ("tasks", "Задачи без срока и предложения", "memory", "", "Memory"),
+        ("reminders", "Мои запланированные напоминания", "ui", "", "Memory"),
+        ("tasks", "Задачи и управление ими", "ui", "", "Memory"),
+        ("settings", "Настройки и внешний вид", "ui", "", "Настройки"),
         ("task_done", "Выполнить задачу", "memory", "ID", "Memory"),
         ("task_cancel", "Отменить задачу", "memory", "ID", "Memory"),
         ("task_delete", "Удалить сохранённую задачу", "memory", "ID", "Memory"),
@@ -105,7 +106,7 @@ def help_text():
             if c.category == category
         )
     result.append(
-        "\nID_чата: /dialogs. ID задачи: /tasks или /reminders. Доступ меняется в настройках Telegram."
+        "\nID_чата: /dialogs. Управление задачами: /tasks. Доступ меняется в настройках Telegram."
     )
     return "\n".join(result)
 

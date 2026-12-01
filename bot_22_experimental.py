@@ -30,7 +30,7 @@ UPDATES = ["message", "business_connection", "business_message",
            "edited_business_message", "deleted_business_messages"]
 CACHE_SECONDS = 30 * 86400
 MAX_SEND_ATTEMPTS = 5
-VERSION = "2.4.5.2 RC"
+VERSION = "2.4.6 RC"
 DELIVERY_SLICE_SECONDS = 2.0
 MOSCOW = timezone(timedelta(hours=3))
 MESSAGE_CHARS = 1950  # Conservative limit for Telegram's UTF-16 length.
@@ -268,6 +268,15 @@ class Store:
             if upload is not None:
                 call("sendDocument", chat_id=payload["chat_id"], _upload=upload)
             return
+        if "_journal_ui" in payload:
+            delivery = payload["_journal_ui"]
+            owner = self.get("owner")
+            if payload.get("chat_id") != owner or delivery["expires"] <= time.time():
+                return
+            for chat, deadline in delivery["sources"]:
+                if deadline <= time.time() or not self.archive.access.allowed(owner, chat):
+                    return
+            payload = {k:v for k,v in payload.items() if k != "_journal_ui"}
         override = None
         try:
             override, upload = self.archive.outgoing(job_id, payload) if self.archive else (None, None)
@@ -284,6 +293,9 @@ class Store:
                             raise
                         call(method, **payload)
         except ApiError as exc:
+            if method in ("editMessageText", "editMessageCaption", "editMessageReplyMarkup") and exc.code in (400,403):
+                # Deleted, uneditable or already-identical card: never send a spurious media error.
+                return
             if exc.code == 400 and override == "sendDocument":
                 call("sendMessage", chat_id=payload["chat_id"],
                      text="Telegram отклонил отправку экспорта архива.")
@@ -308,34 +320,11 @@ def format_time(stamp):
 
 
 def notification(store, owner, title, author, mid, *, details=(), quotes=()):
-    header = f"<b>{title}</b>\n{escape(author)}"
-    parts = [(header, len(title) + 1 + len(author))]
-    if details:
-        lines = "\n".join(f"{label} · {format_time(stamp)}" for label, stamp in details)
-        parts.append((escape(lines), len(lines)))
-    for label, body in quotes:
-        body = body if body.strip() else "[Пустое сообщение]"
-        # Keep each blockquote complete after splitting, including escaped text.
-        for start in range(0, len(body), 1700):
-            chunk = body[start:start + 1700]
-            tag = label + (" · продолжение" if start and label else "")
-            lead = f"<b>{escape(tag)}</b>\n" if tag else ""
-            parts.append((f"{lead}<blockquote>{escape(chunk)}</blockquote>",
-                          len(tag) + bool(tag) + len(chunk)))
-    footer = f"№{mid} · МСК"
-    parts.append((footer, len(footer)))
-    packet = []
-    length = 0
-    for markup, size in parts:
-        if packet and length + 2 + size > MESSAGE_CHARS:
-            store.send("sendMessage", chat_id=owner, text="\n\n".join(packet), parse_mode="HTML",
-                       link_preview_options={"is_disabled": True})
-            packet.clear()
-            length = 0
-        length += size + (2 if packet else 0)
-        packet.append(markup)
-    store.send("sendMessage", chat_id=owner, text="\n\n".join(packet), parse_mode="HTML",
-               link_preview_options={"is_disabled": True})
+    from journal_renderer import notification_pages
+    for text in notification_pages(title, author, mid, details=details, quotes=quotes,
+                                   fmt_time=format_time, message_chars=MESSAGE_CHARS):
+        store.send("sendMessage", chat_id=owner, text=text, parse_mode="HTML",
+                   link_preview_options={"is_disabled": True})
 
 
 def snapshot(msg):
@@ -417,6 +406,9 @@ def owner_command(store, owner, text):
 def handle(store, upd, pair, call, diagnostics=None, received_at=None):
     owner = store.get("owner")
     if 'callback_query' in upd:
+        ui = getattr(store, "ui", None)
+        if ui and ui.callback(owner, upd["callback_query"]):
+            return
         from journal_accounts import Accounts
         if store.memory and Accounts.callback_sender(upd['callback_query']) == owner:
             store.memory.callback(owner,upd['callback_query'])
@@ -431,6 +423,9 @@ def handle(store, upd, pair, call, diagnostics=None, received_at=None):
             store.put(chat["id"], "owner")
             store.say(chat["id"], "Привязка выполнена. Теперь подключи бота в настройках автоматизации чатов.")
         elif chat["id"] == owner:
+            ui = getattr(store, "ui", None)
+            if ui and (ui.input(owner, text) or ui.command(owner, text)):
+                return
             from journal_commands import dispatch
             if dispatch(store,owner,text,owner_command):return
             if store.memory and store.memory.command(owner, text):
@@ -589,6 +584,8 @@ def open_profile(path, key, diagnostics=None, fetch=None):
     store.memory = JournalMemory(store, archive, format_time)
     from voice_memory import VoiceProfile
     store.voice = VoiceProfile(store, path.parent)
+    from journal_ui import JournalUI
+    store.ui = JournalUI(store)
     if diagnostics:
         store.probe = ReplyMediaProbe(store, diagnostics.test_chat, fetch)
     return Account(store, diagnostics)

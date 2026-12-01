@@ -426,6 +426,9 @@ class Runtime:
         started = time.monotonic()
         store = account.store
         if method=='answerCallbackQuery':return method,{k:v for k,v in payload.items() if k!='_journal_owner'},None
+        if '_journal_ui' in payload:
+            if not self.ui_valid(store,payload):return None
+            payload={k:v for k,v in payload.items() if k!='_journal_ui'}
         if '_probe_result' in payload:
             upload = store.probe.upload(payload['_probe_result']) if store.probe else None
             return ('sendDocument', {'chat_id': payload['chat_id']}, upload) if upload else None
@@ -437,11 +440,19 @@ class Runtime:
             return override, {'chat_id': payload['chat_id']}, upload
         return method, payload, upload
 
+    @staticmethod
+    def ui_valid(store,payload):
+        info=payload.get('_journal_ui')
+        return not info or (payload.get('chat_id')==store.get('owner') and info['expires']>time.time()
+                            and all(due>time.time() and store.archive.access.allowed(store.get('owner'),chat)
+                                    for chat,due in info['sources']))
+
     def valid(self, account, item, deadline=True):
         job, blob = item[:2]
         row = account.store.db.execute('SELECT job FROM queue WHERE id=?', (job,)).fetchone()
         if not row or row[0] != blob:
             return False
+        if deadline and not self.ui_valid(account.store,account.store.unpack(blob)[1]):return False
         row = account.store.db.execute('SELECT deadline,scope FROM ja_queue WHERE id=?', (job,)).fetchone()
         return (not deadline or not row or row[0] > time.time()
                 and account.store.archive.access.allowed_scope(row[1]))
@@ -538,7 +549,9 @@ class Runtime:
                     except self.bot.ApiError as initial:
                         if initial.code != 400 or not await self.work(owner, self.valid, item):
                             raise
-                        if upload and method != 'sendDocument':
+                        if method in ('editMessageText','editMessageCaption','editMessageReplyMarkup'):
+                            pass  # Missing or already-identical card; no duplicate/new error message.
+                        elif upload and method != 'sendDocument':
                             await self.api.call(method, **params)
                         elif method not in ('sendMessage','answerCallbackQuery'):
                             await self.api.call('sendMessage', chat_id=owner,

@@ -190,6 +190,8 @@ class DialogArchive:
 
     def revoke(self, owner, chat):
         scope = self.scope(owner, chat)
+        if getattr(self.store,'ui',None):
+            self.db.execute('DELETE FROM queue WHERE id IN (SELECT id FROM ju_delivery WHERE scope=?)',(scope,))
         if getattr(self.store,"voice",None):
             self.store.voice.cancel(chat)
         if self.store.memory:
@@ -210,7 +212,7 @@ class DialogArchive:
         return self.db.execute("SELECT COALESCE(MAX(id),0) FROM queue").fetchone()[0]
 
     def tag(self, boundary, scope, deadline, *, version=None, export_page=None):
-        self.db.execute("""INSERT INTO ja_queue(id,scope,deadline,version,export_page)
+        self.db.execute("""INSERT OR IGNORE INTO ja_queue(id,scope,deadline,version,export_page)
                            SELECT id,?,?,?,? FROM queue WHERE id>?""",
                         (scope, deadline, version, export_page, boundary))
 
@@ -295,17 +297,23 @@ class DialogArchive:
             "business_connection_id": cid, "chat_id": chat, "message_id": mid,
             "sender_id": sender["id"], "sender_name": name or str(sender["id"]),
             "sender_username": sender.get("username"), "message_type": medium,
-            "message_text": None if protected else msg.get("text", msg.get("caption", "")),
+            "message_text": None if protected else (msg.get("text") or msg.get("caption", "")),
             "media_type": medium if medium != "text" else None, "media_path": None,
             "file_id": file_id, "file_unique_id": media.get("file_unique_id") if not protected else None,
             "reply_to_message_id": reply.get("message_id"),
             "sent_at": stamp, "edited_at": edit, "is_edited": kind == "edited_business_message",
             "is_ephemeral": True if ephemeral else None, "archive_status": "recorded",
         }
+        from journal_diff import entities
+        source_entities = [] if protected else entities(msg.get('entities', msg.get('caption_entities', [])), data['message_text'] or '')
+        data['text_entities'] = source_entities
         if self.db.execute("SELECT EXISTS(SELECT 1 FROM ja_versions LIMIT 1 OFFSET ?)",
                            (MAX_VERSIONS - 1,)).fetchone()[0]:
             return
-        revision = self.store.index(("ja_version", json.dumps(data, sort_keys=True)))
+        # Empty entity lists do not alter legacy fingerprints, so replay after upgrade
+        # cannot create a duplicate version solely because the schema gained metadata.
+        revision_data={k:v for k,v in data.items() if k!='text_entities' or v}
+        revision = self.store.index(("ja_version", json.dumps(revision_data, sort_keys=True)))
         if row is None and self.at_message_limit():
             return
         jo = self.store.pack({"created_at": int(now), "updated_at": int(now),
@@ -329,10 +337,13 @@ class DialogArchive:
         if kind == "edited_business_message" and sender["id"] != owner:
             old = self.version(previous)
             boundary = self.queue_boundary()
-            self.notify(self.store, owner, "✏️ Сообщение изменено", self.author(data), mid,
-                        quotes=((f"Было · отправлено {self.fmt_time(stamp)}",
-                                 self.content(old) if old else "[Предыдущая версия не получена]"),
-                                (f"Стало · изменено {self.fmt_time(edit)}", self.content(data))))
+            if getattr(self.store, 'ui', None):
+                self.store.ui.notification(owner, ident, previous, version.lastrowid, deadline)
+            else:
+                self.notify(self.store, owner, "✏️ Сообщение изменено", self.author(data), mid,
+                            quotes=((f"Было · отправлено {self.fmt_time(stamp)}",
+                                     self.content(old) if old else "[Предыдущая версия не получена]"),
+                                    (f"Стало · изменено {self.fmt_time(edit)}", self.content(data))))
             self.tag(boundary, scope, deadline)
             if old and old.get("file_id") != data.get("file_id"):
                 self.queue_media(owner, scope, deadline, previous, old)
@@ -384,9 +395,13 @@ class DialogArchive:
         if data:
             details.append(("Отправлено", data["sent_at"]))
         details.append(("Удаление зафиксировано", now))
-        self.notify(self.store, owner, "🗑 Удалённое сообщение",
-                    self.author(data) if data else "Автор неизвестен", mid, details=details,
-                    quotes=(("", self.content(data)),))
+        if getattr(self.store, 'ui', None):
+            message_row = self.select(identity)
+            self.store.ui.notification(owner, message_row[0], None, version, deadline, observed=now)
+        else:
+            self.notify(self.store, owner, "🗑 Удалённое сообщение",
+                        self.author(data) if data else "Автор неизвестен", mid, details=details,
+                        quotes=(("", self.content(data)),))
         self.tag(boundary, scope, deadline)
         if data:
             self.queue_media(owner, scope, deadline, version, data)

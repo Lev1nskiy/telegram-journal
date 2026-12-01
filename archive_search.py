@@ -29,9 +29,17 @@ def excerpt(text, terms):
 
 
 class ArchiveSearch:
-    def __init__(self, store, notify, format_time):
+    def __init__(self, store, notify, format_time, *, presenter=None, session_token=None):
         self.store, self.notify = store, notify
         self.archive = store.archive
+        self.presenter, self.session_token = presenter, session_token
+
+    def session_key(self, owner):
+        return ('ja_search',owner,self.session_token) if self.session_token else ('ja_search',owner)
+
+    def say(self,owner,text):
+        if self.presenter:self.presenter.status(text)
+        else:self.store.say(owner,text)
 
     def command(self, owner, text):
         parts = text.strip().split(maxsplit=1)
@@ -43,10 +51,10 @@ class ArchiveSearch:
         if download:
             self.download(owner, int(download[1]))
             return True
-        key = ("ja_search", owner)
+        key = self.session_key(owner)
         if parts[0] in ("/search_stop", "/files_stop"):
             self.store.forget(*key)
-            self.store.say(owner, "Поиск завершён.")
+            self.say(owner, "Поиск завершён.")
             return True
         if parts[0] in ("/search", "/files"):
             self.store.forget(*key)
@@ -57,17 +65,17 @@ class ArchiveSearch:
             if optional and (files or len(optional) == 2) and re.fullmatch(r"[1-9][0-9]{0,15}", optional[0]):
                 chat = int(optional[0])
                 if not self.archive.access.allowed(owner, chat):
-                    self.store.say(owner, "Обработка этого чата остановлена или подключение Telegram недоступно.")
+                    self.say(owner, "Обработка этого чата остановлена или подключение Telegram недоступно.")
                     return True
                 scope = self.archive.scope(owner, chat)
                 query = optional[1].strip() if len(optional) == 2 else ""
             medium = FILE_CATEGORIES.get(normalize(query)) if files and query else None
             if files and query and medium is None:
-                self.store.say(owner, "Файлы: /files или /files ID_чата. Фильтры: фото, видео, кружки, "
+                self.say(owner, "Файлы: /files или /files ID_чата. Фильтры: фото, видео, кружки, "
                                "голосовые, документы, гиф, стикеры, аудио. Пример: /files фото.")
                 return True
             if not files and (not query or len(query) > 200):
-                self.store.say(owner, "Поиск: /search слово или /search ID_чата запрос. "
+                self.say(owner, "Поиск: /search слово или /search ID_чата запрос. "
                                "До 200 символов. Следующая страница: /search_next.")
                 return True
             session = {"query": query, "terms": [] if files else normalize(query).split(), "mode": "files" if files else "search",
@@ -77,10 +85,10 @@ class ArchiveSearch:
         else:
             session = self.store.get(*key)
             if not session:
-                self.store.say(owner, "Активного поиска нет. Начни с /search запрос или /files.")
+                self.say(owner, "Активного поиска нет. Начни с /search запрос или /files.")
                 return True
             if parts[0] == "/files_next" and session.get("mode") != "files":
-                self.store.say(owner, "Сначала открой список файлов: /files.")
+                self.say(owner, "Сначала открой список файлов: /files.")
                 return True
         self.page(owner, session)
         return True
@@ -96,7 +104,7 @@ class ArchiveSearch:
             if row[1] == self.archive.scope(owner, chat) and self.archive.access.allowed(owner, chat):
                 self.archive.command(owner, f"/archive_file {chat} {version}")
                 return
-        self.store.say(owner, "Эта архивная копия недоступна.")
+        self.say(owner, "Эта архивная копия недоступна.")
 
     def page(self, owner, session):
         if session.get("mode") == "files":
@@ -107,7 +115,7 @@ class ArchiveSearch:
         from search_matching import rank
         now=int(time.time())
         if self.store.get("owner")!=owner or now>=session["until"]:
-            self.store.forget("ja_search",owner)
+            self.store.forget(*self.session_key(owner))
             return
         scope=bytes.fromhex(session["scope"]) if session["scope"] else None
         seen=set(session.get("seen",[]));query=session.get("query") or " ".join(session["terms"])
@@ -156,20 +164,22 @@ class ArchiveSearch:
             snippet=excerpt(body,session["terms"])
             if availability=="stored" and medium:snippet+=f"\n\nСкачать: /file_{version}"
             boundary=self.archive.queue_boundary()
-            self.notify(self.store,owner,"🔎 Найдено · удалённое сообщение" if deleted else "🔎 Найдено в архиве",
-                        self.archive.author(data),data["message_id"],details=details,
-                        quotes=((label+(" · предыдущая версия" if version!=latest else ""),snippet),))
+            if self.presenter:self.presenter.record(version)
+            else:
+                self.notify(self.store,owner,"🔎 Найдено · удалённое сообщение" if deleted else "🔎 Найдено в архиве",
+                            self.archive.author(data),data["message_id"],details=details,
+                            quotes=((label+(" · предыдущая версия" if version!=latest else ""),snippet),))
             self.archive.tag(boundary,row_scope,min(deadline,session["until"]))
             seen.add(ident);hits+=1;session["found"]+=1
         more=bool(session["ranked"] or session.get("window_more")) and session["found"]<MAX_RESULTS
         session["seen"]=sorted(seen)
-        if more:self.store.put(session,"ja_search",owner,expires_at=session["until"])
-        else:self.store.forget("ja_search",owner)
+        if more:self.store.put(session,*self.session_key(owner),expires_at=session["until"])
+        else:self.store.forget(*self.session_key(owner))
         status=f"На этой странице: {hits}. Всего найдено: {session['found']}." if hits else "Больше совпадений на этом участке нет."
         status+=" Продолжить: /search_next. Остановить: /search_stop." if more else " Поиск завершён."
         if session["found"]>=MAX_RESULTS:status+=" Достигнут лимит 100 результатов; уточни запрос."
         if session.get("window_more"):status+=" Проверяется окно до 1500 версий; следующая страница продолжит просмотр архива."
-        self.store.say(owner,status)
+        self.say(owner,status)
 
     def legacy_page(self, owner, session):
         now = int(time.time())
@@ -226,17 +236,19 @@ class ArchiveSearch:
             title = "🔎 Найдено · удалённое сообщение" if deleted else "🔎 Найдено в архиве"
             if files:
                 title = "📁 Файл · сообщение удалено" if deleted else "📁 Файл из архива"
-            self.notify(self.store, owner, title, self.archive.author(data), data["message_id"],
-                        details=details, quotes=((label + (" · предыдущая версия" if version != latest else ""), snippet),))
+            if self.presenter:self.presenter.record(version)
+            else:
+                self.notify(self.store, owner, title, self.archive.author(data), data["message_id"],
+                            details=details, quotes=((label + (" · предыдущая версия" if version != latest else ""), snippet),))
             self.archive.tag(boundary, row_scope, min(deadline, session["until"]))
             if hits >= PAGE_SIZE or session["found"] >= MAX_RESULTS:
                 break
         more = scanned < len(rows) and session["found"] < MAX_RESULTS
         if more:
             session["seen"] = sorted(seen)
-            self.store.put(session, "ja_search", owner, expires_at=session["until"])
+            self.store.put(session, *self.session_key(owner), expires_at=session["until"])
         else:
-            self.store.forget("ja_search", owner)
+            self.store.forget(*self.session_key(owner))
         if hits:
             status = f"На этой странице: {hits}. Всего найдено: {session['found']}."
         else:
@@ -245,4 +257,4 @@ class ArchiveSearch:
         status += f" Продолжить: {next_command}. Остановить: {stop_command}." if more else " Поиск завершён."
         if session["found"] >= MAX_RESULTS:
             status += " Достигнут лимит 100 результатов; уточни запрос."
-        self.store.say(owner, status)
+        self.say(owner, status)
