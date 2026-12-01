@@ -1,0 +1,33 @@
+{
+  "format": 1,
+  "source_commit": "d49e9970dc0d29fce697e187809aecef080cfc22",
+  "baseline_commit": "996471ed245d709ec61c20b7510de46059fe1c7a",
+  "workflow_run": 46719004313,
+  "workflow_url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46719004313",
+  "platform": "Ubuntu 24.04 (GitHub Actions)",
+  "python": "3.12.16",
+  "result": "PASS",
+  "jobs": [
+    {
+      "source": "candidate",
+      "job_id": 142898929965,
+      "tests": 311,
+      "seconds": 41.591,
+      "result": "PASS",
+      "job_url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46719004313/job/142898929965"
+    },
+    {
+      "source": "baseline",
+      "job_id": 142898930233,
+      "tests": 288,
+      "seconds": 30.3,
+      "result": "PASS",
+      "job_url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46719004313/job/142898930233"
+    }
+  ],
+  "artifacts": {
+    "candidate": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46719004313/artifacts/15526547386",
+    "baseline": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46719004313/artifacts/15524762733"
+  },
+  "limitations": "Полная автоматическая регрессия исходников; не установка systemd, не проверка нового установщика, миграции или реального ASR. Позднейшие изменения только документации не меняют проверенный код."
+}
