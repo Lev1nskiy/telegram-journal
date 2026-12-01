@@ -32,7 +32,9 @@ jobs:
           name: qa-${{ matrix.source }}
           path: /tmp/unittest.json
   release-integrity:
-    runs-on: ubuntu-24.04
+    # На runner 24.04 запрещено создание uid map для rootless bwrap.
+    # Используем отдельный 22.04 runner; защиту ядра не отключаем.
+    runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
         with:
