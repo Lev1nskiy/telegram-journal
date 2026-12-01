@@ -1,3 +1,7 @@
+# 2.4.6 UI security delta
+
+UI tokens/state are encrypted per profile, scoped, retention-bounded and revisioned. Every task/source is authorized again on interaction and actual dispatch. Multi-dialog queued snapshots are purged when any linked source is revoked or task data changes. Source HTML and links are escaped/whitelisted; callback data is byte-bounded. No source bodies are copied into UI session state. Installer/runtime remain root-owned, tests/migration unprivileged, original key files unchanged. Rollback strips new UI outbox metadata before old code resumes. These are implementation/test results, not an independent external audit. [QA](QA_2_4_6.md).
+
 > Дополнение 2.4.5 RC: [Memory Precision](MEMORY_PRECISION_2_4_5.md), [Voice architecture](VOICE_ARCHITECTURE_2_4_5.md), [release report](RELEASE_2_4_5.md). Ниже — сохранённая базовая архитектура 2.4.4. Локальный текстовый NLP не использует облако; обычная речь передаётся Groq только после отдельных разрешений и Free/ZDR pre-flight.
 
 # Безопасность 2.4.3

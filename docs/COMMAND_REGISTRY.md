@@ -1,3 +1,7 @@
+# 2.4.6 registry update
+
+`/settings` is a real public owner-only handler for Appearance. `/tasks` opens all active tasks in a native manager; `/reminders` starts with scheduled tasks. Existing explicit lifecycle commands remain compatible with previously known task IDs. New cards recommend ID-free button actions; they do not expose internal IDs. Registry/help/menu reflect actual handlers. Search/File manager navigation uses the existing search engine and short-lived isolated presentation sessions; `/search` and `/files` commands remain supported.
+
 # Команды 2.4.5.2 RC
 
 Реестр/handlers/menu сохранены без новых публичных команд. /search и /search_next теперь ранжируют exact/normalized/morph/fuzzy внутри ограниченного окна. /tasks показывает независимые actions без срока и silent confirmations, /reminders — scheduled. Семантического search и новых module permission commands нет.

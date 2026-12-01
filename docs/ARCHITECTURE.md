@@ -1,3 +1,7 @@
+# 2.4.6 presentation boundary
+
+Exact grapheme-aware `journal_diff` → pure `journal_renderer.Card` → encrypted `JournalUI` session/controller → existing durable outbox/async transport. The existing archive owns versions; Memory owns tasks/scheduler; NativeAccess/retention remain authorities. New tables `ju_sessions` and `ju_delivery` contain hashed metadata links only. Archive payloads gain whitelisted entities without replacing SQL schemas or rotating keys. Empty entity lists do not change old revision fingerprints. ArchiveSearch gains an optional presentation sink/session key; ranking/download/storage algorithms remain shared. [Detailed design](NOTIFICATION_UI_2.md).
+
 # Архитектурные изменения 2.4.5.2
 
 Общий Semantic Eligibility Gate перед классификацией/контекстной мутацией; morphology finite-predicate Multitask → per-action Temporal → existing encrypted Task Lifecycle. Owner legacy context bypass запрещён для составных источников. Search ranking использует bounded encrypted snapshot, без plaintext индекса. Один polling/per-account workers/HTTPX/WAL/inbox/outbox сохраняются. [Подробности](MULTITASK_V3_2_4_5_2.md), [модель](NLP_V3_MODEL_CARD.md). Отдельных разрешений Memory/Voice не добавлено.

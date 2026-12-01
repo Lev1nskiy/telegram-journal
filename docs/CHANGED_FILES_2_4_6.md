@@ -1,0 +1,48 @@
+# Files changed from published 2.4.5.2
+
+Base SHA `636a20cb88a427b392017191150339fd00016f6a`.
+
+- `README.md`
+- `SHA256SUMS`
+- `archive_search.py`
+- `bot_22_experimental.py`
+- `dialog_archive.py`
+- `docs/ARCHITECTURE.md`
+- `docs/CHANGED_FILES_2_4_6.md`
+- `docs/CHANGELOG.md`
+- `docs/COMMAND_REGISTRY.md`
+- `docs/NOTIFICATION_UI_2.md`
+- `docs/PROJECT_STATUS.md`
+- `docs/QA_2_4_6.md`
+- `docs/RELEASE_2_4_6.md`
+- `docs/ROADMAP.md`
+- `docs/SECURITY.md`
+- `docs/SERVERCHEAP_2_4_6.md`
+- `docs/qa-246/backup-restore.json`
+- `docs/qa-246/installer-2452.json`
+- `docs/qa-246/installer.json`
+- `docs/qa-246/migration.json`
+- `docs/qa-246/ui-benchmark.json`
+- `docs/qa-246/unittest.json`
+- `journal_commands.py`
+- `journal_diff.py`
+- `journal_renderer.py`
+- `journal_runtime.py`
+- `journal_ui.py`
+- `memory_tasks.py`
+- `ops/baseline_2_4_5_2.sha256`
+- `ops/install_candidate.sh`
+- `ops/migrate_246.py`
+- `ops/prepare_rollback_246.py`
+- `ops/release_files.py`
+- `qa/test_experimental.py`
+- `qa/test_intelligent_memory.py`
+- `qa/test_native_access.py`
+- `qa/test_notification_ui.py`
+- `qa/test_release_files.py`
+- `qa/test_stability_2451.py`
+- `qa/verify_installer_246.py`
+- `qa/verify_upgrade_246.py`
+- `requirements.lock`
+- `requirements.txt`
+- `tools/benchmark_ui_246.py`
