@@ -1,0 +1,106 @@
+{"id": "n0-owner", "role": "owner", "text": "Над городом весь вечер идёт дождь", "label": "negative", "expected_count": 0}
+{"id": "n0-peer", "role": "peer", "text": "Над городом весь вечер идёт дождь", "label": "negative", "expected_count": 0}
+{"id": "n1-owner", "role": "owner", "text": "Мы сейчас будем завтракать", "label": "negative", "expected_count": 0}
+{"id": "n1-peer", "role": "peer", "text": "Мы сейчас будем завтракать", "label": "negative", "expected_count": 0}
+{"id": "n2-owner", "role": "owner", "text": "Вот бы нам однажды так отдохнуть", "label": "negative", "expected_count": 0}
+{"id": "n2-peer", "role": "peer", "text": "Вот бы нам однажды так отдохнуть", "label": "negative", "expected_count": 0}
+{"id": "n3-owner", "role": "owner", "text": "Поужинайте спокойно и отдохните", "label": "negative", "expected_count": 0}
+{"id": "n3-peer", "role": "peer", "text": "Поужинайте спокойно и отдохните", "label": "negative", "expected_count": 0}
+{"id": "n4-owner", "role": "owner", "text": "Понемногу стараемся", "label": "negative", "expected_count": 0}
+{"id": "n4-peer", "role": "peer", "text": "Понемногу стараемся", "label": "negative", "expected_count": 0}
+{"id": "n5-owner", "role": "owner", "text": "Для входа каждый раз нужно вводить одноразовый код", "label": "negative", "expected_count": 0}
+{"id": "n5-peer", "role": "peer", "text": "Для входа каждый раз нужно вводить одноразовый код", "label": "negative", "expected_count": 0}
+{"id": "n6-owner", "role": "owner", "text": "Фиг знает, ещё подумаю", "label": "negative", "expected_count": 0}
+{"id": "n6-peer", "role": "peer", "text": "Фиг знает, ещё подумаю", "label": "negative", "expected_count": 0}
+{"id": "n7-owner", "role": "owner", "text": "Пока не решила, возможно потом", "label": "negative", "expected_count": 0}
+{"id": "n7-peer", "role": "peer", "text": "Пока не решила, возможно потом", "label": "negative", "expected_count": 0}
+{"id": "n8-owner", "role": "owner", "text": "Сейчас работаем на складе", "label": "negative", "expected_count": 0}
+{"id": "n8-peer", "role": "peer", "text": "Сейчас работаем на складе", "label": "negative", "expected_count": 0}
+{"id": "n9-owner", "role": "owner", "text": "Уже едем домой", "label": "negative", "expected_count": 0}
+{"id": "n9-peer", "role": "peer", "text": "Уже едем домой", "label": "negative", "expected_count": 0}
+{"id": "n10-owner", "role": "owner", "text": "Мы обычно так покупаем продукты", "label": "negative", "expected_count": 0}
+{"id": "n10-peer", "role": "peer", "text": "Мы обычно так покупаем продукты", "label": "negative", "expected_count": 0}
+{"id": "n11-owner", "role": "owner", "text": "Сегодня мы уже оплатили счёт", "label": "negative", "expected_count": 0}
+{"id": "n11-peer", "role": "peer", "text": "Сегодня мы уже оплатили счёт", "label": "negative", "expected_count": 0}
+{"id": "n12-owner", "role": "owner", "text": "Он должен подготовить макет", "label": "negative", "expected_count": 0}
+{"id": "n12-peer", "role": "peer", "text": "Он должен подготовить макет", "label": "negative", "expected_count": 0}
+{"id": "n13-owner", "role": "owner", "text": "Ей нужно сходить в деканат", "label": "negative", "expected_count": 0}
+{"id": "n13-peer", "role": "peer", "text": "Ей нужно сходить в деканат", "label": "negative", "expected_count": 0}
+{"id": "n14-owner", "role": "owner", "text": "Они завтра отправят посылку", "label": "negative", "expected_count": 0}
+{"id": "n14-peer", "role": "peer", "text": "Они завтра отправят посылку", "label": "negative", "expected_count": 0}
+{"id": "n15-owner", "role": "owner", "text": "Я сказал ему: отправь договор", "label": "negative", "expected_count": 0}
+{"id": "n15-peer", "role": "peer", "text": "Я сказал ему: отправь договор", "label": "negative", "expected_count": 0}
+{"id": "n16-owner", "role": "owner", "text": "Если бы завтра отправили договор", "label": "negative", "expected_count": 0}
+{"id": "n16-peer", "role": "peer", "text": "Если бы завтра отправили договор", "label": "negative", "expected_count": 0}
+{"id": "n17-owner", "role": "owner", "text": "Если закажу билеты и оплачу гостиницу", "label": "negative", "expected_count": 0}
+{"id": "n17-peer", "role": "peer", "text": "Если закажу билеты и оплачу гостиницу", "label": "negative", "expected_count": 0}
+{"id": "n18-owner", "role": "owner", "text": "Не отправляй договор", "label": "negative", "expected_count": 0}
+{"id": "n18-peer", "role": "peer", "text": "Не отправляй договор", "label": "negative", "expected_count": 0}
+{"id": "n19-owner", "role": "owner", "text": "Не покупай эти билеты", "label": "negative", "expected_count": 0}
+{"id": "n19-peer", "role": "peer", "text": "Не покупай эти билеты", "label": "negative", "expected_count": 0}
+{"id": "n20-owner", "role": "owner", "text": "Спасибо большое за помощь", "label": "negative", "expected_count": 0}
+{"id": "n20-peer", "role": "peer", "text": "Спасибо большое за помощь", "label": "negative", "expected_count": 0}
+{"id": "n21-owner", "role": "owner", "text": "Доброй ночи, отдыхайте", "label": "negative", "expected_count": 0}
+{"id": "n21-peer", "role": "peer", "text": "Доброй ночи, отдыхайте", "label": "negative", "expected_count": 0}
+{"id": "n22-owner", "role": "owner", "text": "Берегите себя и не переживайте", "label": "negative", "expected_count": 0}
+{"id": "n22-peer", "role": "peer", "text": "Берегите себя и не переживайте", "label": "negative", "expected_count": 0}
+{"id": "n23-owner", "role": "owner", "text": "Скажи честно", "label": "negative", "expected_count": 0}
+{"id": "n23-peer", "role": "peer", "text": "Скажи честно", "label": "negative", "expected_count": 0}
+{"id": "n24-owner", "role": "owner", "text": "Ты думаешь, оплатишь аренду завтра?", "label": "negative", "expected_count": 0}
+{"id": "n24-peer", "role": "peer", "text": "Ты думаешь, оплатишь аренду завтра?", "label": "negative", "expected_count": 0}
+{"id": "n25-owner", "role": "owner", "text": "Почему ты отправишь договор завтра?", "label": "negative", "expected_count": 0}
+{"id": "n25-peer", "role": "peer", "text": "Почему ты отправишь договор завтра?", "label": "negative", "expected_count": 0}
+{"id": "n26-owner", "role": "owner", "text": "Ты уже забрал посылку?", "label": "negative", "expected_count": 0}
+{"id": "n26-peer", "role": "peer", "text": "Ты уже забрал посылку?", "label": "negative", "expected_count": 0}
+{"id": "n27-owner", "role": "owner", "text": "Может потом как-нибудь обсудим", "label": "negative", "expected_count": 0}
+{"id": "n27-peer", "role": "peer", "text": "Может потом как-нибудь обсудим", "label": "negative", "expected_count": 0}
+{"id": "n28-owner", "role": "owner", "text": "Не обещаю, попробую подумать", "label": "negative", "expected_count": 0}
+{"id": "n28-peer", "role": "peer", "text": "Не обещаю, попробую подумать", "label": "negative", "expected_count": 0}
+{"id": "n29-owner", "role": "owner", "text": "Хочу верить, что однажды получится", "label": "negative", "expected_count": 0}
+{"id": "n29-peer", "role": "peer", "text": "Хочу верить, что однажды получится", "label": "negative", "expected_count": 0}
+{"id": "n30-owner", "role": "owner", "text": "Сегодня очень устал после дороги", "label": "negative", "expected_count": 0}
+{"id": "n30-peer", "role": "peer", "text": "Сегодня очень устал после дороги", "label": "negative", "expected_count": 0}
+{"id": "n31-owner", "role": "owner", "text": "Живём понемногу", "label": "negative", "expected_count": 0}
+{"id": "n31-peer", "role": "peer", "text": "Живём понемногу", "label": "negative", "expected_count": 0}
+{"id": "n32-owner", "role": "owner", "text": "Скоро узнаем результаты проверки", "label": "negative", "expected_count": 0}
+{"id": "n32-peer", "role": "peer", "text": "Скоро узнаем результаты проверки", "label": "negative", "expected_count": 0}
+{"id": "n33-owner", "role": "owner", "text": "Сейчас я читаю документацию", "label": "negative", "expected_count": 0}
+{"id": "n33-peer", "role": "peer", "text": "Сейчас я читаю документацию", "label": "negative", "expected_count": 0}
+{"id": "n34-owner", "role": "owner", "text": "Каждое утро необходимо открывать это приложение", "label": "negative", "expected_count": 0}
+{"id": "n34-peer", "role": "peer", "text": "Каждое утро необходимо открывать это приложение", "label": "negative", "expected_count": 0}
+{"id": "n35-owner", "role": "owner", "text": "Обычно документы загружаются автоматически", "label": "negative", "expected_count": 0}
+{"id": "n35-peer", "role": "peer", "text": "Обычно документы загружаются автоматически", "label": "negative", "expected_count": 0}
+{"id": "n36-owner", "role": "owner", "text": "Представь себе такую картину", "label": "negative", "expected_count": 0}
+{"id": "n36-peer", "role": "peer", "text": "Представь себе такую картину", "label": "negative", "expected_count": 0}
+{"id": "n37-owner", "role": "owner", "text": "Если смогу, отправлю файл и оплачу подписку", "label": "negative", "expected_count": 0}
+{"id": "n37-peer", "role": "peer", "text": "Если смогу, отправлю файл и оплачу подписку", "label": "negative", "expected_count": 0}
+{"id": "p0", "role": "peer", "text": "Не могла бы ты отправить договор?", "label": "positive", "intent_family": "request", "expected_count": 1, "expected_assignee": "owner"}
+{"id": "p1", "role": "peer", "text": "Не могли бы вы передать накладную?", "label": "positive", "intent_family": "request", "expected_count": 1, "expected_assignee": "owner"}
+{"id": "p2", "role": "peer", "text": "Вышлешь смету завтра?", "label": "positive", "intent_family": "request", "expected_count": 1, "expected_assignee": "owner"}
+{"id": "p3", "role": "peer", "text": "Проверишь резервную копию завтра?", "label": "positive", "intent_family": "request", "expected_count": 1, "expected_assignee": "owner"}
+{"id": "p4", "role": "peer", "text": "Можешь забрать заказ утром?", "label": "positive", "intent_family": "request", "expected_count": 1, "expected_assignee": "owner"}
+{"id": "p5", "role": "peer", "text": "Сможешь позвонить преподавателю завтра?", "label": "positive", "intent_family": "request", "expected_count": 1, "expected_assignee": "owner"}
+{"id": "p6", "role": "peer", "text": "Проверь резервную копию", "label": "positive", "intent_family": "instruction", "expected_count": 1, "expected_assignee": "owner"}
+{"id": "p7", "role": "peer", "text": "Забери посылку из пункта выдачи", "label": "positive", "intent_family": "instruction", "expected_count": 1, "expected_assignee": "owner"}
+{"id": "p8", "role": "peer", "text": "Напиши бухгалтеру", "label": "positive", "intent_family": "instruction", "expected_count": 1, "expected_assignee": "owner"}
+{"id": "p9", "role": "peer", "text": "Оплати аренду до пятницы", "label": "positive", "intent_family": "instruction", "expected_count": 1, "expected_assignee": "owner"}
+{"id": "p10", "role": "owner", "text": "Я завтра отправлю накладную", "label": "positive", "intent_family": "commitment", "expected_count": 1, "expected_assignee": "owner"}
+{"id": "p11", "role": "owner", "text": "Я оплачу аренду в 18:00", "label": "positive", "intent_family": "commitment", "expected_count": 1, "expected_assignee": "owner"}
+{"id": "p12", "role": "owner", "text": "Завтра подготовлю презентацию", "label": "positive", "intent_family": "commitment", "expected_count": 1, "expected_assignee": "owner"}
+{"id": "p13", "role": "owner", "text": "Не забудь проверить сервер через десять минут", "label": "positive", "intent_family": "explicit_reminder", "expected_count": 1, "expected_assignee": "owner", "due_delta": 600}
+{"id": "p14", "role": "owner", "text": "Напомни позвонить преподавателю через полчаса", "label": "positive", "intent_family": "explicit_reminder", "expected_count": 1, "expected_assignee": "owner", "due_delta": 1800}
+{"id": "p15", "role": "peer", "text": "Будь добр, забери документы", "label": "positive", "intent_family": "instruction", "expected_count": 1, "expected_assignee": "owner"}
+{"id": "p16", "role": "peer", "text": "Пж скинь договор", "label": "positive", "intent_family": "instruction", "expected_count": 1, "expected_assignee": "owner"}
+{"id": "p17", "role": "peer", "text": "Чекни тестовый сервер", "label": "positive", "intent_family": "instruction", "expected_count": 1, "expected_assignee": "owner"}
+{"id": "p18", "role": "peer", "text": "СОЗВОНИСЬ С ПРЕПОДАВАТЕЛЕМ", "label": "positive", "intent_family": "instruction", "expected_count": 1, "expected_assignee": "owner"}
+{"id": "p19", "role": "owner", "text": "Отправлю документы и завтра оплачу интернет", "label": "positive", "intent_family": "commitment", "expected_count": 2, "expected_assignee": "owner"}
+{"id": "p20", "role": "peer", "text": "Загрузи документы и проверь резервную копию", "label": "positive", "intent_family": "instruction", "expected_count": 2, "expected_assignee": "owner"}
+{"id": "p21", "role": "peer", "text": "Не забудь купить продукты", "label": "positive", "intent_family": "instruction", "expected_count": 1, "expected_assignee": "owner"}
+{"id": "p22", "role": "peer", "text": "Закажи билеты на субботу", "label": "positive", "intent_family": "instruction", "expected_count": 1, "expected_assignee": "owner"}
+{"id": "p23", "role": "peer", "text": "Забронируй гостиницу на завтра", "label": "positive", "intent_family": "instruction", "expected_count": 1, "expected_assignee": "owner"}
+{"id": "d0", "role": "owner", "text": "Пришли мне договор завтра", "label": "negative", "expected_count": 0}
+{"id": "d1", "role": "owner", "text": "Купи продукты к ужину", "label": "negative", "expected_count": 0}
+{"id": "d2", "role": "owner", "text": "Отправь преподавателю презентацию", "label": "negative", "expected_count": 0}
+{"id": "c0", "role": "peer", "text": "Я завтра заберу посылку", "label": "negative", "expected_count": 0}
+{"id": "c1", "role": "peer", "text": "Я отправлю смету до пятницы", "label": "negative", "expected_count": 0}
+{"id": "c2", "role": "peer", "text": "Я завтра оплачу аренду", "label": "negative", "expected_count": 0}
