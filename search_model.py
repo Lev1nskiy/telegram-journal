@@ -22,6 +22,8 @@ def compatibility(spec):
     keys = ('id', 'revision', 'dimension', 'pooling', 'query_prefix', 'passage_prefix', 'max_tokens')
     value = {key: spec[key] for key in keys}
     value['files'] = {name: data['sha256'] for name, data in spec['files'].items()}
+    value['ort_optimization'] = spec.get('ort_optimization','all')
+    value['disable_prepacking'] = bool(spec.get('disable_prepacking',False))
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
@@ -61,7 +63,13 @@ class OnnxEncoder:
                 options.intra_op_num_threads = self.threads
                 options.inter_op_num_threads = 1
                 options.enable_cpu_mem_arena = False
-                options.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+                options.graph_optimization_level = {
+                    'all':ort.GraphOptimizationLevel.ORT_ENABLE_ALL,
+                    'basic':ort.GraphOptimizationLevel.ORT_ENABLE_BASIC,
+                    'disabled':ort.GraphOptimizationLevel.ORT_DISABLE_ALL,
+                }[self.spec.get('ort_optimization','all')]
+                if self.spec.get('disable_prepacking'):
+                    options.add_session_config_entry('session.disable_prepacking','1')
                 options.log_severity_level = 3
                 session = ort.InferenceSession(str(self.folder / 'model.onnx'),
                                               sess_options=options, providers=['CPUExecutionProvider'])

@@ -1,0 +1,39 @@
+name: Journal 2.5.0 QA
+on:
+  push:
+    branches: [release/servercheap-2.5.0]
+  pull_request:
+    branches: [release/servercheap-2.4.8]
+permissions:
+  contents: read
+concurrency:
+  group: qa-250-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [baseline-248,candidate-250]
+    env:
+      TOKENIZERS_PARALLELISM: 'false'
+      OPENBLAS_NUM_THREADS: '1'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.source == 'baseline-248' && '495ae861b228b8e67467dfb6037b2fac3e10bc11' || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements.lock
+      - run: python qa/report_suite_2451.py --output /tmp/unittest-250.json
+      - run: python tools/release_manifest.py verify --tree HEAD --root . --archive
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-250-${{ matrix.source }}
+          path: /tmp/unittest-250.json
