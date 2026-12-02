@@ -30,7 +30,7 @@ class RecoveryTest(unittest.IsolatedAsyncioTestCase):
             self.runtime.db.execute('UPDATE jr_inbox SET attempts=2 WHERE id=?',(start,))
             self.runtime.db.execute('DELETE FROM jr_ingress WHERE id IN (?,?)',(self.ident-1,self.ident))
         cursor=self.runtime.central.get('cursor');expiry=dict(self.runtime.db.execute('SELECT id,expires FROM jr_inbox'))
-        await self.processed()
+        await self.until(lambda:self.runtime.db.execute('SELECT count(*) FROM jr_inbox').fetchone()[0]==0,20)
         self.assertEqual(calls,184)
         self.assertEqual(self.runtime.central.get('cursor'),cursor)
         outcomes=self.runtime.db.execute('SELECT id,outcome,reason,expires FROM jr_ingress_outcomes WHERE id>=?',(start,)).fetchall()

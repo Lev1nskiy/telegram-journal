@@ -2,6 +2,7 @@ name: Journal 2.5.0.2 search integration
 on:
   push:
     branches: [release/servercheap-2.5.0.2]
+    paths: [journal_runtime.py, ingress_recovery.py, journal_transport.py, journal_broadcast.py, broadcast_admin.py, broadcast_audience.py, deep_search.py, search_runtime.py, search_providers.py, voice_runtime.py, voice_memory.py, requirements.lock]
   workflow_dispatch:
 permissions:
   contents: read
