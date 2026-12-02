@@ -1,0 +1,36 @@
+name: Journal 2.5.0.3 search integration
+on:
+  push:
+    branches: [release/servercheap-2.5.0.3]
+    paths: [journal_runtime.py, ingress_recovery.py, journal_transport.py, journal_broadcast.py, broadcast_admin.py, broadcast_audience.py, control_plane.py, deep_search.py, search_runtime.py, search_providers.py, voice_runtime.py, voice_memory.py, requirements.lock]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: search-integration-2503-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  concurrency:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements.lock
+      - name: Параллельные индекс A50k, поиск B, Voice C, правка и удаление D, mock-рассылка
+        run: python qa/benchmark_search_runtime_250.py --work /tmp/search-runtime --output /tmp/search-integration/concurrency.json
+      - name: Отдельный смешанный soak 30 минут
+        run: python qa/soak_incident_2501.py --seconds 1800 --output /tmp/search-integration/soak.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: search-runtime-concurrency
+          path: /tmp/search-integration/

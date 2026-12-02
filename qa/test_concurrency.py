@@ -176,17 +176,17 @@ class ConcurrentTest(unittest.IsolatedAsyncioTestCase):
         await self.register(11)
         self.api.errors[11] = bot.ApiError(429, retry=10)
         self.ident += 1
-        self.submit(direct(self.ident,11,'/version'))
+        self.submit(direct(self.ident,11,'/settings'))
         await self.until(lambda: self.api.metrics.counts['api_429'] == 1)
         self.ident += 1
-        self.submit(direct(self.ident,33,'/version'))
+        self.submit(direct(self.ident,33,'/settings'))
         await self.until(lambda: any(p.get('chat_id')==33 for _,_,p in self.api.sent))
         pending = await self.runtime.work(11, lambda a: a.store.db.execute('SELECT count(*) FROM ja_delivery').fetchone()[0])
         self.assertEqual(pending, 1)
         self.assertFalse(self.runtime.stopping.is_set())
         self.api.errors[33] = bot.ApiError(503, category='timeout')
         self.ident += 1
-        self.submit(direct(self.ident,33,'/help'))
+        self.submit(direct(self.ident,33,'/settings'))
         await self.until(lambda: self.api.metrics.counts['timeouts'] == 1)
         self.assertGreater(self.api.metrics.counts['retries'], 0)
 

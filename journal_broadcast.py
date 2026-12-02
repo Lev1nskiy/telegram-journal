@@ -338,7 +338,12 @@ class BroadcastManager:
 
     async def check_deployments(self):
         try:await self.deployment_inbox.step()
-        except Exception:self.runtime.metrics.count('deployment_event_read_failed')
+        except Exception as error:
+            inbox=self.deployment_inbox
+            reason='PERMISSION_DENIED' if isinstance(error,PermissionError) else 'PROVENANCE_REJECTED' if isinstance(error,ValueError) else 'RECEIPT_MISSING' if isinstance(error,FileNotFoundError) else 'READER_FAILED'
+            inbox.status=reason;inbox.retry_at=time.monotonic()+30
+            if inbox.last_error!=reason:self.runtime.metrics.count('deployment_event_read_failed');self.runtime.metrics.count('deployment_reader_'+reason)
+            inbox.last_error=reason
 
     async def safe_step(self):
         try:await self.step()
