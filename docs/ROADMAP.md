@@ -1,6 +1,48 @@
-# Immediate stage completed: 2.4.6 UI
+# Согласованный roadmap после 2.4.7
 
-Following 2.4.5.2 automatic QA, work moved directly to the approved Notification UI 2.0/Task Manager V1 scope without waiting for Live QA. This does not authorize deployment. Subsequent Event Storage, Media optimization and stabilization remain future work, with Mini App deferred. See current [release](RELEASE_2_4_6.md); earlier planning below is historical.
+Текущий этап — 2.4.8 RC. 2.4.7 c4a3462 подтверждена владельцем на VPS. Номера будущих выпусков предварительные; реализация следующего этапа — по отдельному заданию.
+
+| Версия | Направление |
+|---|---|
+| 2.4.8 | Broadcast/Audience V2, автоматические объявления, надёжность — текущая разработка |
+| 2.5.0 | Deep Search V2 — следующий отдельный этап |
+| 2.5.1 | Smart Follow-up |
+| 2.5.2 | Document Intelligence |
+| 2.5.3 | Digest |
+| 2.5.4 | Voice V2 |
+| 2.6.0 | File Manager |
+| 2.6.1 | Telegram Shield |
+| 2.6.2 | Mobile Export |
+| 2.6.3 | Collections |
+| 2.7.0 | Finance |
+| 2.7.1 | Storage |
+| 2.7.2 | Calendar Sync |
+| 2.7.3 | Focus Mode — только уведомления Journal |
+| 2.7.4 | Connection Monitor |
+| 2.8.0 | Group Agent — отдельное пространство и роли; требования обсудить отдельно |
+| 3.0.0 | Mini App — последний этап |
+
+## Архитектурные границы P1
+
+В 2.4.8 эти интерфейсы документируются, без параллельных серверов/ledger и тяжёлых зависимостей.
+
+| Контракт | Поля и инварианты |
+|---|---|
+| Structured Event | event_id, type, owner/scope, source, observed_at, version; идемпотентность и привязка источника; text/voice/edit/delete сохраняют проверку доступа |
+| Background Job | job_id, type, owner/scope, source_event, state, due, attempts, lease; ограниченная очередь, отмена при утрате доступа, ограниченные повторы |
+| Notification Policy | owner, category, preference, recipient_channel, delivery_state; политика отдельно от технического исхода, настройки пользователя имеют приоритет |
+| Search Provider | query + owner/scope + filters + cursor → результаты с source_id/version и проверкой доступа; FTS работает без будущего semantic backend |
+| Group Space | group_id, отдельные membership/roles и group-scoped storage; роли группы не открывают личный архив участника |
+
+Deployment Event имеет отдельный подписанный источник; произвольный Structured Event не создаёт объявления. Будущий Group Agent не получает личные базы/ключи/архивы через подстановку ID. Focus Mode не управляет другими приложениями или всеми уведомлениями Telegram. Семантический поиск, Group Agent и Mini App в 2.4.8 не реализуются.
+
+## Исторический roadmap до 2.4.7
+
+Следующие планы и номера сохранены для истории; они заменены таблицей выше.
+
+# Завершённый прежний этап: интерфейс 2.4.6
+
+После автоматического QA 2.4.5.2 работа перешла к утверждённым Notification UI 2.0 и Task Manager V1 без ожидания Live QA. Это не давало разрешения на deployment. [Исторический релиз](RELEASE_2_4_6.md).
 
 # Текущее направление: 2.4.5.2 RC
 

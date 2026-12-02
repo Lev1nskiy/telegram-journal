@@ -39,6 +39,8 @@ def campaign_keyboard(manager, campaign, owner):
         rows += [[button("⏸ Пауза", "pause"), button("🔄 Прогресс", "status")]]
     elif state == "PAUSED":
         rows += [[button("▶️ Продолжить", "resume"), button("🔄 Прогресс", "status")]]
+    if state in ("COMPLETED", "PARTIAL", "FAILED", "CANCELLED", "COMPLETED_WITH_ZERO_RECIPIENTS") and campaign.get("payload"):
+        rows += [[button("Повторить вручную…", "resend")]]
     if state not in STATE_LABELS or state in ("DRAFT", "RUNNING", "SCHEDULED", "PAUSED"):
         rows += [[button("✖️ Отменить", "cancel")]]
     rows += [[menu_button(owner, "‹ Рассылки", "home")]]
@@ -145,6 +147,9 @@ async def announce(manager, owner, version=None):
     campaign.update(method="sendMessage", payload=generate(notes, mode), generated=True, announcement_mode=mode)
     manager.save(campaign)
     await manager.preview(owner, campaign["id"])
+    previous = manager.db.execute("SELECT data FROM jb_campaigns WHERE id<>? AND state<>'DRAFT'", (campaign["id"],))
+    if any(manager.store.unpack(row[0]).get("version") == notes["version"] for row in previous):
+        await manager.say(owner, "⚠️ Объявление этой версии уже запускалось. Новое подтверждение создаст повторную рассылку, включая получивших её ранее. Автоматическая кампания при этом не перезапускается.")
 
 
 async def handle(manager, update):
@@ -230,6 +235,15 @@ async def handle(manager, update):
                     await detail(manager, owner, ident)
                 elif action == "status":
                     await detail(manager, owner, ident)
+                elif action == "resend":
+                    if campaign["state"] not in ("COMPLETED", "PARTIAL", "FAILED", "CANCELLED", "COMPLETED_WITH_ZERO_RECIPIENTS") or not campaign.get("payload"):
+                        raise ValueError("Повтор доступен только для завершённой кампании с содержимым")
+                    await card(manager, owner, "⚠️ <b>Повторная рассылка</b>\nБудет создан новый ручной черновик для текущей аудитории. Получившие сообщение ранее могут получить его снова; неопределённая доставка также может дать дубль. Затем потребуются предпросмотр и отдельное подтверждение.",
+                               [[campaign_button(owner, "Создать повторный черновик", campaign, "duplicate")],
+                                [campaign_button(owner, "Назад", campaign, "status")]])
+                elif action == "duplicate":
+                    duplicate = manager.duplicate(owner, ident, revision)
+                    await manager.preview(owner, duplicate["id"])
                 elif action == "refresh":
                     await manager.audience.snapshot(campaign["category"], refresh=True)
                     await manager.preview(owner, ident)

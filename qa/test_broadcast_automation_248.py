@@ -107,6 +107,27 @@ class AutomationTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(calls), 1)
         self.assertEqual(restored.stats(99, ident)["counts"], {"UNKNOWN_DELIVERY": 1})
 
+    async def test_final_report_outbox_is_deduplicated_after_central_ack_replay(self):
+        from cryptography.fernet import Fernet
+        from broadcast_automation import report
+        from bot_22_experimental import Store
+        manager, profiles, _, _ = self.fixture(0)
+        db = sqlite3.connect(":memory:")
+        self.addCleanup(db.close)
+        profiles[99] = SimpleNamespace(store=Store(db, Fernet.generate_key()))
+        # Сначала терминальная кампания с нулевой аудиторией, затем профиль администратора.
+        ident = await manager.ingest_deployment(SignedFixture().verify())
+        manager.db.execute("INSERT INTO journal_accounts VALUES (99,0)")
+        await report(manager, ident)
+        self.assertEqual(db.execute("SELECT count(*) FROM queue").fetchone()[0], 1)
+        payload = profiles[99].store.unpack(db.execute("SELECT job FROM queue").fetchone()[0])[1]
+        self.assertIn("Подходящих получателей нет", payload["text"])
+        manager.db.execute("UPDATE jb_auto_reports SET state='PENDING',due=0 WHERE campaign=?", (ident,))
+        restored = BroadcastManager(manager.runtime, {99})
+        await report(restored, ident)
+        self.assertEqual(db.execute("SELECT count(*) FROM queue").fetchone()[0], 1)
+        self.assertEqual(manager.db.execute("SELECT state FROM jb_auto_reports WHERE campaign=?", (ident,)).fetchone()[0], "DONE")
+
 
 if __name__ == "__main__":
     unittest.main()

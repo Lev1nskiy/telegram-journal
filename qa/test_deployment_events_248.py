@@ -75,6 +75,16 @@ class DeploymentEventTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.fixture.verify()
 
+    def test_manifest_digest_must_match_installed_identity(self):
+        self.fixture.event["manifest_sha256"] = "0" * 64
+        with self.assertRaises(ValueError):
+            self.fixture.verify()
+
+    def test_signature_from_another_key_is_rejected(self):
+        other = SignedFixture()
+        with self.assertRaises(ValueError):
+            verify_envelope(self.fixture.envelope(), other.public, self.fixture.identity, "2.4.8 RC", "test")
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -110,6 +110,27 @@ class BroadcastAdminTest(unittest.IsolatedAsyncioTestCase):
         await manager.confirm(99, campaign["id"], campaign["revision"])
         self.assertEqual(manager.get(99, campaign["id"])["state"], "COMPLETED_WITH_ZERO_RECIPIENTS")
 
+    async def test_manual_repeat_requires_warning_then_new_preview_and_confirmation(self):
+        manager, _, calls, _ = self.fixture(1)
+        campaign = await self.campaign(manager)
+        await manager.confirm(99, campaign["id"], campaign["revision"])
+        await manager.step()
+        original = manager.get(99, campaign["id"])
+        await manager.handle(self.callback(99, campaign_button(99, "Повтор", original, "resend")["callback_data"]))
+        warning = [payload for _, payload in calls if "Повторная рассылка" in payload.get("text", "")][-1]
+        self.assertEqual(manager.db.execute("SELECT count(*) FROM jb_campaigns").fetchone()[0], 1)
+        callback = warning["reply_markup"]["inline_keyboard"][0][0]["callback_data"]
+        await manager.handle(self.callback(99, callback))
+        await manager.handle(self.callback(99, callback))
+        self.assertEqual(manager.db.execute("SELECT count(*) FROM jb_campaigns").fetchone()[0], 2)
+        ident = manager.db.execute("SELECT id FROM jb_campaigns WHERE id<>?", (original["id"],)).fetchone()[0]
+        duplicate = manager.get(99, ident)
+        self.assertEqual(duplicate["state"], "DRAFT")
+        self.assertEqual(duplicate["manual_repeat_of"], original["id"])
+        self.assertNotIn("automatic", duplicate)
+        self.assertEqual(manager.stats(99, original["id"])["counts"], {"API_ACCEPTED": 1})
+        self.assertEqual(manager.stats(99, ident)["total"], 0)
+
 
 if __name__ == "__main__":
     unittest.main()

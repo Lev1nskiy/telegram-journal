@@ -5,13 +5,13 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ops.migrate_2452 import databases
-from ops.prepare_rollback_247 import prepare as prepare_legacy
 
 
 def prepare(app):
     import bot_22_experimental as bot
-    result = prepare_legacy(app)
+    profiles = cancelled = 0
     for path, ident in databases(app):
+        profiles += 1
         if path.parent.resolve() != Path(app).resolve():
             continue
         key = (Path.home() / ".telegram-journal-keys" / (ident + ".key")).read_bytes()
@@ -20,6 +20,9 @@ def prepare(app):
             store = account.store
             if store.db.execute("SELECT 1 FROM sqlite_master WHERE name='jb_auto_reports'").fetchone():
                 with store.db:
+                    cancelled += store.db.execute("UPDATE jb_campaigns SET state='CANCELLED',revision=revision+1 WHERE state NOT IN ('COMPLETED','PARTIAL','FAILED','CANCELLED','COMPLETED_WITH_ZERO_RECIPIENTS')").rowcount
+                    store.db.execute("UPDATE jb_deliveries SET status='UNKNOWN_DELIVERY' WHERE status='SENDING'")
+                    store.db.execute("UPDATE jb_deliveries SET status='SKIPPED' WHERE status IN ('PENDING','RETRY')")
                     store.db.execute("UPDATE jb_auto_reports SET state='CANCELLED' WHERE state='PENDING'")
                     for owner in [r[0] for r in store.db.execute("SELECT user_id FROM journal_accounts")]:
                         store.forget("jb_admin_input", owner)
@@ -28,7 +31,7 @@ def prepare(app):
             # должен создать повторное объявление уже отменённого релиза.
         finally:
             account.close()
-    return result
+    return profiles, cancelled
 
 
 if __name__ == "__main__":

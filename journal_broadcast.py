@@ -62,6 +62,7 @@ class BroadcastManager:
             status TEXT NOT NULL,due REAL NOT NULL DEFAULT 0,attempts INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY(campaign,recipient));
           CREATE INDEX IF NOT EXISTS jb_due ON jb_deliveries(status,due,campaign);
+          CREATE INDEX IF NOT EXISTS jb_campaign_status ON jb_deliveries(campaign,status);
           CREATE TABLE IF NOT EXISTS jb_recipient_rate(recipient INTEGER PRIMARY KEY,next_at REAL NOT NULL);
         ''')
         existing={row[1] for row in self.db.execute('PRAGMA table_info(jb_deliveries)')}
@@ -108,6 +109,21 @@ class BroadcastManager:
         method,payload=payload_from(message)
         campaign.update(method=method,payload=payload,revision=campaign['revision']+1)
         campaign.pop('previewed',None);self.save(campaign);return campaign
+
+    def duplicate(self,owner,ident,revision):
+        """Явный ручной повтор: отдельный черновик, без изменения журнала доставки."""
+        from copy import deepcopy
+        source=self.get(owner,ident)
+        if source['state'] not in TERMINAL or source['revision']!=revision or not source.get('payload'):
+            raise ValueError('Кампания изменилась или ещё не завершена.')
+        with self.db:
+            duplicate=self.create(owner,source['category'],version=source.get('version'))
+            duplicate.update(method=source['method'],payload=deepcopy(source['payload']),manual_repeat_of=ident,
+                             repeat_warning_acknowledged_by=owner,repeat_warning_at=time.time())
+            self.save(duplicate)
+            source.update(revision=revision+1)
+            self.save(source)
+        return duplicate
 
     def add_button(self,owner,ident,label,url):
         campaign=self.get(owner,ident);parts=urlsplit(url)
@@ -326,9 +342,9 @@ class BroadcastManager:
             return
         # Reminder/normal outbox for the recipient takes precedence.
         def busy(account):return bool(account.store.db.execute('SELECT 1 FROM queue LIMIT 1').fetchone())
-        if await self.runtime.work(recipient,busy):return
         status='SKIPPED';retry_at=0;blocked=False;claimed=False;error_category=None;http_code=None;facts={}
         try:
+            if await self.runtime.work(recipient,busy):return
             facts=await self.audience.resolve(recipient,campaign['category'],refresh=True)
             eligible=facts['eligible']
             current=self.db.execute('SELECT state FROM jb_campaigns WHERE id=?',(ident,)).fetchone()[0]

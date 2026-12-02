@@ -68,7 +68,13 @@ def create_receipt(app, backup, commit, previous, environment="production", enab
     if environment not in ("production", "staging", "test"):
         raise ValueError("Неизвестное окружение")
     version_key(previous)
+    # Источник истины — защищённый stage, из которого вызван root-помощник.
+    stage = Path(__file__).resolve().parents[1]
+    root_path(stage, directory=True)
+    stage_entries = manifest(stage)
     entries = manifest(app)
+    if entries != stage_entries:
+        raise ValueError("Установленное дерево не совпадает с защищённым релизным stage")
     source = ast.parse((app / "bot_22_experimental.py").read_text(encoding="utf-8"))
     versions = [node.value.value for node in source.body if isinstance(node, ast.Assign)
                 and any(isinstance(t, ast.Name) and t.id == "VERSION" for t in node.targets)
@@ -103,7 +109,11 @@ def create_receipt(app, backup, commit, previous, environment="production", enab
     if expected != [checksum.hexdigest(), backup.name]:
         raise ValueError("Контрольная сумма backup не подтверждена")
     notes = load_notes(app / "release_notes.json", version=versions[0], expected_digest=entries["release_notes.json"])
+    created = not directory.exists()
     directory.mkdir(mode=0o755, parents=True, exist_ok=True)
+    if created:
+        # Установщик использует umask 077; receipt должен читаться службой journal.
+        directory.chmod(0o755)
     root_path(directory, directory=True)
     if sum(1 for _ in directory.glob("event-*.json")) >= 10000:
         raise ValueError("Достигнут бюджет истории Deployment Event")
