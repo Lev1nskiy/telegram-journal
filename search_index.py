@@ -33,6 +33,8 @@ class SearchIndexManager:
             version INTEGER PRIMARY KEY,scope BLOB NOT NULL,model TEXT NOT NULL,
             digest TEXT NOT NULL,payload BLOB NOT NULL,expires INTEGER NOT NULL);
           CREATE INDEX IF NOT EXISTS js_documents_scope ON js_documents(scope,version);
+          CREATE INDEX IF NOT EXISTS js_documents_expiry ON js_documents(expires);
+          CREATE INDEX IF NOT EXISTS js_documents_scope_expiry ON js_documents(scope,expires);
           CREATE TABLE IF NOT EXISTS js_jobs(
             version INTEGER PRIMARY KEY,state TEXT NOT NULL DEFAULT 'PENDING',
             attempts INTEGER NOT NULL DEFAULT 0,due REAL NOT NULL DEFAULT 0,
@@ -69,12 +71,13 @@ class SearchIndexManager:
         ''')
         with self.db:
             previous = store.get('js_model')
-            if previous != self.model_id:
+            if previous != self.model_id or store.get('js_rebuild_requested'):
                 self.db.execute('DELETE FROM js_documents')
                 self.db.execute('DELETE FROM js_jobs')
                 store.put(self.model_id, 'js_model')
                 store.put(0, 'js_cursor')
                 store.put('REBUILD_REQUIRED' if previous else 'BUILDING', 'js_state')
+                store.forget('js_rebuild_requested')
 
     def owner(self):
         return self.store.get('owner')

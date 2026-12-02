@@ -3,11 +3,40 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import threading
 
 
 class ModelUnavailable(RuntimeError):
     """Безопасный reason code без текста запроса, путей профиля или секретов."""
+
+
+def validate_registry(registry):
+    if not isinstance(registry,dict) or registry.get('schema')!=1:
+        raise ValueError('MODEL_REGISTRY_SCHEMA')
+    models=registry.get('models')
+    if not isinstance(models,dict) or not 1<=len(models)<=16 or registry.get('selected') not in models:
+        raise ValueError('MODEL_REGISTRY_SELECTION')
+    for name,spec in models.items():
+        if (not isinstance(spec,dict) or spec.get('id')!=name or not re.fullmatch(r'[a-z0-9][a-z0-9_.-]{0,63}',name)
+                or not re.fullmatch(r'[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+',spec.get('repository',''))
+                or not re.fullmatch(r'[0-9a-f]{40}',spec.get('revision',''))
+                or spec.get('license') not in ('mit','apache-2.0')
+                or spec.get('dimension') not in (312,384,768) or spec.get('pooling') not in ('cls','mean')
+                or not 64<=spec.get('max_tokens',0)<=512):
+            raise ValueError('MODEL_REGISTRY_METADATA')
+        if set(spec.get('files',{}))!={'model.onnx','tokenizer.json'}:
+            raise ValueError('MODEL_REGISTRY_FILES')
+        for filename,record in spec['files'].items():
+            if not re.fullmatch(r'[0-9a-f]{64}',record.get('sha256','')):
+                raise ValueError('MODEL_REGISTRY_CHECKSUM')
+            ceiling=(600 if filename=='model.onnx' else 32)*1024**2
+            if not 0<record.get('size',0)<=ceiling:
+                raise ValueError('MODEL_REGISTRY_BUDGET')
+            prefix=f"https://huggingface.co/{spec['repository']}/resolve/{spec['revision']}/"
+            if not record.get('url','').startswith(prefix) or '..' in record['url'][len(prefix):].split('/'):
+                raise ValueError('MODEL_REGISTRY_SOURCE')
+    return registry
 
 
 def file_sha256(path):
@@ -146,7 +175,7 @@ def default_encoder():
     global _shared
     with _shared_lock:
         if _shared is None:
-            registry = json.loads(Path(__file__).with_name('search_models.json').read_text(encoding='utf-8'))
+            registry = validate_registry(json.loads(Path(__file__).with_name('search_models.json').read_text(encoding='utf-8')))
             spec = registry['models'][registry['selected']]
             folder = Path(os.environ.get('JOURNAL_SEARCH_MODEL_DIR', '/opt/journal-search-models')) / spec['id']
             _shared = OnnxEncoder(spec, folder,protected=True)

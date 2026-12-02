@@ -16,7 +16,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        size: [100,1000,10000]
+        size: [100,1000,10000,50000,100000]
     env:
       OPENBLAS_NUM_THREADS: '1'
       TOKENIZERS_PARALLELISM: 'false'

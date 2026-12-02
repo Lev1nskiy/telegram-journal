@@ -36,7 +36,8 @@ class BroadcastAdminTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_announcement_command_creates_complete_preview_without_manual_text(self):
         manager, _, calls, _ = self.fixture()
-        await manager.handle(self.private(99, "/announce_update 2.4.8"))
+        from release_announcements import load_notes
+        await manager.handle(self.private(99, '/announce_update '+load_notes()['version'].removesuffix(' RC')))
         ident = manager.db.execute("SELECT id FROM jb_campaigns").fetchone()[0]
         campaign = manager.get(99, ident)
         self.assertTrue(campaign["generated"])

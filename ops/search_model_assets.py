@@ -10,7 +10,7 @@ import tempfile
 import urllib.request
 
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
-from search_model import file_sha256,OnnxEncoder
+from search_model import file_sha256,OnnxEncoder,validate_registry
 
 
 def trusted(path):
@@ -22,6 +22,7 @@ def trusted(path):
 
 def install(registry,root):
     if os.geteuid()!=0:raise ValueError('MODEL_INSTALL_REQUIRES_ROOT')
+    validate_registry(registry)
     spec=registry['models'][registry['selected']]
     root=root.absolute()
     trusted(root.parent)

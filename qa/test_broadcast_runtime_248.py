@@ -43,7 +43,7 @@ class BroadcastRuntimeTest(unittest.IsolatedAsyncioTestCase):
             if kind=='edited_business_message':fields['edit_date']=int(time.time())
             self.submit(con.event(self.ident,33,55,kind,**fields))
         await self.processed()
-        await self.until(lambda:any(p.get('chat_id')==33 and '2.4.8' in p.get('text','') for _,_,p in self.api.sent))
+        await self.until(lambda:any(p.get('chat_id')==33 and con.bot.VERSION in p.get('text','') for _,_,p in self.api.sent))
         self.assertLess(time.monotonic()-start,3)
         self.assertFalse(self.api.waits[11].is_set())
         rows=await self.runtime.work(33,lambda a:a.store.memory.rows(33))

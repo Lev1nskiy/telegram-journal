@@ -95,6 +95,11 @@ def verify_models(files):
         if not re.fullmatch(r"[0-9a-f]{64}", expected) or sha256(files[model]) != expected:
             raise ValueError("Нарушена внутренняя контрольная сумма модели: " + model)
         result[model] = expected
+    if 'search_models.json' in files:
+        import sys
+        sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+        from search_model import validate_registry
+        validate_registry(json.loads(files['search_models.json']))
     return result
 
 
@@ -113,6 +118,12 @@ def verify_baseline(repo, files, ref=BASELINE, sidecar="ops/baseline_2_4_6.sha25
         raise ValueError("Эталон установщика не совпадает с подлинным Git baseline: " + ref)
     result = {"commit": ref, "tree": tree, "entries": len(entries),
               "manifest_sha256": sha256(baseline["SHA256SUMS"]), "result": "PASS"}
+    if ref == BASELINE and "ops/baseline_2_4_8.sha256" in files:
+        current=verify_baseline(repo,files,'495ae861b228b8e67467dfb6037b2fac3e10bc11','ops/baseline_2_4_8.sha256')
+        previous=verify_baseline(repo,files,'c4a34628a839649c887a87fa1be4ea1797fe0125','ops/baseline_2_4_7.sha256')
+        previous['previous_baseline']=result
+        current['previous_baseline']=previous
+        return current
     if ref == BASELINE and "ops/baseline_2_4_7.sha256" in files:
         current = verify_baseline(repo, files, "c4a34628a839649c887a87fa1be4ea1797fe0125", "ops/baseline_2_4_7.sha256")
         current["previous_baseline"] = result

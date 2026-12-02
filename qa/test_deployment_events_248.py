@@ -52,7 +52,7 @@ class DeploymentEventTest(unittest.TestCase):
         envelope["event"] = copy.deepcopy(envelope["event"])
         envelope["event"]["release_commit"] = "c" * 40
         with self.assertRaises(ValueError):
-            verify_envelope(envelope, self.fixture.public, self.fixture.identity, "2.4.8 RC", "test")
+            verify_envelope(envelope, self.fixture.public, self.fixture.identity, self.fixture.notes['version'], "test")
 
     def test_changed_notes_are_rejected_even_with_valid_event_signature(self):
         self.fixture.event["release_notes"] = copy.deepcopy(self.fixture.notes)
@@ -83,7 +83,7 @@ class DeploymentEventTest(unittest.TestCase):
     def test_signature_from_another_key_is_rejected(self):
         other = SignedFixture()
         with self.assertRaises(ValueError):
-            verify_envelope(self.fixture.envelope(), other.public, self.fixture.identity, "2.4.8 RC", "test")
+            verify_envelope(self.fixture.envelope(), other.public, self.fixture.identity, self.fixture.notes['version'], "test")
 
 
 if __name__ == "__main__":
