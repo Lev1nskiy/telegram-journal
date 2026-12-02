@@ -24,6 +24,8 @@ Raw: [100](qa-250/resources-100.json), [1000](qa-250/resources-1000.json), [1000
 
 Отдельный `search-integration-250.yml` измеряет реальный Runtime: A индексирует 50k, B делает native search/commands, C проходит mock ASR→Memory→Transcript, D принимает правку/delete и explicit archive deletion, администратор запускает mock broadcast. Фиксируются command p50/p95/p99, event-loop lag, RSS, CPU, worker/queue metrics, фактический прогресс A, задача Voice и четыре API_ACCEPTED. Это proof параллельного конвейера, а не живого Telegram/Groq. Итоговый JSON содержит собственный SHA; первоначальные неуспешные запуски сохранены в истории Actions.
 
+Для `95d4a5d7ad1a5edb4dceeb388fa34bc3c22029ae` [integration PASS](https://github.com/Lev1nskiy/telegram-journal/actions/runs/46880482954): 30 интерактивных команд p50/p95/p99 = 1.0136/1.0261/1.0290 с; event-loop lag p95 1.81 мс; total peak RSS557.8MiB; wall32.39с/CPU15.27с. A успел индексировать1356 из50000, одновременно B искал, C создал одну настоящую Voice-задачу и сохранил transcript, D прошёл edit/delete/explicit archive deletion, mock broadcast получил4 API_ACCEPTED. Handler/search errors0. [Исходный JSON](qa-250/runtime-concurrency.json). Это завершённый interactive sample при незавершённом A, полный A build измеряется отдельно.
+
 Воспроизведение на Linux/Python 3.12 после установки `requirements.lock` и `psutil==7.2.2`:
 
 ```bash

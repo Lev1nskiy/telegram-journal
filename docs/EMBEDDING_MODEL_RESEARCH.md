@@ -29,6 +29,8 @@ Research RSS включает весь процесс с корпусом/зап
 
 Control hybrid Recall@5 0.6700, MRR@10 0.6360, nDCG@10 0.6442. Цель Recall@5 ≥0.85 **не достигнута** на независимом научном наборе. Отрицательная выборка мала; 4 ложных ответа из 20 не доказывают общий FPR 20% в личной переписке, но показывают реальный риск. Порог 0.825 не является гарантией релевантности. Перенастройка по финальному holdout ради красивого показателя не выполнялась.
 
+Отдельный [разговорный smoke](qa-250/conversation-quality.json), `95d4a5d`/Actions46880482954: 40 diverse вручную написанных источников, 40 paraphrase/identifier запросов и20 negative через полный product adapter. Baseline Recall@5/Recall@10/MRR/nDCG =0.05/0.05/0.05/0.05; semantic иhybrid =0.85/0.875/0.7744/0.7997. Negative FPR: baseline0, semantic/hybrid6/20=0.30. Набор мал и написан разработчиком до первого прогона на нём; 85% на этом smoke не заменяют независимый scientific holdout. Ложные ответы остаются известным ограничением, порог по этим результатам не перенастраивался.
+
 ## Выбор и исключённые альтернативы
 
 E5 small INT8 теряет около 2.3 процентного пункта Recall@5 относительно FP32 при существенно меньших весах и RSS. MiniLM близок по памяти, но ниже по measured retrieval. [Карточка E5 small](https://huggingface.co/intfloat/multilingual-e5-small) требует query/passages prefixes; они соблюдены. Размер weights 118346824 bytes, tokenizer 17082730 bytes, dimension 384, mean pooling, L2 normalization, max 256 tokens. Файл INT8 имеет название AVX512/VNNI; реальная CPU-совместимость проверена на runner, а доступность на конкретном VPS требуется preflight-загрузкой от имени journal. Гарантия для произвольных старых CPU не заявляется.

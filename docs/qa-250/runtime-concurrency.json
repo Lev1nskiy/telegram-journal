@@ -1,0 +1,93 @@
+{
+  "format": 1,
+  "result": "PASS",
+  "fixture": "real Runtime/SQLite/Fernet/ONNX; Telegram/ASR mocks; A50k/Bsearch/Cvoice/Dedit-delete/admin broadcast",
+  "seconds": 32.386348767,
+  "cpu_seconds": 15.273594965000001,
+  "command_latency": {
+    "p50": 1.0135714829999998,
+    "p95": 1.0260624797999984,
+    "p99": 1.029014296949996
+  },
+  "event_loop_lag": {
+    "p50": 0.0008034085000008413,
+    "p95": 0.0018111597499991196,
+    "p99": 0.002366783899994542
+  },
+  "samples": 30,
+  "interactive_p95_under_2s": true,
+  "indexed_A_during_interactive": 1356,
+  "A_full_build": "measured separately by 50k resource job",
+  "voice_tasks": 1,
+  "broadcast_api_accepted": 4,
+  "peak_runtime_tasks": 3,
+  "peak_rss": 584871936,
+  "metrics": {
+    "counts": {
+      "accepted": 34,
+      "processed": 34,
+      "memory_reason_CONVERSATION": 2,
+      "broadcast_api_accepted": 4
+    },
+    "latency": {
+      "outgoing_build_seconds": {
+        "p50": 0.00014007800000115367,
+        "p95": 0.002124993000002462,
+        "p99": 0.00396255900000142
+      },
+      "send_wait_seconds": {
+        "p50": 0.9752426147460938,
+        "p95": 1.0051891803741455,
+        "p99": 1.0057156085968018
+      },
+      "delivery_seconds": {
+        "p50": 0.9807851314544678,
+        "p95": 1.0067241191864014,
+        "p99": 1.0086984634399414
+      },
+      "queue_wait_seconds": {
+        "p50": 0.009469747543334961,
+        "p95": 0.013988018035888672,
+        "p99": 0.014172554016113281
+      },
+      "ingress_wait_seconds": {
+        "p50": 0.015245437622070312,
+        "p95": 0.08131289482116699,
+        "p99": 0.08183836936950684
+      },
+      "processing_seconds": {
+        "p50": 0.004185171000003152,
+        "p95": 0.0687913739999999,
+        "p99": 0.06883190199999945
+      },
+      "voice_api_seconds": {
+        "p50": 30.979935024999996,
+        "p95": 30.979935024999996,
+        "p99": 30.979935024999996
+      },
+      "voice_processing_seconds": {
+        "p50": 30.992165014999998,
+        "p95": 30.992165014999998,
+        "p99": 30.992165014999998
+      },
+      "voice_end_to_end_seconds": {
+        "p50": 32.48135495185852,
+        "p95": 32.48135495185852,
+        "p99": 32.48135495185852
+      },
+      "voice_queue_wait_seconds": {
+        "p50": 0.4906185322391394,
+        "p95": 0.4906185322391394,
+        "p99": 0.4906185322391394
+      }
+    },
+    "outbox": {
+      "count": 3,
+      "oldest_created": 1796214224.5486395
+    }
+  },
+  "source_commit": "95d4a5d7ad1a5edb4dceeb388fa34bc3c22029ae",
+  "production": "NOT_TOUCHED",
+  "live_telegram_groq": "NOT_TESTED",
+  "workflow_url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46880482954"
+}
