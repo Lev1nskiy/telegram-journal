@@ -1,0 +1,34 @@
+name: Journal 2.4.8 real systemd
+on:
+  push:
+    branches: [release/servercheap-2.4.8]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: systemd-248-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  real-systemd:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Подготовить одноразовую VM и подлинный baseline
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age python3-venv
+          git worktree add --detach /tmp/systemd-baseline-247 c4a34628a839649c887a87fa1be4ea1797fe0125
+          sha256sum --quiet -c SHA256SUMS
+          (cd /tmp/systemd-baseline-247 && sha256sum --quiet -c SHA256SUMS)
+      - name: Настоящие установка, systemd, age-бэкап, откат и повторное обновление
+        run: |
+          sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_WORKSPACE /usr/bin/python3 qa/verify_systemd_248.py --source "$GITHUB_WORKSPACE" --baseline-dir /tmp/systemd-baseline-247 --output /tmp/systemd-qa/report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: real-systemd-248
+          path: /tmp/systemd-qa/
+          if-no-files-found: error

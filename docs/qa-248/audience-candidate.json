@@ -1,0 +1,14 @@
+{
+  "format": 1,
+  "source_commit": "cd88289a80541fac9752f3984d3facab44da4af0",
+  "synthetic_only": true,
+  "legacy_profile_without_new_start": true,
+  "same_profile_after_start_marker": true,
+  "defect_reproduced": false,
+  "telegram_requests": 0,
+  "source_sha256": {
+    "journal_broadcast.py": "d5a13ddf4d64d36550f09bcde4d91bea92393c584260c028b2193ca33f52f6f9",
+    "broadcast_audience.py": "21c4868bb7d3826073b9f62c28bdd1a07dd55406e54d9990b5e20f625483a28b"
+  },
+  "source_modified_from_commit": true
+}

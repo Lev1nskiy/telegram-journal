@@ -19,6 +19,9 @@ class ReleaseTest(unittest.TestCase):
                         "archive_search.py", "journal_memory.py", "memory_tasks.py", "journal_nlp.py", "journal_commands.py", "journal_classifier.py",
                 "nlp/intent-v1.json.gz", "nlp/model-v1.sha256", "journal_accounts.py", "journal_diagnostics.py",
                         "event_inspector.py", "ops/release_files.py", "journal_runtime.py", "journal_transport.py", "journal_access.py", "ops/check_inbox.py", "ops/check_health.py"]
+        self.entries += ["broadcast_audience.py", "broadcast_admin.py", "broadcast_automation.py", "deployment_events.py",
+                         "release_announcements.py", "release_notes.json", "ops/migrate_248.py", "ops/prepare_rollback_248.py",
+                         "ops/deployment_receipt_248.py", "ops/baseline_2_4_7.sha256"]
         for name in self.entries:
             path = self.stage / name
             path.parent.mkdir(parents=True, exist_ok=True)

@@ -98,21 +98,26 @@ def verify_models(files):
     return result
 
 
-def verify_baseline(repo, files):
-    tree, baseline = tree_files(repo, BASELINE)
+def verify_baseline(repo, files, ref=BASELINE, sidecar="ops/baseline_2_4_6.sha256"):
+    tree, baseline = tree_files(repo, ref)
     entries = parse(baseline["SHA256SUMS"])
     expected_names = {name for name in baseline if deployable(name)}
     if set(entries) != expected_names:
-        raise ValueError("Неполный манифест подлинного baseline 2.4.6")
+        raise ValueError("Неполный манифест подлинного baseline: " + ref)
     for name, expected in entries.items():
         if sha256(baseline[name]) != expected:
-            raise ValueError("Повреждён подлинный baseline 2.4.6: " + name)
+            raise ValueError("Повреждён подлинный baseline: " + name)
     verify_models(baseline)
     expected = baseline["SHA256SUMS"] + (sha256(baseline["SHA256SUMS"]) + "  SHA256SUMS\n").encode()
-    if files["ops/baseline_2_4_6.sha256"] != expected:
-        raise ValueError("Эталон установщика не совпадает с подлинным Git baseline 2.4.6")
-    return {"commit": BASELINE, "tree": tree, "entries": len(entries),
-            "manifest_sha256": sha256(baseline["SHA256SUMS"]), "result": "PASS"}
+    if files[sidecar] != expected:
+        raise ValueError("Эталон установщика не совпадает с подлинным Git baseline: " + ref)
+    result = {"commit": ref, "tree": tree, "entries": len(entries),
+              "manifest_sha256": sha256(baseline["SHA256SUMS"]), "result": "PASS"}
+    if ref == BASELINE and "ops/baseline_2_4_7.sha256" in files:
+        current = verify_baseline(repo, files, "c4a34628a839649c887a87fa1be4ea1797fe0125", "ops/baseline_2_4_7.sha256")
+        current["previous_baseline"] = result
+        return current
+    return result
 
 
 def verify(repo, ref, root=None, archive=False):

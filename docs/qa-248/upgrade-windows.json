@@ -1,0 +1,25 @@
+{
+  "format": 1,
+  "result": "PASS",
+  "baseline": "c4a34628a839649c887a87fa1be4ea1797fe0125",
+  "profiles": 2,
+  "legacy_without_new_start": "PASS",
+  "notification_preferences": "PASS",
+  "existing_campaign_history": "PASS",
+  "migration": "PASS",
+  "repeat_migration": "PASS",
+  "old_code_read": "PASS",
+  "reupgrade": "PASS",
+  "original_keys_tasks_ids_archive_inbox_voice_quota": "PASS",
+  "telegram_requests": 0,
+  "production": "NOT_TOUCHED",
+  "environment": "Windows-10-10.0.19045-SP0",
+  "python": "3.12.0",
+  "adapter": "Windows msvcrt fcntl/resource; original subprocess interpreters and SQLite/Fernet",
+  "linux": "NOT_TESTED",
+  "source_sha256": {
+    "ops/migrate_248.py": "2c449f3397bc11e4fcb89be94e5d130d5ea907f8ef2e00a6060162d1b689094c",
+    "ops/prepare_rollback_248.py": "63c913aba42192a0f2599005541c76685b6431ad602d040a9b8ac8b84dfd1fa2",
+    "qa/verify_upgrade_248.py": "2b5c4e0068c66cf86c92910b00020f97ab4528d983d079ad3dc0ff0cdde1700c"
+  }
+}

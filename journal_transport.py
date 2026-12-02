@@ -51,7 +51,16 @@ class AsyncTelegram:
                 retry = (result.get('parameters') or {}).get('retry_after', 5)
                 if type(code) is not int or type(retry) is not int or retry < 0:
                     raise ValueError()
-                raise self.error(code, retry)
+                description=result.get('description','')
+                description=description.lower() if isinstance(description,str) else ''
+                category='api'
+                if code==403:
+                    category=('bot_blocked' if 'blocked by the user' in description else
+                              'private_chat_unavailable' if any(v in description for v in ('user is deactivated','initiate conversation','chat not found')) else 'platform_restricted')
+                elif code==400:
+                    category=('private_chat_unavailable' if 'chat not found' in description else
+                              'invalid_attachment' if any(v in description for v in ('file identifier','file_id','file is too big','wrong file')) else 'message_invalid')
+                raise self.error(code, retry,category=category)
             except httpx.TimeoutException:
                 raise self.error(503, category='timeout') from None
             except httpx.HTTPError:

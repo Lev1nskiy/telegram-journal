@@ -1,4 +1,16 @@
-# Текущая рабочая версия — 2.4.7 RC
+# Текущая разработка — 2.4.8 RC
+
+Подлинная основа: `c4a34628a839649c887a87fa1be4ea1797fe0125`, 2.4.7 RC. По ТЗ владелец подтвердил её установку на рабочем VPS: systemd, health, установленный manifest и зашифрованный backup. Это сведения владельца, а не новый deployment исполнителя.
+
+Ветка `release/servercheap-2.4.8` опубликована, открыт [Draft PR #14](https://github.com/Lev1nskiy/telegram-journal/pull/14): Broadcast/Audience V2, объявления после подписанного подтверждения установки, нативная панель, диагностика, pause/resume и восстановление. [Релиз](RELEASE_2_4_8.md), [QA](QA_2_4_8.md), [готовность](DEPLOYMENT_READINESS_2_4_8.md), [аудит](AUDIT_2_4_8.md).
+
+Для `5515378` завершены все Linux Actions: 377/377 candidate, 311/311 baseline, release-integrity, 17 namespace-сценариев, mock-цикл до 10 000 и настоящий systemd с установкой/откатом/reupgrade, подписанным событием без дубля и восстановлением age-бэкапа. Исправлена подготовка `/opt` одноразового runner с default ACL; защита установщика сохранена. [Сводка CI](qa-248/linux-ci-summary.json). Merge и production deployment не выполняются. Следующий отдельный этап — Deep Search V2; Group Agent требует своей модели пространств/ролей, Mini App остаётся последним. [Roadmap](ROADMAP.md).
+
+Финальная основа 2.4.7 c4a3462 проверена [push CI](https://github.com/Lev1nskiy/telegram-journal/actions/runs/46760461079) и [PR CI](https://github.com/Lev1nskiy/telegram-journal/actions/runs/46760474267): 311/311 candidate, 288/288 исторического 2.4.6, manifest, модели, upgrade, 16 namespace-сценариев и синтетический age restore. Эти результаты не считаются проверкой 2.4.8.
+
+## Историческая запись начала hotfix 2.4.7
+
+Ниже сохранено прежнее состояние до финального c4a3462; утверждения об отсутствии рабочей установки и незавершённых функциях относятся к тому моменту.
 
 Ветка `release/servercheap-2.4.7` основана на подлинном `996471e`. Реализованный и оставшийся объём: [состав версии](RELEASE_2_4_7.md).
 

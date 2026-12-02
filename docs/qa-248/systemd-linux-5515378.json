@@ -1,0 +1,81 @@
+{
+  "format": 1,
+  "mode": "real systemd, Bash installer, pip, runuser, stat and age",
+  "os": "Ubuntu 24.04",
+  "baseline": "c4a34628a839649c887a87fa1be4ea1797fe0125",
+  "synthetic_only": true,
+  "source_commit": "5515378136a24f782c31a0241f81cf58b75baa87",
+  "telegram": "MockTransport; process network connections forbidden",
+  "checks": {
+    "protected_fixture_opt": {
+      "result": "PASS",
+      "uid": 0,
+      "mode": "0o755"
+    },
+    "reject_untrusted_stage": {
+      "ancestor_writable": {
+        "result": "PASS",
+        "path": "/opt",
+        "exit": 1
+      },
+      "parent_not_root": {
+        "result": "PASS",
+        "path": "/opt/telegram-journal-releases",
+        "exit": 1
+      },
+      "stage_writable": {
+        "result": "PASS",
+        "path": "/opt/telegram-journal-releases/2.4.8",
+        "exit": 1
+      },
+      "file_writable": {
+        "result": "PASS",
+        "path": "/opt/telegram-journal-releases/2.4.8/README.md",
+        "exit": 1
+      }
+    },
+    "authentic_baseline_process": {
+      "result": "PASS",
+      "pid": 2852
+    },
+    "real_install": {
+      "result": "PASS",
+      "pid": 3494
+    },
+    "signed_event_actual_runtime_announcement": {
+      "result": "PASS",
+      "campaigns": 1,
+      "api_accepted": 1
+    },
+    "real_rollback": {
+      "result": "PASS",
+      "pid": 3841
+    },
+    "real_reupgrade": {
+      "result": "PASS",
+      "pid": 4482
+    },
+    "reupgrade_no_duplicate_announcement_and_same_signing_key": {
+      "result": "PASS"
+    },
+    "real_service_backup_decrypt_restore": {
+      "result": "PASS",
+      "backups": 3
+    },
+    "stable_process_and_health": {
+      "result": "PASS",
+      "seconds": 15,
+      "rss_max_kib": 54880,
+      "restarts": 0
+    }
+  },
+  "fixture_opt_before": {
+    "uid": 0,
+    "gid": 0,
+    "mode": "0o777",
+    "default_acl": true
+  },
+  "result": "PASS",
+  "production": "NOT_TOUCHED"
+}
+

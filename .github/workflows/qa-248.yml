@@ -1,0 +1,93 @@
+name: Journal 2.4.8 QA
+on:
+  push:
+    branches: [release/servercheap-2.4.8]
+  pull_request:
+    branches: [release/servercheap-2.4.7]
+permissions:
+  contents: read
+concurrency:
+  group: qa-248-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [baseline-247, candidate-248]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.source == 'baseline-247' && 'c4a34628a839649c887a87fa1be4ea1797fe0125' || github.sha }}
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements.lock
+      - run: python qa/report_suite_2451.py --output /tmp/unittest-248.json
+      - name: Проверить фактические байты релиза
+        run: python tools/release_manifest.py verify --tree HEAD --root . --archive
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-248-${{ matrix.source }}
+          path: /tmp/unittest-248.json
+  release-integrity:
+    # На runner 24.04 запрещено создание uid map для rootless bwrap.
+    # Используем отдельный 22.04 runner; защиту ядра не отключаем.
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - name: Подготовить изолированную проверку релиза
+        run: |
+          python -m pip install -r requirements.lock
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age bubblewrap
+          mkdir -p /tmp/release-qa
+          git worktree add --detach /tmp/baseline-247 c4a34628a839649c887a87fa1be4ea1797fe0125
+      - name: Git blobs, чистый Linux checkout и git archive
+        if: ${{ !cancelled() }}
+        run: |
+          test -z "$(git status --porcelain --untracked-files=no)"
+          python tools/release_manifest.py verify --tree HEAD --root . --archive --output /tmp/release-qa/integrity.json
+          python ops/release_files.py validate --source .
+          sha256sum --quiet -c SHA256SUMS
+          git archive HEAD -o /tmp/release-qa/candidate.tar
+          mkdir /tmp/release-qa/archive
+          tar -xf /tmp/release-qa/candidate.tar -C /tmp/release-qa/archive
+          (cd /tmp/release-qa/archive && sha256sum --quiet -c SHA256SUMS)
+          python ops/release_files.py validate --source /tmp/release-qa/archive
+          (cd /tmp/baseline-247 && sha256sum --quiet -c SHA256SUMS)
+          (cd /tmp/baseline-247 && sha256sum --quiet -c "$GITHUB_WORKSPACE/ops/baseline_2_4_7.sha256")
+      - name: Регрессии генератора и проверка повреждений
+        if: ${{ !cancelled() }}
+        run: python qa/verify_manifest_247.py
+      - name: Миграция 2.4.7, откат и повторное обновление
+        if: ${{ !cancelled() }}
+        run: python qa/verify_upgrade_248.py --baseline-dir /tmp/baseline-247 --output /tmp/release-qa/upgrade.json
+      - name: 17 сценариев установщика в отдельном namespace
+        if: ${{ !cancelled() }}
+        run: python qa/verify_installer_248.py --baseline-dir /tmp/baseline-247 --output /tmp/release-qa/installer.json
+      - name: Реальные age encrypt, decrypt и restore тестовых данных
+        if: ${{ !cancelled() }}
+        run: python qa/verify_backup_restore_2451.py --age-bin /usr/bin --output /tmp/release-qa/age-restore.json
+      - name: Полный mock-цикл доставки и сравнение с основой
+        if: ${{ !cancelled() }}
+        run: |
+          python qa/benchmark_broadcast_248.py --source /tmp/baseline-247 --output /tmp/release-qa/benchmark-247.json
+          python qa/benchmark_broadcast_248.py --source . --output /tmp/release-qa/benchmark-248.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-integrity-248
+          path: /tmp/release-qa/*.json
+          if-no-files-found: error

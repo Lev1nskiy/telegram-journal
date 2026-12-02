@@ -1,0 +1,13 @@
+{
+  "format": 1,
+  "source_commit": "c4a34628a839649c887a87fa1be4ea1797fe0125",
+  "synthetic_only": true,
+  "legacy_profile_without_new_start": false,
+  "same_profile_after_start_marker": true,
+  "defect_reproduced": true,
+  "telegram_requests": 0,
+  "source_sha256": {
+    "journal_broadcast.py": "84ba81033f69b300eb90e8574553c7e357f78c32d008f74f46cf1397100a3af8"
+  },
+  "source_modified_from_commit": false
+}
