@@ -44,13 +44,16 @@ def manifest(root):
     if not required.issubset(files):
         raise ValueError("Incomplete release manifest")
     version_source=(root/'bot_22_experimental.py').read_text(encoding='utf-8')
-    if 'VERSION = "2.5.0 RC"' in version_source:
+    if any('VERSION = "'+v+' RC"' in version_source for v in ('2.5.0','2.5.0.1')):
         search_required={'deep_search.py','search_index.py','search_model.py','search_models.json',
                          'search_runtime.py','search_contracts.py','search_providers.py','intelligence_core.py',
                          'requirements-search.lock','ops/migrate_250.py','ops/prepare_rollback_250.py',
                          'ops/deployment_receipt_250.py','ops/search_model_assets.py','ops/check_search_model.py',
                          'ops/baseline_2_4_8.sha256'}
         if not search_required.issubset(files):raise ValueError('Incomplete Deep Search release manifest')
+    if 'VERSION = "2.5.0.1 RC"' in version_source:
+        if not {'runtime_safety.py','ops/migrate_2501.py','ops/deployment_receipt_2501.py','ops/prepare_rollback_2501.py','ops/baseline_2_5_0.sha256'}.issubset(files):
+            raise ValueError('Incomplete emergency release manifest')
     files["SHA256SUMS"] = digest(root / "SHA256SUMS")
     return files
 

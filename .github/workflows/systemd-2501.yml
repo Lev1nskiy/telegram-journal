@@ -1,0 +1,32 @@
+name: Journal 2.5.0.1 dual baseline systemd
+on:
+  push:
+    branches: [release/servercheap-2.5.0.1]
+    paths: ['ops/**','qa/verify_systemd_2501.py','.github/workflows/systemd-2501.yml','bot_22_experimental.py','journal_runtime.py','runtime_safety.py']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        baseline: ['2.4.8','2.5.0']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age python3-venv
+          if [[ '${{ matrix.baseline }}' == '2.4.8' ]]; then sha=495ae861b228b8e67467dfb6037b2fac3e10bc11; else sha=cf62d2a9de3f991c96009547a4741a3045543be4; fi
+          git worktree add --detach /tmp/baseline "$sha"
+          sha256sum --quiet -c SHA256SUMS
+      - run: sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_WORKSPACE /usr/bin/python3 qa/verify_systemd_2501.py --source "$GITHUB_WORKSPACE" --baseline-dir /tmp/baseline --baseline-version '${{ matrix.baseline }}' --output /tmp/systemd-qa/report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: systemd-2501-from-${{ matrix.baseline }}
+          path: /tmp/systemd-qa/

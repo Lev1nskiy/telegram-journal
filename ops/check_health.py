@@ -27,7 +27,25 @@ def check(path, now=None):
         return 1
 
 
+REASONS=frozenset(('INGRESS_STALLED','INGRESS_RETENTION_EXCEEDED','HANDLER_TIMEOUT','LOCK_WAIT_EXCEEDED','EXECUTOR_SATURATED','EXTERNAL_API_UNAVAILABLE','OUTBOX_STALLED','BACKGROUND_WORKER_FAILED','SHUTDOWN_TIMEOUT','INGRESS_TERMINAL','OUTBOX_UNKNOWN_DELIVERY'))
+
+def diagnostic(path):
+    """Только фиксированные агрегатные причины; произвольный текст файла не печатается."""
+    try:
+        fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+        with os.fdopen(fd,'rb') as source:
+            info=os.fstat(source.fileno())
+            if not stat.S_ISREG(info.st_mode) or info.st_size>16384:return 'HEALTH_UNREADABLE'
+            value=json.loads(source.read(16385))
+        state=value.get('state')
+        state=state if state in ('HEALTHY','DEGRADED','UNHEALTHY','STARTING','RECOVERING') else 'LEGACY'
+        reasons=value.get('reasons',[])
+        if not isinstance(reasons,list):return 'HEALTH_UNREADABLE'
+        return state+' '+','.join(r for r in reasons if isinstance(r,str) and r in REASONS)
+    except (OSError,ValueError,TypeError):return 'HEALTH_UNREADABLE'
+
+
 if __name__ == '__main__':
     code = check(sys.argv[1])
-    print(('Journal healthy', 'Journal internal fault or stale heartbeat', 'Journal Telegram API unavailable')[code])
+    print(('Journal healthy', 'Journal internal fault or stale heartbeat', 'Journal Telegram API unavailable')[code]+': '+diagnostic(sys.argv[1]))
     raise SystemExit(code)

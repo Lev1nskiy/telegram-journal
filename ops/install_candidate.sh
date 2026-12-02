@@ -10,7 +10,7 @@ trap 'result=$?; echo "Installer failed: phase=$phase line=$LINENO exit=$result"
 app=/opt/telegram-journal/app
 unit=telegram-journal.service
 stage=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
-runtime=/opt/journal-runtime-2.5.0
+runtime=/opt/journal-runtime-2.5.0.1
 controller=$stage/ops/release_files.py
 
 # Fail before invoking ANY release Python or application interpreter. Check all
@@ -39,17 +39,18 @@ trusted_tree() {
     fi
     while IFS= read -r -d '' link; do trusted_path "$link" || return 1; done < <(find "$1" -type l -print0)
 }
-trusted_tree "$stage" || { echo 'Release and every parent must be root-owned and not group/world writable. Use /opt/telegram-journal-releases/2.5.0.' >&2; exit 1; }
+trusted_tree "$stage" || { echo 'Release and every parent must be root-owned and not group/world writable. Use /opt/telegram-journal-releases/2.5.0.1.' >&2; exit 1; }
 trusted_path /usr/bin/python3 || exit 1
 verify_baseline() {
     local target=$1
-    for baseline in "$stage/ops/baseline_2_4_8.sha256"; do
+    for baseline in "$stage/ops/baseline_2_4_8.sha256" "$stage/ops/baseline_2_5_0.sha256"; do
         if ( cd "$target"; /usr/bin/sha256sum --quiet -c "$baseline" ) >/dev/null 2>&1; then
+            if [[ $baseline == *baseline_2_4_8.sha256 ]]; then previous_version='2.4.8 RC'; else previous_version='2.5.0 RC'; fi
             echo "Verified baseline: $(basename -- "$baseline")"
             return 0
         fi
     done
-    echo 'Code does not match the authentic published 2.4.8 baseline. Stop for review.' >&2
+    echo 'Code does not match the authentic published 2.4.8 or 2.5.0 baseline. Stop for review.' >&2
     return 1
 }
 mkdir -p -m 700 /var/backups/telegram-journal-code
@@ -83,11 +84,11 @@ if [[ ${1:-} == --rollback ]]; then
     trusted_tree "$(dirname -- "$previous")" || exit 1
     # The supported 2.4.8 baseline shares the durable inbox protocol.
     verify_baseline "$previous"
-    # 2.4.8 and 2.5.0 use the same durable inbox protocol. Retain pending rows.
+    # 2.4.8 and 2.5.0.1 use the same durable inbox protocol. Retain pending rows.
     trusted_tree "$runtime" || exit 1
     systemctl stop "$unit"
     [[ $(systemctl show "$unit" -p MainPID --value) == 0 ]]
-    runuser -u journal -- "$runtime/bin/python" -I "$stage/ops/prepare_rollback_250.py" --app "$app"
+    runuser -u journal -- "$runtime/bin/python" -I "$stage/ops/prepare_rollback_2501.py" --app "$app" --previous-version "$previous_version"
     /usr/bin/python3 -I "$previous/../controller.py" rollback --app "$app" --previous "$previous"
     restore_unit
     systemctl start "$unit"
@@ -101,7 +102,8 @@ release_commit=${2:?Supply the exact reviewed release commit SHA}
 [[ $release_commit =~ ^[0-9a-f]{40}$ ]]
 [[ $(systemctl show "$unit" -p WorkingDirectory --value) == "$app" ]]
 [[ $(systemctl show "$unit" -p User --value) == journal ]]
-systemctl is-active --quiet "$unit"
+# Аварийное обновление допускает остановленный/нездоровый старый процесс.
+# Code baseline, конфигурация, оригинальные ключи и backup всё равно обязательны.
 command -v age >/dev/null
 /usr/bin/python3 -I "$controller" validate --source "$stage"
 # Compare every file in one authentic published baseline, including its manifest.
@@ -150,7 +152,11 @@ recover() {
         systemctl stop "$unit" || { echo 'Cannot stop candidate. Code rollback refused.' >&2; exit 1; }
         [[ $(systemctl show "$unit" -p MainPID --value) == 0 ]] || exit 1
         rollback_prepared=1
-        runuser -u journal -- "$runtime/bin/python" -I "$stage/ops/prepare_rollback_250.py" --app "$app" || rollback_prepared=0
+        runuser -u journal -- "$runtime/bin/python" -I "$stage/ops/prepare_rollback_2501.py" --app "$app" --previous-version "$previous_version" || rollback_prepared=0
+        if (( ! rollback_prepared )); then
+            echo 'Rollback safety guard refused: candidate code/runtime retained; service left stopped for operator review.' >&2
+            exit "$result"
+        fi
         if [[ -f $previous/rollback.json ]]; then
             /usr/bin/python3 -I "$rollback_root/controller.py" rollback --app "$app" --previous "$previous" || {
                 echo 'Code rollback failed. Service left stopped.' >&2; exit 1;
@@ -186,30 +192,30 @@ phase=resources
 phase=install
 /usr/bin/python3 -I "$rollback_root/controller.py" install --source "$stage" --app "$app" --previous "$previous"
 phase=migration
-runuser -u journal -- "$runtime/bin/python" -I "$stage/ops/migrate_250.py" --app "$app"
+runuser -u journal -- "$runtime/bin/python" -I "$stage/ops/migrate_2501.py" --app "$app"
 phase=systemd
 cat > /etc/systemd/system/telegram-journal.service.d/99-journal-runtime.conf <<EOF
 [Service]
 ExecStart=
 ExecStart=$runtime/bin/python $app/bot_22_experimental.py
-TimeoutStopSec=90
+TimeoutStopSec=30
 EOF
 cat > /etc/systemd/system/telegram-journal.service.d/zz-journal-description.conf <<EOF
 [Unit]
-Description=Telegram Journal 2.5.0 RC
+Description=Telegram Journal 2.5.0.1 RC
 EOF
 systemctl daemon-reload
 # Fail if a lexicographically later drop-in overrides the runtime we just selected.
 selected=$(systemctl show "$unit" -p ExecStart --value)
 [[ $selected == *"path=$runtime/bin/python ;"* ]]
 [[ $selected == *"$app/bot_22_experimental.py"* ]]
-[[ $(systemctl show "$unit" -p Description --value) == 'Telegram Journal 2.5.0 RC' ]]
+[[ $(systemctl show "$unit" -p Description --value) == 'Telegram Journal 2.5.0.1 RC' ]]
 phase=start
 since=$(date --iso-8601=seconds)
 systemctl start "$unit"
 ready=0
 for (( attempt=0; attempt<90; attempt++ )); do
-    if systemctl is-active --quiet "$unit" && journalctl -u "$unit" --since "$since" -o cat --no-pager | grep -F 'Журнал 2.5.0 RC. Бот запущен.' >/dev/null; then
+    if systemctl is-active --quiet "$unit" && journalctl -u "$unit" --since "$since" -o cat --no-pager | grep -F 'Журнал 2.5.0.1 RC. Бот запущен.' >/dev/null; then
         ready=1
         break
     fi
@@ -229,6 +235,6 @@ trap - ERR INT TERM
 # All deployment gates have passed. Event publication is the final fallible action;
 # a failed receipt leaves the healthy candidate installed but sends no announcement.
 phase=deployment-event
-"$runtime/bin/python" -I "$stage/ops/deployment_receipt_250.py" --app "$app" --backup "$backup_file" --commit "$release_commit" --previous-version '2.4.8 RC' --environment "${JOURNAL_DEPLOYMENT_ENVIRONMENT:-production}"
-echo '2.5.0 RC started; client rendering remains NOT_TESTED. No Live QA wait by owner decision.'
+"$runtime/bin/python" -I "$stage/ops/deployment_receipt_2501.py" --app "$app" --backup "$backup_file" --commit "$release_commit" --previous-version "$previous_version" --environment "${JOURNAL_DEPLOYMENT_ENVIRONMENT:-production}"
+echo '2.5.0.1 RC started; client rendering remains NOT_TESTED. No Live QA wait by owner decision.'
 echo "Code rollback directory: $previous"

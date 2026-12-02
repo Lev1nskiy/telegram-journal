@@ -12,6 +12,7 @@ class SearchRuntime:
         self.r=runtime
         self.pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix='journal-search')
         self.active=None
+        self.compute_future=None
         self.position=0
         self.after={}
         self.model_after=0
@@ -51,7 +52,8 @@ class SearchRuntime:
                 # запрос не ждёт завершения всей исходной записи или профиля.
                 for start in range(0,len(source['chunks']),4):
                     part=source['chunks'][start:start+4]
-                    values=await loop.run_in_executor(self.pool,functools.partial(encoder.encode,part,batch_size=4))
+                    self.compute_future=self.pool.submit(functools.partial(encoder.encode,part,batch_size=4))
+                    values=await asyncio.shield(asyncio.wrap_future(self.compute_future))
                     vectors.append(values)
                     await asyncio.sleep(0)
                 async with self.r.owner_locks[owner]:
@@ -84,4 +86,5 @@ class SearchRuntime:
 
     async def close(self):
         if self.active and not self.active.done():await self.active
-        self.pool.shutdown(wait=True,cancel_futures=True)
+        if self.compute_future and not self.compute_future.done():self.r.requires_hard_exit=True
+        self.pool.shutdown(wait=False,cancel_futures=True)

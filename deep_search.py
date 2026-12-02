@@ -63,7 +63,20 @@ class DeepSearch(ArchiveSearch):
     def request(self,state):
         return SearchQuery(state['owner'],state['query'],state['mode'],SearchFilters(**state['filters']),requested_at=time.time())
 
+    @staticmethod
+    def query_signature(state):
+        import json
+        return (state['owner'],state['query'],state['mode'],json.dumps(state['filters'],sort_keys=True))
+
     def run_query(self,state):
+        if getattr(self,'runtime_defer_queries',False):
+            prepared=getattr(self,'runtime_prepared_query',None)
+            if prepared is None or self.query_signature(prepared)!=self.query_signature(state):
+                from runtime_safety import SearchQueryDeferred
+                raise SearchQueryDeferred(state)
+            # Источники ещё раз проверяются render/visible и перед отправкой.
+            state.update(results=prepared['results'],page=0,view='results',status=prepared['status'])
+            return
         provider=HybridSearchProvider(self.index)
         query=self.request(state)
         results=provider.search(query)

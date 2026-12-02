@@ -1,4 +1,8 @@
-# Telegram Journal 2.5.0 RC — Deep Search V2
+# Telegram Journal 2.5.0.1 RC — аварийное исправление
+
+**P0: production по аварийному ТЗ владельца — неисправная 2.4.8 после отката с установленной 2.5.0.** Подготовлена `release/servercheap-2.5.0.1`, [Draft PR #16](https://github.com/Lev1nskiy/telegram-journal/pull/16). Исправлен воспроизведённый deadlock, подготовлены bounded runtime, durable recovery, Health V2, dual-baseline offline installer и независимые аварийные уведомления. [Релиз](docs/RELEASE_2_5_0_1.md), [RCA](docs/INCIDENT_2_5_0_1.md), [QA](docs/QA_2_5_0_1.md), [готовность](docs/DEPLOYMENT_READINESS_2_5_0_1.md), [установка/откат](docs/SERVERCHEAP_2_5_0_1.md). Merge и production deployment не выполнялись; дальнейшие продуктовые этапы приостановлены.
+
+## Сохранённая история 2.5.0
 
 Telegram Journal сохраняет обычные сообщения, версии и разрешённые вложения из доступных боту диалогов Telegram, сообщает о правках и зарегистрированных удалениях, помогает искать записи и автоматически выделять задачи из текста и голосовых.
 

@@ -177,11 +177,12 @@ class ReleaseResourceTest(unittest.TestCase):
     def test_release_baseline_is_exact_published_245_and_runtime_is_independent(self):
         root=Path(__file__).resolve().parents[1]
         shell=(root/'ops/install_candidate.sh').read_text()
-        self.assertIn('runtime=/opt/journal-runtime-2.5.0',shell)
+        self.assertIn('runtime=/opt/journal-runtime-2.5.0.1',shell)
         self.assertIn('baseline_2_4_8.sha256',shell)
         self.assertNotIn('baseline_2_4_5_2.sha256',shell)
         self.assertNotIn('baseline_2_4_4.sha256',shell)
-        self.assertIn('prepare_rollback_250.py',shell)
+        self.assertIn('prepare_rollback_2501.py',shell)
+        self.assertIn('baseline_2_5_0.sha256',shell)
         self.assertIn('phase=health',shell)
         self.assertIn('phase=migration',shell)
         self.assertIn('flock -n 9',shell)
