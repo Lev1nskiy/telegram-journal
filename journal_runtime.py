@@ -938,7 +938,9 @@ class Runtime:
                 self.admitted[row[0]]=route_owner
                 task=self.spawn(self.process_row(row),self.handling,row[0])
                 task.add_done_callback(lambda _t,key=row[0]:self.admitted.pop(key,None))
-            owners = [r[0] for r in self.db.execute('SELECT user_id FROM journal_accounts ORDER BY next_tick,user_id')]
+            # Read-only control не должен открывать N новых профилей в фоне.
+            # Первый обычный account handler создаст профиль и снимет bootstrap.
+            owners = [r[0] for r in self.db.execute('SELECT user_id FROM journal_accounts a WHERE NOT EXISTS(SELECT 1 FROM jr_profile_bootstrap b WHERE b.owner=a.user_id) ORDER BY next_tick,user_id')]
             available=[o for o in owners if not any(v['owner']==o and not v['export'] for v in self.pending_work.values())]
             self.voice.schedule_many(available)
             self.search.schedule_many([o for o in available if o not in self.handling_owners])

@@ -60,6 +60,13 @@ async def child(args):
                          'message_id':i,'text':'Синтетическое событие'}} for i in range(111,116)]
         if not args.recover:assert runtime.ingest(updates,observed=time.time()-300)
         run=asyncio.create_task(runtime.run());await asyncio.sleep(1.2)
+        if args.recover:
+            # Recovery включает durable retry due/проверку markers. Фиксированный
+            # снимок через 1.2с не доказывает failure. Deadline и все assertions сохранены.
+            deadline=time.monotonic()+8
+            while runtime.db.execute('SELECT count(*) FROM jr_inbox').fetchone()[0]:
+                if time.monotonic()>=deadline:break
+                await asyncio.sleep(.02)
         health=runtime.health()
         rows=runtime.db.execute('SELECT count(*),sum(attempts),count(DISTINCT lane) FROM jr_inbox').fetchone()
         report=dict(format=1,source_commit=subprocess.check_output(['git','-C',str(args.source),'rev-parse','HEAD'],text=True).strip(),

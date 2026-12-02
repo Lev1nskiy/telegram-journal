@@ -81,7 +81,9 @@ class ControlPlane:
         rows=self.r.db.execute("SELECT id,data,expires,owner FROM jr_control WHERE state='PENDING' AND due<=? AND owner NOT IN (SELECT owner FROM jr_control WHERE state='SENDING') ORDER BY id LIMIT 1", (time.time(),)).fetchall()
         if rows:
             row=rows[0]
-            self.next_send=time.monotonic()+.05
+            # Скорость ограничивает общий transport; второй искусственный timer
+            # превращал 20/s в ~16/s из-за шага scheduler 20ms.
+            self.next_send=time.monotonic()
             self.active[row[3]]=self.r.spawn(self.deliver(row))
 
     async def deliver(self,row):
