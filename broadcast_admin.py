@@ -300,5 +300,9 @@ async def handle(manager, update):
             await manager.say(owner, str(exc) if not isinstance(exc, OSError) else "Release Notes недоступны. Проверь сборку релиза.")
     finally:
         if query and isinstance(query.get("id"), str):
-            await manager.runtime.api.call("answerCallbackQuery", callback_query_id=query["id"])
+            try:
+                await manager.runtime.api.call("answerCallbackQuery", callback_query_id=query["id"])
+            except manager.runtime.bot.ApiError as error:
+                if error.code==401:raise
+                manager.runtime.metrics.count('callback_expired')
     return True

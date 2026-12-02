@@ -289,7 +289,11 @@ class BroadcastManager:
                 if action=='confirm':await self.confirm(owner,ident,int(revision));await self.say(owner,'Рассылка подтверждена. /broadcast_stats '+ident)
                 elif action=='cancel':self.cancel(owner,ident,int(revision));await self.say(owner,'Рассылка отменена.')
                 else:await self.preview(owner,ident)
-                await self.runtime.api.call('answerCallbackQuery',callback_query_id=query['id'])
+                try:
+                    await self.runtime.api.call('answerCallbackQuery',callback_query_id=query['id'])
+                except self.runtime.bot.ApiError as error:
+                    if error.code==401:raise
+                    self.runtime.metrics.count('callback_expired')
             elif command in ('/broadcast','/announce_update'):
                 category=text.split(maxsplit=1)[1].strip() if ' ' in text else 'news'
                 version=None

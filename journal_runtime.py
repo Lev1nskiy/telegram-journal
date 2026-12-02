@@ -218,7 +218,7 @@ class Runtime:
             self.db.execute("INSERT OR IGNORE INTO jr_ingress SELECT id,'PENDING',0,NULL,expires FROM jr_inbox")
             # Ingress делает только сетевые GET; отправка идёт через durable outbox.
             # После смерти прежнего процесса его потоки больше не способны писать.
-            self.db.execute("UPDATE jr_ingress SET state='RETRY',reason='RESTART_RECOVERY' WHERE state IN ('PROCESSING','UNKNOWN')")
+            pass  # V3 reconciliation проверяет эффекты вместо unconditional reset.
         self.send_after = defaultdict(float)
         self.idle_until = defaultdict(float)
         self.maintenance_after = defaultdict(float)
@@ -230,6 +230,8 @@ class Runtime:
         self.fatal = None
         self.next_health = 0
         self.connection_checked = {}
+        from ingress_recovery import Recovery
+        self.recovery=Recovery(self);self.next_reconcile=0;self.canary_task=None
         from voice_runtime import VoiceRuntime
         self.voice = VoiceRuntime(self)
         from search_runtime import SearchRuntime
@@ -357,7 +359,8 @@ class Runtime:
         if row and connection is None:
             return row[0], None
         if connection is None:
-            connection = await self.api.call('getBusinessConnection', business_connection_id=cid)
+            try:connection = await self.api.call('getBusinessConnection', business_connection_id=cid)
+            except self.bot.ApiError as error:error.method='getBusinessConnection';raise
         if not valid_connection(connection, cid):
             return None, None
         owner = connection['user']['id']
@@ -383,12 +386,12 @@ class Runtime:
     async def process_row(self,row):
         ident,blob,received,expires,_owner,_due,attempts=row
         started=time.monotonic();category=operation_category.set('ingress');deadline_token=ingress_deadline.set(expires)
-        self.handler_info[ident]={'since':started,'owner':_owner}
+        self.handler_info[ident]={'since':started,'owner':_owner,'stage':'route'}
         with self.db:self.db.execute("UPDATE jr_ingress SET state='PROCESSING',started=?,reason=NULL WHERE id=?",(time.time(),ident))
         try:
             async with asyncio.timeout(self.config.handler_timeout):
                 update=self.central.unpack(blob);owner,connection=await self.route(update)
-                self.handler_info[ident]['owner']=owner
+                self.handler_info[ident]['owner']=owner;self.handler_info[ident]['stage']='account'
                 if owner is not None:
                     with self.db:self.db.execute('UPDATE jr_inbox SET owner=? WHERE id=?',(owner,ident))
                 if owner is not None:
@@ -416,12 +419,11 @@ class Runtime:
                         self.existing_owners.add(owner);self.idle_until[owner]=0;self.maintenance_after[owner]=0
                         if revoked:
                             chat,cid=revoked
-                            with self.db:self.db.execute('DELETE FROM jr_inbox WHERE scope=? AND control=0',(self.central.index(('ingress_scope',cid,chat)),))
+                            revoked_rows=self.db.execute('SELECT id,data,received,expires,owner,due,attempts FROM jr_inbox WHERE scope=? AND control=0',(self.central.index(('ingress_scope',cid,chat)),)).fetchall()
+                            for revoked_row in revoked_rows:self.recovery.resolve(revoked_row,'REVOKED','EXPLICIT_ACCESS_REVOKED')
                     finally:self.handling_owners.discard(owner)
-                with self.db:
-                    self.db.execute('DELETE FROM jr_inbox WHERE id=?',(ident,))
-                    self.db.execute('DELETE FROM jr_ingress WHERE id=?',(ident,))
-                self.last_ingress_progress=time.time();self.metrics.count('processed')
+                self.recovery.resolve(row,'APPLIED' if owner is not None else 'REJECTED','ACCOUNT_COMMIT' if owner is not None else 'ROUTE_REJECTED')
+                self.last_ingress_progress=time.time();self.metrics.count('processed' if owner is not None else 'rejected_ingress')
                 self.metrics.sample('ingress_wait_seconds',max(0,time.time()-received))
         except asyncio.CancelledError:
             self.defer_ingress(row,'SHUTDOWN_CANCELLED',count=False);raise
@@ -429,20 +431,29 @@ class Runtime:
             self.metrics.count('handler_timeouts')
             self.defer_ingress(row,str(exc) if isinstance(exc,WorkTimeout) else 'HANDLER_TIMEOUT')
         except self.bot.ApiError as error:
-            self.error(error);self.defer_ingress(row,'EXTERNAL_API_UNAVAILABLE',terminal=error.code in (400,403,404))
+            from ingress_recovery import classify
+            method=getattr(error,'method','unknown');reason,action=classify(method,error.code,error.category)
+            self.error(error)
+            if action=='reject_route' and self.handler_info[ident]['stage']=='route':
+                # GET отказал до локальных эффектов; зависимые события тоже должны
+                # пройти GET. Никакие профильные данные/разрешения не удаляются.
+                self.recovery.resolve(row,'REJECTED',reason,method,error.code)
+            elif action=='fatal':
+                self.fatal=error;self.stopping.set();self.defer_ingress(row,reason,terminal=True)
+            else:self.defer_ingress(row,reason,terminal=action in ('blocked','unknown'),retry_safe=action=='retry',retry_after=getattr(error,'retry',0))
         except Exception:
             self.metrics.count('handler_errors');self.defer_ingress(row,'HANDLER_FAILED')
         finally:
             self.handler_info.pop(ident,None);operation_category.reset(category);ingress_deadline.reset(deadline_token)
             self.metrics.sample('processing_seconds',time.monotonic()-started)
 
-    def defer_ingress(self,row,reason,*,count=True,terminal=False):
+    def defer_ingress(self,row,reason,*,count=True,terminal=False,retry_safe=False,retry_after=0):
         ident=row[0];owner=(self.handler_info.get(ident) or {}).get('owner',row[4])
         running=any(v['owner']==owner and not v['export'] for v in self.pending_work.values())
         attempts=row[6]+int(count)
-        state='UNKNOWN' if running else 'TERMINAL' if terminal or attempts>=3 else 'RETRY'
+        state='UNKNOWN' if running and reason!='OWNER_BUSY' else 'TERMINAL' if terminal or attempts>=3 and not retry_safe else 'RETRY'
         with self.db:
-            self.db.execute('UPDATE jr_inbox SET attempts=?,due=? WHERE id=?',(attempts,time.time()+min(30,2**min(attempts,4)),ident))
+            self.db.execute('UPDATE jr_inbox SET attempts=?,due=? WHERE id=?',(attempts,time.time()+max(retry_after,min(30,2**min(attempts,4))),ident))
             self.db.execute('UPDATE jr_ingress SET state=?,reason=? WHERE id=?',(state,reason,ident))
 
     async def apply_event(self,owner,update,received,connection):
@@ -632,7 +643,8 @@ class Runtime:
         if not force and time.monotonic() - self.connection_checked.get(key, -60) < 30:
             return True
         try:
-            connection = await self.api.call('getBusinessConnection', business_connection_id=cid)
+            try:connection = await self.api.call('getBusinessConnection', business_connection_id=cid)
+            except self.bot.ApiError as error:error.method='getBusinessConnection';raise
         except self.bot.ApiError as error:
             self.error(error)
             if error.code not in (400, 403, 404):
@@ -821,21 +833,25 @@ class Runtime:
         if duration>self.config.handler_timeout:reasons.append('HANDLER_TIMEOUT')
         if locks['waiters'] and locks['longest_hold_seconds']>8:reasons.append('LOCK_WAIT_EXCEEDED')
         if executor_age>self.config.work_timeout:reasons.append('EXECUTOR_SATURATED')
+        recovery=self.recovery.snapshot()
         if states.get('TERMINAL'):reasons.append('INGRESS_TERMINAL')
+        if states.get('UNKNOWN'):reasons.append('INGRESS_UNKNOWN')
         if report['external_api_stale']:reasons.append('EXTERNAL_API_UNAVAILABLE')
         unknown=sum(v.get('UNKNOWN',0) for v in self.outbox_states.values())
         if unknown:reasons.append('OUTBOX_UNKNOWN_DELIVERY')
         if report['outbox']['count'] and now-self.last_outbox_progress>120:reasons.append('OUTBOX_STALLED')
         if self.search.failures or self.voice.unavailable:reasons.append('BACKGROUND_WORKER_FAILED')
         if self.requires_hard_exit:reasons.append('SHUTDOWN_TIMEOUT')
-        internal=any(r not in ('EXTERNAL_API_UNAVAILABLE','OUTBOX_UNKNOWN_DELIVERY','BACKGROUND_WORKER_FAILED') for r in reasons)
+        internal=any(r not in ('EXTERNAL_API_UNAVAILABLE','OUTBOX_UNKNOWN_DELIVERY','BACKGROUND_WORKER_FAILED') and not (r in ('INGRESS_TERMINAL','INGRESS_UNKNOWN') and recovery['isolated']) for r in reasons)
+        if count and report['oldest_age']>=120 and recovery['progressing'] and not recovery['blocked_lanes']:
+            report['healthy']=now-self.heartbeat<10 and not self.metrics.counts['expired_ingress']
         report['healthy']=report['healthy'] and not internal and self.shutdown_status=='RUNNING'
-        state=('UNHEALTHY' if internal else 'RECOVERING' if count and self.recovering else
+        state=('UNHEALTHY' if internal else 'RECOVERING' if count and recovery['progressing'] else
                'STARTING' if not self.last_poll and now-self.boot<20 else 'DEGRADED' if reasons else 'HEALTHY')
-        report.update(health_version=2,state=state,reasons=reasons,process_liveness=True,
+        report.update(health_version=3,recovery=recovery,safe_operational=not internal,state=state,reasons=reasons,process_liveness=True,
             scheduler_liveness=now-self.heartbeat<10,ingress_progress={'processed':self.metrics.counts['processed'],
             'seconds_since_progress':now-self.last_ingress_progress,'states':states},oldest_ingress_age=report['oldest_age'],
-            handler_duration=duration,blocked_lanes=states.get('TERMINAL',0)+states.get('UNKNOWN',0),
+            handler_duration=duration,blocked_lanes=recovery['blocked_lanes'],
             executor_saturation={'pending':len(self.pending_work),'oldest_seconds':executor_age},lock_wait=locks['waiters'],lock_hold=locks,
             outbox_progress={'seconds_since_progress':now-self.last_outbox_progress,'unknown_delivery':unknown},
             external_api_status='STALE' if report['external_api_stale'] else 'AVAILABLE',shutdown_status=self.shutdown_status,
@@ -858,16 +874,22 @@ class Runtime:
     async def schedule(self):
         while not self.stopping.is_set():
             self.heartbeat = time.time()
+            if time.time()>=self.next_reconcile:
+                await self.recovery.reconcile();self.next_reconcile=time.time()+1
+                if self.canary_task is None or self.canary_task.done():self.canary_task=self.spawn(self.recovery.canary())
+
             # Expiry is an explicit privacy limit, reported as a fault, never silent success.
             with self.db:
                 self.db.execute('DELETE FROM jr_ingress WHERE expires<=?',(time.time(),))
                 self.db.execute('DELETE FROM jr_admin_effects WHERE expires<=?',(time.time(),))
-                expired = self.db.execute('DELETE FROM jr_inbox WHERE expires<=?', (time.time(),)).rowcount
+                expired_rows=self.db.execute('SELECT id,data,received,expires,owner,due,attempts FROM jr_inbox WHERE expires<=?',(time.time(),)).fetchall()
+                for expired_row in expired_rows:self.recovery.resolve(expired_row,'EXPIRED','TTL_EXPIRED')
+                expired=len(expired_rows)
             if expired:
                 self.metrics.count('expired_ingress', expired)
                 print('runtime: ingress_retention_exceeded', flush=True)
             rows = self.db.execute('''SELECT q.id,q.data,q.received,q.expires,q.owner,q.due,q.attempts FROM jr_inbox q
-                WHERE q.due<=? AND NOT EXISTS(SELECT 1 FROM jr_ingress x WHERE x.id=q.id AND x.state='TERMINAL') AND NOT EXISTS(SELECT 1 FROM jr_inbox old WHERE old.lane=q.lane AND old.id<q.id)
+                WHERE q.due<=? AND NOT EXISTS(SELECT 1 FROM jr_ingress x WHERE x.id=q.id AND x.state IN ('TERMINAL','UNKNOWN','PROCESSING')) AND NOT EXISTS(SELECT 1 FROM jr_inbox old WHERE old.lane=q.lane AND old.id<q.id)
                 ORDER BY q.id''', (time.time(),)).fetchall()
             for row in rows:
                 route_owner=row[4]

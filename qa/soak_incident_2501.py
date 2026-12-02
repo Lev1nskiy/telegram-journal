@@ -40,7 +40,7 @@ async def run(args):
             async def drain():
                 deadline=time.monotonic()+25
                 while runtime.db.execute('SELECT count(*) FROM jr_inbox').fetchone()[0]:
-                    if time.monotonic()>deadline:raise RuntimeError('SOAK_INGRESS_STALLED')
+                    if time.monotonic()>deadline:raise RuntimeError('SOAK_INGRESS_STALLED '+json.dumps({'health':runtime.health()['reasons'],'states':runtime.db.execute('SELECT state,reason,count(*) FROM jr_ingress x JOIN jr_inbox q ON q.id=x.id GROUP BY state,reason').fetchall()}))
                     await asyncio.sleep(.02)
             try:
                 batch=[]
