@@ -1,0 +1,19 @@
+# Аварийное обновление и откат 2.5.0.1
+
+Это инструкция владельцу для отдельного разрешённого окна работ. Агент не подключается к VPS, не выполняет production deployment, merge или restart. Финальный SHA и готовые команды с ним должны браться из итогового отчёта PR #16, не из плавающего HEAD.
+
+1. Сохранить текущие status/health и агрегаты очереди. Не удалять 15 событий и не сбрасывать cursor. Установленная база должна побайтно соответствовать authentic 2.4.8 495ae861b228b8e67467dfb6037b2fac3e10bc11 либо 2.5.0 cf62d2a9de3f991c96009547a4741a3045543be4.
+2. Подготовить проверенный `git archive` точного SHA на доверенной машине; приватный репозиторий скачивать через штатную авторизацию, без токена в shell history. Архив содержит только public-code release scope, не базы/ключи/токены.
+3. Разместить immutable root-owned копию в **/opt/telegram-journal-releases/2.5.0.1**. Все предки, включая `/` и `/opt`, должны принадлежать root и не допускать group/world write. Проверить `stat`, symlink targets и `sha256sum --quiet -c SHA256SUMS`. Не обходить guard и не делать chmod 777; не менять рекурсивно весь /opt.
+4. Подготовить публичный age recipient и отдельно проверить доступность приватного ключа расшифровки у владельца. Не копировать приватный age key на VPS. Сохранить оригинальные Fernet keys, service HOME/token/configuration, deployment signing key и ledger.
+5. Запустить `sudo bash /opt/telegram-journal-releases/2.5.0.1/ops/install_candidate.sh AGE_PUBLIC_RECIPIENT EXACT_REVIEWED_40_CHAR_SHA`. Скрипт отвергает неполный/чужой manifest, недоверенный путь, нехватку ресурсов и отсутствие ключей/backup. Unhealthy или остановленная старая служба допускается. Offline configuration поддерживает обычные безопасно разбираемые systemd Environment/EnvironmentFile; сложный синтаксис отвергается, а не исполняется и не угадывается.
+6. Новый защищённый runtime — `/opt/journal-runtime-2.5.0.1`; root backup helpers не используют journal-writable venv. Выполняются pinned model check, полный unittest, encrypted snapshot, stop, code-only install, additive migration, выбор runtime, version banner, строгий health и manifest. TimeoutStopSec=30 согласован с runtime budget=20. Подписанный receipt — последняя операция после успешных gates; previous version выбирается по настоящему baseline.
+7. Проверить `systemctl status telegram-journal.service --no-pager`, `journalctl -u telegram-journal.service --since '-10 minutes' --no-pager`, health checker и агрегаты progress. Убедиться, что исходный backlog обработан и новые события проходят, оригинальные данные доступны, PID стабилен. Не выдавать один health или receipt за длительное восстановление.
+
+## Откат
+
+Установщик печатает точный root-protected `Code rollback directory`. Команда: `sudo bash /opt/telegram-journal-releases/2.5.0.1/ops/install_candidate.sh --rollback EXACT_PRINTED_CODE_DIRECTORY`.
+
+Проверяется настоящий прежний baseline, служба останавливается, затем guard проверяет UNKNOWN/SENDING delivery и частичные admin effects. Если старый код мог бы повторить неопределённую отправку/кампанию, откат **отвергается**: новый код сохраняется, служба оставляется остановленной для оператора. Нельзя обходить отказ очисткой очереди или ledger. Обычный откат меняет только публичный код и выбранный runtime; текущие базы/ключи/archive/tasks/ingress и deployment ledger сохраняются. При откате к 2.4.8 отменяются только производные search jobs/documents; 2.5.0 сохраняет поиск. Старый deadlock присутствует в обоих baseline: rollback не гарантирует восстановления и может повторить исходное зависание.
+
+При повторном обновлении используются те же ключи и signed release ledger. Предыдущий successful receipt не должен создавать третью автоматическую кампанию. Рабочий age restore выполняется отдельно в тестовом каталоге; не подменять им live databases без отдельного решения владельца.

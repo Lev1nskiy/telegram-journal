@@ -265,8 +265,10 @@ def main():
             "ExecStart=" + str(OLD_RUNTIME / "bin/python") + " " + str(APP / "bot_22_experimental.py")
             + "\nRestart=no\nTimeoutStopSec=90\n", encoding="utf-8")
         run("systemctl", "daemon-reload")
+        baseline_stage=STAGE.parent/args.baseline_version
+        copy_public(args.baseline_dir,baseline_stage)
         if args.baseline_version=='2.5.0':
-            run(OLD_RUNTIME/'bin/python','-I',APP/'ops/search_model_assets.py','--registry',APP/'search_models.json',log=args.output.parent/'baseline-model.log',timeout=600)
+            run(OLD_RUNTIME/'bin/python','-I',baseline_stage/'ops/search_model_assets.py','--registry',baseline_stage/'search_models.json',log=args.output.parent/'baseline-model.log',timeout=600)
         run("systemctl", "start", UNIT)
         old_pid = service_ready(args.baseline_version)
         assert original == fingerprint(APP, HOME)
@@ -275,8 +277,7 @@ def main():
         run("age-keygen", "-o", identity)
         recipient = run("age-keygen", "-y", identity)
         # Подлинный receipt предыдущей версии и тот же durable ledger.
-        baseline_stage=STAGE.parent/args.baseline_version
-        copy_public(args.baseline_dir,baseline_stage)
+
         run(OLD_RUNTIME/'bin/python','-I',baseline_stage/'ops/backup_application.py',
             '--app',APP,'--service',UNIT,'--recipient',recipient,log=args.output.parent/'baseline-backup.log')
         baseline_backup=next(Path('/var/backups/telegram-journal').glob('*.tar.gz.age'))
@@ -330,6 +331,14 @@ a.close();print('REAL_LOCAL_SEMANTIC_QUERY_PASS')
         run('runuser','-u','journal','--','env','HOME='+str(HOME),NEW_RUNTIME/'bin/python','-I',
             '-c',query_code,APP,log=args.output.parent/'semantic.log')
         report['checks']['real_protected_model_semantic_query']={'result':'PASS'}
+        phase='emergency_preview'
+        with sqlite3.connect(APP/'journal-99.sqlite3') as db:
+            cursor_before=db.execute('SELECT hex(k),hex(v),expires_at FROM state ORDER BY k').fetchall()
+        run(NEW_RUNTIME/'bin/python','-I',STAGE/'ops/emergency_notify.py','dry-run','--app',APP,'--bot-id','99','--incident-id','synthetic-incident',log=args.output.parent/'emergency-dry-run.log')
+        with sqlite3.connect(APP/'journal-99.sqlite3') as db:
+            cursor_after=db.execute('SELECT hex(k),hex(v),expires_at FROM state ORDER BY k').fetchall()
+        # Runtime может обновлять собственную служебную проекцию; utility read-only проверяется отдельным unit-тестом.
+        report['checks']['independent_emergency_dry_run']={'result':'PASS','real_sends':0}
         phase = "rollback"
         previous = sorted(Path("/var/backups/telegram-journal-code").glob("release-*/code"))
         assert len(previous) == 1

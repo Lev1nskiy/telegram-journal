@@ -11,7 +11,7 @@ from dataclasses import dataclass
 import functools
 import inspect
 import secrets
-from runtime_safety import ProfileLock,WorkTimeout,LockContractError,lock_snapshot,operation_category,admin_event
+from runtime_safety import ProfileLock,WorkTimeout,LockContractError,lock_snapshot,operation_category,admin_event,ingress_deadline
 import hashlib
 import json
 import logging
@@ -147,17 +147,18 @@ class WorkerProfiles:
         cache.move_to_end(owner)
         return cache[owner]
 
-    def invoke(self, owner, operation, *args):
+    def invoke(self, owner, operation, *args, deadline=None):
+        if deadline is not None and time.time()>=deadline:raise WorkTimeout('INGRESS_RETENTION_EXCEEDED')
         account=self.get(owner)
         account.store.voice.provider_state=self.runtime.voice.ready()
         if getattr(self.local,'in_operation',False):raise LockContractError('NESTED_PROFILE_WORK')
-        self.local.in_operation=True
+        self.local.in_operation=True;self.local.deadline=deadline
         try:
             result=operation(account,*args)
             if inspect.isawaitable(result):
                 result.close();raise LockContractError('ASYNC_PROFILE_OPERATION')
             return result
-        finally:self.local.in_operation=False
+        finally:self.local.in_operation=False;self.local.deadline=None
 
     def close_local(self):
         cache = getattr(self.local, 'cache', {})
@@ -248,7 +249,7 @@ class Runtime:
         except TimeoutError:raise WorkTimeout('EXECUTOR_SATURATED') from None
         pool=self.export_pools[owner % len(self.export_pools)] if export else self.primary_pool if owner==self.primary_owner else self.pool
         self.work_sequence+=1;token=self.work_sequence
-        try:future=pool.submit(self.profiles.invoke,owner,operation,*args)
+        try:future=pool.submit(self.profiles.invoke,owner,operation,*args,deadline=ingress_deadline.get())
         except BaseException:gate.release();raise
         self.pending_work[token]={'owner':owner,'since':time.monotonic(),'pool':pool,'future':future,'export':export}
         def completed(_):
@@ -381,7 +382,7 @@ class Runtime:
 
     async def process_row(self,row):
         ident,blob,received,expires,_owner,_due,attempts=row
-        started=time.monotonic();category=operation_category.set('ingress')
+        started=time.monotonic();category=operation_category.set('ingress');deadline_token=ingress_deadline.set(expires)
         self.handler_info[ident]={'since':started,'owner':_owner}
         with self.db:self.db.execute("UPDATE jr_ingress SET state='PROCESSING',started=?,reason=NULL WHERE id=?",(time.time(),ident))
         try:
@@ -433,7 +434,7 @@ class Runtime:
         except Exception:
             self.metrics.count('handler_errors');self.defer_ingress(row,'HANDLER_FAILED')
         finally:
-            self.handler_info.pop(ident,None);operation_category.reset(category)
+            self.handler_info.pop(ident,None);operation_category.reset(category);ingress_deadline.reset(deadline_token)
             self.metrics.sample('processing_seconds',time.monotonic()-started)
 
     def defer_ingress(self,row,reason,*,count=True,terminal=False):
@@ -479,6 +480,8 @@ class Runtime:
             priority = -10 if 'callback_query' in update else 0 if 'message' in update else 10
             store.db.execute('INSERT OR IGNORE INTO jr_priority SELECT id,?,? FROM queue WHERE id>?',
                              (priority, time.time(), boundary))
+            if getattr(self.profiles.local,'deadline',None) is not None and time.time()>=self.profiles.local.deadline:
+                raise WorkTimeout('INGRESS_RETENTION_EXCEEDED')
             store.put(True, 'account_update', ident, expires_at=int(time.time()) + 2 * 86400)
         if account.diagnostics:
             account.diagnostics.observe(store, update, received)
@@ -801,6 +804,11 @@ class Runtime:
         if not count:self.recovering=False
         report['voice']=self._final_voice if hasattr(self,'_final_voice') else self.voice.snapshot()
         report['search']=self.search.snapshot()
+        report['voice_status']=report['voice']
+        report['search_index_status']=report['search']
+        report['broadcast_status']={'campaigns':dict(self.db.execute('SELECT state,count(*) FROM jb_campaigns GROUP BY state')),
+            'delivery':dict(self.db.execute('SELECT status,count(*) FROM jb_deliveries GROUP BY status')),
+            'worker_active':bool(self.broadcast.task and not self.broadcast.task.done())}
         target = self.path.parent / '.journal-health.json'
         temporary = target.with_suffix('.tmp')
         temporary.write_text(json.dumps(report))

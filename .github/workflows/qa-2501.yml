@@ -2,8 +2,6 @@ name: Journal 2.5.0.1 emergency QA
 on:
   push:
     branches: [release/servercheap-2.5.0.1]
-  pull_request:
-    branches: [release/servercheap-2.5.0]
 permissions:
   contents: read
 concurrency:

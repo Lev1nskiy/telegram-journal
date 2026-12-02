@@ -6,6 +6,7 @@ import time
 
 operation_category=contextvars.ContextVar('journal_operation',default='profile_transaction')
 admin_event=contextvars.ContextVar('journal_admin_event',default=None)
+ingress_deadline=contextvars.ContextVar('journal_ingress_deadline',default=None)
 
 
 class WorkTimeout(RuntimeError):pass

@@ -153,6 +153,10 @@ recover() {
         [[ $(systemctl show "$unit" -p MainPID --value) == 0 ]] || exit 1
         rollback_prepared=1
         runuser -u journal -- "$runtime/bin/python" -I "$stage/ops/prepare_rollback_2501.py" --app "$app" --previous-version "$previous_version" || rollback_prepared=0
+        if (( ! rollback_prepared )); then
+            echo 'Rollback safety guard refused: candidate code/runtime retained; service left stopped for operator review.' >&2
+            exit "$result"
+        fi
         if [[ -f $previous/rollback.json ]]; then
             /usr/bin/python3 -I "$rollback_root/controller.py" rollback --app "$app" --previous "$previous" || {
                 echo 'Code rollback failed. Service left stopped.' >&2; exit 1;

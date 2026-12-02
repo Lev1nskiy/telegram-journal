@@ -5,7 +5,7 @@ import time
 import unittest
 from unittest.mock import patch
 from qa import test_concurrency as con
-from runtime_safety import LockContractError,WorkTimeout,admin_event
+from runtime_safety import LockContractError,WorkTimeout,admin_event,ingress_deadline
 
 
 class IncidentTest(unittest.IsolatedAsyncioTestCase):
@@ -29,7 +29,8 @@ class IncidentTest(unittest.IsolatedAsyncioTestCase):
         await self.processed()
         self.assertLess(time.monotonic()-start,2)
         self.assertFalse(self.runtime.handling_owners)
-        self.assertFalse(any(lock.locked() for lock in self.runtime.owner_locks.values()))
+        # Фоновая короткая транзакция может начаться сразу после drain.
+        await self.until(lambda:not any(lock.locked() for lock in self.runtime.owner_locks.values()))
         self.assertEqual(self.runtime.metrics.counts['handler_timeouts'],0)
 
     async def test_lock_reentry_is_rejected_instead_of_waiting_forever(self):
@@ -135,3 +136,12 @@ class IncidentTest(unittest.IsolatedAsyncioTestCase):
         before=len(self.api.sent);await asyncio.sleep(1.2)
         self.assertEqual(len(self.api.sent),before)
         self.assertEqual(await self.runtime.work(11,lambda a:a.store.db.execute('SELECT count(*) FROM queue').fetchone()[0]),1)
+
+    async def test_expired_ingress_cannot_start_queued_profile_mutation(self):
+        await self.register(11)
+        token=ingress_deadline.set(time.time()-1);writes=[]
+        try:
+            with self.assertRaisesRegex(WorkTimeout,'INGRESS_RETENTION_EXCEEDED'):
+                await self.runtime.work(11,lambda a:writes.append(1))
+        finally:ingress_deadline.reset(token)
+        self.assertEqual(writes,[])
