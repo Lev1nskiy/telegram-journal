@@ -29,9 +29,13 @@ def install(registry,root):
     root.mkdir(mode=0o755,exist_ok=True)
     if root.is_symlink():raise ValueError('MODEL_PATH_UNTRUSTED')
     trusted(root)
+    # Установщик задаёт umask 077. Публичные веса должны быть доступны journal
+    # для чтения/обхода, при сохранении записи исключительно для root.
+    root.chmod(0o755)
     target=root/spec['id']
     if not target.exists():target.mkdir(mode=0o755);target.chmod(0o755)
     trusted(target)
+    target.chmod(0o755)
     needed=sum(v['size'] for v in spec['files'].values())
     if shutil.disk_usage(target).free < needed+256*1024**2:raise ValueError('MODEL_LOW_DISK')
     for name,record in spec['files'].items():
@@ -39,7 +43,9 @@ def install(registry,root):
         path=target/name
         if path.exists():
             trusted(path)
-            if path.stat().st_size==record['size'] and file_sha256(path)==record['sha256']:continue
+            if path.stat().st_size==record['size'] and file_sha256(path)==record['sha256']:
+                path.chmod(0o644)
+                continue
         url=record['url']
         prefix='https://huggingface.co/'+spec['repository']+'/resolve/'+spec['revision']+'/'
         if not url.startswith(prefix) or '..' in url[len(prefix):].split('/'):

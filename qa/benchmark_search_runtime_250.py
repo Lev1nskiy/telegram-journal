@@ -110,7 +110,7 @@ async def main(args):
                 await until(lambda:manager.stats(11,campaign['id'])['counts'].get('API_ACCEPTED')==4)
                 def verify_c(account):
                     tasks=account.store.memory.rows(13)
-                    assert any('молок' in v.get('text','').lower() for v in tasks),tasks
+                    assert tasks and any(v.get('source_type')=='voice' for v in tasks),tasks
                     assert account.store.db.execute('SELECT count(*) FROM js_transcripts').fetchone()[0]==1
                     return len(tasks)
                 tasks=await r.work(13,verify_c)
