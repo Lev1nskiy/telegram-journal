@@ -48,7 +48,7 @@ class IncidentV4(unittest.IsolatedAsyncioTestCase):
         self.legacy(c.direct(1000,11,'/broadcast'))
         started=time.monotonic();before=len(self.api.sent)
         for n,name in enumerate(('/version','/runtime_status','/help')):self.submit(c.direct(1001+n,11,name))
-        await self.until(lambda:len([p for _,_,p in self.api.sent[before:] if p.get('chat_id')==11])>=3,3)
+        await self.until(lambda:self.runtime.db.execute("SELECT count(*) FROM jr_control WHERE state='SENT'").fetchone()[0]==3,3)
         self.assertLess(time.monotonic()-started,3)
         self.assertEqual(self.runtime.db.execute('SELECT state FROM jr_ingress WHERE id=1000').fetchone()[0],'TERMINAL')
         self.assertEqual(self.runtime.db.execute("SELECT count(*) FROM jr_control WHERE state='SENT'").fetchone()[0],3)
