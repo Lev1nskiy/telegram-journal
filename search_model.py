@@ -163,6 +163,7 @@ class OnnxEncoder:
                 if vectors.shape != (len(batch), self.dimension) or not np.isfinite(vectors).all():
                     raise ModelUnavailable('MODEL_OUTPUT')
                 vectors /= np.linalg.norm(vectors, axis=1, keepdims=True).clip(min=1e-12)
+                self.failure=None
                 result.append(vectors)
         return np.concatenate(result)
 

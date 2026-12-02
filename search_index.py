@@ -76,6 +76,7 @@ class SearchIndexManager:
                 self.db.execute('DELETE FROM js_jobs')
                 store.put(self.model_id, 'js_model')
                 store.put(0, 'js_cursor')
+                store.put(False,'js_discovered')
                 store.put('REBUILD_REQUIRED' if previous else 'BUILDING', 'js_state')
                 store.forget('js_rebuild_requested')
 
@@ -151,12 +152,14 @@ class SearchIndexManager:
                 self.db.execute('DELETE FROM js_documents WHERE scope=?',(scope,))
                 self.db.execute('DELETE FROM js_jobs WHERE version IN (SELECT v.id FROM ja_versions v JOIN ja_messages m ON m.id=v.msg WHERE m.scope=?)',(scope,))
         self.store.put(0,'js_cursor')
+        self.store.put(False,'js_discovered')
 
     def rebuild(self):
         with self.db:
             self.db.execute('DELETE FROM js_documents')
             self.db.execute('DELETE FROM js_jobs')
             self.store.put(0,'js_cursor')
+            self.store.put(False,'js_discovered')
             self.store.put('BUILDING','js_state')
 
     def discover(self, now):
@@ -196,6 +199,7 @@ class SearchIndexManager:
                 self.db.execute("UPDATE js_jobs SET state='RUNNING',attempts=attempts+1,lease=?,model=? WHERE version=?",(lease,self.model_id,version))
                 source.update(lease=lease,chunks=passages(source['text']))
                 result.append(source)
+            if result:self.store.put('BUILDING','js_state')
             return result
 
     def fail(self, version, reason, now=None):
@@ -228,6 +232,7 @@ class SearchIndexManager:
                             (source['version'],bytes.fromhex(source['scope']),self.model_id,current['digest'],payload,current['expires']))
             self.db.execute('DELETE FROM js_jobs WHERE version=?',(source['version'],))
             self.store.forget('js_error')
+            self.store.put(now,'js_updated')
             return True
 
     def decode(self, row, now, *, owner=None, scope_allowed=None):
@@ -240,10 +245,12 @@ class SearchIndexManager:
         if scope_allowed is False or scope_allowed is None and not self.archive.access.allowed_scope(scope):
             return None
         raw = self.store.cipher.decrypt(payload)
+        if len(raw)<4:raise ValueError('INDEX_HEADER')
         size = struct.unpack('<I',raw[:4])[0]
-        if size > 200000:
+        if not 2<=size<=min(200000,len(raw)-4):
             raise ValueError('INDEX_HEADER')
         meta = json.loads(raw[4:4+size])
+        if not isinstance(meta,dict):raise ValueError('INDEX_HEADER')
         if (meta.get('schema') != INDEX_VERSION or meta.get('owner') != owner or meta.get('version') != version
                 or meta.get('model') != self.model_id or meta.get('dimension') != self.encoder.dimension
                 or meta.get('scope') != scope.hex() or meta.get('identity') != identity.hex()
@@ -283,5 +290,10 @@ class SearchIndexManager:
         failed = self.db.execute(f'''SELECT count(*) FROM js_jobs j JOIN ja_versions v ON v.id=j.version
             JOIN ja_messages m ON m.id=v.msg WHERE m.scope IN ({marks}) AND m.retain_until>? AND j.state='FAILED' ''',[*allowed,time.time()]).fetchone()[0]
         missing = not all((self.encoder.folder/name).is_file() for name in ('model.onnx','tokenizer.json')) if hasattr(self.encoder,'folder') else False
-        state = 'MODEL_UNAVAILABLE' if missing else 'DEGRADED' if failed or self.store.get('js_error') else 'BUILDING' if pending or not self.store.get('js_discovered') else 'READY'
-        return dict(state=state,indexed=indexed,pending=pending,failed=failed,model=self.encoder.spec['id'],version=INDEX_VERSION)
+        incomplete=pending or not self.store.get('js_discovered')
+        state = ('MODEL_UNAVAILABLE' if missing or getattr(self.encoder,'failure',None) else
+                 'DEGRADED' if failed or self.store.get('js_error') else
+                 'REBUILD_REQUIRED' if self.store.get('js_state')=='REBUILD_REQUIRED' else
+                 'PARTIAL' if incomplete and indexed else 'BUILDING' if incomplete else 'READY')
+        return dict(state=state,indexed=indexed,pending=pending,failed=failed,model=self.encoder.spec['id'],version=INDEX_VERSION,
+                    updated_at=self.store.get('js_updated'))

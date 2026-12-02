@@ -52,7 +52,7 @@ def compare(before,after,root,*,allow_new=False):
         key=(root/'.telegram-journal-keys'/(ident+'.key')).read_bytes()
         index_key=hmac.digest(base64.urlsafe_b64decode(key),b'index-v1','sha256')
         transient={hmac.digest(index_key,json.dumps((k,)).encode(),'sha256') for k in
-                   ('js_model','js_cursor','js_state','js_discovered','js_error','js_rebuild_requested')}
+                   ('js_model','js_cursor','js_state','js_discovered','js_error','js_rebuild_requested','js_updated')}
         for table,rows in tables.items():
             if table in ('js_documents','js_jobs'):continue
             current=after[name][table]

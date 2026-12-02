@@ -53,6 +53,25 @@ class IndexTest(unittest.TestCase):
                 self.assertEqual(s.search.index.read_source(version)['transcript'],'Купи молоко завтра')
             finally:account.close()
 
+    def test_rebuild_and_access_rediscovery_do_not_report_stale_ready(self):
+        message(self.store,text='Разрешённый источник')
+        drain(self.index)
+        self.assertEqual(self.index.diagnostics(11)['state'],'READY')
+        self.index.rebuild()
+        self.assertEqual(self.index.diagnostics(11)['state'],'BUILDING')
+        drain(self.index)
+        self.index.access_changed()
+        self.assertEqual(self.index.diagnostics(11)['state'],'PARTIAL')
+
+    def test_truncated_authenticated_index_header_is_repaired_without_query_failure(self):
+        message(self.store,text='Разрешённый источник')
+        drain(self.index)
+        with self.store.db:
+            self.store.db.execute('UPDATE js_documents SET payload=?',(self.store.cipher.encrypt(b'x'),))
+        self.assertEqual(self.query('--semantic источник'),[])
+        self.assertEqual(self.store.db.execute('SELECT count(*) FROM js_documents').fetchone()[0],0)
+        self.assertEqual(self.store.db.execute('SELECT count(*) FROM js_jobs').fetchone()[0],1)
+
     def test_own_source_and_foreign_owner_scope_fail_closed(self):
         message(self.store,text='билеты на поезд')
         drain(self.index)

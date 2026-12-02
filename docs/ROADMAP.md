@@ -1,21 +1,21 @@
-# Согласованный roadmap после 2.4.7
+# Согласованный roadmap — текущая 2.5.0
 
-Текущий этап — 2.4.8 RC. 2.4.7 c4a3462 подтверждена владельцем на VPS. Номера будущих выпусков предварительные; реализация следующего этапа — по отдельному заданию.
+Текущий этап — 2.5.0 RC Deep Search V2 после закрытия P0 и публикации исправленной 2.4.8 (495ae86). Production 2.4.7 c4a3462 подтверждена владельцем, новым кодом не заменена. Порядок согласованных версий сохраняется; следующие этапы — только по отдельному заданию.
 
 | Версия | Направление |
 |---|---|
-| 2.4.8 | Broadcast/Audience V2, автоматические объявления, надёжность — текущая разработка |
-| 2.5.0 | Deep Search V2 — следующий отдельный этап |
+| 2.4.8 | Broadcast/Audience V2, автоматические объявления, надёжность — опубликована, исправлена и автоматически проверена |
+| 2.5.0 | Deep Search V2 — текущий RC, см. QA_2_5_0.md |
 | 2.5.1 | Smart Follow-up |
 | 2.5.2 | Document Intelligence |
-| 2.5.3 | Digest |
-| 2.5.4 | Voice V2 |
-| 2.6.0 | File Manager |
+| 2.5.3 | Smart Digest |
+| 2.5.4 | Voice Intelligence V2 |
+| 2.6.0 | Smart File Manager |
 | 2.6.1 | Telegram Shield |
-| 2.6.2 | Mobile Export |
-| 2.6.3 | Collections |
-| 2.7.0 | Finance |
-| 2.7.1 | Storage |
+| 2.6.2 | Mobile Export V2 |
+| 2.6.3 | Smart Collections |
+| 2.7.0 | Personal Finance |
+| 2.7.1 | Storage Assistant |
 | 2.7.2 | Calendar Sync |
 | 2.7.3 | Focus Mode — только уведомления Journal |
 | 2.7.4 | Connection Monitor |

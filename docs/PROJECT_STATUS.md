@@ -1,3 +1,13 @@
+# Текущая разработка — 2.5.0 RC
+
+Исправление P0 2.4.8 завершено до начала Deep Search: опубликованный baseline `495ae861b228b8e67467dfb6037b2fac3e10bc11`, [Draft PR14](https://github.com/Lev1nskiy/telegram-journal/pull/14), полный Linux/systemd PASS. Рабочий VPS остался на подтверждённой владельцем 2.4.7, c4a3462.
+
+Отдельная ветка `release/servercheap-2.5.0`, [Draft PR15](https://github.com/Lev1nskiy/telegram-journal/pull/15) в 2.4.8: локальный semantic/hybrid/exact search, encrypted persistent index/jobs, native UI/filters, incremental lifecycle, защищённая поставка модели, migration/rollback и минимальные Intelligence Core контракты. [Релиз](RELEASE_2_5_0.md), [QA с разделением SHA](QA_2_5_0.md), [готовность](DEPLOYMENT_READINESS_2_5_0.md).
+
+Четыре реальных encoder-прогона и пять размеров100…100000 выполнены; результаты относятся к своим SHA. Genuine248→250→248→250 с actual systemd/model/query/age/подписями и отсутствием duplicate announcement прошёл на изолированном runner. Последний head требует собственного завершённого CI. Recall@5 0.6182 ниже цели0.85, дополнительный idle target350MiB не достигнут; ограничения отражены в документации. Production, реальные доставки/ASR и Live QA не выполнены. Merge/auto-merge не включаются. Следующие продукты не реализуются без задания, Mini App последняя.
+
+## История завершённого этапа 2.4.8
+
 # Текущая разработка — 2.4.8 RC
 
 Подлинная основа: `c4a34628a839649c887a87fa1be4ea1797fe0125`, 2.4.7 RC. По ТЗ владелец подтвердил её установку на рабочем VPS: systemd, health, установленный manifest и зашифрованный backup. Это сведения владельца, а не новый deployment исполнителя.

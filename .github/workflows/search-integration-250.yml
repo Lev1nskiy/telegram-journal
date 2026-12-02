@@ -2,7 +2,6 @@ name: Journal 2.5.0 search integration
 on:
   push:
     branches: [release/servercheap-2.5.0]
-    paths: [qa/benchmark_search_runtime_250.py, qa/search_conversation_250.json, qa/verify_search_quality_250.py, .github/workflows/search-integration-250.yml]
   workflow_dispatch:
 permissions:
   contents: read

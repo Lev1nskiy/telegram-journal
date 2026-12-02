@@ -1,0 +1,88 @@
+{
+  "format": 1,
+  "mode": "real systemd, Bash installer, pip, runuser, stat and age",
+  "os": "Ubuntu 24.04",
+  "baseline": "495ae861b228b8e67467dfb6037b2fac3e10bc11",
+  "synthetic_only": true,
+  "source_commit": "9c75e03d2fe1c96bf5b58d343cfe02980f850b54",
+  "telegram": "MockTransport; process network connections forbidden",
+  "checks": {
+    "protected_fixture_opt": {
+      "result": "PASS",
+      "uid": 0,
+      "mode": "0o755"
+    },
+    "reject_untrusted_stage": {
+      "ancestor_writable": {
+        "result": "PASS",
+        "path": "/opt",
+        "exit": 1
+      },
+      "parent_not_root": {
+        "result": "PASS",
+        "path": "/opt/telegram-journal-releases",
+        "exit": 1
+      },
+      "stage_writable": {
+        "result": "PASS",
+        "path": "/opt/telegram-journal-releases/2.5.0",
+        "exit": 1
+      },
+      "file_writable": {
+        "result": "PASS",
+        "path": "/opt/telegram-journal-releases/2.5.0/README.md",
+        "exit": 1
+      }
+    },
+    "authentic_baseline_process": {
+      "result": "PASS",
+      "pid": 2789
+    },
+    "previous_version_signed_announcement": {
+      "result": "PASS",
+      "api_accepted": 1
+    },
+    "real_install": {
+      "result": "PASS",
+      "pid": 3490
+    },
+    "signed_event_actual_runtime_announcement": {
+      "result": "PASS",
+      "campaigns": 2,
+      "api_accepted": 2
+    },
+    "real_protected_model_semantic_query": {
+      "result": "PASS"
+    },
+    "real_rollback": {
+      "result": "PASS",
+      "pid": 3855
+    },
+    "real_reupgrade": {
+      "result": "PASS",
+      "pid": 4527
+    },
+    "reupgrade_no_duplicate_announcement_and_same_signing_key": {
+      "result": "PASS"
+    },
+    "real_service_backup_decrypt_restore": {
+      "result": "PASS",
+      "backups": 4
+    },
+    "stable_process_and_health": {
+      "result": "PASS",
+      "seconds": 15,
+      "rss_max_kib": 522700,
+      "restarts": 0
+    }
+  },
+  "fixture_opt_before": {
+    "uid": 0,
+    "gid": 0,
+    "mode": "0o777",
+    "default_acl": true
+  },
+  "result": "PASS",
+  "production": "NOT_TOUCHED",
+  "workflow_url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46854297025"
+}
