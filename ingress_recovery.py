@@ -44,7 +44,7 @@ class Recovery:
             self.last_progress=now;self.r.last_ingress_progress=now
 
     async def reconcile(self):
-        self.repair()
+        if self.db.execute('SELECT 1 FROM jr_inbox q LEFT JOIN jr_ingress x ON x.id=q.id WHERE x.id IS NULL LIMIT 1').fetchone():self.repair()
         rows=self.db.execute("SELECT q.id,q.data,q.received,q.expires,q.owner,q.due,q.attempts,x.state,x.reason FROM jr_inbox q JOIN jr_ingress x ON q.id=x.id WHERE x.state IN ('TERMINAL','UNKNOWN','PROCESSING') AND NOT EXISTS(SELECT 1 FROM jr_reconciled z WHERE z.id=q.id) ORDER BY q.id LIMIT 16").fetchall()
         for row in rows:
             if row[0] in self.r.handling:continue
@@ -67,7 +67,7 @@ class Recovery:
 
     async def canary(self):
         blocked={v[0] for v in self.db.execute("SELECT DISTINCT q.owner FROM jr_inbox q JOIN jr_ingress x ON x.id=q.id WHERE x.state IN ('TERMINAL','UNKNOWN')")}
-        for (owner,) in self.db.execute('SELECT user_id FROM journal_accounts'):
+        for (owner,) in self.db.execute('SELECT user_id FROM journal_accounts').fetchall():
             if owner in blocked:continue
             good=await self.r.work(owner,lambda a:a.store.db.execute('SELECT 1').fetchone()==(1,) and a.store.get('owner')==owner)
             if good:self.canary_at=time.time();self.canary_owner=owner;return

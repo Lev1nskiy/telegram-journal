@@ -334,6 +334,9 @@ async def main():
  assert rt.health()['state']=='UNHEALTHY'
  assert rt.db.execute("SELECT count(*) FROM jr_ingress WHERE state='TERMINAL' AND reason='EXTERNAL_API_UNAVAILABLE'").fetchone()[0]==1
  print('BASELINE_2501_REPRODUCED '+json.dumps({'initial':268,'remaining':184,'left_join':snapshot,'production_trigger':'NOT_VERIFIED'}),flush=True)
+ deadline=time.monotonic()+110
+ while await rt.work(11,lambda a:a.store.db.execute('SELECT count(*) FROM queue').fetchone()[0]):
+  assert time.monotonic()<deadline;await asyncio.sleep(.2)
  rt.stopping.set();await task
 asyncio.run(main())
 """
