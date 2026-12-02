@@ -30,7 +30,7 @@ UPDATES = ["message", "business_connection", "business_message",
            "edited_business_message", "deleted_business_messages"]
 CACHE_SECONDS = 30 * 86400
 MAX_SEND_ATTEMPTS = 5
-VERSION = "2.4.8 RC"
+VERSION = "2.5.0 RC"
 DELIVERY_SLICE_SECONDS = 2.0
 MOSCOW = timezone(timedelta(hours=3))
 MESSAGE_CHARS = 1950  # Conservative limit for Telegram's UTF-16 length.
@@ -276,6 +276,10 @@ class Store:
             for chat, deadline in delivery["sources"]:
                 if deadline <= time.time() or not self.archive.access.allowed(owner, chat):
                     return
+            for version,digest in delivery.get('references',[]):
+                if not getattr(self.search,'deep',False):return
+                source=self.search.index.read_source(version)
+                if not source or source['digest']!=digest:return
             payload = {k:v for k,v in payload.items() if k != "_journal_ui"}
         override = None
         try:
@@ -408,6 +412,8 @@ def owner_command(store, owner, text):
 def handle(store, upd, pair, call, diagnostics=None, received_at=None):
     owner = store.get("owner")
     if 'callback_query' in upd:
+        if getattr(store.search,'deep',False) and store.search.callback(owner,upd['callback_query']):
+            return
         ui = getattr(store, "ui", None)
         if ui and ui.callback(owner, upd["callback_query"]):
             return
@@ -582,7 +588,8 @@ def open_profile(path, key, diagnostics=None, fetch=None):
     db.execute("PRAGMA busy_timeout=5000")
     store = Store(db, key)
     archive = DialogArchive(store, MEDIA, notification, format_time, path.parent)
-    store.search = ArchiveSearch(store, notification, format_time)
+    from deep_search import DeepSearch
+    store.search = DeepSearch(store, notification, format_time)
     store.memory = JournalMemory(store, archive, format_time)
     from voice_memory import VoiceProfile
     store.voice = VoiceProfile(store, path.parent)

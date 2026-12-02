@@ -1,0 +1,168 @@
+{
+  "format": 1,
+  "source_commit": "d6e322e0008cbb623c37677e4a946f7a77861985",
+  "model": {
+    "id": "e5-small-int8",
+    "repository": "intfloat/multilingual-e5-small",
+    "revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+    "license": "mit",
+    "dimension": 384,
+    "pooling": "mean",
+    "max_tokens": 256,
+    "query_prefix": "query: ",
+    "passage_prefix": "passage: ",
+    "tokenizer_version": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+    "files": {
+      "model.onnx": {
+        "source": "onnx/model_qint8_avx512_vnni.onnx",
+        "url": "https://huggingface.co/intfloat/multilingual-e5-small/resolve/614241f622f53c4eeff9890bdc4f31cfecc418b3/onnx/model_qint8_avx512_vnni.onnx",
+        "sha256": "dd476dd0c2514e9b9be83aeb3853fac0763e0bdf4a71645407587d77c48a2d88",
+        "size": 118346824
+      },
+      "tokenizer.json": {
+        "source": "tokenizer.json",
+        "url": "https://huggingface.co/intfloat/multilingual-e5-small/resolve/614241f622f53c4eeff9890bdc4f31cfecc418b3/tokenizer.json",
+        "sha256": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
+        "size": 17082730
+      }
+    }
+  },
+  "corpus_size": 5183,
+  "dev_queries": 200,
+  "test_queries": 300,
+  "control_queries": 100,
+  "provenance": [
+    {
+      "repository": "kaengreg/rus-scifact",
+      "revision": "75b33d32f2f13f058d0598d6d78f0c3d3afc03d9",
+      "name": "corpus.jsonl",
+      "sha256": "3f8e4a7bd5196ce0d067e109378786fd5c56f16ddba0c2d242c72885c989b473"
+    },
+    {
+      "repository": "kaengreg/rus-scifact",
+      "revision": "75b33d32f2f13f058d0598d6d78f0c3d3afc03d9",
+      "name": "queries.jsonl",
+      "sha256": "f3e2f55f638c393e8f44ddf38e1e697e5273c3dea1c048a3b3a067ab4180c462"
+    },
+    {
+      "repository": "kaengreg/rus-scifact-qrels",
+      "revision": "5e0c312c9fb7304a2dc91ec7fd648b3ace5c329f",
+      "name": "train.tsv",
+      "sha256": "a53f2114831916c096b6c37d9e54da68cef4efdcdbd5ed46533601af972acf1d"
+    },
+    {
+      "repository": "kaengreg/rus-scifact-qrels",
+      "revision": "5e0c312c9fb7304a2dc91ec7fd648b3ace5c329f",
+      "name": "test.tsv",
+      "sha256": "0864bb985e0ca2367ba217977e72004d549054b2b06666ed9d4825ac7c21284c"
+    }
+  ],
+  "threshold": 0.8250000000000004,
+  "semantic_rrf_weight": 0.5,
+  "note": "Публичные научные тексты, не частная переписка. Выбор порога и fusion только на dev. Lexical shortlist сохраняет старую функцию rank; отдельно измерять продуктовый runtime.",
+  "dev": {
+    "baseline_full": {
+      "recall1": 0.01,
+      "recall5": 0.01,
+      "recall10": 0.01,
+      "precision5": 0.002,
+      "mrr10": 0.01,
+      "ndcg10": 0.01
+    },
+    "semantic": {
+      "recall1": 0.43041666666666667,
+      "recall5": 0.6616666666666666,
+      "recall10": 0.6983333333333334,
+      "precision5": 0.151,
+      "mrr10": 0.5527757936507937,
+      "ndcg10": 0.5850854852905716
+    },
+    "hybrid": {
+      "recall1": 0.4354166666666667,
+      "recall5": 0.6666666666666666,
+      "recall10": 0.6983333333333334,
+      "precision5": 0.152,
+      "mrr10": 0.5569424603174603,
+      "ndcg10": 0.5883044493550315
+    }
+  },
+  "test": {
+    "baseline_full": {
+      "recall1": 0.043611111111111114,
+      "recall5": 0.04472222222222222,
+      "recall10": 0.04472222222222222,
+      "precision5": 0.010666666666666668,
+      "mrr10": 0.05,
+      "ndcg10": 0.04589629293248727
+    },
+    "semantic": {
+      "recall1": 0.4287222222222222,
+      "recall5": 0.6178888888888889,
+      "recall10": 0.6981666666666667,
+      "precision5": 0.136,
+      "mrr10": 0.5373743386243386,
+      "ndcg10": 0.569596818500383
+    },
+    "hybrid": {
+      "recall1": 0.43872222222222224,
+      "recall5": 0.6181666666666666,
+      "recall10": 0.6992777777777778,
+      "precision5": 0.136,
+      "mrr10": 0.5439616402116402,
+      "ndcg10": 0.5753412148763734
+    }
+  },
+  "control": {
+    "baseline_full": {
+      "recall1": 0.04,
+      "recall5": 0.04,
+      "recall10": 0.04,
+      "precision5": 0.008,
+      "mrr10": 0.04,
+      "ndcg10": 0.04
+    },
+    "semantic": {
+      "recall1": 0.5558333333333333,
+      "recall5": 0.67,
+      "recall10": 0.6983333333333334,
+      "precision5": 0.152,
+      "mrr10": 0.6293730158730159,
+      "ndcg10": 0.6392036779624534
+    },
+    "hybrid": {
+      "recall1": 0.5658333333333333,
+      "recall5": 0.67,
+      "recall10": 0.6983333333333334,
+      "precision5": 0.152,
+      "mrr10": 0.6360396825396826,
+      "ndcg10": 0.6442036779624534
+    }
+  },
+  "negative_holdout": {
+    "baseline_full": 0,
+    "semantic": 0.2,
+    "hybrid": 0.2
+  },
+  "resources": {
+    "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+    "python": "3.12.16",
+    "threads": 1,
+    "cold_seconds": 0.7360322030000361,
+    "idle_before_rss": 116383744,
+    "idle_loaded_rss": 579854336,
+    "peak_rss": 810319872,
+    "model_bytes": 118346824,
+    "tokenizer_bytes": 17082730,
+    "vector_bytes": 7961088,
+    "indexing_seconds": 227.99374270500005,
+    "documents_per_second": 22.733080033280814,
+    "query_batch_seconds": 3.301771938999991,
+    "cpu_seconds": 385.904884872,
+    "latency_p50": 0.004297788000030778,
+    "latency_p95": 0.006474795100007213,
+    "latency_p99": 0.0066436987999873055
+  },
+  "workflow_run": 46841750858,
+  "workflow_url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46841750858",
+  "job_url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46841750858/job/143323871335"
+}

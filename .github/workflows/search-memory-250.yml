@@ -1,0 +1,26 @@
+name: Journal 2.5.0 ONNX memory probe
+on:
+  push:
+    branches: [release/servercheap-2.5.0]
+    paths: [qa/probe_model_memory_250.py, .github/workflows/search-memory-250.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        optimization: [all,basic,disabled]
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5 psutil==7.2.2
+      - run: python qa/probe_model_memory_250.py --optimization '${{ matrix.optimization }}' --work /tmp/memory-probe

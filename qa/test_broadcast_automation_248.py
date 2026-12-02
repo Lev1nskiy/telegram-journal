@@ -13,7 +13,7 @@ class AutomationTest(unittest.IsolatedAsyncioTestCase):
         helper = fixtures.CampaignTest()
         self.addCleanup(helper.doCleanups)
         manager, profiles, calls, errors = helper.fixture(count)
-        manager.runtime.bot = SimpleNamespace(ApiError=manager.runtime.bot.ApiError, VERSION="2.4.8 RC")
+        manager.runtime.bot = SimpleNamespace(ApiError=manager.runtime.bot.ApiError, VERSION=SignedFixture().notes['version'])
         return manager, profiles, calls, errors
 
     async def test_verified_event_creates_and_delivers_complete_announcement(self):

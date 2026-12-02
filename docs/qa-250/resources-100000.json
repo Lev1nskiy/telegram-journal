@@ -1,0 +1,95 @@
+{
+  "format": 1,
+  "source_commit": "b1d8e96b0cc623f609f33c327493000c2bd249ad",
+  "source_size": 100000,
+  "production_archive_admission_cap": 50000,
+  "fixture": "synthetic bulk sources; actual HMAC/Fernet/SQLite/index queue/model; 100k is index-layer stress, not a raised archive cap",
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+  "cpu_model": "AMD EPYC 7763 64-Core Processor",
+  "cpu_count": 4,
+  "threads": 1,
+  "model_id": "5502c7c46a34ffd0ebbc02f24d01be0033cec2baee937d6a33fc48652aaf7fa7",
+  "model": {
+    "id": "e5-small-int8",
+    "repository": "intfloat/multilingual-e5-small",
+    "revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+    "license": "mit",
+    "dimension": 384,
+    "pooling": "mean",
+    "max_tokens": 256,
+    "query_prefix": "query: ",
+    "passage_prefix": "passage: ",
+    "tokenizer_version": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+    "files": {
+      "model.onnx": {
+        "source": "onnx/model_qint8_avx512_vnni.onnx",
+        "url": "https://huggingface.co/intfloat/multilingual-e5-small/resolve/614241f622f53c4eeff9890bdc4f31cfecc418b3/onnx/model_qint8_avx512_vnni.onnx",
+        "sha256": "dd476dd0c2514e9b9be83aeb3853fac0763e0bdf4a71645407587d77c48a2d88",
+        "size": 118346824
+      },
+      "tokenizer.json": {
+        "source": "tokenizer.json",
+        "url": "https://huggingface.co/intfloat/multilingual-e5-small/resolve/614241f622f53c4eeff9890bdc4f31cfecc418b3/tokenizer.json",
+        "sha256": "0b44a9d7b51c3c62626640cda0e2c2f70fdacdc25bbbd68038369d14ebdf4c39",
+        "size": 17082730
+      }
+    },
+    "threshold": 0.8250000000000004,
+    "semantic_rrf_weight": 0.5
+  },
+  "seed_seconds": 16.29381954600001,
+  "initial": {
+    "indexed": 100000,
+    "seconds": 1289.161933811
+  },
+  "incremental": {
+    "indexed": 1,
+    "seconds": 0.020248334999905637
+  },
+  "incremental_total_seconds": 0.021021129000018846,
+  "rebuild": {
+    "indexed": 100000,
+    "seconds": 1308.3561568090001
+  },
+  "rebuild_total_seconds": 1310.889956245,
+  "recovery": {
+    "method": "child os._exit(77) after durable lease; real SQLite reopen; lease clock advanced",
+    "seconds": 0.02859150800009047,
+    "work": {
+      "indexed": 1,
+      "seconds": 0.02457095299996581
+    }
+  },
+  "deletion_seconds": 0.0006964019999031734,
+  "sqlite_backup_restore_seconds": 1.8595345130001988,
+  "latency": {
+    "p50": 11.66548155999999,
+    "p95": 11.730074780450092,
+    "p99": 11.739508109540054
+  },
+  "semantic_latency": {
+    "p50": 10.95646219199989,
+    "p95": 10.989604876699946,
+    "p99": 11.001127004939995
+  },
+  "rss_before": 62455808,
+  "rss_model_loaded": 523460608,
+  "rss_after_index": 538439680,
+  "peak_rss": 566263808,
+  "cpu_seconds": 3039.089138042,
+  "io_delta": {
+    "read_count": 7994902,
+    "write_count": 6014822,
+    "read_bytes": 1368064,
+    "write_bytes": 14620512256,
+    "read_chars": 33037814680,
+    "write_chars": 13425029910
+  },
+  "disk_profile_including_wal": 587823648,
+  "sqlite_logical_bytes": 582012928,
+  "model_bytes": 135429554,
+  "result": "PASS",
+  "production": "NOT_TOUCHED",
+  "live_telegram": "NOT_TESTED",
+  "workflow_url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46853149404"
+}

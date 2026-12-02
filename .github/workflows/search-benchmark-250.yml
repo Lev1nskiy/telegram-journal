@@ -1,0 +1,38 @@
+name: Journal 2.5.0 search resources
+on:
+  push:
+    branches: [release/servercheap-2.5.0]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: search-benchmark-250-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  resources:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        size: [100,1000,10000,50000,100000]
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements.lock psutil==7.2.2
+      - name: Измерить настоящую модель, индекс, запросы, сбой, rebuild и restore
+        run: python qa/benchmark_search_250.py --size '${{ matrix.size }}' --work /tmp/search-benchmark --output /tmp/search-results/resources.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: search-resources-${{ matrix.size }}
+          path: /tmp/search-results/
+          if-no-files-found: error
