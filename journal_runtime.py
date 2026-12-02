@@ -407,7 +407,9 @@ class Runtime:
             async with asyncio.timeout(self.config.handler_timeout):
                 update=self.central.unpack(blob)
                 from control_plane import command
-                if command(update):
+                # Только новый control ingress. Старый PENDING мог уже commit
+                # в profile outbox: он обязан пройти account_update дедупликацию.
+                if command(update) and self.db.execute('SELECT control FROM jr_inbox WHERE id=?',(ident,)).fetchone()[0]==2:
                     self.control.enqueue(row,update);return
                 owner,connection=await self.route(update)
                 self.handler_info[ident]['owner']=owner;self.handler_info[ident]['stage']='account'

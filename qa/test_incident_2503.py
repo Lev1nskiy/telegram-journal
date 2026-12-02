@@ -6,6 +6,11 @@ import unittest
 from unittest.mock import patch
 from qa import test_concurrency as c
 from ops.recovery_gate_2503 import qualifies
+from pathlib import Path
+import sqlite3
+import tempfile
+from cryptography.fernet import Fernet
+from journal_runtime import Runtime
 
 
 class IncidentV4(unittest.IsolatedAsyncioTestCase):
@@ -152,3 +157,27 @@ class GateTest(unittest.TestCase):
             changed={**h,name:now-11};self.assertFalse(qualifies(changed,now))
         self.assertFalse(qualifies({**h,'control_plane':{}},now))
         self.assertFalse(qualifies({**h,'recovery':{'canary_at':now,'remaining':1}},now))
+
+
+class LegacyCommittedControl(unittest.IsolatedAsyncioTestCase):
+    async def test_legacy_pending_with_committed_profile_reply_does_not_create_second_control_reply(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/'journal-99.sqlite3';key=Fernet.generate_key();api=c.FakeAPI()
+            with sqlite3.connect(path) as db:
+                store=c.bot.Store(db,key)
+                with db:store.put(11,'owner')
+            db.close()
+            r=Runtime(c.bot,path,key,99,api)
+            update=c.direct(1000,11,'/version');r.ingest([update])
+            with r.db:r.db.execute('UPDATE jr_inbox SET control=0 WHERE id=1000')
+            await r.work(11,r.apply,update,time.time(),None)
+            self.assertEqual(await r.work(11,lambda a:a.store.db.execute('SELECT count(*) FROM queue').fetchone()[0]),1)
+            task=asyncio.create_task(r.run())
+            try:
+                deadline=time.monotonic()+5
+                while r.db.execute('SELECT count(*) FROM jr_inbox').fetchone()[0] or not api.sent:
+                    self.assertLess(time.monotonic(),deadline);await asyncio.sleep(.01)
+                await asyncio.sleep(.15)
+                self.assertEqual(len(api.sent),1)
+                self.assertFalse(r.db.execute('SELECT 1 FROM jr_control').fetchone())
+            finally:r.stopping.set();await task
