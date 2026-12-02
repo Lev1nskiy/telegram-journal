@@ -1,8 +1,6 @@
 name: Journal 2.5.0 embedding research
 on:
-  push:
-    branches: [release/servercheap-2.5.0]
-    paths: [search_model.py, qa/research_search_250.py, .github/workflows/search-research-250.yml]
+  # Полное сравнение уже сохранено по точному SHA; явный повтор по необходимости.
   workflow_dispatch:
 permissions:
   contents: read

@@ -91,7 +91,10 @@ class SemanticSearchProvider:
                 if folded in source['folded'] or all(term in source['folded'] for term in terms):
                     score=rank(query.query,source['text'],source['folded'],mode='exact')
                     if score is not None:
-                        exact.append(dict(source=source,lexical=score))
+                        priority=(-score[0],-score[1],source['data']['sent_at'],source['version'])
+                        entry=(priority,score,source)
+                        if len(exact)<MAX_RESULTS*2:heapq.heappush(exact,entry)
+                        elif priority>exact[0][0]:heapq.heapreplace(exact,entry)
                 score=float((vectors@vector).max())
                 if score>=threshold:
                     item=(score,-source['version'],source)
@@ -109,8 +112,7 @@ class SemanticSearchProvider:
                     if index.db.execute('SELECT count(*) FROM js_jobs').fetchone()[0]<512:
                         index.db.execute('INSERT OR IGNORE INTO js_jobs(version) VALUES (?)',(version,))
                 index.store.put('INDEX_REPAIR','js_error')
-        exact.sort(key=lambda h:(*h['lexical'],-h['source']['data']['sent_at'],-h['source']['version']))
-        self.exact=exact[:MAX_RESULTS*2]
+        self.exact=[dict(source=source,lexical=score) for _,score,source in sorted(exact,reverse=True)]
         return [dict(source=source,semantic=score) for score,_,source in sorted(queue,reverse=True)]
 
 
