@@ -12,6 +12,7 @@ from qa.search_fixture_250 import profile,message,drain,FixtureEncoder
 from search_index import SearchIndexManager,QUEUE_LIMIT
 from search_contracts import parse_query
 from search_providers import HybridSearchProvider
+import bot_22_experimental as bot
 
 
 class IndexTest(unittest.TestCase):
@@ -30,6 +31,27 @@ class IndexTest(unittest.TestCase):
         self.assertNotIn(b'SYNTHETIC_PRIVATE_NEEDLE',payload)
         self.assertNotIn('SYNTHETIC_PRIVATE_NEEDLE','\n'.join(self.store.db.iterdump()))
         self.assertTrue(self.query('--exact SYNTHETIC_PRIVATE_NEEDLE'))
+
+    def test_real_voice_completion_binds_durable_audio_to_search_transcript(self):
+        from voice_asr import VoiceConfig
+        with tempfile.TemporaryDirectory() as folder,patch('search_model._shared',FixtureEncoder()),patch.dict('os.environ',{'GROQ_API_KEY':'synthetic'}):
+            account=bot.open_profile(Path(folder)/'voice.sqlite3',Fernet.generate_key())
+            try:
+                s=account.store;s.voice.root=Path(folder);now=int(time.time())
+                s.voice.config=VoiceConfig(enabled=True,zdr_verified=True,verified_at=now)
+                with s.db:
+                    s.put(11,'owner');s.put(True,'conn','fixture')
+                    s.put({'mode':'active','cid':'fixture','since':0,'days':30},'ja_policy',11,22)
+                    m={'business_connection_id':'fixture','chat':{'id':22,'type':'private'},'from':{'id':22},
+                       'date':now,'message_id':1,'voice':{'file_id':'synthetic-audio','duration':5}}
+                    bot.handle(s,{'business_message':m},None,None,received_at=now)
+                    key,data,_=s.voice.claim(now)
+                    self.assertNotIn('voice',data['message'])
+                    self.assertTrue(s.voice.complete(key,data,'Купи молоко завтра','GOOD',now))
+                self.assertEqual(s.db.execute('SELECT count(*) FROM js_transcripts').fetchone()[0],1)
+                version=s.db.execute('SELECT version FROM js_transcripts').fetchone()[0]
+                self.assertEqual(s.search.index.read_source(version)['transcript'],'Купи молоко завтра')
+            finally:account.close()
 
     def test_own_source_and_foreign_owner_scope_fail_closed(self):
         message(self.store,text='билеты на поезд')

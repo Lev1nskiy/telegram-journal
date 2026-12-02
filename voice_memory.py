@@ -314,7 +314,10 @@ class VoiceProfile:
             m["_journal_needs_confirmation"] = True
         policy = self.store.archive.policy(self.owner(), m["chat"]["id"])
         if getattr(self.store.search,'deep',False):
-            self.store.search.index.record_transcript(self.owner(),m,text,quality,now)
+            # Durable Voice хранит аудио-ID отдельно от минимального message.
+            # Вернём его только для сверки с текущим разрешённым источником.
+            source_message={**m,'voice':{'file_id':data['file_id']}}
+            self.store.search.index.record_transcript(self.owner(),source_message,text,quality,now)
         self.store.memory.observe(self.owner(), m, policy, int(now))
         # Replay only bounded later fragments, using original IDs/timestamps; existing tasks deduplicate.
         for later in sorted(

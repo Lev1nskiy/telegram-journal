@@ -18,13 +18,14 @@ controller=$stage/ops/release_files.py
 trusted_path() {
     local path owner mode
     path=$(readlink -f -- "$1")
-    while [[ $path != / ]]; do
+    while :; do
         owner=$(stat -c %u -- "$path") || return 1
         mode=$(stat -c %a -- "$path") || return 1
         if [[ $owner != 0 ]] || (( (8#$mode & 8#022) != 0 )); then
             echo "Untrusted release path: $path (uid=$owner mode=$mode)." >&2
             return 1
         fi
+        [[ $path == / ]] && break
         path=$(dirname -- "$path")
     done
 }
@@ -80,9 +81,9 @@ if [[ ${1:-} == --rollback ]]; then
     previous=${2:?Supply the exact code rollback directory}
     [[ $previous == /var/backups/telegram-journal-code/*/code && -f $previous/rollback.json ]]
     trusted_tree "$(dirname -- "$previous")" || exit 1
-    # Both supported baseline releases share the durable inbox protocol.
+    # The supported 2.4.8 baseline shares the durable inbox protocol.
     verify_baseline "$previous"
-    # 2.4.5 and 2.5.0 use the same durable inbox protocol. Retain pending rows.
+    # 2.4.8 and 2.5.0 use the same durable inbox protocol. Retain pending rows.
     trusted_tree "$runtime" || exit 1
     systemctl stop "$unit"
     [[ $(systemctl show "$unit" -p MainPID --value) == 0 ]]
