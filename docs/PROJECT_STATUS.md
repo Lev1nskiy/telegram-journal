@@ -2,9 +2,9 @@
 
 Подлинная основа: `c4a34628a839649c887a87fa1be4ea1797fe0125`, 2.4.7 RC. По ТЗ владелец подтвердил её установку на рабочем VPS: systemd, health, установленный manifest и зашифрованный backup. Это сведения владельца, а не новый deployment исполнителя.
 
-Работа идёт в отдельной локальной `release/servercheap-2.4.8`: Broadcast/Audience V2, объявления после подписанного подтверждения установки, нативная панель, диагностика, pause/resume и восстановление. [Релиз](RELEASE_2_4_8.md), [QA](QA_2_4_8.md), [готовность](DEPLOYMENT_READINESS_2_4_8.md), [аудит](AUDIT_2_4_8.md).
+Ветка `release/servercheap-2.4.8` опубликована, открыт [Draft PR #14](https://github.com/Lev1nskiy/telegram-journal/pull/14): Broadcast/Audience V2, объявления после подписанного подтверждения установки, нативная панель, диагностика, pause/resume и восстановление. [Релиз](RELEASE_2_4_8.md), [QA](QA_2_4_8.md), [готовность](DEPLOYMENT_READINESS_2_4_8.md), [аудит](AUDIT_2_4_8.md).
 
-Локальные синтетические проверки не заменяют полный Linux CI. Публикация блокируется отсутствием записи GitHub и недоступным управлением браузером. До успешного Actions и сверки опубликованного дерева — **NO-GO**. Merge и production deployment не выполняются. Следующий отдельный этап — Deep Search V2; Group Agent требует своей модели пространств/ролей, Mini App остаётся последним. [Roadmap](ROADMAP.md).
+Для `5515378` завершены все Linux Actions: 377/377 candidate, 311/311 baseline, release-integrity, 17 namespace-сценариев, mock-цикл до 10 000 и настоящий systemd с установкой/откатом/reupgrade, подписанным событием без дубля и восстановлением age-бэкапа. Исправлена подготовка `/opt` одноразового runner с default ACL; защита установщика сохранена. [Сводка CI](qa-248/linux-ci-summary.json). Merge и production deployment не выполняются. Следующий отдельный этап — Deep Search V2; Group Agent требует своей модели пространств/ролей, Mini App остаётся последним. [Roadmap](ROADMAP.md).
 
 Финальная основа 2.4.7 c4a3462 проверена [push CI](https://github.com/Lev1nskiy/telegram-journal/actions/runs/46760461079) и [PR CI](https://github.com/Lev1nskiy/telegram-journal/actions/runs/46760474267): 311/311 candidate, 288/288 исторического 2.4.6, manifest, модели, upgrade, 16 namespace-сценариев и синтетический age restore. Эти результаты не считаются проверкой 2.4.8.
 

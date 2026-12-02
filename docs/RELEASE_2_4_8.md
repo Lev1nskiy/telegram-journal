@@ -1,6 +1,6 @@
 # Telegram Journal 2.4.8 RC
 
-Статус: разработка и локальная проверка; допуска к production нет. Подлинная основа — `c4a34628a839649c887a87fa1be4ea1797fe0125` (2.4.7 RC). Владелец подтвердил установку этой основы на VPS в ТЗ; исполнитель не выполнял новый production deployment.
+Статус: кандидат опубликован в [Draft PR #14](https://github.com/Lev1nskiy/telegram-journal/pull/14), автоматические Linux-проверки `5515378` пройдены; production deployment не выполняется. Подлинная основа — `c4a34628a839649c887a87fa1be4ea1797fe0125` (2.4.7 RC). Владелец подтвердил установку этой основы на VPS в ТЗ.
 
 ## Реализовано
 
@@ -14,6 +14,6 @@
 
 ## Границы выпуска
 
-Семантический Deep Search V2, Group Agent и Mini App не реализованы. P1 ограничен контрактами дальнейшей архитектуры в [roadmap](ROADMAP.md). Реальная массовая отправка, Groq, Telegram-клиенты, production rollback/restore и длительный soak не проводились. Полный Linux QA нового дерева ещё не подтверждён: публикация ветки и запуск Actions блокируются доступом к GitHub. Подробности: [QA](QA_2_4_8.md), [готовность](DEPLOYMENT_READINESS_2_4_8.md), [аудит](AUDIT_2_4_8.md).
+Семантический Deep Search V2, Group Agent и Mini App не реализованы. P1 ограничен контрактами дальнейшей архитектуры в [roadmap](ROADMAP.md). Реальная массовая отправка, Groq, Telegram-клиенты, production rollback/restore и длительный soak не проводились. Полный Linux QA, 17 namespace-сценариев и настоящий systemd-цикл на одноразовой VM подтверждены для `5515378`; [сводка](qa-248/linux-ci-summary.json) содержит полный SHA и ссылки на запуски/артефакты. Подробности: [QA](QA_2_4_8.md), [готовность](DEPLOYMENT_READINESS_2_4_8.md), [аудит](AUDIT_2_4_8.md).
 
 Документация модулей: [Broadcast](BROADCAST_MANAGER_V2.md), [Audience](AUDIENCE_RESOLUTION_V2.md), [автообъявления](AUTOMATIC_ANNOUNCEMENTS.md). Ручная установка — только после закрытия блокеров и отдельного решения владельца по [инструкции](SERVERCHEAP_2_4_8.md).

@@ -1,0 +1,221 @@
+{
+  "format": 1,
+  "checked_date": "2026-12-02",
+  "source_commit": "5515378136a24f782c31a0241f81cf58b75baa87",
+  "baseline": "c4a34628a839649c887a87fa1be4ea1797fe0125",
+  "pull_request": "https://github.com/Lev1nskiy/telegram-journal/pull/14",
+  "workflows": [
+    {
+      "id": 46837640397,
+      "event": "push",
+      "name": "Journal 2.4.8 QA",
+      "result": "PASS",
+      "url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46837640397",
+      "artifacts": [
+        {
+          "id": 15582988722,
+          "name": "qa-248-baseline-247",
+          "size_in_bytes": 14548,
+          "url": "https://api.github.com/repos/Lev1nskiy/telegram-journal/actions/artifacts/15582988722",
+          "archive_download_url": "https://api.github.com/repos/Lev1nskiy/telegram-journal/actions/artifacts/15582988722/zip",
+          "expired": false,
+          "created_at": "2026-12-02T08:03:19Z",
+          "expires_at": "2027-03-02T08:02:05Z",
+          "updated_at": "2026-12-02T08:03:19Z",
+          "digest": "sha256:39b67ab631573ef54d159e99de57b0706dd70037988f42fe8c86c35f8e19eadb",
+          "workflow_run": {
+            "id": 46837640397,
+            "repository_id": 1476858307,
+            "head_repository_id": 1476858307,
+            "head_branch": "release/servercheap-2.4.8",
+            "head_sha": "5515378136a24f782c31a0241f81cf58b75baa87"
+          }
+        },
+        {
+          "id": 15582718114,
+          "name": "release-integrity-248",
+          "size_in_bytes": 4416,
+          "url": "https://api.github.com/repos/Lev1nskiy/telegram-journal/actions/artifacts/15582718114",
+          "archive_download_url": "https://api.github.com/repos/Lev1nskiy/telegram-journal/actions/artifacts/15582718114/zip",
+          "expired": false,
+          "created_at": "2026-12-02T08:05:57Z",
+          "expires_at": "2027-03-02T08:02:05Z",
+          "updated_at": "2026-12-02T08:05:57Z",
+          "digest": "sha256:841b52d880e7152fbe539dc93378691c9d2faf846dc0ddbe546e4a6a32f0929f",
+          "workflow_run": {
+            "id": 46837640397,
+            "repository_id": 1476858307,
+            "head_repository_id": 1476858307,
+            "head_branch": "release/servercheap-2.4.8",
+            "head_sha": "5515378136a24f782c31a0241f81cf58b75baa87"
+          }
+        },
+        {
+          "id": 15581834613,
+          "name": "qa-248-candidate-248",
+          "size_in_bytes": 16894,
+          "url": "https://api.github.com/repos/Lev1nskiy/telegram-journal/actions/artifacts/15581834613",
+          "archive_download_url": "https://api.github.com/repos/Lev1nskiy/telegram-journal/actions/artifacts/15581834613/zip",
+          "expired": false,
+          "created_at": "2026-12-02T08:03:35Z",
+          "expires_at": "2027-03-02T08:02:05Z",
+          "updated_at": "2026-12-02T08:03:35Z",
+          "digest": "sha256:349f103dde7239824f14e1f345571f2d36da61e54da8ce09011756a4c0bcc1e4",
+          "workflow_run": {
+            "id": 46837640397,
+            "repository_id": 1476858307,
+            "head_repository_id": 1476858307,
+            "head_branch": "release/servercheap-2.4.8",
+            "head_sha": "5515378136a24f782c31a0241f81cf58b75baa87"
+          }
+        }
+      ]
+    },
+    {
+      "id": 46837647886,
+      "event": "pull_request",
+      "name": "Journal 2.4.8 QA",
+      "result": "PASS",
+      "url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46837647886",
+      "artifacts": [
+        {
+          "id": 15583295884,
+          "name": "qa-248-baseline-247",
+          "size_in_bytes": 14542,
+          "url": "https://api.github.com/repos/Lev1nskiy/telegram-journal/actions/artifacts/15583295884",
+          "archive_download_url": "https://api.github.com/repos/Lev1nskiy/telegram-journal/actions/artifacts/15583295884/zip",
+          "expired": false,
+          "created_at": "2026-12-02T08:03:04Z",
+          "expires_at": "2027-03-02T08:02:08Z",
+          "updated_at": "2026-12-02T08:03:04Z",
+          "digest": "sha256:1e4e25a6f898540aab62d28923c7d3027ee45251fc8eb317177111ac16934d3f",
+          "workflow_run": {
+            "id": 46837647886,
+            "repository_id": 1476858307,
+            "head_repository_id": 1476858307,
+            "head_branch": "release/servercheap-2.4.8",
+            "head_sha": "5515378136a24f782c31a0241f81cf58b75baa87"
+          }
+        },
+        {
+          "id": 15583197533,
+          "name": "qa-248-candidate-248",
+          "size_in_bytes": 16895,
+          "url": "https://api.github.com/repos/Lev1nskiy/telegram-journal/actions/artifacts/15583197533",
+          "archive_download_url": "https://api.github.com/repos/Lev1nskiy/telegram-journal/actions/artifacts/15583197533/zip",
+          "expired": false,
+          "created_at": "2026-12-02T08:03:21Z",
+          "expires_at": "2027-03-02T08:02:08Z",
+          "updated_at": "2026-12-02T08:03:21Z",
+          "digest": "sha256:7c66e38b671c4c084ed340a5d70a638ea44786d0efb692137922975850a99098",
+          "workflow_run": {
+            "id": 46837647886,
+            "repository_id": 1476858307,
+            "head_repository_id": 1476858307,
+            "head_branch": "release/servercheap-2.4.8",
+            "head_sha": "5515378136a24f782c31a0241f81cf58b75baa87"
+          }
+        },
+        {
+          "id": 15582857596,
+          "name": "release-integrity-248",
+          "size_in_bytes": 4419,
+          "url": "https://api.github.com/repos/Lev1nskiy/telegram-journal/actions/artifacts/15582857596",
+          "archive_download_url": "https://api.github.com/repos/Lev1nskiy/telegram-journal/actions/artifacts/15582857596/zip",
+          "expired": false,
+          "created_at": "2026-12-02T08:05:03Z",
+          "expires_at": "2027-03-02T08:02:08Z",
+          "updated_at": "2026-12-02T08:05:03Z",
+          "digest": "sha256:f652c634e0280f492d80c20a71d002929fb1993a01a16d7fba5fc41fe5cff500",
+          "workflow_run": {
+            "id": 46837647886,
+            "repository_id": 1476858307,
+            "head_repository_id": 1476858307,
+            "head_branch": "release/servercheap-2.4.8",
+            "head_sha": "5515378136a24f782c31a0241f81cf58b75baa87"
+          }
+        }
+      ]
+    },
+    {
+      "id": 46837640393,
+      "event": "push",
+      "name": "Journal 2.4.8 real systemd",
+      "result": "PASS",
+      "url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46837640393",
+      "artifacts": [
+        {
+          "id": 15581884909,
+          "name": "real-systemd-248",
+          "size_in_bytes": 6272,
+          "url": "https://api.github.com/repos/Lev1nskiy/telegram-journal/actions/artifacts/15581884909",
+          "archive_download_url": "https://api.github.com/repos/Lev1nskiy/telegram-journal/actions/artifacts/15581884909/zip",
+          "expired": false,
+          "created_at": "2026-12-02T08:05:57Z",
+          "expires_at": "2027-03-02T08:02:05Z",
+          "updated_at": "2026-12-02T08:05:57Z",
+          "digest": "sha256:9f4a1bd5e982965e37fed4ecba826f5f663805c55175b71259369a1abdd34265",
+          "workflow_run": {
+            "id": 46837640393,
+            "repository_id": 1476858307,
+            "head_repository_id": 1476858307,
+            "head_branch": "release/servercheap-2.4.8",
+            "head_sha": "5515378136a24f782c31a0241f81cf58b75baa87"
+          }
+        }
+      ]
+    }
+  ],
+  "regression": {
+    "candidate": 377,
+    "baseline": 311,
+    "failed": 0
+  },
+  "checks": [
+    {
+      "name": "release-integrity",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46837640397/job/143310068046"
+    },
+    {
+      "name": "regression (baseline-247)",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46837640397/job/143310067993"
+    },
+    {
+      "name": "regression (candidate-248)",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46837640397/job/143310067418"
+    },
+    {
+      "name": "regression (candidate-248)",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46837647886/job/143309958075"
+    },
+    {
+      "name": "release-integrity",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46837647886/job/143309958024"
+    },
+    {
+      "name": "regression (baseline-247)",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46837647886/job/143309957697"
+    },
+    {
+      "name": "real-systemd",
+      "status": "completed",
+      "conclusion": "success",
+      "url": "https://github.com/Lev1nskiy/telegram-journal/actions/runs/46837640393/job/143309933015"
+    }
+  ],
+  "scope": "Синтетические данные, настоящий Linux/systemd/установщик/age; Telegram offline; production не затронут.",
+  "final_documentation_commit": "Результаты относятся к source_commit. Статусы последующего коммита документации и его полный SHA фиксируются в Draft PR."
+}
+
