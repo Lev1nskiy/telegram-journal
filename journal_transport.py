@@ -27,7 +27,9 @@ class AsyncTelegram:
         try:
             async with asyncio.timeout(budget):return await self._call(method,_upload,_state=state,**params)
         except TimeoutError:
-            raise self.error(503,category='timeout' if state['started'] else 'capacity_timeout') from None
+            error=self.error(503,category='timeout' if state['started'] else 'capacity_timeout');error.method=method;raise error from None
+        except self.error as error:
+            error.method=method;raise
 
     async def _call(self, method, _upload=None, _state=None, **params):
         lane='poll' if method=='getUpdates' else 'control' if method=='getBusinessConnection' else 'files' if method=='getFile' else 'send'

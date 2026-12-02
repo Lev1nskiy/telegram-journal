@@ -1,3 +1,7 @@
+# P0: 2.5.0.2 — восстановление ingress и deployment gate
+
+Текущий кандидат release/servercheap-2.5.0.2. Production recovery не подтверждено; следующие продукты приостановлены. Подробности: [аварийный отчёт](docs/EMERGENCY_2_5_0_2.md). Ниже сохранена история прежних кандидатов.
+
 # Telegram Journal 2.5.0.1 RC — аварийное исправление
 
 **P0: production по аварийному ТЗ владельца — неисправная 2.4.8 после отката с установленной 2.5.0.** Подготовлена `release/servercheap-2.5.0.1`, [Draft PR #16](https://github.com/Lev1nskiy/telegram-journal/pull/16). Исправлен воспроизведённый deadlock, подготовлены bounded runtime, durable recovery, Health V2, dual-baseline offline installer и независимые аварийные уведомления. [Релиз](docs/RELEASE_2_5_0_1.md), [RCA](docs/INCIDENT_2_5_0_1.md), [QA](docs/QA_2_5_0_1.md), [готовность](docs/DEPLOYMENT_READINESS_2_5_0_1.md), [установка/откат](docs/SERVERCHEAP_2_5_0_1.md). Merge и production deployment не выполнялись; дальнейшие продуктовые этапы приостановлены.
