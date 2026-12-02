@@ -160,6 +160,23 @@ class GateTest(unittest.TestCase):
 
 
 class LegacyCommittedControl(unittest.IsolatedAsyncioTestCase):
+    async def test_outbox_without_legacy_send_ledger_stays_unknown_without_resend(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/'journal-99.sqlite3';key=Fernet.generate_key();api=c.FakeAPI()
+            account=c.bot.open_profile(path,key)
+            with account.store.db:
+                account.store.put(11,'owner');account.store.say(11,'Синтетический ранее отправленный ответ')
+            account.close()
+            r=Runtime(c.bot,path,key,99,api)
+            task=asyncio.create_task(r.run())
+            try:
+                await r.work(11,lambda a:None)
+                await asyncio.sleep(.2)
+                self.assertEqual(await r.work(11,lambda a:a.store.db.execute('SELECT state FROM jr_sends').fetchone()),('UNKNOWN',))
+                self.assertFalse(api.sent)
+                self.assertEqual(await r.work(11,lambda a:a.store.db.execute('SELECT count(*) FROM queue').fetchone()[0]),1)
+            finally:r.stopping.set();await task
+
     async def test_legacy_pending_with_committed_profile_reply_does_not_create_second_control_reply(self):
         with tempfile.TemporaryDirectory() as folder:
             path=Path(folder)/'journal-99.sqlite3';key=Fernet.generate_key();api=c.FakeAPI()

@@ -138,11 +138,17 @@ class WorkerProfiles:
                 CREATE TRIGGER IF NOT EXISTS jr_priority_remove AFTER DELETE ON queue
                   BEGIN DELETE FROM jr_priority WHERE id=OLD.id; END;
             ''')
+            legacy_outbox=not store.db.execute("SELECT 1 FROM sqlite_master WHERE name='jr_sends'").fetchone()
             store.db.executescript("""
                 CREATE TABLE IF NOT EXISTS jr_sends(id INTEGER PRIMARY KEY,state TEXT NOT NULL,run TEXT NOT NULL,updated REAL NOT NULL);
                 CREATE TRIGGER IF NOT EXISTS jr_send_remove AFTER DELETE ON queue BEGIN DELETE FROM jr_sends WHERE id=OLD.id;END;
             """)
-            with store.db:store.db.execute("UPDATE jr_sends SET state='UNKNOWN' WHERE state='SENDING' AND run<>?",(r.boot_id,))
+            with store.db:
+                if legacy_outbox:
+                    # В 2.4.8 нет send ledger: оставшийся job мог уже уйти в API.
+                    # Отсутствие ledger не является доказательством отсутствия эффекта.
+                    store.db.execute("INSERT OR IGNORE INTO jr_sends SELECT id,'UNKNOWN','legacy-unproven',? FROM queue",(time.time(),))
+                store.db.execute("UPDATE jr_sends SET state='UNKNOWN' WHERE state='SENDING' AND run<>?",(r.boot_id,))
             cache[owner] = account
         cache.move_to_end(owner)
         return cache[owner]
