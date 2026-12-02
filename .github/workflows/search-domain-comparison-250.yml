@@ -1,0 +1,35 @@
+name: Journal 2.5.0 conversation model comparison
+on:
+  push:
+    branches: [qa/search-domain-comparison-250]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  domain-comparison:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [e5-small-int8,e5-small-fp32,e5-base-int8,minilm-int8]
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements.lock
+      - name: Одинаковые короткие запросы, перефразирование, смешанный текст и опечатки
+        run: python qa/compare_conversation_models_250.py --model '${{ matrix.model }}' --work /tmp/domain-model --output /tmp/domain-results/result.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: conversation-model-${{ matrix.model }}
+          path: /tmp/domain-results/
+          if-no-files-found: error
