@@ -3,6 +3,7 @@
 The central DB belongs to the runtime event loop; profile facts are obtained via
 its existing workers. Ambiguous network outcomes never retry automatically.
 """
+from runtime_safety import admin_event
 import asyncio
 import os
 import re
@@ -98,9 +99,15 @@ class BroadcastManager:
             raise ValueError('Достигнут лимит истории кампаний. Нужна отдельная проверка хранения; история не удаляется автоматически.')
         if self.db.execute("SELECT count(*) FROM jb_campaigns WHERE state='DRAFT'").fetchone()[0]>=50:
             raise ValueError('Слишком много черновиков; отмени лишние.')
+        event=admin_event.get()
+        if event:
+            previous=self.db.execute('SELECT campaign FROM jr_admin_effects WHERE id=?',(event['id'],)).fetchone()
+            if previous:return self.get(owner,previous[0])
         ident=secrets.token_hex(6)
         campaign=dict(id=ident,owner=owner,category=category,state='DRAFT',due=0,revision=0,created=time.time(),version=version)
-        with self.db:self.db.execute('INSERT INTO jb_campaigns VALUES (?,?,?,?,?,NULL)',(ident,'DRAFT',0,0,self.store.pack(campaign)))
+        with self.db:
+            self.db.execute('INSERT INTO jb_campaigns VALUES (?,?,?,?,?,NULL)',(ident,'DRAFT',0,0,self.store.pack(campaign)))
+            if event:self.db.execute('INSERT INTO jr_admin_effects VALUES (?,?,?)',(event['id'],ident,event['expires']))
         return campaign
 
     def content(self,owner,ident,message):
@@ -238,9 +245,16 @@ class BroadcastManager:
         return await ingest(self,verified)
 
     async def enqueue(self,owner,method,payload):
+        event=admin_event.get()
+        ordinal=None
+        if event:ordinal=event['reply'];event['reply']+=1
         def send(account):
-            with account.store.db:account.store.send(method,chat_id=owner,**payload)
-        await self.runtime.work(owner,send)
+            store=account.store
+            with store.db:
+                if event and store.get('jr_admin_reply',event['id'],ordinal):return
+                store.send(method,chat_id=owner,**payload)
+                if event:store.put(True,'jr_admin_reply',event['id'],ordinal,expires_at=int(event['expires']))
+        await getattr(self.runtime,'profile_work',self.runtime.work)(owner,send)
 
     async def say(self,owner,text,keyboard=None):
         payload={'text':text}
@@ -358,6 +372,11 @@ class BroadcastManager:
                 await self.runtime.api.call(campaign['method'],chat_id=facts['private_chat_id'],**campaign['payload'])
                 status='API_ACCEPTED'
             else:error_category=facts['reason']
+        except asyncio.CancelledError:
+            with self.db:
+                self.db.execute("UPDATE jb_deliveries SET status=?,error=?,updated=? WHERE campaign=? AND recipient=?",
+                    ('UNKNOWN_DELIVERY' if claimed else 'RETRY','cancelled_after_send' if claimed else 'cancelled_before_send',time.time(),ident,recipient))
+            raise
         except self.runtime.bot.ApiError as error:
             http_code=error.code;error_category=error.category
             if error.code==429 and attempts<4:

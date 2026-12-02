@@ -9,6 +9,9 @@ from collections import Counter, OrderedDict, defaultdict, deque
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 import functools
+import inspect
+import secrets
+from runtime_safety import ProfileLock,WorkTimeout,LockContractError,lock_snapshot,operation_category,admin_event
 import hashlib
 import json
 import logging
@@ -38,13 +41,16 @@ class Config:
     inbox_bytes: int = 32 * 1024 * 1024
     inbox_ttl: int = 86400
     poll_timeout: int = 20
+    handler_timeout: int = 30
+    work_timeout: int = 15
+    shutdown_timeout: int = 20
 
     @classmethod
     def environment(cls):
         obj = cls()
         for name in obj.__dataclass_fields__:
             value = int(os.environ.get('JOURNAL_' + name.upper(), getattr(obj, name)))
-            if not 1 <= value <= (128 * 1024 * 1024 if name == 'inbox_bytes' else 100000 if name == 'inbox_count' else 86400 if name == 'inbox_ttl' else 32 if name in ('workers', 'senders', 'exporters', 'media') else 25):
+            if not 1 <= value <= (128 * 1024 * 1024 if name == 'inbox_bytes' else 100000 if name == 'inbox_count' else 86400 if name == 'inbox_ttl' else 32 if name in ('workers', 'senders', 'exporters', 'media') else 120 if name in ('handler_timeout','work_timeout','shutdown_timeout') else 25):
                 raise ValueError('Invalid Journal configuration: ' + name)
             setattr(obj, name, value)
         return obj
@@ -132,6 +138,11 @@ class WorkerProfiles:
                 CREATE TRIGGER IF NOT EXISTS jr_priority_remove AFTER DELETE ON queue
                   BEGIN DELETE FROM jr_priority WHERE id=OLD.id; END;
             ''')
+            store.db.executescript("""
+                CREATE TABLE IF NOT EXISTS jr_sends(id INTEGER PRIMARY KEY,state TEXT NOT NULL,run TEXT NOT NULL,updated REAL NOT NULL);
+                CREATE TRIGGER IF NOT EXISTS jr_send_remove AFTER DELETE ON queue BEGIN DELETE FROM jr_sends WHERE id=OLD.id;END;
+            """)
+            with store.db:store.db.execute("UPDATE jr_sends SET state='UNKNOWN' WHERE state='SENDING' AND run<>?",(r.boot_id,))
             cache[owner] = account
         cache.move_to_end(owner)
         return cache[owner]
@@ -139,7 +150,14 @@ class WorkerProfiles:
     def invoke(self, owner, operation, *args):
         account=self.get(owner)
         account.store.voice.provider_state=self.runtime.voice.ready()
-        return operation(account, *args)
+        if getattr(self.local,'in_operation',False):raise LockContractError('NESTED_PROFILE_WORK')
+        self.local.in_operation=True
+        try:
+            result=operation(account,*args)
+            if inspect.isawaitable(result):
+                result.close();raise LockContractError('ASYNC_PROFILE_OPERATION')
+            return result
+        finally:self.local.in_operation=False
 
     def close_local(self):
         cache = getattr(self.local, 'cache', {})
@@ -182,7 +200,24 @@ class Runtime:
         self.export_pools = [ThreadPoolExecutor(max_workers=1, thread_name_prefix='journal-export') for _ in range(self.config.exporters)]
         self.tasks = set()
         self.handling, self.sending, self.downloading = set(), set(), set()
-        self.owner_locks = defaultdict(asyncio.Lock)
+        self.owner_locks = defaultdict(lambda:ProfileLock(self.metrics))
+        self.work_gates=defaultdict(lambda:asyncio.Semaphore(1))
+        self.pending_work={};self.work_sequence=0;self.boot_id=secrets.token_hex(12)
+        self.handler_info={};self.handling_owners=set();self.maintaining=set();self.admitted={}
+        self.outbox_states={}
+        self.last_ingress_progress=time.time();self.last_outbox_progress=time.time()
+        self.shutdown_status='RUNNING';self.requires_hard_exit=False
+        self.recovering=bool(self.db.execute('SELECT 1 FROM jr_inbox').fetchone())
+        self.db.executescript("""
+          CREATE TABLE IF NOT EXISTS jr_ingress(id INTEGER PRIMARY KEY,state TEXT NOT NULL,started REAL NOT NULL DEFAULT 0,
+            reason TEXT,expires REAL NOT NULL);
+          CREATE TABLE IF NOT EXISTS jr_admin_effects(id INTEGER PRIMARY KEY,campaign TEXT NOT NULL,expires REAL NOT NULL);
+        """)
+        with self.db:
+            self.db.execute("INSERT OR IGNORE INTO jr_ingress SELECT id,'PENDING',0,NULL,expires FROM jr_inbox")
+            # Ingress делает только сетевые GET; отправка идёт через durable outbox.
+            # После смерти прежнего процесса его потоки больше не способны писать.
+            self.db.execute("UPDATE jr_ingress SET state='RETRY',reason='RESTART_RECOVERY' WHERE state IN ('PROCESSING','UNKNOWN')")
         self.send_after = defaultdict(float)
         self.idle_until = defaultdict(float)
         self.maintenance_after = defaultdict(float)
@@ -206,9 +241,32 @@ class Runtime:
         logging.getLogger('httpcore').setLevel(logging.WARNING)
 
     async def work(self, owner, operation, *args, export=False):
-        loop = asyncio.get_running_loop()
-        pool = self.export_pools[owner % len(self.export_pools)] if export else self.primary_pool if owner == self.primary_owner else self.pool
-        return await loop.run_in_executor(pool, functools.partial(self.profiles.invoke, owner, operation, *args))
+        if getattr(self.profiles.local,'in_operation',False):raise LockContractError('NESTED_PROFILE_WORK')
+        loop=asyncio.get_running_loop();gate=self.work_gates[(owner,'export' if export else 'profile')]
+        try:
+            async with asyncio.timeout(self.config.work_timeout):await gate.acquire()
+        except TimeoutError:raise WorkTimeout('EXECUTOR_SATURATED') from None
+        pool=self.export_pools[owner % len(self.export_pools)] if export else self.primary_pool if owner==self.primary_owner else self.pool
+        self.work_sequence+=1;token=self.work_sequence
+        try:future=pool.submit(self.profiles.invoke,owner,operation,*args)
+        except BaseException:gate.release();raise
+        self.pending_work[token]={'owner':owner,'since':time.monotonic(),'pool':pool,'future':future,'export':export}
+        def completed(_):
+            def release():self.pending_work.pop(token,None);gate.release()
+            try:loop.call_soon_threadsafe(release)
+            except RuntimeError:pass
+        future.add_done_callback(completed)
+        wrapped=asyncio.wrap_future(future)
+        wrapped.add_done_callback(lambda f:f.exception() if not f.cancelled() else None)
+        try:
+            async with asyncio.timeout(self.config.work_timeout):return await asyncio.shield(wrapped)
+        except TimeoutError:
+            self.metrics.count('executor_timeouts');raise WorkTimeout('EXECUTOR_SATURATED') from None
+        # Cancellation cannot stop a running thread. gate stays held until its
+        # actual completion, so no retry may overlap the previous mutation.
+
+    async def profile_work(self,owner,operation,*args):
+        async with self.owner_locks[owner]:return await self.work(owner,operation,*args)
 
     def ingest(self, updates, observed=None):
         observed = time.time() if observed is None else observed
@@ -236,6 +294,7 @@ class Runtime:
                 control = (event.get('text') or '').startswith(('/archive_consent ', '/archive_revoke', '/probe_consent '))
                 self.db.execute('INSERT OR IGNORE INTO jr_inbox(id,data,received,expires,owner,lane,scope,control) VALUES (?,?,?,?,?,?,?,?)',
                                 (ident, blob, observed, observed+self.config.inbox_ttl, owner, lane, scope, int(control)))
+                self.db.execute("INSERT OR IGNORE INTO jr_ingress VALUES (?,'PENDING',0,NULL,?)",(ident,observed+self.config.inbox_ttl))
                 self.central.put([ident+1, observed], 'cursor')
                 self.metrics.count('accepted')
         return True
@@ -320,56 +379,69 @@ class Runtime:
         task.add_done_callback(done)
         return task
 
-    async def process_row(self, row):
-        ident, blob, received, expires, _owner, _due, attempts = row
-        started = time.monotonic()
-        self.metrics.sample("queue_wait_seconds", max(0, time.time()-received))
+    async def process_row(self,row):
+        ident,blob,received,expires,_owner,_due,attempts=row
+        started=time.monotonic();category=operation_category.set('ingress')
+        self.handler_info[ident]={'since':started,'owner':_owner}
+        with self.db:self.db.execute("UPDATE jr_ingress SET state='PROCESSING',started=?,reason=NULL WHERE id=?",(time.time(),ident))
         try:
-            update = self.central.unpack(blob)
-            owner, connection = await self.route(update)
-            if owner is not None:
-                async with self.owner_locks[owner]:
-                    if self.central.get('broadcast_update', ident):
-                        revoked = None
-                    else:
-                        if Accounts.private_sender(update.get('message') or {}) == owner:
-                            from broadcast_audience import observe_private
-                            await self.work(owner,observe_private,owner,received)
-                        if await self.broadcast.handle(update):
-                            with self.db:self.central.put(True,'broadcast_update',ident,expires_at=int(time.time())+2*86400)
-                            revoked = None
-                        else:
-                            revoked = await self.work(owner, self.apply, update, received, connection)
-                if self.command_menu and 'message' in update:self.command_menu.ensure(owner,((update.get('message') or {}).get('from') or {}).get('language_code'))
-                self.existing_owners.add(owner)
-                self.idle_until[owner] = 0
-                self.maintenance_after[owner] = 0
-                if revoked:
-                    chat, cid = revoked
-                    with self.db:
-                        self.db.execute('DELETE FROM jr_inbox WHERE scope=? AND control=0',
-                                        (self.central.index(('ingress_scope', cid, chat)),))
-            with self.db:
-                self.db.execute('DELETE FROM jr_inbox WHERE id=?', (ident,))
-            self.metrics.count('processed')
-            self.metrics.sample('ingress_wait_seconds', max(0, time.time()-received))
+            async with asyncio.timeout(self.config.handler_timeout):
+                update=self.central.unpack(blob);owner,connection=await self.route(update)
+                self.handler_info[ident]['owner']=owner
+                if owner is not None:
+                    with self.db:self.db.execute('UPDATE jr_inbox SET owner=? WHERE id=?',(owner,ident))
+                if owner is not None:
+                    if owner in self.handling_owners:
+                        self.defer_ingress(row,'OWNER_BUSY',count=False);return
+                    self.handling_owners.add(owner)
+                    try:
+                        async with self.owner_locks[owner]:
+                            done=self.central.get('broadcast_update',ident)
+                            if not done and Accounts.private_sender(update.get('message') or {})==owner:
+                                from broadcast_audience import observe_private
+                                await self.work(owner,observe_private,owner,received)
+                        # Administrative audience/network work must never run
+                        # under a profile lock, especially another owner's.
+                        context=admin_event.set({'id':ident,'expires':expires,'reply':0})
+                        try:handled=done or await self.broadcast.handle(update)
+                        finally:admin_event.reset(context)
+                        revoked=None
+                        async with self.owner_locks[owner]:
+                            if handled:
+                                with self.db:self.central.put(True,'broadcast_update',ident,expires_at=int(time.time())+2*86400)
+                            else:revoked=await self.work(owner,self.apply,update,received,connection)
+                        if self.command_menu and 'message' in update:self.command_menu.ensure(owner,((update.get('message') or {}).get('from') or {}).get('language_code'))
+                        self.existing_owners.add(owner);self.idle_until[owner]=0;self.maintenance_after[owner]=0
+                        if revoked:
+                            chat,cid=revoked
+                            with self.db:self.db.execute('DELETE FROM jr_inbox WHERE scope=? AND control=0',(self.central.index(('ingress_scope',cid,chat)),))
+                    finally:self.handling_owners.discard(owner)
+                with self.db:
+                    self.db.execute('DELETE FROM jr_inbox WHERE id=?',(ident,))
+                    self.db.execute('DELETE FROM jr_ingress WHERE id=?',(ident,))
+                self.last_ingress_progress=time.time();self.metrics.count('processed')
+                self.metrics.sample('ingress_wait_seconds',max(0,time.time()-received))
+        except asyncio.CancelledError:
+            self.defer_ingress(row,'SHUTDOWN_CANCELLED',count=False);raise
+        except (TimeoutError,WorkTimeout) as exc:
+            self.metrics.count('handler_timeouts')
+            self.defer_ingress(row,str(exc) if isinstance(exc,WorkTimeout) else 'HANDLER_TIMEOUT')
         except self.bot.ApiError as error:
-            self.error(error)
-            if error.code in (400, 403, 404):
-                with self.db:
-                    self.db.execute('DELETE FROM jr_inbox WHERE id=?', (ident,))
-                self.metrics.count('route_rejected')
-            else:
-                with self.db:
-                    self.db.execute('UPDATE jr_inbox SET attempts=attempts+1,due=? WHERE id=?',
-                                    (time.time()+min(60, max(error.retry, 2**min(attempts+1, 5)))+random.random(), ident))
+            self.error(error);self.defer_ingress(row,'EXTERNAL_API_UNAVAILABLE',terminal=error.code in (400,403,404))
         except Exception:
-            self.metrics.count('handler_errors')
-            with self.db:
-                self.db.execute('UPDATE jr_inbox SET attempts=attempts+1,due=? WHERE id=?', (time.time()+30, ident))
-            print('runtime: account_event_deferred', flush=True)
+            self.metrics.count('handler_errors');self.defer_ingress(row,'HANDLER_FAILED')
         finally:
-            self.metrics.sample('processing_seconds', time.monotonic()-started)
+            self.handler_info.pop(ident,None);operation_category.reset(category)
+            self.metrics.sample('processing_seconds',time.monotonic()-started)
+
+    def defer_ingress(self,row,reason,*,count=True,terminal=False):
+        ident=row[0];owner=(self.handler_info.get(ident) or {}).get('owner',row[4])
+        running=any(v['owner']==owner and not v['export'] for v in self.pending_work.values())
+        attempts=row[6]+int(count)
+        state='UNKNOWN' if running else 'TERMINAL' if terminal or attempts>=3 else 'RETRY'
+        with self.db:
+            self.db.execute('UPDATE jr_inbox SET attempts=?,due=? WHERE id=?',(attempts,time.time()+min(30,2**min(attempts,4)),ident))
+            self.db.execute('UPDATE jr_ingress SET state=?,reason=? WHERE id=?',(state,reason,ident))
 
     def apply(self, account, update, received, connection):
         store = account.store
@@ -413,6 +485,7 @@ class Runtime:
     def prepare(self, account):
         store = account.store
         now = time.time()
+        self.outbox_states[store.get('owner')]=dict(store.db.execute('SELECT state,count(*) FROM jr_sends GROUP BY state'))
         stats = store.db.execute('SELECT count(*),MIN(p.created) FROM queue q LEFT JOIN jr_priority p ON p.id=q.id').fetchone()
         with self.metrics.lock:
             self.metrics.queues[store.get('owner')] = (stats[0], stats[1] or now)
@@ -420,7 +493,7 @@ class Runtime:
             return None
         row = store.db.execute('''SELECT q.id,q.job,COALESCE(d.attempts,0),COALESCE(p.created,?)
             FROM queue q LEFT JOIN ja_delivery d ON d.id=q.id LEFT JOIN jr_priority p ON p.id=q.id
-            WHERE (d.due IS NULL OR d.due<=?) AND NOT EXISTS (
+            WHERE (d.due IS NULL OR d.due<=?) AND NOT EXISTS (SELECT 1 FROM jr_sends sent WHERE sent.id=q.id AND sent.state IN ('SENDING','UNKNOWN')) AND NOT EXISTS (
               SELECT 1 FROM ja_queue current JOIN ja_queue earlier ON current.scope=earlier.scope AND earlier.id<q.id
               JOIN queue old ON old.id=earlier.id WHERE current.id=q.id)
             ORDER BY COALESCE(p.priority,10),q.id LIMIT 1''', (now, now)).fetchone()
@@ -481,16 +554,21 @@ class Runtime:
         if not self.valid(account, item, deadline=False):
             return
         with store.db:
+            if error is not None and error.category in ('timeout','network','invalid_response'):
+                store.db.execute("UPDATE jr_sends SET state='UNKNOWN',updated=? WHERE id=?",(time.time(),job))
+                self.metrics.count('outbox_unknown_delivery');return
             if error is not None and error.code == 401:
                 return
             if error is not None and (error.code == 429 or error.code >= 500 and item[2] < 4):
                 delay = max(error.retry, 1 if error.code == 429 else 2**(item[2]+1)) + random.random()
                 store.db.execute('REPLACE INTO ja_delivery VALUES (?,?,?)', (job, item[2]+(error.code != 429), int(time.time()+delay)+1))
+                store.db.execute("UPDATE jr_sends SET state='RETRY',updated=? WHERE id=?",(time.time(),job))
                 self.metrics.count('retries')
             else:
                 if error:
                     self.metrics.count('terminal_failures')
                 store.db.execute('DELETE FROM queue WHERE id=?', (job,))
+                self.last_outbox_progress=time.time()
 
     async def refresh_access(self, owner, cid, *, force=False):
         """Refresh connection facts without holding a profile lock over HTTP.
@@ -558,7 +636,13 @@ class Runtime:
             if built and cid and item[-1] and not await self.refresh_access(owner, cid, force=True):
                 return
             if built and await self.work(owner, self.valid, item):
-                method, params, upload = built
+                method,params,upload=built
+                def claim_send(account):
+                    if not self.valid(account,item):return False
+                    with account.store.db:
+                        account.store.db.execute("INSERT INTO jr_sends VALUES (?,'SENDING',?,?) ON CONFLICT(id) DO UPDATE SET state='SENDING',run=excluded.run,updated=excluded.updated",(item[0],self.boot_id,time.time()))
+                    return True
+                if not await self.profile_work(owner,claim_send):return
                 error = None
                 try:
                     self.metrics.sample('send_wait_seconds', max(0, time.time()-item[3]))
@@ -577,6 +661,11 @@ class Runtime:
                                                 text='Telegram не смог отправить вложение или экспорт.')
                         else:
                             raise
+                except asyncio.CancelledError:
+                    def uncertain(account):
+                        with account.store.db:account.store.db.execute("UPDATE jr_sends SET state='UNKNOWN',updated=? WHERE id=?",(time.time(),item[0]))
+                    await self.profile_work(owner,uncertain)
+                    raise
                 except self.bot.ApiError as exc:
                     error = exc
                     self.error(exc)
@@ -678,7 +767,37 @@ class Runtime:
                       cpu_seconds=time.process_time(), free_disk=shutil.disk_usage(self.path.parent).free,
                       healthy=now-self.heartbeat < 10 and (not count or now-oldest < 120) and not self.metrics.counts['expired_ingress'],
                       external_api_stale=now-(self.last_poll or self.boot) > 90)
-        report['voice']=self.voice.snapshot()
+        locks=lock_snapshot(self.owner_locks)
+        duration=max((time.monotonic()-v['since'] for v in self.handler_info.values()),default=0.)
+        executor_age=max((time.monotonic()-v['since'] for v in self.pending_work.values()),default=0.)
+        states=dict(self.db.execute('SELECT state,count(*) FROM jr_ingress x JOIN jr_inbox q ON q.id=x.id GROUP BY state'))
+        reasons=[]
+        if count and now-(self.last_ingress_progress or self.boot)>15 and report['oldest_age']>120:reasons.append('INGRESS_STALLED')
+        if self.metrics.counts['expired_ingress']:reasons.append('INGRESS_RETENTION_EXCEEDED')
+        if duration>self.config.handler_timeout:reasons.append('HANDLER_TIMEOUT')
+        if locks['waiters'] and locks['longest_hold_seconds']>8:reasons.append('LOCK_WAIT_EXCEEDED')
+        if executor_age>self.config.work_timeout:reasons.append('EXECUTOR_SATURATED')
+        if states.get('TERMINAL'):reasons.append('INGRESS_TERMINAL')
+        if report['external_api_stale']:reasons.append('EXTERNAL_API_UNAVAILABLE')
+        unknown=sum(v.get('UNKNOWN',0) for v in self.outbox_states.values())
+        if unknown:reasons.append('OUTBOX_UNKNOWN_DELIVERY')
+        if report['outbox']['count'] and now-self.last_outbox_progress>120:reasons.append('OUTBOX_STALLED')
+        if self.search.failures or self.voice.unavailable:reasons.append('BACKGROUND_WORKER_FAILED')
+        if self.requires_hard_exit:reasons.append('SHUTDOWN_TIMEOUT')
+        internal=any(r not in ('EXTERNAL_API_UNAVAILABLE','OUTBOX_UNKNOWN_DELIVERY','BACKGROUND_WORKER_FAILED') for r in reasons)
+        report['healthy']=report['healthy'] and not internal and self.shutdown_status=='RUNNING'
+        state=('UNHEALTHY' if internal else 'RECOVERING' if count and self.recovering else
+               'STARTING' if not self.last_poll and now-self.boot<20 else 'DEGRADED' if reasons else 'HEALTHY')
+        report.update(health_version=2,state=state,reasons=reasons,process_liveness=True,
+            scheduler_liveness=now-self.heartbeat<10,ingress_progress={'processed':self.metrics.counts['processed'],
+            'seconds_since_progress':now-self.last_ingress_progress,'states':states},oldest_ingress_age=report['oldest_age'],
+            handler_duration=duration,blocked_lanes=states.get('TERMINAL',0)+states.get('UNKNOWN',0),
+            executor_saturation={'pending':len(self.pending_work),'oldest_seconds':executor_age},lock_wait=locks['waiters'],lock_hold=locks,
+            outbox_progress={'seconds_since_progress':now-self.last_outbox_progress,'unknown_delivery':unknown},
+            external_api_status='STALE' if report['external_api_stale'] else 'AVAILABLE',shutdown_status=self.shutdown_status,
+            thread_count=threading.active_count(),file_descriptors=len(list(Path('/proc/self/fd').iterdir())) if Path('/proc/self/fd').exists() else None)
+        if not count:self.recovering=False
+        report['voice']=self._final_voice if hasattr(self,'_final_voice') else self.voice.snapshot()
         report['search']=self.search.snapshot()
         target = self.path.parent / '.journal-health.json'
         temporary = target.with_suffix('.tmp')
@@ -692,23 +811,35 @@ class Runtime:
             self.heartbeat = time.time()
             # Expiry is an explicit privacy limit, reported as a fault, never silent success.
             with self.db:
+                self.db.execute('DELETE FROM jr_ingress WHERE expires<=?',(time.time(),))
+                self.db.execute('DELETE FROM jr_admin_effects WHERE expires<=?',(time.time(),))
                 expired = self.db.execute('DELETE FROM jr_inbox WHERE expires<=?', (time.time(),)).rowcount
             if expired:
                 self.metrics.count('expired_ingress', expired)
                 print('runtime: ingress_retention_exceeded', flush=True)
             rows = self.db.execute('''SELECT q.id,q.data,q.received,q.expires,q.owner,q.due,q.attempts FROM jr_inbox q
-                WHERE q.due<=? AND NOT EXISTS(SELECT 1 FROM jr_inbox old WHERE old.lane=q.lane AND old.id<q.id)
+                WHERE q.due<=? AND NOT EXISTS(SELECT 1 FROM jr_ingress x WHERE x.id=q.id AND x.state='TERMINAL') AND NOT EXISTS(SELECT 1 FROM jr_inbox old WHERE old.lane=q.lane AND old.id<q.id)
                 ORDER BY q.id''', (time.time(),)).fetchall()
             for row in rows:
+                route_owner=row[4]
+                if route_owner is None:
+                    update=self.central.unpack(row[1]);event=next((update[n] for n in self.bot.UPDATES[2:] if n in update),{})
+                    connection=event.get('business_connection_id')
+                    known=self.db.execute('SELECT user_id FROM journal_connections WHERE connection=?',(self.central.index(('business_route',connection)),)).fetchone() if connection else None
+                    route_owner=known[0] if known else None
+                if route_owner in self.handling_owners or route_owner is not None and route_owner in self.admitted.values() or any(v['owner']==route_owner and not v['export'] for v in self.pending_work.values()):continue
                 if row[0] in self.handling or len(self.handling) >= self.config.workers:
                     continue
                 self.handling.add(row[0])
-                self.spawn(self.process_row(row), self.handling, row[0])
+                self.admitted[row[0]]=route_owner
+                task=self.spawn(self.process_row(row),self.handling,row[0])
+                task.add_done_callback(lambda _t,key=row[0]:self.admitted.pop(key,None))
             owners = [r[0] for r in self.db.execute('SELECT user_id FROM journal_accounts ORDER BY next_tick,user_id')]
-            self.voice.schedule_many(owners)
-            if not self.handling:self.search.schedule_many(owners)
-            if not self.handling:self.broadcast.schedule_tick()
-            for owner in owners:
+            available=[o for o in owners if not any(v['owner']==o and not v['export'] for v in self.pending_work.values())]
+            self.voice.schedule_many(available)
+            self.search.schedule_many([o for o in available if o not in self.handling_owners])
+            self.broadcast.schedule_tick()
+            for owner in available:
                 if owner not in self.sending and len(self.sending) < self.config.senders and max(self.send_after[owner], self.idle_until[owner]) <= time.time():
                     self.sending.add(owner)
                     self.last_scan[owner] = time.time()
@@ -719,7 +850,7 @@ class Runtime:
                     self.downloading.add(owner)
                     self.last_scan[('media', owner)] = time.time()
                     self.spawn(self.download(owner), self.downloading, owner)
-                if self.maintenance_after[owner] <= time.time():
+                if owner not in self.maintaining and self.maintenance_after[owner] <= time.time():
                     self.maintenance_after[owner] = time.time()+1
                     async def maintain(o=owner):
                         async with self.owner_locks[o]:
@@ -727,11 +858,43 @@ class Runtime:
                         self.maintenance_after[o] = time.time()+delay
                     # Maintenance shares handler budget, never creates N pending executor jobs.
                     if len(self.tasks) < self.config.workers+self.config.senders+self.config.media+2:
-                        self.spawn(maintain())
+                        self.maintaining.add(owner)
+                        self.spawn(maintain(),self.maintaining,owner)
             if time.time() >= self.next_health:
                 self.health()
                 self.next_health = time.time()+5
             await asyncio.sleep(.02)
+
+    async def shutdown(self):
+        self.shutdown_status='DRAINING';deadline=time.monotonic()+self.config.shutdown_timeout
+        pending=list(self.tasks)
+        for task in (self.broadcast.task,self.broadcast.deployment_task):
+            if task and task not in pending:pending.append(task)
+        if pending:
+            _,left=await asyncio.wait(pending,timeout=min(2,max(0,deadline-time.monotonic())))
+            for task in left:task.cancel()
+            if left:await asyncio.wait(left,timeout=min(2,max(0,deadline-time.monotonic())))
+        # Wait on raw executor futures, never treat cancelled asyncio wrappers as stopped threads.
+        while self.pending_work and time.monotonic()<deadline-4:await asyncio.sleep(.02)
+        busy={v['pool'] for v in self.pending_work.values()}
+        self.requires_hard_exit=bool(busy) or any(not t.done() for t in pending)
+        for pool,count in ((self.pool,self.config.workers),(self.primary_pool,1),*((p,1) for p in self.export_pools)):
+            if pool not in busy:
+                barrier=threading.Barrier(count)
+                def close_worker():
+                    self.profiles.close_local();barrier.wait(timeout=2)
+                futures=[asyncio.wrap_future(pool.submit(close_worker)) for _ in range(count)]
+                _,left=await asyncio.wait(futures,timeout=max(.05,min(3,deadline-time.monotonic())))
+                if left:self.requires_hard_exit=True
+            pool.shutdown(wait=False,cancel_futures=True)
+        self._final_voice=self.voice.snapshot()
+        for close in (self.voice.close,self.search.close,self.api.close):
+            try:
+                async with asyncio.timeout(max(.05,deadline-time.monotonic())):await close()
+            except (Exception,asyncio.CancelledError):self.requires_hard_exit=True
+        self.shutdown_status='SHUTDOWN_TIMEOUT' if self.requires_hard_exit else 'STOPPED'
+        try:self.health()
+        finally:self.db.close()
 
     async def run(self):
         poller = asyncio.create_task(self.poll())
@@ -749,22 +912,7 @@ class Runtime:
             poller.cancel()
             scheduler.cancel()
             await asyncio.gather(poller, scheduler, return_exceptions=True)
-            # Finish outstanding DB operations instead of closing connections in another thread.
-            if self.tasks:
-                await asyncio.gather(*list(self.tasks), return_exceptions=True)
-            await self.broadcast.close()
-            for pool, count in ((self.pool, self.config.workers), (self.primary_pool, 1), *((p, 1) for p in self.export_pools)):
-                barrier = threading.Barrier(count)
-                def close_worker():
-                    self.profiles.close_local()
-                    barrier.wait(timeout=15)
-                futures = [pool.submit(close_worker) for _ in range(count)]
-                await asyncio.gather(*(asyncio.wrap_future(f) for f in futures))
-                pool.shutdown(wait=True, cancel_futures=True)
-            await self.voice.close()
-            await self.search.close()
-            self.db.close()
-            await self.api.close()
+            await self.shutdown()
         if self.fatal:
             raise self.fatal
 
@@ -788,3 +936,6 @@ async def serve(bot, token, me, path, key):
         menu_task.cancel()
         await asyncio.gather(menu_task,return_exceptions=True)
         await runtime.command_menu.close()
+        if runtime.requires_hard_exit:
+            print('runtime: SHUTDOWN_TIMEOUT; durable state retained; controlled exit 70',flush=True)
+            os._exit(70)

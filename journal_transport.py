@@ -13,16 +13,25 @@ class AsyncTelegram:
     def __init__(self, token, error_type, metrics, sends=8, media=2, transport=None):
         self.token, self.error, self.metrics = token, error_type, metrics
         self.rate_lock, self.next_send = asyncio.Lock(), 0.0
+        self.control_gate=asyncio.Semaphore(4)
         self.send_gate, self.media_gate = asyncio.Semaphore(sends), asyncio.Semaphore(media)
         limits = httpx.Limits(max_connections=sends + 2, max_keepalive_connections=sends + 2)
         self.clients = {name: httpx.AsyncClient(
             limits=limits, timeout=httpx.Timeout(connect=5, read=45, write=20, pool=5),
             follow_redirects=False, trust_env=False, transport=transport)
-            for name in ('poll', 'send', 'files')}
+            for name in ('poll','send','files','control')}
 
-    async def call(self, method, _upload=None, **params):
-        lane = 'poll' if method == 'getUpdates' else 'files' if method in ('getFile', 'getBusinessConnection') else 'send'
-        gate = self.media_gate if lane == 'files' else self.send_gate if lane == 'send' else asyncio.Semaphore(1)
+    async def call(self,method,_upload=None,**params):
+        state={'started':False}
+        budget=35 if method=='getUpdates' else 8 if method in ('getBusinessConnection','getFile') else 30
+        try:
+            async with asyncio.timeout(budget):return await self._call(method,_upload,_state=state,**params)
+        except TimeoutError:
+            raise self.error(503,category='timeout' if state['started'] else 'capacity_timeout') from None
+
+    async def _call(self, method, _upload=None, _state=None, **params):
+        lane='poll' if method=='getUpdates' else 'control' if method=='getBusinessConnection' else 'files' if method=='getFile' else 'send'
+        gate = self.control_gate if lane=='control' else self.media_gate if lane == 'files' else self.send_gate if lane == 'send' else asyncio.Semaphore(1)
         async with gate:
             if lane == 'send':
                 async with self.rate_lock:
@@ -39,6 +48,7 @@ class AsyncTelegram:
                     kwargs = {'data': {k: v if isinstance(v, str) else json.dumps(v)
                                        for k, v in params.items() if k != field},
                               'files': {field: (f'journal.{suffix}', raw, 'application/octet-stream')}}
+                if _state is not None:_state['started']=True
                 response = await self.clients[lane].post(f'https://api.telegram.org/bot{self.token}/{method}', **kwargs)
                 result = response.json()
                 if not isinstance(result, dict) or type(result.get('ok')) is not bool:
@@ -71,7 +81,12 @@ class AsyncTelegram:
             finally:
                 self.metrics.sample('http_seconds', time.monotonic() - started)
 
-    async def fetch(self, file_id, limit):
+    async def fetch(self,file_id,limit):
+        try:
+            async with asyncio.timeout(36):return await self._fetch(file_id,limit)
+        except TimeoutError:raise self.error(503,category='timeout') from None
+
+    async def _fetch(self, file_id, limit):
         info = await self.call('getFile', file_id=file_id)
         path = info.get('file_path') if isinstance(info, dict) else None
         if not isinstance(path, str) or not all(re.fullmatch(r'[\w.-]+', p, re.ASCII)
