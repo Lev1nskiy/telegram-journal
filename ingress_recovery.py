@@ -50,6 +50,9 @@ class Recovery:
             if row[0] in self.r.handling:continue
             if any(v['owner']==row[4] and not v['export'] for v in self.r.pending_work.values()):continue
             update=self.r.central.unpack(row[1])
+            if row[8]=='OWNER_BUSY':
+                with self.db:self.db.execute("UPDATE jr_ingress SET state='RETRY',reason='SAFE_PRE_EFFECT_RETRY' WHERE id=?",(row[0],))
+                continue
             if self.r.central.get('broadcast_update',row[0]):self.resolve(row,'APPLIED','ADMIN_COMMIT_CONFIRMED');continue
             if self.db.execute('SELECT 1 FROM jr_admin_effects WHERE id=?',(row[0],)).fetchone():continue
             # Только replay-safe account handlers: GET route, транзакция и account_update.

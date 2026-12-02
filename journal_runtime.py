@@ -451,7 +451,7 @@ class Runtime:
         ident=row[0];owner=(self.handler_info.get(ident) or {}).get('owner',row[4])
         running=any(v['owner']==owner and not v['export'] for v in self.pending_work.values())
         attempts=row[6]+int(count)
-        state='UNKNOWN' if running else 'TERMINAL' if terminal or attempts>=3 and not retry_safe else 'RETRY'
+        state='UNKNOWN' if running and reason!='OWNER_BUSY' else 'TERMINAL' if terminal or attempts>=3 and not retry_safe else 'RETRY'
         with self.db:
             self.db.execute('UPDATE jr_inbox SET attempts=?,due=? WHERE id=?',(attempts,time.time()+max(retry_after,min(30,2**min(attempts,4))),ident))
             self.db.execute('UPDATE jr_ingress SET state=?,reason=? WHERE id=?',(state,reason,ident))
