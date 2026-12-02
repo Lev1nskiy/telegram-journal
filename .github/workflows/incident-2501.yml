@@ -1,0 +1,35 @@
+name: Journal 2.5.0.1 incident reproduction
+on:
+  push:
+    branches: [release/servercheap-2.5.0.1]
+    paths: [qa/reproduce_incident_2501.py, .github/workflows/incident-2501.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  baseline-deadlock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        baseline: [baseline-248,baseline-250]
+        case: [same_owner_lanes,two_admins]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install -r requirements.lock
+          git worktree add --detach /tmp/baseline-248 495ae861b228b8e67467dfb6037b2fac3e10bc11
+          git worktree add --detach /tmp/baseline-250 cf62d2a9de3f991c96009547a4741a3045543be4
+      - name: Воспроизвести две зависшие lanes, живой polling/heartbeat и реальный SIGTERM
+        run: python qa/reproduce_incident_2501.py --source '/tmp/${{ matrix.baseline }}' --case '${{ matrix.case }}' --output /tmp/incident-baseline/report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: incident-${{ matrix.baseline }}-${{ matrix.case }}
+          path: /tmp/incident-baseline/
