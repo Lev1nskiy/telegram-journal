@@ -70,3 +70,10 @@ class RecoveryTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(classify('getUpdates',409)[0],'POLLING_CONFLICT')
         self.assertEqual(classify('sendMessage',503,'timeout')[0],'DELIVERY_UNKNOWN')
         self.assertEqual(classify('getBusinessConnection',401)[1],'fatal')
+
+    async def test_resolved_technical_metadata_has_enforced_expiry(self):
+        await self.register(11);self.ident+=1;ident=self.ident
+        self.submit(c.direct(ident,11,'/version'));await self.processed()
+        with self.runtime.db:self.runtime.db.execute('UPDATE jr_ingress_outcomes SET expires=? WHERE id=?',(time.time()-1,ident))
+        await self.runtime.recovery.reconcile()
+        self.assertIsNone(self.runtime.db.execute('SELECT 1 FROM jr_ingress_outcomes WHERE id=?',(ident,)).fetchone())

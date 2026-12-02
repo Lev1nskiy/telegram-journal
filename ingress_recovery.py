@@ -21,7 +21,9 @@ class Recovery:
         self.initial=self.db.execute('SELECT count(*) FROM jr_inbox').fetchone()[0]
         self.db.executescript('''CREATE TABLE IF NOT EXISTS jr_ingress_outcomes(
           id INTEGER PRIMARY KEY,outcome TEXT,reason TEXT,method TEXT,code INTEGER,expires REAL,at REAL,lane BLOB,historical INTEGER);
-          CREATE TABLE IF NOT EXISTS jr_reconciled(id INTEGER PRIMARY KEY,expires REAL);''')
+          CREATE INDEX IF NOT EXISTS jr_outcomes_expiry ON jr_ingress_outcomes(expires);
+          CREATE TABLE IF NOT EXISTS jr_reconciled(id INTEGER PRIMARY KEY,expires REAL);
+          CREATE INDEX IF NOT EXISTS jr_reconciled_expiry ON jr_reconciled(expires);''')
         self.repair()
 
     def repair(self):
@@ -44,6 +46,9 @@ class Recovery:
             self.last_progress=now;self.r.last_ingress_progress=now
 
     async def reconcile(self):
+        with self.db:
+            self.db.execute('DELETE FROM jr_ingress_outcomes WHERE expires<=?',(time.time(),))
+            self.db.execute('DELETE FROM jr_reconciled WHERE expires<=?',(time.time(),))
         if self.db.execute('SELECT 1 FROM jr_inbox q LEFT JOIN jr_ingress x ON x.id=q.id WHERE x.id IS NULL LIMIT 1').fetchone():self.repair()
         rows=self.db.execute("SELECT q.id,q.data,q.received,q.expires,q.owner,q.due,q.attempts,x.state,x.reason FROM jr_inbox q JOIN jr_ingress x ON q.id=x.id WHERE x.state IN ('TERMINAL','UNKNOWN','PROCESSING') AND NOT EXISTS(SELECT 1 FROM jr_reconciled z WHERE z.id=q.id) ORDER BY q.id LIMIT 16").fetchall()
         for row in rows:
