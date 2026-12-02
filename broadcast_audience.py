@@ -4,6 +4,7 @@
 список доступа к диалогам. Не читает собеседников/сообщения личного архива.
 """
 import time
+import asyncio
 import sqlite3
 
 from journal_access import valid_connection
@@ -182,9 +183,15 @@ class BroadcastAudienceRegistry:
             raise ValueError("Более 10000 профилей: требуется разделение аудитории")
         excluded, recipients, addresses = {reason: 0 for reason in EXCLUSIONS}, [], {}
         active_profiles = connections = 0
+        pending=iter(owners);resolved={}
+        async def worker():
+            for owner in pending:
+                try:resolved[owner]=await self.resolve(owner,category,refresh)
+                except self.runtime.bot.ApiError:resolved[owner]={"eligible":False,"reason":"DELIVERY_UNKNOWN","connection_count":0}
+        await asyncio.gather(*(worker() for _ in range(min(4,len(owners)))))
         for owner in owners:
             try:
-                facts = await self.resolve(owner, category, refresh)
+                facts = resolved[owner]
             except self.runtime.bot.ApiError:
                 facts = {"eligible": False, "reason": "DELIVERY_UNKNOWN", "connection_count": 0}
                 self.remember(owner, facts)

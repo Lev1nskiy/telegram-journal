@@ -362,8 +362,8 @@ class Runtime:
         owner = connection['user']['id']
         if connection['id'] != cid or row and row[0] != owner or not self.db.execute('SELECT 1 FROM journal_accounts WHERE user_id=?', (owner,)).fetchone():
             return None, None
-        with self.db:
-            self.db.execute('INSERT OR IGNORE INTO journal_connections VALUES (?,?)', (key, owner))
+        # Публикуем маршрут только после commit профиля: отложенный handler
+        # ещё не сохранил connection и не должен скрывать обязательный GET.
         return owner, connection
 
     def spawn(self, coroutine, collection=None, key=None):
@@ -410,6 +410,8 @@ class Runtime:
                             if handled:
                                 with self.db:self.central.put(True,'broadcast_update',ident,expires_at=int(time.time())+2*86400)
                             else:revoked=await self.work(owner,self.apply,update,received,connection)
+                        if connection is not None:
+                            with self.db:self.db.execute('INSERT OR IGNORE INTO journal_connections VALUES (?,?)',(self.central.index(('business_route',connection['id'])),owner))
                         if self.command_menu and 'message' in update:self.command_menu.ensure(owner,((update.get('message') or {}).get('from') or {}).get('language_code'))
                         self.existing_owners.add(owner);self.idle_until[owner]=0;self.maintenance_after[owner]=0
                         if revoked:

@@ -1,0 +1,75 @@
+name: Journal 2.5.0.1 recovery load soak
+on:
+  workflow_dispatch:
+    inputs:
+      soak_seconds:
+        description: Actual cumulative soak duration
+        default: '7200'
+        required: true
+permissions:
+  contents: read
+jobs:
+  recovery:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        baseline: [baseline-248,baseline-250]
+        case: [same_owner_lanes,two_admins]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install -r requirements.lock
+          git worktree add --detach /tmp/baseline-248 495ae861b228b8e67467dfb6037b2fac3e10bc11
+          git worktree add --detach /tmp/baseline-250 cf62d2a9de3f991c96009547a4741a3045543be4
+          python qa/verify_recovery_2501.py --source . --baseline /tmp/${{ matrix.baseline }} --case '${{ matrix.case }}' --output /tmp/fault/report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: recovery-${{ matrix.baseline }}-${{ matrix.case }}
+          path: /tmp/fault/
+  load:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install -r requirements.lock
+          mkdir -p /tmp/load
+          python - <<'PY'
+          import asyncio,json
+          from qa.benchmark_concurrency import exercise
+          results=[asyncio.run(exercise(n,native=True)) for n in (1,2,3,6,10,25,50)]
+          assert all(r['integrity_ok'] and r['inbox_remaining']==0 for r in results)
+          open('/tmp/load/report.json','w').write(json.dumps(results,indent=2))
+          print('LOAD_MATRIX_PASS '+str([r['users'] for r in results]))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: load-2501
+          path: /tmp/load/
+  soak:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 135
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.lock
+      - run: python qa/soak_incident_2501.py --seconds '${{ inputs.soak_seconds }}' --output /tmp/soak/report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: soak-2501
+          path: /tmp/soak/

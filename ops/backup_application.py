@@ -12,6 +12,7 @@ import os
 import pwd
 import re
 import shutil
+import shlex
 import sqlite3
 import stat
 import subprocess
@@ -134,14 +135,14 @@ def service_context(unit, app):
     if not re.fullmatch(r"[a-zA-Z0-9_.@-]+", unit):
         raise BackupError("Unexpected service name")
     result = subprocess.run(["systemctl", "show", unit, "-p", "MainPID", "-p", "WorkingDirectory",
-                             "-p", "FragmentPath", "-p", "EnvironmentFiles", "-p", "DropInPaths"],
+                             "-p", "FragmentPath", "-p", "EnvironmentFiles", "-p", "DropInPaths", "-p", "Environment", "-p", "User"],
                             check=True, capture_output=True, text=True)
     info = dict(line.split("=", 1) for line in result.stdout.splitlines() if "=" in line)
     if Path(info.get("WorkingDirectory", "")).resolve() != app or not info.get("MainPID", "0").isdigit():
         raise BackupError("Service does not match the application directory")
     process = Path("/proc") / info["MainPID"] / "environ"
     environment = {}
-    for entry in process.read_bytes().split(b"\0"):
+    for entry in (process.read_bytes().split(b"\0") if info["MainPID"] != "0" else []):
         name, separator, value = entry.partition(b"=")
         if separator and name in (b"HOME", b"BOT_TOKEN"):
             environment[name.decode()] = value.decode()
@@ -155,6 +156,31 @@ def service_context(unit, app):
         path = Path(match[1])
         if path.exists() or match[2] == "no":
             paths.append(path)
+    if info["MainPID"] == "0":
+        # Остановленная служба: не угадываем HOME и не исполняем EnvironmentFile.
+        # Поддерживаем обычные присваивания systemd; сложный синтаксис отклоняется.
+        if info.get("User") != "journal":raise BackupError("Unexpected offline service identity")
+        for entry in shlex.split(info.get("Environment", "")):
+            name,separator,value=entry.partition("=")
+            if separator and name in ("HOME","BOT_TOKEN"):environment[name]=value
+        for path in paths:
+            for component in [*reversed(path.parents),path]:
+                value=component.lstat()
+                if value.st_uid!=0 or value.st_mode&0o022 or stat.S_ISLNK(value.st_mode):raise BackupError("Untrusted offline service configuration")
+        for match in matches:
+            path=Path(match[1])
+            if not path.exists() and match[2]=="yes":continue
+            if path.stat().st_size>1024*1024:raise BackupError("Environment file exceeds budget")
+            for line in path.read_text(encoding="utf-8").splitlines():
+                name,separator,value=line.strip().partition("=")
+                if separator and name in ("HOME","BOT_TOKEN"):
+                    try:parts=shlex.split(value)
+                    except ValueError:raise BackupError("Unsupported offline environment syntax") from None
+                    if len(parts)!=1 or any(c in value for c in ("\\","%","\x00")):
+                        raise BackupError("Unsupported offline environment syntax")
+                    environment[name]=parts[0]
+        environment.setdefault("HOME",pwd.getpwnam("journal").pw_dir)
+        if not Path(environment["HOME"]).is_absolute():raise BackupError("Offline HOME must be absolute")
     return environment, paths
 
 
