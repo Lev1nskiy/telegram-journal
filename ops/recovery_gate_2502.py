@@ -18,7 +18,8 @@ def gate(app,unit,window=180,stable=15):
         good_since=(good_since or time.monotonic()) if good else None
         if good_since is not None and time.monotonic()-good_since>=stable:
             # Проверяем фактические базы, не предполагая ID бота.
-            for path in app.glob('journal-*.sqlite3'):
+            for path in [*app.glob('journal-*.sqlite3'),*app.glob('accounts-*/journal-*.sqlite3')]:
+                if path.is_symlink():raise ValueError('UNSAFE_DATABASE_PATH')
                 with sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True) as db:
                     if db.execute('PRAGMA quick_check').fetchone()!=('ok',):raise ValueError('SQLITE_INTEGRITY_FAILED')
             return {'result':'PASS','stable_seconds':time.monotonic()-good_since,'state':h['state'],'recovery':r,'announcement':'OWNER_CONFIRMATION_REQUIRED'}
