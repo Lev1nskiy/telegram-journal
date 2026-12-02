@@ -13,6 +13,7 @@ from pathlib import Path
 import pwd
 import shutil
 import sqlite3
+import stat
 import subprocess
 import sys
 import tarfile
@@ -132,6 +133,49 @@ def fingerprint(app, home):
     return {"key_sha256": hashlib.sha256(key.read_bytes()).hexdigest(), "tasks": tasks, "archive": archive}
 
 
+def prepare_fixture_opt(report):
+    """Только после main-gates: /opt одноразовой VM становится доверенным корнем."""
+    opt = STAGE.parents[1]
+    before = opt.lstat()
+    if not stat.S_ISDIR(before.st_mode):
+        raise RuntimeError("Fixture /opt must be a real directory")
+    report["fixture_opt_before"] = {"uid": before.st_uid, "gid": before.st_gid,
+                                    "mode": oct(stat.S_IMODE(before.st_mode))}
+    # Образ runner может отдавать /opt пользователю runner. Не изменяем
+    # установщик: готовим root-owned родителя только в одноразовой тестовой VM.
+    os.chown(opt, 0, 0)
+    opt.chmod(0o755)
+    report["checks"]["protected_fixture_opt"] = {"result": "PASS", "uid": opt.stat().st_uid,
+                                                  "mode": oct(stat.S_IMODE(opt.stat().st_mode))}
+
+
+def verify_untrusted_stage(report, journal_uid, journal_gid):
+    """Настоящие stat/Bash: отказ до любого кода релиза и операций службы."""
+    cases = (("ancestor_writable", STAGE.parents[1], None, 0o777),
+             ("parent_not_root", STAGE.parent, (journal_uid, journal_gid), None),
+             ("stage_writable", STAGE, None, 0o775),
+             ("file_writable", STAGE / "README.md", None, 0o664))
+    results = {}
+    for name, path, owner, mode in cases:
+        before = path.stat()
+        try:
+            if owner is not None:
+                os.chown(path, *owner)
+            if mode is not None:
+                path.chmod(mode)
+            result = subprocess.run(["bash", str(STAGE / "ops/install_candidate.sh"),
+                                     "age1syntheticfixture", report["source_commit"]],
+                                    capture_output=True, text=True, timeout=30)
+            assert result.returncode != 0 and str(path) in result.stderr, result.stderr
+            assert "Untrusted release " in result.stderr, result.stderr
+            assert not Path("/var/backups/telegram-journal-code").exists()
+            results[name] = {"result": "PASS", "path": str(path), "exit": result.returncode}
+        finally:
+            os.chown(path, before.st_uid, before.st_gid)
+            path.chmod(stat.S_IMODE(before.st_mode))
+    report["checks"]["reject_untrusted_stage"] = results
+
+
 def service_ready(version, seconds=60):
     deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
@@ -181,10 +225,12 @@ def main():
               "telegram": "MockTransport; process network connections forbidden", "checks": {}}
     phase = "prepare"
     try:
+        prepare_fixture_opt(report)
         run("useradd", "--system", "--create-home", "--home-dir", HOME, "--shell", "/usr/sbin/nologin", "journal")
         copy_public(args.baseline_dir, APP)
         copy_public(args.source, STAGE)
         user = pwd.getpwnam("journal")
+        verify_untrusted_stage(report, user.pw_uid, user.pw_gid)
         os.chown(APP, user.pw_uid, user.pw_gid)
         FIXTURE.mkdir(mode=0o755)
         (FIXTURE / "sitecustomize.py").write_text(HOOK, encoding="utf-8")

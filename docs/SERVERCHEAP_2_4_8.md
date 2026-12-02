@@ -40,7 +40,17 @@ git rev-parse HEAD
 sha256sum --quiet -c SHA256SUMS
 ```
 
-Скопируйте точное дерево в новый root-owned stage. Если `/opt/telegram-journal-releases/2.4.8` уже существует, остановитесь и проверьте его отдельно; не накладывайте файлы поверх неизвестной копии.
+Скопируйте точное дерево в новый root-owned stage. Если `/opt/telegram-journal-releases/2.4.8` уже существует, остановитесь и проверьте его отдельно; не накладывайте файлы поверх неизвестной копии. Проверьте все родительские каталоги: root-owned должен быть не только каталог версии, но и `/opt/telegram-journal-releases`, `/opt`. У них не должно быть права записи для группы и остальных. Не меняйте владельца существующих общих каталогов вслепую: сначала выясните их назначение. Подготовка `/opt` в CI разрешена только на одноразовой тестовой VM.
+
+```bash
+namei -l /opt/telegram-journal-releases
+```
+
+Создание нового каталога релизов:
+
+```bash
+sudo install -d -o root -g root -m 755 /opt/telegram-journal-releases
+```
 
 ```bash
 sudo install -d -m 755 /opt/telegram-journal-releases/2.4.8

@@ -16,17 +16,26 @@ controller=$stage/ops/release_files.py
 # Fail before invoking ANY release Python or application interpreter. Check all
 # ancestors as well as the tree, including symlink destinations in a venv.
 trusted_path() {
-    local path
+    local path owner mode
     path=$(readlink -f -- "$1")
     while [[ $path != / ]]; do
-        [[ $(stat -c %u -- "$path") == 0 ]] || return 1
-        (( (8#$(stat -c %a -- "$path") & 8#022) == 0 )) || return 1
+        owner=$(stat -c %u -- "$path") || return 1
+        mode=$(stat -c %a -- "$path") || return 1
+        if [[ $owner != 0 ]] || (( (8#$mode & 8#022) != 0 )); then
+            echo "Untrusted release path: $path (uid=$owner mode=$mode)." >&2
+            return 1
+        fi
         path=$(dirname -- "$path")
     done
 }
 trusted_tree() {
+    local unsafe
     trusted_path "$1" || return 1
-    [[ -z $(find "$1" \( ! -user root -o \( ! -type l -a -perm /022 \) \) -print -quit) ]] || return 1
+    unsafe=$(find "$1" \( ! -user root -o \( ! -type l -a -perm /022 \) \) -print -quit) || return 1
+    if [[ -n $unsafe ]]; then
+        echo "Untrusted release tree entry: $unsafe ($(stat -c 'uid=%u mode=%a' -- "$unsafe"))." >&2
+        return 1
+    fi
     while IFS= read -r -d '' link; do trusted_path "$link" || return 1; done < <(find "$1" -type l -print0)
 }
 trusted_tree "$stage" || { echo 'Release and every parent must be root-owned and not group/world writable. Use /opt/telegram-journal-releases/2.4.8.' >&2; exit 1; }
