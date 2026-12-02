@@ -182,6 +182,7 @@ class Runtime:
             CREATE TABLE IF NOT EXISTS jr_profile_bootstrap(owner INTEGER PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS journal_accounts(user_id INTEGER PRIMARY KEY,next_tick INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS journal_connections(connection BLOB PRIMARY KEY,user_id INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS jr_route_recheck(connection BLOB PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS jr_inbox(id INTEGER PRIMARY KEY, data BLOB NOT NULL, received REAL NOT NULL,
                 expires REAL NOT NULL, owner INTEGER, lane BLOB NOT NULL, scope BLOB, control INTEGER NOT NULL DEFAULT 0, due REAL NOT NULL DEFAULT 0, attempts INTEGER NOT NULL DEFAULT 0);
             CREATE INDEX IF NOT EXISTS jr_inbox_owner ON jr_inbox(owner,id);
@@ -367,7 +368,10 @@ class Runtime:
         cid = event['id'] if connection else event['business_connection_id']
         key = self.central.index(('business_route', cid))
         row = self.db.execute('SELECT user_id FROM journal_connections WHERE connection=?', (key,)).fetchone()
-        if row and connection is None and not self.recovery.account_only(update.get('update_id')):
+        if connection is not None or self.recovery.account_only(update.get('update_id')):
+            with self.db:self.db.execute('INSERT OR IGNORE INTO jr_route_recheck VALUES (?)',(key,))
+        recheck=self.db.execute('SELECT 1 FROM jr_route_recheck WHERE connection=?',(key,)).fetchone()
+        if row and connection is None and not recheck:
             return row[0], None
         if connection is None:
             try:connection = await self.api.call('getBusinessConnection', business_connection_id=cid)
@@ -430,7 +434,10 @@ class Runtime:
                             with self.db:self.central.put(True,'broadcast_update',ident,expires_at=int(time.time())+2*86400)
                         else:revoked=await self.apply_event(owner,update,received,connection)
                         if connection is not None:
-                            with self.db:self.db.execute('INSERT OR IGNORE INTO journal_connections VALUES (?,?)',(self.central.index(('business_route',connection['id'])),owner))
+                            with self.db:
+                                route_key=self.central.index(('business_route',connection['id']))
+                                self.db.execute('INSERT OR IGNORE INTO journal_connections VALUES (?,?)',(route_key,owner))
+                                self.db.execute('DELETE FROM jr_route_recheck WHERE connection=?',(route_key,))
                         if self.command_menu and 'message' in update:self.command_menu.ensure(owner,((update.get('message') or {}).get('from') or {}).get('language_code'))
                         self.existing_owners.add(owner);self.idle_until[owner]=0;self.maintenance_after[owner]=0
                         with self.db:self.db.execute('DELETE FROM jr_profile_bootstrap WHERE owner=?',(owner,))

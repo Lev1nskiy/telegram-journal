@@ -82,6 +82,22 @@ class IncidentV4(unittest.IsolatedAsyncioTestCase):
         await self.runtime.recovery.reconcile();await self.processed()
         self.assertEqual(self.runtime.metrics.counts['handler_errors'],0)
 
+    async def test_legacy_rejected_route_keeps_expected_owner_and_forces_dependent_get(self):
+        await self.register(11)
+        key=self.runtime.central.index(('business_route','11'))
+        with self.runtime.db:self.runtime.db.execute('INSERT INTO journal_connections VALUES (?,?)',(key,11))
+        calls=[];original=self.api.call
+        async def api(method,**params):
+            if method=='getBusinessConnection':calls.append(1);raise c.bot.ApiError(403)
+            return await original(method,**params)
+        self.api.call=api
+        self.legacy(c.event(1000,11,1000,text='Синтетическое событие'))
+        self.submit(c.event(1001,11,1001,text='Синтетическое зависимое событие'))
+        await self.processed()
+        self.assertEqual(len(calls),2)
+        self.assertEqual(self.runtime.db.execute('SELECT user_id FROM journal_connections WHERE connection=?',(key,)).fetchone(),(11,))
+        self.assertEqual(self.runtime.db.execute("SELECT count(*) FROM jr_ingress_outcomes WHERE id>=1000 AND outcome='REJECTED'").fetchone()[0],2)
+
     async def test_unknown_admin_and_unreadable_metadata_are_not_blanket_reset(self):
         await self.register(11)
         self.legacy(c.direct(1000,11,'/broadcast'),'UNKNOWN')
