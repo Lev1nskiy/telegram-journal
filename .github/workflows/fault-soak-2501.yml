@@ -1,3 +1,4 @@
+# Исправлено имя ASR fixture: результат отчёта не перекрывает функцию ответа.
 # Уточнена fixture существующих Voice-профилей и проверка writer repair.
 # Настоящий ONNX и полный Voice HTTP-mock pipeline в длительном soak.
 # Финальная проверка после deadline fencing, Health V2 и independent notifier.

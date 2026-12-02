@@ -7,7 +7,7 @@ from cryptography.fernet import Fernet
 import bot_22_experimental as bot
 from journal_runtime import Runtime,Metrics
 from qa.test_concurrency import FakeAPI,direct,event
-from qa.test_voice_intelligence import AUDIO,config,result
+from qa.test_voice_intelligence import AUDIO,config,result as asr_result
 from qa.benchmark_search_250 import model
 from voice_asr import GroqASRProvider
 import httpx
@@ -30,7 +30,7 @@ async def run(args):
         api.fetch=fetch
         async def asr(request):
             await asyncio.sleep(.05)
-            return httpx.Response(200,json=result('Купи молоко завтра'))
+            return httpx.Response(200,json=asr_result('Купи молоко завтра'))
         with patch.dict(os.environ,{'GROQ_API_KEY':'synthetic-placeholder','VOICE_ENABLED':'1','VOICE_ZDR_VERIFIED':'1','VOICE_FREE_TIER_VERIFIED_AT':str(int(time.time()))}),patch.object(bot,'key_for',new=lambda ident,path:keys.setdefault(ident,Fernet.generate_key())):
             runtime=Runtime(bot,root/'journal-99.sqlite3',Fernet.generate_key(),99,api)
             runtime.broadcast.admins=frozenset((11,12))
