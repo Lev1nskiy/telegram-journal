@@ -46,6 +46,17 @@ async def run(args):
                 batch=[]
                 for owner in range(11,17):ident+=1;batch.append(direct(ident,owner,'/start'))
                 assert runtime.ingest(batch);await drain()
+                # Стенд шести уже подключённых beta-профилей после миграции:
+                # исходная граница обработки Voice предшествует новым тестовым событиям.
+                for owner in range(11,17):
+                    def prepare(account,o=owner):
+                        st=account.store;now=int(time.time())
+                        with st.db:
+                            st.archive.access.remember({'id':str(o),'user':{'id':o},'user_chat_id':o,'is_enabled':True},now)
+                            st.put({'mode':'active','cid':str(o),'since':now-10,'days':30},'ja_policy',o,9000+o)
+                            st.put(now-10,'voice_processing_epoch_2451',o)
+                        st.voice.config=config()
+                    await runtime.work(owner,prepare)
                 while time.monotonic()-start<args.seconds:
                     mid+=1;batch=[]
                     for owner in range(11,17):
@@ -79,7 +90,7 @@ async def run(args):
                 for minute in (15,30,60,120):
                     if actual_active>=minute*60 and minute not in milestones:
                         milestones.append(minute);print('SOAK_MILESTONE '+json.dumps({'minutes':minute,'actual_seconds':actual_active,'result':'PASS'}),flush=True)
-                assert runtime.search.batches>0 and runtime.voice.counts['completed']>0
+                assert runtime.search.batches>0 and runtime.voice.counts['completed']>0,{'search_batches':runtime.search.batches,'voice':dict(runtime.voice.counts),'ready':runtime.voice.ready(),'queues':runtime.voice.queue_counts}
                 accepted=runtime.db.execute("SELECT count(*) FROM jb_deliveries WHERE status='API_ACCEPTED'").fetchone()[0]
                 assert accepted>=6
                 voice_completed=runtime.voice.counts['completed'];search_batches=runtime.search.batches

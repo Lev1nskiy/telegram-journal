@@ -105,6 +105,7 @@ class SemanticSearchProvider:
             except (InvalidToken,ValueError,KeyError,TypeError,OverflowError):
                 if len(corrupt)<32:
                     corrupt.append(row[0])
+        if corrupt and getattr(index,'readonly_query',False):index.query_corrupt=corrupt
         if corrupt and not getattr(index,'readonly_query',False):
             with index.db:
                 index.db.executemany('DELETE FROM js_documents WHERE version=?',[(v,) for v in corrupt])

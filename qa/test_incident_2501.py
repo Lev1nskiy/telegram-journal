@@ -160,3 +160,24 @@ class IncidentTest(unittest.IsolatedAsyncioTestCase):
             await self.processed()
         self.assertEqual(observed,[1])
         self.assertEqual(self.runtime.metrics.counts['handler_errors'],0)
+
+    async def test_readonly_search_requests_conditional_repair_on_profile_writer(self):
+        await self.consent(11)
+        with patch.object(self.runtime.search,'schedule_many'):
+            if self.runtime.search.active:await self.runtime.search.active
+            self.ident+=1;self.submit(con.event(self.ident,11,990,text='Синтетический источник'))
+            await self.processed()
+            def corrupt(account):
+                st=account.store;v=st.db.execute('SELECT max(id) FROM ja_versions').fetchone()[0]
+                source=st.search.index.read_source(v)
+                with st.db:st.db.execute('INSERT OR REPLACE INTO js_documents VALUES (?,?,?,?,?,?)',(v,bytes.fromhex(source['scope']),st.search.index.model_id,source['digest'],b'corrupt',time.time()+60))
+                return v
+            version=await self.runtime.work(11,corrupt)
+            class Provider:
+                def __init__(inner,index):index.query_corrupt=[version];inner.status={'state':'READY'}
+                def search(inner,query):return []
+            with patch('deep_search.HybridSearchProvider',new=Provider):
+                self.ident+=1;self.submit(con.direct(self.ident,11,'/search --semantic источник'))
+                await self.processed()
+            result=await self.runtime.work(11,lambda a:(a.store.db.execute('SELECT count(*) FROM js_documents WHERE version=?',(version,)).fetchone()[0],a.store.db.execute('SELECT count(*) FROM js_jobs WHERE version=?',(version,)).fetchone()[0]))
+            self.assertEqual(result,(0,1))

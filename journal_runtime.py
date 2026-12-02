@@ -450,6 +450,16 @@ class Runtime:
         for _ in range(3):
             def apply_prepared(account):
                 search=account.store.search
+                # Ремонт производного индекса выполняет writer после read-only
+                # scan и только если payload не сменился за время вычисления.
+                repairs=prepared.get('_runtime_repairs',[]) if prepared else []
+                if repairs:
+                    with account.store.db:
+                        for version,payload in repairs:
+                            removed=account.store.db.execute('DELETE FROM js_documents WHERE version=? AND payload=?',(version,payload)).rowcount
+                            if removed and account.store.db.execute('SELECT count(*) FROM js_jobs').fetchone()[0]<512:
+                                account.store.db.execute('INSERT OR IGNORE INTO js_jobs(version) VALUES (?)',(version,))
+                                account.store.put('INDEX_REPAIR','js_error')
                 search.runtime_defer_queries=True;search.runtime_prepared_query=prepared
                 try:return self.apply(account,update,received,connection)
                 finally:search.runtime_defer_queries=False;search.runtime_prepared_query=None
@@ -461,8 +471,16 @@ class Runtime:
                 def compute(account,state=request.state):
                     search=account.store.search;db=account.store.db
                     if db.in_transaction:raise LockContractError('QUERY_TRANSACTION_ACTIVE')
-                    db.execute('PRAGMA query_only=ON');search.index.readonly_query=True
-                    try:search.run_query(state);return state
+                    db.execute('PRAGMA query_only=ON');search.index.readonly_query=True;search.index.query_corrupt=[]
+                    try:
+                        search.run_query(state)
+                        repairs=[]
+                        for version in search.index.query_corrupt:
+                            row=db.execute('SELECT payload FROM js_documents WHERE version=?',(version,)).fetchone()
+                            if row:repairs.append((version,row[0]))
+                        state['_runtime_repairs']=repairs
+                        if repairs:state['status'].update(state='DEGRADED',reason='INDEX_REPAIR')
+                        return state
                     finally:search.index.readonly_query=False;db.execute('PRAGMA query_only=OFF')
                 prepared=await self.work(owner,compute,export=True)
         raise WorkTimeout('SEARCH_REVISION_CHANGED')
