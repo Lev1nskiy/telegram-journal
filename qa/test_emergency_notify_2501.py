@@ -1,5 +1,6 @@
 """Аварийная утилита: только синтетические профили и HTTP, без реальных отправок."""
 import contextlib
+import os
 import hashlib
 import sqlite3
 import tempfile
@@ -11,7 +12,7 @@ from unittest.mock import Mock
 from cryptography.fernet import Fernet
 import bot_22_experimental as bot
 from broadcast_audience import profile_facts
-from ops.emergency_notify import ReadStore,Ledger,send_one
+from ops.emergency_notify import ReadStore,Ledger,send_one,secret
 
 class EmergencyTest(unittest.TestCase):
     def test_readonly_profile_reuses_permissions_without_creating_schema_or_cursor(self):
@@ -61,3 +62,17 @@ class EmergencyTest(unittest.TestCase):
         for code,state in ((429,'RATE_LIMITED'),(403,'BOT_BLOCKED'),(400,'REJECTED'),(503,'UNKNOWN_DELIVERY')):
             client.post.return_value=SimpleNamespace(status_code=code,json=lambda c=code:{'ok':False,'error_code':c})
             self.assertEqual(send_one(client,'SYNTHETIC',11,'Сбой'),(state,code))
+
+    @unittest.skipUnless(hasattr(os,'getuid'),'Проверка POSIX прав выполняется на Linux')
+    def test_legacy_key_requires_private_parent_and_token_requires_private_file(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root=Path(folder);keys=root/'.telegram-journal-keys';keys.mkdir(mode=0o700)
+            key=keys/'99.key';key.write_bytes(b'synthetic');key.chmod(0o644)
+            self.assertEqual(secret(key,os.getuid()),b'synthetic')
+            keys.chmod(0o755)
+            with self.assertRaisesRegex(ValueError,'UNSAFE_CREDENTIAL'):secret(key,os.getuid())
+            keys.chmod(0o700);key.chmod(0o666)
+            with self.assertRaisesRegex(ValueError,'UNSAFE_CREDENTIAL'):secret(key,os.getuid())
+            token=root/'.bot-token';token.write_bytes(b'synthetic');token.chmod(0o644)
+            with self.assertRaisesRegex(ValueError,'UNSAFE_CREDENTIAL'):secret(token,os.getuid())
+            token.chmod(0o600);self.assertEqual(secret(token,os.getuid()),b'synthetic')

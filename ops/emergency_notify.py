@@ -36,7 +36,13 @@ def secret(path,uid):
     fd=os.open(path,os.O_RDONLY|os.O_NOFOLLOW)
     with os.fdopen(fd,'rb') as stream:
         info=os.fstat(stream.fileno())
-        if not stat.S_ISREG(info.st_mode) or info.st_uid not in (0,uid) or info.st_mode&0o077 or info.st_size>4096:
+        parent=path.parent.lstat()
+        # Старый key_for создавал 0644 внутри закрытого 0700 каталога.
+        # Это существующий защищённый механизм; token-файлы всё ещё требуют 0600.
+        private_key=(path.parent.name=='.telegram-journal-keys' and not stat.S_ISLNK(parent.st_mode)
+                     and parent.st_uid in (0,uid) and not parent.st_mode&0o077)
+        unsafe_permissions=info.st_mode&0o022 or info.st_mode&0o077 and not private_key
+        if not stat.S_ISREG(info.st_mode) or info.st_uid not in (0,uid) or unsafe_permissions or info.st_size>4096:
             raise ValueError('UNSAFE_CREDENTIAL_FILE')
         return stream.read(4097).strip()
 

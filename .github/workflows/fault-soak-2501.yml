@@ -1,3 +1,4 @@
+# Настоящий ONNX и полный Voice HTTP-mock pipeline в длительном soak.
 # Финальная проверка после deadline fencing, Health V2 и independent notifier.
 name: Journal 2.5.0.1 recovery load soak
 on:
@@ -63,6 +64,9 @@ jobs:
           name: load-2501
           path: /tmp/load/
   soak:
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      TOKENIZERS_PARALLELISM: 'false'
     runs-on: ubuntu-24.04
     timeout-minutes: 135
     steps:
@@ -71,7 +75,10 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.lock
-      - run: python qa/soak_incident_2501.py --seconds '${{ inputs.soak_seconds || '7200' }}' --output /tmp/soak/report.json
+      - name: Короткий смешанный preflight
+        run: python qa/soak_incident_2501.py --seconds 20 --output /tmp/soak/preflight.json
+      - name: Фактические 120 минут смешанного runtime
+        run: python qa/soak_incident_2501.py --seconds '${{ inputs.soak_seconds || '7200' }}' --output /tmp/soak/report.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 import functools
 import inspect
 import secrets
-from runtime_safety import ProfileLock,WorkTimeout,LockContractError,lock_snapshot,operation_category,admin_event,ingress_deadline
+from runtime_safety import ProfileLock,WorkTimeout,LockContractError,lock_snapshot,operation_category,admin_event,ingress_deadline,SearchQueryDeferred
 import hashlib
 import json
 import logging
@@ -407,10 +407,9 @@ class Runtime:
                         try:handled=done or await self.broadcast.handle(update)
                         finally:admin_event.reset(context)
                         revoked=None
-                        async with self.owner_locks[owner]:
-                            if handled:
-                                with self.db:self.central.put(True,'broadcast_update',ident,expires_at=int(time.time())+2*86400)
-                            else:revoked=await self.work(owner,self.apply,update,received,connection)
+                        if handled:
+                            with self.db:self.central.put(True,'broadcast_update',ident,expires_at=int(time.time())+2*86400)
+                        else:revoked=await self.apply_event(owner,update,received,connection)
                         if connection is not None:
                             with self.db:self.db.execute('INSERT OR IGNORE INTO journal_connections VALUES (?,?)',(self.central.index(('business_route',connection['id'])),owner))
                         if self.command_menu and 'message' in update:self.command_menu.ensure(owner,((update.get('message') or {}).get('from') or {}).get('language_code'))
@@ -445,6 +444,28 @@ class Runtime:
         with self.db:
             self.db.execute('UPDATE jr_inbox SET attempts=?,due=? WHERE id=?',(attempts,time.time()+min(30,2**min(attempts,4)),ident))
             self.db.execute('UPDATE jr_ingress SET state=?,reason=? WHERE id=?',(state,reason,ident))
+
+    async def apply_event(self,owner,update,received,connection):
+        prepared=None
+        for _ in range(3):
+            def apply_prepared(account):
+                search=account.store.search
+                search.runtime_defer_queries=True;search.runtime_prepared_query=prepared
+                try:return self.apply(account,update,received,connection)
+                finally:search.runtime_defer_queries=False;search.runtime_prepared_query=None
+            try:
+                async with self.owner_locks[owner]:return await self.work(owner,apply_prepared)
+            except SearchQueryDeferred as request:
+                # SQLite/ONNX scan использует отдельный read-only connection и
+                # executor; транзакция ingress уже откатилась, locks отпущены.
+                def compute(account,state=request.state):
+                    search=account.store.search;db=account.store.db
+                    if db.in_transaction:raise LockContractError('QUERY_TRANSACTION_ACTIVE')
+                    db.execute('PRAGMA query_only=ON');search.index.readonly_query=True
+                    try:search.run_query(state);return state
+                    finally:search.index.readonly_query=False;db.execute('PRAGMA query_only=OFF')
+                prepared=await self.work(owner,compute,export=True)
+        raise WorkTimeout('SEARCH_REVISION_CHANGED')
 
     def apply(self, account, update, received, connection):
         store = account.store

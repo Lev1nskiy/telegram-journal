@@ -42,3 +42,10 @@ def lock_snapshot(locks):
     return dict(held=sum(v.locked() for v in values),waiters=sum(v.waiters for v in values),
         longest_hold_seconds=max((now-v.since for v in values if v.locked()),default=0),
         long_holds=sum(v.locked() and now-v.since>2 for v in values),categories=dict(categories))
+
+
+class SearchQueryDeferred(RuntimeError):
+    def __init__(self,state):
+        import copy
+        self.state=copy.deepcopy(state)
+        super().__init__('SEARCH_COMPUTATION_DEFERRED')

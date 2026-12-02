@@ -145,3 +145,18 @@ class IncidentTest(unittest.IsolatedAsyncioTestCase):
                 await self.runtime.work(11,lambda a:writes.append(1))
         finally:ingress_deadline.reset(token)
         self.assertEqual(writes,[])
+
+    async def test_search_compute_uses_readonly_export_outside_ingress_transaction(self):
+        await self.consent(11);observed=[]
+        class Provider:
+            def __init__(inner,index):
+                self.assertTrue(threading.current_thread().name.startswith('journal-export'))
+                self.assertFalse(index.db.in_transaction)
+                self.assertEqual(index.db.execute('PRAGMA query_only').fetchone()[0],1)
+                inner.status={'state':'READY'};observed.append(1)
+            def search(inner,query):return []
+        with patch('deep_search.HybridSearchProvider',new=Provider):
+            self.ident+=1;self.submit(con.direct(self.ident,11,'/search --semantic синтетический запрос'))
+            await self.processed()
+        self.assertEqual(observed,[1])
+        self.assertEqual(self.runtime.metrics.counts['handler_errors'],0)
