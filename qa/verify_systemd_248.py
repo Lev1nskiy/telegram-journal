@@ -140,11 +140,16 @@ def prepare_fixture_opt(report):
     if not stat.S_ISDIR(before.st_mode):
         raise RuntimeError("Fixture /opt must be a real directory")
     report["fixture_opt_before"] = {"uid": before.st_uid, "gid": before.st_gid,
-                                    "mode": oct(stat.S_IMODE(before.st_mode))}
+                                    "mode": oct(stat.S_IMODE(before.st_mode)),
+                                    "default_acl": "system.posix_acl_default" in os.listxattr(opt)}
     # Образ runner может отдавать /opt пользователю runner. Не изменяем
     # установщик: готовим root-owned родителя только в одноразовой тестовой VM.
     os.chown(opt, 0, 0)
     opt.chmod(0o755)
+    # chmod ограничивает access ACL, но сохраняет default ACL. Наследуемые
+    # разрешения образа иначе вновь создают writable каталоги даже при umask 022.
+    if report["fixture_opt_before"]["default_acl"]:
+        os.removexattr(opt, "system.posix_acl_default")
     report["checks"]["protected_fixture_opt"] = {"result": "PASS", "uid": opt.stat().st_uid,
                                                   "mode": oct(stat.S_IMODE(opt.stat().st_mode))}
 
@@ -156,6 +161,7 @@ def verify_untrusted_stage(report, journal_uid, journal_gid):
              ("stage_writable", STAGE, None, 0o775),
              ("file_writable", STAGE / "README.md", None, 0o664))
     results = {}
+    report["checks"]["reject_untrusted_stage"] = results
     for name, path, owner, mode in cases:
         before = path.stat()
         try:
@@ -166,14 +172,14 @@ def verify_untrusted_stage(report, journal_uid, journal_gid):
             result = subprocess.run(["bash", str(STAGE / "ops/install_candidate.sh"),
                                      "age1syntheticfixture", report["source_commit"]],
                                     capture_output=True, text=True, timeout=30)
-            assert result.returncode != 0 and str(path) in result.stderr, result.stderr
-            assert "Untrusted release " in result.stderr, result.stderr
+            kind = "tree entry" if name == "file_writable" else "path"
+            assert result.returncode != 0, result.stdout
+            assert f"Untrusted release {kind}: {path} (" in result.stderr, result.stderr
             assert not Path("/var/backups/telegram-journal-code").exists()
             results[name] = {"result": "PASS", "path": str(path), "exit": result.returncode}
         finally:
             os.chown(path, before.st_uid, before.st_gid)
             path.chmod(stat.S_IMODE(before.st_mode))
-    report["checks"]["reject_untrusted_stage"] = results
 
 
 def service_ready(version, seconds=60):
@@ -227,6 +233,9 @@ def main():
     try:
         prepare_fixture_opt(report)
         run("useradd", "--system", "--create-home", "--home-dir", HOME, "--shell", "/usr/sbin/nologin", "journal")
+        for parent in (APP.parent, STAGE.parent):
+            parent.mkdir(mode=0o755)
+            parent.chmod(0o755)
         copy_public(args.baseline_dir, APP)
         copy_public(args.source, STAGE)
         user = pwd.getpwnam("journal")
