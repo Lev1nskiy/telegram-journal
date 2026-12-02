@@ -93,9 +93,12 @@ async def detail(manager, owner, ident):
              f"Ожидают: {counts.get('PENDING', 0) + counts.get('RETRY', 0)}",
              f"⚠️ Ошибок: {counts.get('FAILED', 0)} · неопределённых: {counts.get('UNKNOWN_DELIVERY', 0)}",
              f"Пропущено: {counts.get('SKIPPED', 0)} · попыток: {stats['attempts']}",
+             f"Повторов: {stats['retries']}",
              f"⏱ {stats['seconds']:.0f} с", "API_ACCEPTED означает принятие API, не прочтение."]
     if stats["errors"]:
         lines.append("Причины: " + ", ".join(escape(k) + ": " + str(v) for k, v in sorted(stats["errors"].items())))
+    if stats["http_codes"]:
+        lines.append("HTTP: " + ", ".join(str(k) + ": " + str(v) for k, v in sorted(stats["http_codes"].items())))
     if campaign["due"]:
         lines.append("Срок: " + datetime.fromtimestamp(campaign["due"], timezone.utc).strftime("%d.%m.%Y %H:%M UTC"))
     await card(manager, owner, "\n".join(lines), campaign_keyboard(manager, campaign, owner))

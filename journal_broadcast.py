@@ -138,8 +138,9 @@ class BroadcastManager:
         await self.enqueue(owner,campaign['method'],campaign['payload'])
         reasons={'PROFILE_INCOMPLETE':'Неполные профили','NO_ACTIVE_CONNECTION':'Без активного подключения','NOTIFICATION_DISABLED':'Отключили категорию','BOT_BLOCKED':'Заблокировали бота','PRIVATE_CHAT_UNAVAILABLE':'Личный чат недоступен','PLATFORM_RESTRICTED':'Ограничены платформой','DELIVERY_UNKNOWN':'Нужна проверка доставки'}
         exclusions='\n'.join(f'{reasons[k]}: {v}' for k,v in audience['excluded'].items() if v)
+        from broadcast_admin import campaign_keyboard
         await self.say(owner,f"📢 Предпросмотр · {ident}\nКатегория: {CATEGORIES[campaign['category']]}\n👥 Профилей: {audience['profiles']}\n✅ С активным подключением: {audience['active_profiles']}\n{exclusions}\n📨 Получат сейчас: {audience['eligible']}\nОтправка только после подтверждения.",
-            __import__('broadcast_admin').campaign_keyboard(self,campaign,owner))
+            campaign_keyboard(self,campaign,owner))
 
     async def confirm(self,owner,ident,revision):
         campaign=self.get(owner,ident)
@@ -199,9 +200,11 @@ class BroadcastManager:
         counts=dict(self.db.execute('SELECT status,count(*) FROM jb_deliveries WHERE campaign=? GROUP BY status',(ident,)))
         errors=dict(self.db.execute('SELECT error,count(*) FROM jb_deliveries WHERE campaign=? AND error IS NOT NULL GROUP BY error',(ident,)))
         attempts=self.db.execute('SELECT COALESCE(sum(attempts),0) FROM jb_deliveries WHERE campaign=?',(ident,)).fetchone()[0]
+        retries=self.db.execute('SELECT COALESCE(sum(CASE WHEN attempts>1 THEN attempts-1 ELSE 0 END),0) FROM jb_deliveries WHERE campaign=?',(ident,)).fetchone()[0]
+        http_codes=dict(self.db.execute('SELECT http_code,count(*) FROM jb_deliveries WHERE campaign=? AND http_code IS NOT NULL GROUP BY http_code',(ident,)))
         return {'id':ident,'state':campaign['state'],'created':campaign['created'],'due':campaign['due'],
                 'started':campaign.get('started'),'finished':campaign.get('finished'),'counts':counts,'total':sum(counts.values()),
-                'errors':errors,'attempts':attempts,'audience':campaign.get('audience_summary',{}),
+                'errors':errors,'http_codes':http_codes,'attempts':attempts,'retries':retries,'audience':campaign.get('audience_summary',{}),
                 'seconds':max(0,campaign.get('finished',time.time())-campaign.get('started',campaign['created']))}
 
     def finish_campaign(self,ident):
@@ -209,7 +212,7 @@ class BroadcastManager:
         if any(counts.get(s,0) for s in ('PENDING','RETRY','SENDING')):return
         row=self.db.execute('SELECT data,state FROM jb_campaigns WHERE id=?',(ident,)).fetchone()
         if not row or row[1] in TERMINAL:return
-        campaign=self.store.unpack(row[0]);campaign['state']='COMPLETED_WITH_ZERO_RECIPIENTS' if not counts else 'PARTIAL' if counts.get('FAILED') or counts.get('UNKNOWN_DELIVERY') else 'COMPLETED'
+        campaign=self.store.unpack(row[0]);campaign['state']='COMPLETED_WITH_ZERO_RECIPIENTS' if not counts or counts.get('SKIPPED')==sum(counts.values()) else 'PARTIAL' if counts.get('FAILED') or counts.get('UNKNOWN_DELIVERY') else 'COMPLETED'
         campaign['finished']=time.time();self.save(campaign)
         from broadcast_automation import request_report
         request_report(self,ident)
@@ -343,13 +346,16 @@ class BroadcastManager:
             http_code=error.code;error_category=error.category
             if error.code==429 and attempts<4:
                 status='RETRY';retry_at=now+max(1,error.retry,2**attempts)
-            elif error.code==403:status='FAILED';blocked=True
+            elif error.code==403:status='FAILED';blocked=error.category not in ('private_chat_unavailable','platform_restricted')
             elif error.code in (400,401,404):status='FAILED'
             elif not claimed and attempts<4:status='RETRY';retry_at=now+2**(attempts+1)
             else:status='UNKNOWN_DELIVERY' if claimed else 'FAILED'
         except Exception:
             # Includes a failed eligibility read. No content/exception text is logged.
-            status='UNKNOWN_DELIVERY' if claimed else 'FAILED'
+            error_category='delivery_unknown' if claimed else 'profile_read_failed'
+            if claimed:status='UNKNOWN_DELIVERY'
+            elif attempts<4:status='RETRY';retry_at=now+2**(attempts+1)
+            else:status='FAILED'
         with self.db:
             self.db.execute('UPDATE jb_deliveries SET status=?,due=?,error=?,http_code=?,updated=? WHERE campaign=? AND recipient=?',(status,retry_at,error_category,http_code,time.time(),ident,recipient))
             if status=='RETRY' and not claimed:
@@ -361,6 +367,9 @@ class BroadcastManager:
             await self.runtime.work(recipient,block)
         self.runtime.metrics.count('broadcast_'+status.lower())
         if status=='API_ACCEPTED':await self.runtime.work(recipient,delivery_result,'API_ACCEPTED',None,facts.get('private_chat_id'))
+        elif error_category in ('private_chat_unavailable','platform_restricted'):
+            await self.runtime.work(recipient,delivery_result,error_category.upper(),error_category)
+        elif blocked:await self.runtime.work(recipient,delivery_result,'BOT_BLOCKED','bot_blocked')
 
     async def close(self):
         if self.task:await self.task
