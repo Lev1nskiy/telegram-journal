@@ -31,7 +31,10 @@ class ControlPlane:
 
     def render(self, name):
         if name == '/version':
-            return 'Journal ' + self.r.bot.VERSION
+            return ('Журнал ' + self.r.bot.VERSION + '. Уведомления о правках и удалениях. '
+                    'Обычные входящие сохраняются тихо в доступных диалогах Telegram. '
+                    'Новые архивы — 30 дней; прежние сроки и явные запреты сохранены. '
+                    'Memory и распознавание голосовых включены постоянно. /help')
         if name == '/help':
             from journal_commands import help_text
             return help_text()
@@ -78,7 +81,7 @@ class ControlPlane:
         rows=self.r.db.execute("SELECT id,data,expires,owner FROM jr_control WHERE state='PENDING' AND due<=? AND owner NOT IN (SELECT owner FROM jr_control WHERE state='SENDING') ORDER BY id LIMIT 1", (time.time(),)).fetchall()
         if rows:
             row=rows[0]
-            self.next_send=time.monotonic()+.5
+            self.next_send=time.monotonic()+.05
             self.active[row[3]]=self.r.spawn(self.deliver(row))
 
     async def deliver(self,row):

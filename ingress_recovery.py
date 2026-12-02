@@ -83,7 +83,9 @@ class Recovery:
             if row[0] in self.r.handling or any(v['owner']==row[4] and not v['export'] for v in self.r.pending_work.values()):continue
             try:update=self.r.central.unpack(row[1])
             except Exception:
-                self.trace(row,{},'FENCED','PAYLOAD_UNREADABLE');continue
+                self.trace(row,{},'FENCED','PAYLOAD_UNREADABLE')
+                with self.db:self.db.execute('INSERT OR REPLACE INTO jr_recovery_v4 VALUES (?,?,?)',(row[0],'FENCED',row[3]))
+                continue
             decision='FENCED';reason='UNPROVEN_LEGACY_EFFECT'
             owner=Accounts.private_sender(update.get('message') or {}) or Accounts.callback_sender(update.get('callback_query') or {},self.r.bot_id) or row[4]
             if self.r.central.get('broadcast_update',row[0]):

@@ -6,7 +6,7 @@ Final Runtime Stabilization & Emergency Recovery. Основа: `3467fd9931b46c3
 
 Исправлены неполное восстановление legacy ingress, зависимость служебных команд от очереди профиля и противоречие Health V3 при изолированной lane. Никаких новых продуктовых функций.
 
-Управляющие `/version`, `/runtime_status`, `/help` имеют собственные encrypted durable queue и HTTP client, два одновременных запроса и ограничение 2 отправки/с. При неопределённой доставке автоматический повтор запрещён. Для обычных команд сохраняются прежние транзакции, account_update и durable outbox.
+Управляющие `/version`, `/runtime_status`, `/help` имеют собственные encrypted durable queue и HTTP client, два одновременных запроса и общий с остальными отправками лимит 20 запросов/с. При неопределённой доставке автоматический повтор запрещён. Для обычных команд сохраняются прежние транзакции, account_update и durable outbox.
 
 Recovery V4 проверяет commit markers и замкнутый набор транзакционных account handlers. Неопределённый административный эффект остаётся fenced; устаревшая read-only административная карточка получает явный REJECTED_SUPERSEDED. Cursor и исходный expires не меняются. Политика не сбрасывает TERMINAL/UNKNOWN целиком и не удаляет связь connection/owner.
 

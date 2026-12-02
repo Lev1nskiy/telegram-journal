@@ -42,7 +42,7 @@ class AsyncTelegram:
         if _lane=='status':lane='status'
         gate = self.status_gate if lane=='status' else self.control_gate if lane=='control' else self.media_gate if lane == 'files' else self.send_gate if lane == 'send' else asyncio.Semaphore(1)
         async with gate:
-            if lane == 'send':
+            if lane in ('send','status'):
                 async with self.rate_lock:
                     delay = max(0, self.next_send - time.monotonic())
                     self.next_send = max(self.next_send, time.monotonic()) + .05

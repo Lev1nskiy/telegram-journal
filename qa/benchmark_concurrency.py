@@ -36,6 +36,8 @@ async def exercise(users, duration=0, slow=0, native=False):
                 self.network=AsyncTelegram('SYNTHETIC',bot.ApiError,self.metrics,transport=httpx.MockTransport(self.respond))
             async def call(self,method,**params):
                 return await self.network.call(method,**params)
+            async def control_call(self,method,**params):
+                return await self.network.control_call(method,**params)
             async def close(self):
                 await self.network.close()
             async def respond(self,request):

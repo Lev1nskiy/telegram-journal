@@ -28,7 +28,7 @@ jobs:
       - name: Параллельные индекс A50k, поиск B, Voice C, правка и удаление D, mock-рассылка
         run: python qa/benchmark_search_runtime_250.py --work /tmp/search-runtime --output /tmp/search-integration/concurrency.json
       - name: Отдельный смешанный soak 30 минут
-        run: python qa/soak_incident_2501.py --seconds 1800 --output /tmp/search-integration/soak.json
+        run: python qa/soak_incident_2503.py --seconds 1800 --output /tmp/search-integration/soak.json
       - uses: actions/upload-artifact@v4
         if: always()
         with:

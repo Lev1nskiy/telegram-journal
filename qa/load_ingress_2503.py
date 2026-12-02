@@ -41,7 +41,7 @@ async def exercise(size):
                     while not r.ingest([direct(1000+size+i,11,name)]):
                         assert time.monotonic()<deadline;await asyncio.sleep(.01)
                     begin=time.monotonic();before=len(api.sent)
-                    while not any(p.get('chat_id')==11 and ('Journal' in p.get('text','') or name=='/help' and 'search' in p.get('text','')) for _,_,p in api.sent[before:]):
+                    while not any(p.get('chat_id')==11 and p.get('text')==r.control.render(name) for _,_,p in api.sent[before:]):
                         assert time.monotonic()-begin<3, 'CONTROL_P95_EXCEEDED';await asyncio.sleep(.01)
                     latencies.append(time.monotonic()-begin)
                 deadline=started+max(30,size/20)
