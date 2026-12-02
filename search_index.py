@@ -227,25 +227,28 @@ class SearchIndexManager:
             self.store.forget('js_error')
             return True
 
-    def decode(self, row, now):
+    def decode(self, row, now, *, owner=None, scope_allowed=None):
         """Сверка зашифрованного envelope с актуальным источником до ранжирования."""
         import numpy as np
         version, scope, model, digest, payload, expires, identity, revision, blob, transcript, current_deadline, availability, latest, deleted = row
         if model != self.model_id or expires <= now or current_deadline <= now or availability == 'restricted':
+            return None
+        owner=self.owner() if owner is None else owner
+        if scope_allowed is False or scope_allowed is None and not self.archive.access.allowed_scope(scope):
             return None
         raw = self.store.cipher.decrypt(payload)
         size = struct.unpack('<I',raw[:4])[0]
         if size > 200000:
             raise ValueError('INDEX_HEADER')
         meta = json.loads(raw[4:4+size])
-        if (meta.get('schema') != INDEX_VERSION or meta.get('owner') != self.owner() or meta.get('version') != version
+        if (meta.get('schema') != INDEX_VERSION or meta.get('owner') != owner or meta.get('version') != version
                 or meta.get('model') != self.model_id or meta.get('dimension') != self.encoder.dimension
                 or meta.get('scope') != scope.hex() or meta.get('identity') != identity.hex()
                 or meta.get('revision') != revision.hex() or meta.get('digest') != digest
                 or digest != hashlib.sha256(blob+(transcript or b'')).hexdigest()
-                or not hmac.compare_digest(scope,self.archive.scope(self.owner(),meta['chat']))):
+                or not hmac.compare_digest(scope,self.archive.scope(owner,meta['chat']))):
             raise ValueError('INDEX_BINDING')
-        if not self.archive.access.allowed(self.owner(),meta['chat']):
+        if scope_allowed is None and not self.archive.access.allowed(owner,meta['chat']):
             return None
         vectors = np.frombuffer(raw[4+size:],dtype='<f4')
         chunks = meta.get('chunks',0)

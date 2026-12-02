@@ -71,12 +71,16 @@ class SemanticSearchProvider:
         index=self.index
         vector=index.encoder.encode([query.query],query=True,batch_size=1)[0]
         threshold=float(index.encoder.spec.get('threshold',.8))
-        queue=[]; exact=[]; corrupt=[]
+        queue=[]; exact=[]; corrupt=[]; allowed_scopes={}
         folded=__import__('archive_search').normalize(query.query)
         terms=folded.split()
         for row in index.rows(query.requested_at):
             try:
-                item=index.decode(row,query.requested_at)
+                scope=row[1]
+                if scope not in allowed_scopes:
+                    allowed_scopes[scope]=index.archive.access.allowed_scope(scope)
+                if not allowed_scopes[scope]:continue
+                item=index.decode(row,query.requested_at,owner=query.owner,scope_allowed=True)
                 if item is None:
                     continue
                 source,vectors=item

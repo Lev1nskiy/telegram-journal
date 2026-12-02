@@ -35,6 +35,16 @@ class DeepSearch(ArchiveSearch):
                           query='',mode=self.store.get('ds_mode',owner) or 'hybrid',filters=asdict(SearchFilters()),
                           results=[],page=0,view='home',message=None,status={})
 
+    def open(self,owner,*,message=None,await_query=False):
+        token,state=self.new(owner)
+        state['message']=message
+        state['input_hint']=await_query
+        self.store.forget('ui_input',owner)
+        if await_query:
+            self.store.put({'token':token,'field':'query'},'ds_input',owner,expires_at=state['expires'])
+        self.send(token,state)
+        return token
+
     def save(self,token,state):
         self.store.put(state,'ds_session',state['owner'],token,expires_at=state['expires'])
         self.store.put(token,'ds_active',state['owner'],expires_at=state['expires'])
@@ -84,10 +94,13 @@ class DeepSearch(ArchiveSearch):
         common=[[b('🔎 Гибридный','mode.hybrid'),b('🧠 По смыслу','mode.semantic')],
                 [b('🎯 Точный','mode.exact')],
                 [b('📅 Период','period'),b('💬 Чат','chats')],
-                [b('📎 Тип и фильтры','filters'),b('Ввести запрос','input')]]
+                [b('📎 Тип и фильтры','filters'),b('Ввести запрос','input')],
+                [b('Задачи','nav.tasks'),b('Настройки','nav.settings')],
+                [b('Файлы','nav.files')]]
         if view=='home':
             info=self.index.diagnostics(owner)
             text='<b>🔍 Deep Search</b>\nНайди сообщение, файл или голосовое.\nРежим: '+MODES[state['mode']]
+            if state.get('input_hint'):text+='\nОтправьте поисковую фразу до 200 символов. /cancel — отмена.'
             if info['state']!='READY':text+='\nСмысловой индекс: '+info['state']+'. Поиск по словам доступен.'
             return Card(text,common+[[b('Состояние индекса','status'),b('Завершить','stop')]]),refs
         if view=='filters':
@@ -280,6 +293,17 @@ class DeepSearch(ArchiveSearch):
         state['message']=message.get('message_id');requery=False
         if action=='stop':self.command(owner,'/search_stop');acknowledge('Поиск завершён.');return True
         if action in ('period','chats','filters','status','rebuild'):state['view']=action
+        elif action.startswith('nav.') and action[4:] in ('tasks','settings','files'):
+            ui=getattr(self.store,'ui',None)
+            if ui:
+                self.store.forget('ds_input',owner)
+                target=action[4:]
+                new_token,new_state=ui.new(owner,'results' if target=='files' else target,view='all')
+                new_state['message']=state['message']
+                if target=='files':ui.load_results(new_token,new_state,files=True)
+                ui.save(new_token,new_state)
+                ui.send(owner,ui.render(new_token,new_state),message=state['message'],state=new_state)
+            acknowledge('Готово.');return True
         elif action=='results':state['view']='results' if state['query'] else 'home'
         elif action in ('next','prev'):state.update(page=max(0,state['page']+(1 if action=='next' else -1)),view='results')
         elif action=='input' or action=='period.input':

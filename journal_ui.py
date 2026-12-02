@@ -268,7 +268,7 @@ class JournalUI:
                 state.update(kind=target,page=0,selected=None,view='all');state.pop('chat',None)
             elif target=='search':
                 if getattr(self.store.search,'deep',False):
-                    self.store.search.command(owner,'/search')
+                    self.store.search.open(owner,message=state['message'],await_query=True)
                     self.ack(owner,query,'Поиск открыт.');return True
                 state.pop('chat',None);state.update(kind='prompt',prompt='Отправь поисковый запрос (до 200 символов). Ищу только в доступных архивах этого профиля.\n/cancel — отменить ввод.')
                 self.store.put({'token':token,'field':'search'},'ui_input',owner,expires_at=min(state['expires'],int(time.time())+300))
@@ -318,6 +318,7 @@ class JournalUI:
     def result_rows(self,state):
         result=[];owner=state['owner']
         for version in state.get('results',[])[:3]:
+            if getattr(self.store.search,'deep',False) and self.store.search.index.read_source(version) is None:continue
             row=self.store.db.execute('SELECT m.scope,m.retain_until,v.data,v.availability FROM ja_versions v JOIN ja_messages m ON m.id=v.msg WHERE v.id=? AND m.retain_until>?',(version,int(time.time()))).fetchone()
             if not row or row[3]=='restricted':continue
             data=self.store.unpack(row[2]);chat=data['chat_id']

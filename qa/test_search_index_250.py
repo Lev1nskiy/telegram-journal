@@ -129,9 +129,9 @@ class IndexTest(unittest.TestCase):
         self.assertEqual(self.query('--exact private'),[])
 
     def test_queue_is_bounded_and_replay_is_idempotent(self):
-        for n in range(QUEUE_LIMIT+10):message(self.store,n+1,'синтетический текст')
+        for n in range(QUEUE_LIMIT+10):message(self.store,n+1,'синтетический текст',now=self.now)
         self.assertEqual(self.store.db.execute('SELECT count(*) FROM js_jobs').fetchone()[0],QUEUE_LIMIT)
-        message(self.store,1,'синтетический текст')
+        message(self.store,1,'синтетический текст',now=self.now)
         self.assertEqual(self.store.db.execute('SELECT count(*) FROM ja_versions').fetchone()[0],QUEUE_LIMIT+10)
 
     def test_expired_lease_resumes_and_failure_retries_are_bounded(self):

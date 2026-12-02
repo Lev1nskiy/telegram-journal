@@ -276,6 +276,10 @@ class Store:
             for chat, deadline in delivery["sources"]:
                 if deadline <= time.time() or not self.archive.access.allowed(owner, chat):
                     return
+            for version,digest in delivery.get('references',[]):
+                if not getattr(self.search,'deep',False):return
+                source=self.search.index.read_source(version)
+                if not source or source['digest']!=digest:return
             payload = {k:v for k,v in payload.items() if k != "_journal_ui"}
         override = None
         try:

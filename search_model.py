@@ -28,11 +28,12 @@ def compatibility(spec):
 
 
 class OnnxEncoder:
-    def __init__(self, spec, folder, *, threads=1):
+    def __init__(self, spec, folder, *, threads=1, protected=False):
         self.spec, self.folder = spec, Path(folder)
         self.model_id = compatibility(spec)
         self.dimension = int(spec['dimension'])
         self.threads = max(1, min(int(threads), 2))
+        self.protected=protected
         self.lock = threading.RLock()
         self.session = None
         self.failure = None
@@ -45,6 +46,11 @@ class OnnxEncoder:
             path = self.folder / name
             if path.is_symlink() or not path.is_file():
                 raise ModelUnavailable('MODEL_UNAVAILABLE')
+            if self.protected:
+                for entry in (*reversed(path.parents),path):
+                    info=entry.lstat()
+                    if entry.is_symlink() or info.st_uid!=0 or info.st_mode & 0o022:
+                        raise ModelUnavailable('MODEL_PERMISSIONS')
             if path.stat().st_size != record['size'] or file_sha256(path) != record['sha256']:
                 raise ModelUnavailable('MODEL_CHECKSUM')
         if self.spec['files']['model.onnx']['size'] > 600 * 1024**2:
@@ -143,5 +149,5 @@ def default_encoder():
             registry = json.loads(Path(__file__).with_name('search_models.json').read_text(encoding='utf-8'))
             spec = registry['models'][registry['selected']]
             folder = Path(os.environ.get('JOURNAL_SEARCH_MODEL_DIR', '/opt/journal-search-models')) / spec['id']
-            _shared = OnnxEncoder(spec, folder)
+            _shared = OnnxEncoder(spec, folder,protected=True)
         return _shared
