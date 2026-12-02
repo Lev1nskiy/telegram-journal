@@ -408,6 +408,8 @@ def owner_command(store, owner, text):
 def handle(store, upd, pair, call, diagnostics=None, received_at=None):
     owner = store.get("owner")
     if 'callback_query' in upd:
+        if getattr(store.search,'deep',False) and store.search.callback(owner,upd['callback_query']):
+            return
         ui = getattr(store, "ui", None)
         if ui and ui.callback(owner, upd["callback_query"]):
             return
@@ -582,7 +584,8 @@ def open_profile(path, key, diagnostics=None, fetch=None):
     db.execute("PRAGMA busy_timeout=5000")
     store = Store(db, key)
     archive = DialogArchive(store, MEDIA, notification, format_time, path.parent)
-    store.search = ArchiveSearch(store, notification, format_time)
+    from deep_search import DeepSearch
+    store.search = DeepSearch(store, notification, format_time)
     store.memory = JournalMemory(store, archive, format_time)
     from voice_memory import VoiceProfile
     store.voice = VoiceProfile(store, path.parent)

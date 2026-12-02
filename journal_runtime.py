@@ -196,6 +196,8 @@ class Runtime:
         self.connection_checked = {}
         from voice_runtime import VoiceRuntime
         self.voice = VoiceRuntime(self)
+        from search_runtime import SearchRuntime
+        self.search = SearchRuntime(self)
         from journal_broadcast import BroadcastManager
         self.broadcast = BroadcastManager(self)
         from journal_storage import MediaBudget
@@ -459,7 +461,10 @@ class Runtime:
         info=payload.get('_journal_ui')
         return not info or (payload.get('chat_id')==store.get('owner') and info['expires']>time.time()
                             and all(due>time.time() and store.archive.access.allowed(store.get('owner'),chat)
-                                    for chat,due in info['sources']))
+                                    for chat,due in info['sources'])
+                            and all(getattr(store.search,'deep',False)
+                                    and (source:=store.search.index.read_source(version)) is not None
+                                    and source['digest']==digest for version,digest in info.get('references',[])))
 
     def valid(self, account, item, deadline=True):
         job, blob = item[:2]
@@ -674,6 +679,7 @@ class Runtime:
                       healthy=now-self.heartbeat < 10 and (not count or now-oldest < 120) and not self.metrics.counts['expired_ingress'],
                       external_api_stale=now-(self.last_poll or self.boot) > 90)
         report['voice']=self.voice.snapshot()
+        report['search']=self.search.snapshot()
         target = self.path.parent / '.journal-health.json'
         temporary = target.with_suffix('.tmp')
         temporary.write_text(json.dumps(report))
@@ -700,6 +706,7 @@ class Runtime:
                 self.spawn(self.process_row(row), self.handling, row[0])
             owners = [r[0] for r in self.db.execute('SELECT user_id FROM journal_accounts ORDER BY next_tick,user_id')]
             self.voice.schedule_many(owners)
+            if not self.handling:self.search.schedule_many(owners)
             if not self.handling:self.broadcast.schedule_tick()
             for owner in owners:
                 if owner not in self.sending and len(self.sending) < self.config.senders and max(self.send_after[owner], self.idle_until[owner]) <= time.time():
@@ -755,6 +762,7 @@ class Runtime:
                 await asyncio.gather(*(asyncio.wrap_future(f) for f in futures))
                 pool.shutdown(wait=True, cancel_futures=True)
             await self.voice.close()
+            await self.search.close()
             self.db.close()
             await self.api.close()
         if self.fatal:

@@ -89,7 +89,7 @@ class OnnxEncoder:
             except ModelUnavailable as exc:
                 self.failure = str(exc)
                 raise
-            except (ImportError, OSError, ValueError, RuntimeError) as exc:
+            except Exception as exc:
                 self.failure = 'MODEL_LOAD_' + type(exc).__name__.upper()
                 raise ModelUnavailable(self.failure) from None
 
@@ -110,7 +110,11 @@ class OnnxEncoder:
                     'attention_mask': np.asarray([v.attention_mask for v in batch], dtype=np.int64),
                     'token_type_ids': np.asarray([v.type_ids for v in batch], dtype=np.int64),
                 }
-                outputs = self.session.run(None, {i.name: inputs[i.name] for i in self.session.get_inputs()})
+                try:
+                    outputs = self.session.run(None, {i.name: inputs[i.name] for i in self.session.get_inputs()})
+                except Exception as exc:
+                    self.failure='MODEL_INFERENCE_'+type(exc).__name__.upper()
+                    raise ModelUnavailable(self.failure) from None
                 hidden = outputs[0]
                 if hidden.ndim == 3:
                     if self.spec['pooling'] == 'cls':

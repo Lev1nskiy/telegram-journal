@@ -304,6 +304,8 @@ class DialogArchive:
             "sent_at": stamp, "edited_at": edit, "is_edited": kind == "edited_business_message",
             "is_ephemeral": True if ephemeral else None, "archive_status": "recorded",
         }
+        if not protected and isinstance(media.get('file_name'),str) and media['file_name']:
+            data['file_name']=media['file_name'][:255]
         from journal_diff import entities
         source_entities = [] if protected else entities(msg.get('entities', msg.get('caption_entities', [])), data['message_text'] or '')
         data['text_entities'] = source_entities

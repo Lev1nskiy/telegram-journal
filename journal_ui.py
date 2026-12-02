@@ -209,6 +209,7 @@ class JournalUI:
     def command(self, owner, text):
         if self.store.get('owner') != owner: return False
         if text.strip() not in ('/settings','/tasks','/reminders'): return False
+        self.store.forget('ds_input',owner)
         self.store.forget('ui_input',owner)
         kind = 'settings' if text.strip() == '/settings' else 'tasks'
         token,state = self.new(owner,kind,view='scheduled' if text.strip()=='/reminders' else 'all')
@@ -266,6 +267,9 @@ class JournalUI:
             if target in ('tasks','settings'):
                 state.update(kind=target,page=0,selected=None,view='all');state.pop('chat',None)
             elif target=='search':
+                if getattr(self.store.search,'deep',False):
+                    self.store.search.command(owner,'/search')
+                    self.ack(owner,query,'Поиск открыт.');return True
                 state.pop('chat',None);state.update(kind='prompt',prompt='Отправь поисковый запрос (до 200 символов). Ищу только в доступных архивах этого профиля.\n/cancel — отменить ввод.')
                 self.store.put({'token':token,'field':'search'},'ui_input',owner,expires_at=min(state['expires'],int(time.time())+300))
             elif target=='files':

@@ -136,6 +136,7 @@ class ArchiveSearch:
             for stamp,ident,version,row_scope,blob,availability in rows[:SCAN_LIMIT]:
                 session["cursor"]=[stamp,ident,version]
                 if ident in seen or availability=="restricted":continue
+                if getattr(self,'index',None) and self.index.read_source(version,now) is None:continue
                 data=self.store.unpack(blob);chat=data["chat_id"]
                 if row_scope!=self.archive.scope(owner,chat) or not self.archive.access.allowed(owner,chat):continue
                 if data.get("message_text") is None:continue
@@ -157,6 +158,7 @@ class ArchiveSearch:
             if not row:continue
             row_scope,deadline,latest,deleted,observation,blob,availability=row
             if ident in seen or availability=="restricted":continue
+            if getattr(self,'index',None) and self.index.read_source(version,now) is None:continue
             data=self.store.unpack(blob);chat=data["chat_id"]
             if row_scope!=self.archive.scope(owner,chat) or not self.archive.access.allowed(owner,chat):continue
             if scope is not None and row_scope!=scope:continue
@@ -210,6 +212,8 @@ class ArchiveSearch:
             scanned += 1
             session["cursor"] = [stamp, ident, version]
             if ident in seen or availability == "restricted":
+                continue
+            if getattr(self,'index',None) and self.index.read_source(version,now) is None:
                 continue
             data = self.store.unpack(blob)
             chat = data["chat_id"]

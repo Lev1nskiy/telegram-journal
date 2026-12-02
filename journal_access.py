@@ -46,11 +46,13 @@ class NativeAccess:
         if not valid_connection(connection, cid, owner):
             return False
         known = self.store.get('jn_connections') or []
+        search_access_changed=self.store.get('conn',cid) is not connection['is_enabled']
         # Telegram permits one connected business bot per account. Explicit new
         # connection facts supersede previously observed connections of this owner.
         if connection['is_enabled']:
             for old in known:
                 if old != cid:
+                    search_access_changed |= self.store.get('conn',old) is True
                     self.store.put(False, 'conn', old)
                     self.cancel_connection(old)
         if cid not in known:
@@ -59,6 +61,8 @@ class NativeAccess:
         self.store.put({**connection, 'observed_at': int(observed)}, 'jn_connection', cid)
         if not connection['is_enabled']:
             self.cancel_connection(cid)
+        if search_access_changed and getattr(self.store.search,'deep',False):
+            self.store.search.index.access_changed()
         return True
 
     def cancel_connection(self, cid):
