@@ -129,6 +129,10 @@ def verify_baseline(repo, files, ref=BASELINE, sidecar="ops/baseline_2_4_6.sha25
             if 'ops/baseline_2_5_0_1.sha256' in files:
                 latest=verify_baseline(repo,files,'1b35dc05cdfbd6b1346df7b5881b65f4c639eb08','ops/baseline_2_5_0_1.sha256')
                 latest['previous_baseline']=hotfix
+                if 'ops/baseline_2_5_0_2.sha256' in files:
+                    current=verify_baseline(repo,files,'3467fd9931b46c3408dffa38c271f3bd5fab854c','ops/baseline_2_5_0_2.sha256')
+                    current['previous_baseline']=latest
+                    return current
                 return latest
             return hotfix
         return current

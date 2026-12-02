@@ -14,12 +14,18 @@ class AsyncTelegram:
         self.token, self.error, self.metrics = token, error_type, metrics
         self.rate_lock, self.next_send = asyncio.Lock(), 0.0
         self.control_gate=asyncio.Semaphore(4)
+        self.status_gate=asyncio.Semaphore(2)
         self.send_gate, self.media_gate = asyncio.Semaphore(sends), asyncio.Semaphore(media)
         limits = httpx.Limits(max_connections=sends + 2, max_keepalive_connections=sends + 2)
         self.clients = {name: httpx.AsyncClient(
             limits=limits, timeout=httpx.Timeout(connect=5, read=45, write=20, pool=5),
             follow_redirects=False, trust_env=False, transport=transport)
-            for name in ('poll','send','files','control')}
+            for name in ('poll','send','files','control','status')}
+
+    async def control_call(self,method,**params):
+        if method!='sendMessage':raise ValueError('CONTROL_METHOD_FORBIDDEN')
+        async with asyncio.timeout(2.5):
+            return await self._call(method,_lane='status',**params)
 
     async def call(self,method,_upload=None,**params):
         state={'started':False}
@@ -31,11 +37,12 @@ class AsyncTelegram:
         except self.error as error:
             error.method=method;raise
 
-    async def _call(self, method, _upload=None, _state=None, **params):
+    async def _call(self, method, _upload=None, _state=None, _lane=None, **params):
         lane='poll' if method=='getUpdates' else 'control' if method=='getBusinessConnection' else 'files' if method=='getFile' else 'send'
-        gate = self.control_gate if lane=='control' else self.media_gate if lane == 'files' else self.send_gate if lane == 'send' else asyncio.Semaphore(1)
+        if _lane=='status':lane='status'
+        gate = self.status_gate if lane=='status' else self.control_gate if lane=='control' else self.media_gate if lane == 'files' else self.send_gate if lane == 'send' else asyncio.Semaphore(1)
         async with gate:
-            if lane == 'send':
+            if lane in ('send','status'):
                 async with self.rate_lock:
                     delay = max(0, self.next_send - time.monotonic())
                     self.next_send = max(self.next_send, time.monotonic()) + .05

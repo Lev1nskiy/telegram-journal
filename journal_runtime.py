@@ -138,11 +138,17 @@ class WorkerProfiles:
                 CREATE TRIGGER IF NOT EXISTS jr_priority_remove AFTER DELETE ON queue
                   BEGIN DELETE FROM jr_priority WHERE id=OLD.id; END;
             ''')
+            legacy_outbox=not store.db.execute("SELECT 1 FROM sqlite_master WHERE name='jr_sends'").fetchone()
             store.db.executescript("""
                 CREATE TABLE IF NOT EXISTS jr_sends(id INTEGER PRIMARY KEY,state TEXT NOT NULL,run TEXT NOT NULL,updated REAL NOT NULL);
                 CREATE TRIGGER IF NOT EXISTS jr_send_remove AFTER DELETE ON queue BEGIN DELETE FROM jr_sends WHERE id=OLD.id;END;
             """)
-            with store.db:store.db.execute("UPDATE jr_sends SET state='UNKNOWN' WHERE state='SENDING' AND run<>?",(r.boot_id,))
+            with store.db:
+                if legacy_outbox:
+                    # В 2.4.8 нет send ledger: оставшийся job мог уже уйти в API.
+                    # Отсутствие ledger не является доказательством отсутствия эффекта.
+                    store.db.execute("INSERT OR IGNORE INTO jr_sends SELECT id,'UNKNOWN','legacy-unproven',? FROM queue",(time.time(),))
+                store.db.execute("UPDATE jr_sends SET state='UNKNOWN' WHERE state='SENDING' AND run<>?",(r.boot_id,))
             cache[owner] = account
         cache.move_to_end(owner)
         return cache[owner]
@@ -179,8 +185,10 @@ class Runtime:
         self.db.execute('PRAGMA journal_mode=WAL')
         self.db.execute('PRAGMA busy_timeout=5000')
         self.db.executescript('''
+            CREATE TABLE IF NOT EXISTS jr_profile_bootstrap(owner INTEGER PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS journal_accounts(user_id INTEGER PRIMARY KEY,next_tick INTEGER NOT NULL);
             CREATE TABLE IF NOT EXISTS journal_connections(connection BLOB PRIMARY KEY,user_id INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS jr_route_recheck(connection BLOB PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS jr_inbox(id INTEGER PRIMARY KEY, data BLOB NOT NULL, received REAL NOT NULL,
                 expires REAL NOT NULL, owner INTEGER, lane BLOB NOT NULL, scope BLOB, control INTEGER NOT NULL DEFAULT 0, due REAL NOT NULL DEFAULT 0, attempts INTEGER NOT NULL DEFAULT 0);
             CREATE INDEX IF NOT EXISTS jr_inbox_owner ON jr_inbox(owner,id);
@@ -194,7 +202,9 @@ class Runtime:
                 self.db.execute('INSERT OR IGNORE INTO journal_accounts VALUES (?,0)', (self.primary_owner,))
         self.existing_owners = {row[0] for row in self.db.execute('SELECT user_id FROM journal_accounts')}
         # An account first registered in the ingress transaction may not have created its DB yet.
-        self.existing_owners -= {row[0] for row in self.db.execute('SELECT DISTINCT owner FROM jr_inbox WHERE owner IS NOT NULL')}
+        self.existing_owners -= {row[0] for row in self.db.execute('SELECT owner FROM jr_profile_bootstrap')}
+        # Legacy: первоначальная регистрация была атомарна с ещё не обработанным ingress.
+        self.existing_owners -= {row[0] for row in self.db.execute("SELECT DISTINCT owner FROM jr_inbox q JOIN jr_ingress x USING(id) WHERE owner IS NOT NULL AND x.state='PENDING'")} if self.db.execute("SELECT 1 FROM sqlite_master WHERE name='jr_ingress'").fetchone() else set()
         self.profiles = WorkerProfiles(self)
         self.pool = ThreadPoolExecutor(max_workers=self.config.workers, thread_name_prefix='journal-account')
         self.primary_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix='journal-primary')
@@ -231,7 +241,9 @@ class Runtime:
         self.next_health = 0
         self.connection_checked = {}
         from ingress_recovery import Recovery
-        self.recovery=Recovery(self);self.next_reconcile=0;self.canary_task=None
+        self.recovery=Recovery(self);self.next_reconcile=0;self.canary_task=None;self.reconcile_task=None
+        from control_plane import ControlPlane
+        self.control=ControlPlane(self)
         from voice_runtime import VoiceRuntime
         self.voice = VoiceRuntime(self)
         from search_runtime import SearchRuntime
@@ -262,7 +274,10 @@ class Runtime:
         wrapped=asyncio.wrap_future(future)
         wrapped.add_done_callback(lambda f:f.exception() if not f.cancelled() else None)
         try:
-            async with asyncio.timeout(self.config.work_timeout):return await asyncio.shield(wrapped)
+            async with asyncio.timeout(self.config.work_timeout):result=await asyncio.shield(wrapped)
+            with self.db:self.db.execute('DELETE FROM jr_profile_bootstrap WHERE owner=?',(owner,))
+            self.existing_owners.add(owner)
+            return result
         except TimeoutError:
             self.metrics.count('executor_timeouts');raise WorkTimeout('EXECUTOR_SATURATED') from None
         # Cancellation cannot stop a running thread. gate stays held until its
@@ -289,14 +304,17 @@ class Runtime:
                     continue
                 owner = Accounts.private_sender(update.get('message') or {})
                 if owner:
-                    self.db.execute('INSERT OR IGNORE INTO journal_accounts VALUES (?,0)', (owner,))
+                    inserted=self.db.execute('INSERT OR IGNORE INTO journal_accounts VALUES (?,0)', (owner,)).rowcount
+                    if inserted:self.db.execute('INSERT OR IGNORE INTO jr_profile_bootstrap VALUES (?)',(owner,))
                 owner = owner or Accounts.callback_sender(update.get('callback_query') or {},self.bot_id)
                 event = update.get('business_connection') or next((update[n] for n in self.bot.UPDATES[2:] if n in update), {})
-                lane = self.central.index(('ingress_lane', owner if owner else event.get('business_connection_id', event.get('id'))))
+                from control_plane import command
+                cp=command(update)
+                lane = self.central.index(('control_lane' if cp else 'ingress_lane', owner if owner else event.get('business_connection_id', event.get('id'))))
                 scope = self.central.index(('ingress_scope', event.get('business_connection_id'), (event.get('chat') or {}).get('id')))
                 control = (event.get('text') or '').startswith(('/archive_consent ', '/archive_revoke', '/probe_consent '))
                 self.db.execute('INSERT OR IGNORE INTO jr_inbox(id,data,received,expires,owner,lane,scope,control) VALUES (?,?,?,?,?,?,?,?)',
-                                (ident, blob, observed, observed+self.config.inbox_ttl, owner, lane, scope, int(control)))
+                                (ident, blob, observed, observed+self.config.inbox_ttl, owner, lane, scope, 2 if cp else int(control)))
                 self.db.execute("INSERT OR IGNORE INTO jr_ingress VALUES (?,'PENDING',0,NULL,?)",(ident,observed+self.config.inbox_ttl))
                 self.central.put([ident+1, observed], 'cursor')
                 self.metrics.count('accepted')
@@ -356,7 +374,10 @@ class Runtime:
         cid = event['id'] if connection else event['business_connection_id']
         key = self.central.index(('business_route', cid))
         row = self.db.execute('SELECT user_id FROM journal_connections WHERE connection=?', (key,)).fetchone()
-        if row and connection is None:
+        if connection is not None or self.recovery.account_only(update.get('update_id')):
+            with self.db:self.db.execute('INSERT OR IGNORE INTO jr_route_recheck VALUES (?)',(key,))
+        recheck=self.db.execute('SELECT 1 FROM jr_route_recheck WHERE connection=?',(key,)).fetchone()
+        if row and connection is None and not recheck:
             return row[0], None
         if connection is None:
             try:connection = await self.api.call('getBusinessConnection', business_connection_id=cid)
@@ -390,7 +411,13 @@ class Runtime:
         with self.db:self.db.execute("UPDATE jr_ingress SET state='PROCESSING',started=?,reason=NULL WHERE id=?",(time.time(),ident))
         try:
             async with asyncio.timeout(self.config.handler_timeout):
-                update=self.central.unpack(blob);owner,connection=await self.route(update)
+                update=self.central.unpack(blob)
+                from control_plane import command
+                # Только новый control ingress. Старый PENDING мог уже commit
+                # в profile outbox: он обязан пройти account_update дедупликацию.
+                if command(update) and self.db.execute('SELECT control FROM jr_inbox WHERE id=?',(ident,)).fetchone()[0]==2:
+                    self.control.enqueue(row,update);return
+                owner,connection=await self.route(update)
                 self.handler_info[ident]['owner']=owner;self.handler_info[ident]['stage']='account'
                 if owner is not None:
                     with self.db:self.db.execute('UPDATE jr_inbox SET owner=? WHERE id=?',(owner,ident))
@@ -407,16 +434,21 @@ class Runtime:
                         # Administrative audience/network work must never run
                         # under a profile lock, especially another owner's.
                         context=admin_event.set({'id':ident,'expires':expires,'reply':0})
-                        try:handled=done or await self.broadcast.handle(update)
+                        account_only=self.recovery.account_only(ident)
+                        try:handled=done or (False if account_only else await self.broadcast.handle(update))
                         finally:admin_event.reset(context)
                         revoked=None
                         if handled:
                             with self.db:self.central.put(True,'broadcast_update',ident,expires_at=int(time.time())+2*86400)
                         else:revoked=await self.apply_event(owner,update,received,connection)
                         if connection is not None:
-                            with self.db:self.db.execute('INSERT OR IGNORE INTO journal_connections VALUES (?,?)',(self.central.index(('business_route',connection['id'])),owner))
+                            with self.db:
+                                route_key=self.central.index(('business_route',connection['id']))
+                                self.db.execute('INSERT OR IGNORE INTO journal_connections VALUES (?,?)',(route_key,owner))
+                                self.db.execute('DELETE FROM jr_route_recheck WHERE connection=?',(route_key,))
                         if self.command_menu and 'message' in update:self.command_menu.ensure(owner,((update.get('message') or {}).get('from') or {}).get('language_code'))
                         self.existing_owners.add(owner);self.idle_until[owner]=0;self.maintenance_after[owner]=0
+                        with self.db:self.db.execute('DELETE FROM jr_profile_bootstrap WHERE owner=?',(owner,))
                         if revoked:
                             chat,cid=revoked
                             revoked_rows=self.db.execute('SELECT id,data,received,expires,owner,due,attempts FROM jr_inbox WHERE scope=? AND control=0',(self.central.index(('ingress_scope',cid,chat)),)).fetchall()
@@ -434,6 +466,7 @@ class Runtime:
             from ingress_recovery import classify
             method=getattr(error,'method','unknown');reason,action=classify(method,error.code,error.category)
             self.error(error)
+            self.recovery.trace((*row,'PROCESSING',reason),self.central.unpack(blob),action.upper(),reason,method,error.code,error.category)
             if action=='reject_route' and self.handler_info[ident]['stage']=='route':
                 # GET отказал до локальных эффектов; зависимые события тоже должны
                 # пройти GET. Никакие профильные данные/разрешения не удаляются.
@@ -830,6 +863,7 @@ class Runtime:
         reasons=[]
         if count and now-(self.last_ingress_progress or self.boot)>15 and report['oldest_age']>120:reasons.append('INGRESS_STALLED')
         if self.metrics.counts['expired_ingress']:reasons.append('INGRESS_RETENTION_EXCEEDED')
+        if self.metrics.counts['control_expired']:reasons.append('CONTROL_RETENTION_EXCEEDED')
         if duration>self.config.handler_timeout:reasons.append('HANDLER_TIMEOUT')
         if locks['waiters'] and locks['longest_hold_seconds']>8:reasons.append('LOCK_WAIT_EXCEEDED')
         if executor_age>self.config.work_timeout:reasons.append('EXECUTOR_SATURATED')
@@ -837,18 +871,20 @@ class Runtime:
         if states.get('TERMINAL'):reasons.append('INGRESS_TERMINAL')
         if states.get('UNKNOWN'):reasons.append('INGRESS_UNKNOWN')
         if report['external_api_stale']:reasons.append('EXTERNAL_API_UNAVAILABLE')
-        unknown=sum(v.get('UNKNOWN',0) for v in self.outbox_states.values())
+        unknown=sum(v.get('UNKNOWN',0) for v in self.outbox_states.values())+self.control.snapshot()['states'].get('UNKNOWN',0)
         if unknown:reasons.append('OUTBOX_UNKNOWN_DELIVERY')
         if report['outbox']['count'] and now-self.last_outbox_progress>120:reasons.append('OUTBOX_STALLED')
         if self.search.failures or self.voice.unavailable:reasons.append('BACKGROUND_WORKER_FAILED')
         if self.requires_hard_exit:reasons.append('SHUTDOWN_TIMEOUT')
-        internal=any(r not in ('EXTERNAL_API_UNAVAILABLE','OUTBOX_UNKNOWN_DELIVERY','BACKGROUND_WORKER_FAILED') and not (r in ('INGRESS_TERMINAL','INGRESS_UNKNOWN') and recovery['isolated']) for r in reasons)
+        internal=now-self.heartbeat>=10 or any(r not in ('EXTERNAL_API_UNAVAILABLE','OUTBOX_UNKNOWN_DELIVERY','BACKGROUND_WORKER_FAILED') and not (r in ('INGRESS_TERMINAL','INGRESS_UNKNOWN','INGRESS_STALLED') and recovery['isolated'] and now-self.control.probe_at<10) for r in reasons)
         if count and report['oldest_age']>=120 and recovery['progressing'] and not recovery['blocked_lanes']:
             report['healthy']=now-self.heartbeat<10 and not self.metrics.counts['expired_ingress']
+        if recovery['isolated'] and now-self.control.probe_at<10 and not internal:
+            report['healthy']=now-self.heartbeat<10 and not self.metrics.counts['expired_ingress']
         report['healthy']=report['healthy'] and not internal and self.shutdown_status=='RUNNING'
-        state=('UNHEALTHY' if internal else 'RECOVERING' if count and recovery['progressing'] else
+        state=('UNHEALTHY' if internal else 'DEGRADED' if recovery['blocked_lanes'] else 'RECOVERING' if count and recovery['progressing'] else
                'STARTING' if not self.last_poll and now-self.boot<20 else 'DEGRADED' if reasons else 'HEALTHY')
-        report.update(health_version=3,recovery=recovery,safe_operational=not internal,state=state,reasons=reasons,process_liveness=True,
+        report.update(health_version=4,control_plane=self.control.snapshot(),readiness=self.recovery.readiness(),pipeline_probe_at=self.recovery.pipeline_at,recovery=recovery,safe_operational=not internal,state=state,reasons=reasons,process_liveness=True,
             scheduler_liveness=now-self.heartbeat<10,ingress_progress={'processed':self.metrics.counts['processed'],
             'seconds_since_progress':now-self.last_ingress_progress,'states':states},oldest_ingress_age=report['oldest_age'],
             handler_duration=duration,blocked_lanes=recovery['blocked_lanes'],
@@ -861,6 +897,7 @@ class Runtime:
         report['search']=self.search.snapshot()
         report['voice_status']=report['voice']
         report['search_index_status']=report['search']
+        report['deployment_reader']={'status':self.broadcast.deployment_inbox.status}
         report['broadcast_status']={'campaigns':dict(self.db.execute('SELECT state,count(*) FROM jb_campaigns GROUP BY state')),
             'delivery':dict(self.db.execute('SELECT status,count(*) FROM jb_deliveries GROUP BY status')),
             'worker_active':bool(self.broadcast.task and not self.broadcast.task.done())}
@@ -875,9 +912,11 @@ class Runtime:
         while not self.stopping.is_set():
             self.heartbeat = time.time()
             if time.time()>=self.next_reconcile:
-                await self.recovery.reconcile();self.next_reconcile=time.time()+1
+                if self.reconcile_task is None or self.reconcile_task.done():self.reconcile_task=self.spawn(self.recovery.reconcile())
+                self.next_reconcile=time.time()+1
                 if self.canary_task is None or self.canary_task.done():self.canary_task=self.spawn(self.recovery.canary())
 
+            self.control.tick()
             # Expiry is an explicit privacy limit, reported as a fault, never silent success.
             with self.db:
                 self.db.execute('DELETE FROM jr_ingress WHERE expires<=?',(time.time(),))
@@ -898,6 +937,8 @@ class Runtime:
                     connection=event.get('business_connection_id')
                     known=self.db.execute('SELECT user_id FROM journal_connections WHERE connection=?',(self.central.index(('business_route',connection)),)).fetchone() if connection else None
                     route_owner=known[0] if known else None
+                if self.db.execute('SELECT control FROM jr_inbox WHERE id=?',(row[0],)).fetchone()[0]==2:
+                    self.control.enqueue(row,self.central.unpack(row[1]));continue
                 if route_owner in self.handling_owners or route_owner is not None and route_owner in self.admitted.values() or any(v['owner']==route_owner and not v['export'] for v in self.pending_work.values()):continue
                 if row[0] in self.handling or len(self.handling) >= self.config.workers:
                     continue
@@ -905,7 +946,9 @@ class Runtime:
                 self.admitted[row[0]]=route_owner
                 task=self.spawn(self.process_row(row),self.handling,row[0])
                 task.add_done_callback(lambda _t,key=row[0]:self.admitted.pop(key,None))
-            owners = [r[0] for r in self.db.execute('SELECT user_id FROM journal_accounts ORDER BY next_tick,user_id')]
+            # Read-only control не должен открывать N новых профилей в фоне.
+            # Первый обычный account handler создаст профиль и снимет bootstrap.
+            owners = [r[0] for r in self.db.execute('SELECT user_id FROM journal_accounts a WHERE NOT EXISTS(SELECT 1 FROM jr_profile_bootstrap b WHERE b.owner=a.user_id) ORDER BY next_tick,user_id')]
             available=[o for o in owners if not any(v['owner']==o and not v['export'] for v in self.pending_work.values())]
             self.voice.schedule_many(available)
             self.search.schedule_many([o for o in available if o not in self.handling_owners])
@@ -958,6 +1001,8 @@ class Runtime:
                 _,left=await asyncio.wait(futures,timeout=max(.05,min(3,deadline-time.monotonic())))
                 if left:self.requires_hard_exit=True
             pool.shutdown(wait=False,cancel_futures=True)
+        if self.recovery.probe_future and not self.recovery.probe_future.done():self.requires_hard_exit=True
+        self.recovery.probe_pool.shutdown(wait=False,cancel_futures=True)
         self._final_voice=self.voice.snapshot()
         for close in (self.voice.close,self.search.close,self.api.close):
             try:

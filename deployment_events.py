@@ -116,8 +116,11 @@ class DeploymentInbox:
         self.public_key = Path(os.environ.get("JOURNAL_DEPLOYMENT_PUBLIC_KEY", str(self.directory / "deployment.pub")))
         self.environment = os.environ.get("JOURNAL_DEPLOYMENT_ENVIRONMENT", "production")
         self.seen = {}
+        self.status='NOT_CONFIGURED'
+        self.retry_at=0.;self.last_error=None
 
     async def step(self):
+        if time.monotonic()<self.retry_at:return
         if not self.directory.exists() or not self.public_key.exists():
             return
         # Нельзя начинать чтение большого дерева под контролем пользователя.
@@ -126,12 +129,15 @@ class DeploymentInbox:
             raise ValueError("Неверный публичный Deployment-ключ")
         identity = json.loads(protected_read(self.directory / "installed.json"))
         runtime = self.manager.runtime
+        if version_key(identity.get('release_version','0.0.0')) != version_key(runtime.bot.VERSION):
+            self.status='WAITING_FOR_CURRENT_RECEIPT';return
         app = runtime.path.parent
         installed_manifest = app / "SHA256SUMS"
         installed_notes = app / "release_notes.json"
         if (hashlib.sha256(installed_manifest.read_bytes()).hexdigest() != identity.get("manifest_sha256")
                 or hashlib.sha256(installed_notes.read_bytes()).hexdigest() != identity.get("release_notes_sha256")):
             raise ValueError("Установленные файлы не совпадают с Deployment provenance")
+        self.status='READY';self.last_error=None
         # Перебор ограничен; подтверждённые/отклонённые события отмечаются в БД,
         # временная ошибка БД не отмечает файл обработанным.
         import itertools

@@ -108,13 +108,13 @@ class IncidentTest(unittest.IsolatedAsyncioTestCase):
             if account.store.get('owner')==11:raise ValueError('synthetic')
             return original(account,update,*args)
         with patch.object(self.runtime,'apply',new=operation):
-            self.ident+=1;ident=self.ident;self.submit(con.direct(ident,11,'/version'))
+            self.ident+=1;ident=self.ident;self.submit(con.direct(ident,11,'/settings'))
             for attempt in (1,2,3):
                 await self.until(lambda:self.runtime.db.execute('SELECT attempts FROM jr_inbox WHERE id=?',(ident,)).fetchone()[0]>=attempt)
                 with self.runtime.db:self.runtime.db.execute('UPDATE jr_inbox SET due=0 WHERE id=?',(ident,))
             state=self.runtime.db.execute('SELECT state FROM jr_ingress WHERE id=?',(ident,)).fetchone()[0]
             self.assertEqual(state,'TERMINAL')
-            before=len(self.api.sent);self.ident+=1;self.submit(con.direct(self.ident,33,'/version'))
+            before=len(self.api.sent);self.ident+=1;self.submit(con.direct(self.ident,33,'/settings'))
             await self.until(lambda:any(v[2].get('chat_id')==33 for v in self.api.sent[before:]))
             self.assertIn('INGRESS_TERMINAL',self.runtime.health()['reasons'])
 
@@ -127,7 +127,7 @@ class IncidentTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(queued,0)
         await self.until(lambda:11 not in self.runtime.sending)
         self.api.errors[11]=con.bot.ApiError(503,category='timeout')
-        self.ident+=1;self.submit(con.direct(self.ident,11,'/version'))
+        self.ident+=1;self.submit(con.direct(self.ident,11,'/settings'))
         for _ in range(300):
             unknown=await self.runtime.work(11,lambda a:a.store.db.execute("SELECT count(*) FROM jr_sends WHERE state='UNKNOWN'").fetchone()[0])
             if unknown:break

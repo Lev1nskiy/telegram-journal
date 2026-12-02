@@ -1,3 +1,9 @@
+# Telegram Journal 2.5.0.3 RC
+
+Аварийная стабилизация runtime. [Релиз](docs/RELEASE_2_5_0_3.md), [QA](docs/QA_2_5_0_3.md), [допуск](docs/DEPLOYMENT_READINESS_2_5_0_3.md), [инцидент 2.5.0.2](docs/INCIDENT_ROOT_CAUSE_2_5_0_2.md), [ручная установка](docs/DEPLOYMENT_2_5_0_3.md), [откат](docs/ROLLBACK_2_5_0_3.md).
+
+До завершения CI статус NOT VERIFIED. Production и merge автоматически не выполняются.
+
 # P0: 2.5.0.2 — восстановление ingress и deployment gate
 
 Текущий кандидат release/servercheap-2.5.0.2. Production recovery не подтверждено; следующие продукты приостановлены. Подробности: [аварийный отчёт](docs/EMERGENCY_2_5_0_2.md). Ниже сохранена история прежних кандидатов.
