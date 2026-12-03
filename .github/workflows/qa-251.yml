@@ -6,6 +6,31 @@ on:
 permissions:
   contents: read
 jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    outputs:
+      runtime: ${{ steps.paths.outputs.runtime }}
+      systemd: ${{ steps.paths.outputs.systemd }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: paths
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          python - <<'PY'
+          import os,re,subprocess
+          before=os.environ.get('BEFORE','')
+          full=os.environ['EVENT']!='push' or not re.fullmatch('[0-9a-f]{40}',before) or set(before)=={'0'}
+          names=[] if full else subprocess.check_output(['git','diff','--name-only',before,'HEAD'],text=True).splitlines()
+          runtime=full or any(('/' not in n and n.endswith('.py')) or n.startswith('nlp/') or n in ('requirements.lock','search_models.json','intelligence_models.json','qa/soak_incident_2503.py','qa/benchmark_search_runtime_250.py','qa/test_concurrency.py','qa/test_voice_intelligence.py') for n in names)
+          systemd=runtime or any(n.startswith('ops/') or (n.startswith('qa/test') and n.endswith('.py')) or n.startswith('qa/verify_') for n in names)
+          with open(os.environ['GITHUB_OUTPUT'],'a') as out:
+              out.write(f'runtime={str(runtime).lower()}\nsystemd={str(systemd).lower()}\n')
+          print({'runtime':runtime,'systemd':systemd,'changed_paths':names})
+          PY
   regression:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -32,6 +57,8 @@ jobs:
           name: qa-251-${{ matrix.source }}
           path: /tmp/qa/
   integration:
+    needs: scope
+    if: needs.scope.outputs.runtime == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     env:
@@ -51,6 +78,8 @@ jobs:
           name: integration-251
           path: /tmp/integration/
   systemd:
+    needs: scope
+    if: needs.scope.outputs.systemd == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 40
     steps:
@@ -69,6 +98,8 @@ jobs:
           name: systemd-251
           path: /tmp/systemd/
   llm-isolation:
+    needs: scope
+    if: needs.scope.outputs.runtime == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:

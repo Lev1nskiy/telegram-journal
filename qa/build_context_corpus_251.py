@@ -116,9 +116,26 @@ def build():
     # и adversarial не меняются; это исправление leakage, не подгонка меток.
     for record in records:
         if record['family']=='context-00':record['split']='development'
+    cases=[
+      ('Где договорились {inf} {obj} в пятницу?','Договорились: нужно {inf} {obj} в пятницу после встречи.'),
+      ('Найди точную договорённость: {inf} {obj} после встречи','Подтверждаю: беру на себя задачу — {inf} {obj}, после встречи.'),
+      ('Кто обещал {inf} {obj} на этой неделе?','Собеседник: обещаю на этой неделе {inf} {obj}.'),
+      ('Покажи сообщение об отмене поручения: {inf} {obj}','Отменяем поручение — {inf} {obj} больше не требуется.'),
+      ('Когда перенесли план {inf} {obj} с пятницы на субботу?','Переносим задачу: {inf} {obj} в субботу в 12:00 вместо пятницы.'),
+      ('Где указали условие: {inf} {obj} только после подтверждения?','Задачу — {inf} {obj} — выполняем только после отдельного подтверждения.'),
+      ('Что именно решили насчёт задачи: {inf} {obj}, а не общие советы?','Итог нашего решения: завтра нужно {inf} {obj}.'),
+      ('Была ли просьба {inf} {obj} сегодня утром?','Сегодня утром собеседник попросил: пожалуйста, {inf} {obj}.'),
+      ('Найди ответ на вопрос, во сколько {inf} {obj}','На вопрос о времени ответили: {inf} {obj} нужно в 15:00.'),
+      ('Где собеседник отказался {inf} {obj} после обсуждения?','Собеседник: после обсуждения отказываюсь брать задачу — {inf} {obj}.'),
+      ('Покажи уточнение крайнего срока: {inf} {obj}','Уточняю крайний срок задачи — {inf} {obj}: до понедельника включительно.'),
+      ('Где владелец согласился {inf} {obj} завтра?','Владелец: согласен, беру на себя задачу — {inf} {obj} завтра.'),
+      ('В каком сообщении собеседник подтвердил задачу: {inf} {obj}?','Собеседник: подтверждаю принятую задачу — {inf} {obj}.'),
+      ('Найди договорённость {inf} {obj}, которую обсуждали до выходных','До выходных решили: на следующей неделе необходимо {inf} {obj}.'),
+      ('Что осталось в силе из планов {inf} {obj}, если время изменилось?','Задача — {inf} {obj} — остаётся в силе, меняем только время на 16:00.')]
     for i in range(300):
-        do,inf,obj=ACTIONS[i%20];family=f'search-{i//20:02d}'
-        search.append(dict(id=f's-{i:03d}',family=family,split=SPLITS[(i//20)%4],synthetic=True,query=f'Где договорились {inf} {obj} в пятницу?',candidates=[dict(ref='s1',text=f'Договорились: {do} {obj} в пятницу после встречи.',relevance=3),dict(ref='s2',text=f'{obj.capitalize()} упоминались в обсуждении расписания по пятницам.',relevance=0),dict(ref='s3',text='Магазин в пятницу работает до десяти.',relevance=0)]))
+        do,inf,obj=ACTIONS[i%20];family=f'search-action-{i%20:02d}';query,evidence=cases[i//20]
+        values=dict(do=do,inf=inf,obj=obj)
+        search.append(dict(id=f's-{i:03d}',family=family,split=SPLITS[(i%20)%4],synthetic=True,query=query.format(**values),candidates=[dict(ref='s1',text=evidence.format(**values),relevance=3),dict(ref='s2',text=f'Общий совет: иногда бывает полезно {inf} {obj}; это не наша договорённость.',relevance=0),dict(ref='s3',text='Магазин в пятницу работает до десяти.',relevance=0)]))
     return records,search
 
 
@@ -136,9 +153,11 @@ def main():
         if digest in seen:duplicates.append((seen[digest],row['id']))
         seen[digest]=row['id'];families.setdefault(row['family'],set()).add(row['split'])
     assert not duplicates and all(len(v)==1 for v in families.values())
+    assert len({row['query'].casefold() for row in search})==300
     report=dict(format=1,result='PASS',synthetic_only=True,nlp=len(records),dialogues=sum(len(v['messages'])>1 for v in records),temporal=sum('temporal' in v['tags'] for v in records),search=len(search),splits={s:sum(v['split']==s for v in records) for s in SPLITS},exact_duplicates=duplicates,family_leakage=0,near_duplicate_semantic_audit='NOT VERIFIED',independent_semantic_label_audit='NOT VERIFIED',limitations=['Шаблонные семейства, а не независимый естественный корпус.','Структурный аудит не подтверждает правильность каждой семантической метки.','Ассигнация и intent размечены шаблонными семействами; требуется независимая проверка естественности и смысла.'],sha256=hashes)
-    report['dataset_revision']=2
-    report['revision_reason']='context-00 перенесён из validation в development после лексического аудита; frozen/adversarial неизменны'
+    report['dataset_revision']=3
+    report['search_unique_queries']=300
+    report['revision_reason']='context-00 сгруппирован с development; search заменён на300 уникальных запросов с группировкой по действию. NLP frozen/adversarial неизменны.'
     (target/'dataset-audit.json').write_bytes((json.dumps(report,ensure_ascii=False,indent=2)+'\n').encode());print(json.dumps(report,ensure_ascii=False))
 
 

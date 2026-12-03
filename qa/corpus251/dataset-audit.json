@@ -23,14 +23,15 @@
   ],
   "sha256": {
     "nlp-development.jsonl": "e740c4cac624bee1c1f2e06c24c85287c64d1fad82b312ebcee7a727ef8b5e7a",
-    "search-development.jsonl": "7221577996559ee5d9cd98638e83fdf1b973036735e8781fa22f35ec23d64909",
+    "search-development.jsonl": "f69e16d35939138ad73e4f2f25bb8eb04c69d7f67ca26912f04a5680477aae7f",
     "nlp-validation.jsonl": "4d02c932231c0dfaed785c1b62fb35b95bf44dbd2a45ba9e5b065c7699c9a064",
-    "search-validation.jsonl": "2b6c963c5fb309fcaba9336fe12d8d706bfdde3ac44221c67473692395267132",
+    "search-validation.jsonl": "78921b7af6932c2ddac403347d279406aa0737a264b76932826e6566005f1c0a",
     "nlp-frozen_holdout.jsonl": "e4c2de1566f336c8ef2640f7a65149a417969f57f0a503e2082d44a0098f19cb",
-    "search-frozen_holdout.jsonl": "e88eceb42ab0a425e7044606c41234b277276f2e4cc598eadea1511c6d2edecf",
+    "search-frozen_holdout.jsonl": "7601a458787c7751ad3e564f468c32982e88d15c769ba0823d124e29e54b8211",
     "nlp-adversarial.jsonl": "eb122b06c3f130adebf60ebcf342c3a943ef6b03356e6680df348d2a72b3bb9d",
-    "search-adversarial.jsonl": "b66247aa1ab22925b84e0feec83031a6a540b8aea6d6d024f1174f15bd787475"
+    "search-adversarial.jsonl": "491e537281242227a3b08b1965d37a709d71219baeb4991218281d761a9bb9b9"
   },
-  "dataset_revision": 2,
-  "revision_reason": "context-00 перенесён из validation в development после лексического аудита; frozen/adversarial неизменны"
+  "dataset_revision": 3,
+  "search_unique_queries": 300,
+  "revision_reason": "context-00 сгруппирован с development; search заменён на300 уникальных запросов с группировкой по действию. NLP frozen/adversarial неизменны."
 }
