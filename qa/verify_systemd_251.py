@@ -286,7 +286,7 @@ def main():
         run(OLD_RUNTIME/'bin/python','-I',baseline_stage/'ops/backup_application.py',
             '--app',APP,'--service',UNIT,'--recipient',recipient,log=args.output.parent/'baseline-backup.log')
         baseline_backup=next(Path('/var/backups/telegram-journal').glob('*.tar.gz.age'))
-        run(OLD_RUNTIME/'bin/python','-I',baseline_stage/('ops/deployment_receipt_'+('248' if args.baseline_version=='2.4.8' else '250' if args.baseline_version=='2.5.0' else '2502' if args.baseline_version=='2.5.0.2' else '2501')+'.py'),
+        run(OLD_RUNTIME/'bin/python','-I',baseline_stage/'ops/deployment_receipt_2503.py',
             '--app',APP,'--backup',baseline_backup,'--commit',BASELINE,'--previous-version',('2.4.7 RC' if args.baseline_version=='2.4.8' else '2.4.8 RC'),
             '--environment','test',log=args.output.parent/'baseline-receipt.log')
         deadline=time.monotonic()+30

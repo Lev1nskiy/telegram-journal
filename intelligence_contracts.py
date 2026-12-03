@@ -58,6 +58,7 @@ def validate(value,context):
         if item is not None and (type(item) is not str or not 0<len(item)<=limit or not any(item in text for text in texts)):
             raise ValueError('UNSUPPORTED_OUTPUT_SPAN')
     if value['decision']=='SUGGEST' and (not refs or not value['requires_confirmation']):raise ValueError('UNCONFIRMED_PROPOSAL_REJECTED')
+    if value['decision']=='SUGGEST' and value['intent'] in ('QUESTION','ADVICE','HYPOTHETICAL','GENERAL_STATEMENT','JOKE','SARCASM','INSULT','NO_ACTION','AMBIGUOUS'):raise ValueError('INCONSISTENT_PROPOSAL_REJECTED')
     if value['intent'] in ('RESCHEDULE','CANCEL_TASK','COMPLETE_TASK','DEADLINE_CLARIFICATION','ACTION_CLARIFICATION') and value['decision']=='SUGGEST' and value['task_ref'] is None:raise ValueError('LINK_EVIDENCE_REQUIRED')
     # Возвращается новое дерево, которое не содержит неизвестных типов/полей.
     return json.loads(json.dumps(value,ensure_ascii=False))

@@ -1,11 +1,15 @@
 name: Journal 2.5.1 local model research
 # Prompt v2: диагностические ответы только на development; holdout не открыт.
 on:
-  push:
-    branches: [release/servercheap-2.5.1]
-    paths: [.github/workflows/model-research-251.yml]
   workflow_dispatch:
     inputs:
+      model:
+        default: all
+        type: choice
+        options: [all, qwen35-08-q4, qwen3-06-q8, qwen35-2-q4, smollm2-17-q4]
+      windows:
+        default: '512,1024,2048,4096'
+        description: Context token budgets
       per_window:
         default: '12'
         description: Examples per context window; 0 means full split
@@ -22,7 +26,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        model: [qwen35-08-q4, qwen3-06-q8, qwen35-2-q4, smollm2-17-q4]
+        model: ${{ fromJSON(inputs.model && inputs.model != 'all' && format('["{0}"]', inputs.model) || '["qwen35-08-q4","qwen3-06-q8","qwen35-2-q4","smollm2-17-q4"]') }}
     env:
       OPENBLAS_NUM_THREADS: '1'
       TOKENIZERS_PARALLELISM: 'false'
@@ -34,7 +38,7 @@ jobs:
           cache: pip
       - run: python -m pip install -r requirements.lock -r requirements-research.lock
       - name: Подлинный CPU GGUF, cgroup1792MiB/1CPU, без swap
-        run: python qa/benchmark_llm_251.py --model '${{ matrix.model }}' --work /tmp/model --output /tmp/model-report/report.json --split '${{ inputs.split || 'development' }}' --per-window '${{ inputs.per_window || '12' }}' --constrained
+        run: python qa/benchmark_llm_251.py --model '${{ matrix.model }}' --work /tmp/model --output /tmp/model-report/report.json --split '${{ inputs.split || 'development' }}' --per-window '${{ inputs.per_window || '12' }}' --windows '${{ inputs.windows || '512,1024,2048,4096' }}' --constrained
       - uses: actions/upload-artifact@v4
         if: always()
         with:
