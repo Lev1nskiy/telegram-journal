@@ -19,7 +19,7 @@ def select(index,query,values):
         if value['lexical'] is not None:protected.append(value);continue
         source=value['source']
         if source.get('semantic_text','').strip():semantic.append(value)
-    selected=[];state='E5_CONSERVATIVE'
+    selected=[];state='E5_BASELINE'
     if reranker:
         try:
             # CPU бюджет: не более 20 semantic-only кандидатов; lexical не обрезается.
@@ -31,6 +31,8 @@ def select(index,query,values):
             selected.sort(key=lambda v:-v['relevance_score']);state='CROSS_ENCODER'
         except (ModelUnavailable,OSError,ValueError,KeyError,ImportError,RuntimeError):state='RERANKER_FALLBACK'
     if state!='CROSS_ENCODER':
-        threshold=float(index.encoder.spec.get('final_threshold',.9))
+        # Исследование показало, что произвольное .9 почти обнуляет recall.
+        # Без прошедшего gate reranker сохраняем проверенный baseline retrieval.
+        threshold=float(index.encoder.spec.get('final_threshold',index.encoder.spec.get('threshold',.825)))
         selected=[v for v in semantic if v['semantic'] is not None and v['semantic']>=threshold]
     return protected+selected,dict(relevance_engine=3,relevance_state=state,candidates=len(values),accepted=len(protected)+len(selected),semantic_pool_limit=200,semantic_rerank_limit=20)

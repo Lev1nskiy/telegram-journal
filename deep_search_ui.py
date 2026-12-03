@@ -43,7 +43,7 @@ def render(search,token,state):
             # Версия, а не индекс заново сжатого visible: удаление результата №1
             # не переназначает кнопку №2 на бывший результат №3.
             selectors.append(b(str(number),'pick.'+str(reference['version'])))
-        if not page:lines.append('\nДоступных совпадений нет. Измени запрос или фильтры.')
+        if not page:lines.append('\nПо этому запросу релевантных сообщений не найдено. Попробуй уточнить формулировку или выбрать другой режим поиска.')
         status=state.get('status') or {}
         if status.get('state')!='READY':lines.append('Индекс: '+escape(status.get('state','PARTIAL'))+'. Проверена только доступная часть архива.')
         if status.get('lexical_window_partial'):lines.append('По словам проверено окно до 1500 версий; полный прежний exact-поиск доступен через /search --exact запрос.')

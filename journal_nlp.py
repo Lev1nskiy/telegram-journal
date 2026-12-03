@@ -562,6 +562,10 @@ def classify_rules(text, role, confirmed=False):
         t,
     ):
         return Decision(intent="quote_or_hypothetical", reason="not a new instruction")
+    if t.startswith('напомни') and re.search(r'\bне\s',t):
+        from memory_eligibility import evidence
+        _,_,verbs,_,_=evidence(re.sub(r'^напомни(?:\s+мне)?[,: ]*','',t))
+        if verbs:return Decision('explicit_reminder','owner',text.strip(),.99,'create','EXPLICIT_NEGATED_REMINDER')
     # Косвенная просьба с явным адресатом, а не любое придаточное «чтобы».
     indirect=re.search(r'\b(?:мне (?:нужно|надо|важно)|я (?:прошу|поручаю))\s*[,]?\s*чтобы\s+(?:ты|вы)\s+(.+)',t)
     if indirect and not re.search(r'\b(?:не|если|бы)\b',indirect[1]):
@@ -602,6 +606,9 @@ def classify_rules(text, role, confirmed=False):
     ):
         return Decision(intent="third_party", assignee="third_party")
     tokens = re.findall(r"[а-яa-z]+", t)[:80]
+    content_tokens=[v for v in tokens if v not in FILLERS and v not in ('ну','короче')]
+    if content_tokens and content_tokens[0] in QUESTION_WORDS:
+        return Decision(intent='question',reason='WH_QUESTION_NOT_ASSIGNMENT')
     analyses = [morphology(w) for w in tokens]
     imperative = any(
         variants
@@ -634,6 +641,11 @@ def classify_rules(text, role, confirmed=False):
         or future_request
         or re.search(r"\b(?:сможешь|можешь|будь добр|прошу|пожалуйста)\b", t)
     )
+    if request and not polite and not imperative and not infinitive and not future_request:
+        # «Пожалуйста, завтра будет холодно» не содержит просьбы. Голая
+        # модальная просьба «сможешь?» остаётся неоднозначным кандидатом.
+        if not re.search(r'\b(?:можешь|сможешь|прошу)\b',t):
+            return Decision(reason='POLITENESS_WITHOUT_ACTION')
     obligation = bool(
         re.search(r"\b(?:нужно|надо|необходимо|должен|должна|дедлайн)\b", t)
     )

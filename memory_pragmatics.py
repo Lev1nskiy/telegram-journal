@@ -14,7 +14,7 @@ def semantic_text(text):
 
 def exclusion(text):
     from journal_nlp import normalize,morphology
-    t=normalize(text);words=re.findall(r'[а-яa-z]+',t)
+    t=normalize(semantic_text(text));t=re.sub(r'^пожалуйста[,\s]+','',t);words=re.findall(r'[а-яa-z]+',t)
     lemmas={p[0][0] for w in words if (p:=morphology(w))}
     if not re.search(r'\b(?:напомни|напомните|не забудь|не забудьте|я прошу|я поручаю)\b',t):
         # Предикат + метафорический объект. Дополнительный физический объект
@@ -27,9 +27,13 @@ def exclusion(text):
         for predicate,objects in predicates.items():
             if predicate in lemmas and nouns and nouns<=objects:return 'METAPHORICAL_DISMISSAL'
         if 'убиться' in lemmas and nouns=={'стена'}:return 'HYPERBOLIC_DISMISSAL'
+        if 'взять' in lemmas and nouns=={'рука'} and 'себя' in words:return 'EMOTIONAL_IDIOM'
+        if 'уйти' in lemmas and 'глаз' in nouns and re.search(r'\bс глаз\w* (?:моих|моего)\b',t):return 'SOCIAL_DISMISSAL'
+        if lemmas&{'идти','катиться'} and nouns and nouns<={'лес','колбаска','колбаса'}:return 'FIGURATIVE_DISMISSAL'
         # Забота описывает состояние адресата, а не передаваемый результат.
         self_care={'одеваться','одеться','утепляться','высыпаться','нервничать','грустить','мерзнуть','простудиться','унывать','проветриться'}
         if lemmas&self_care and not nouns and not re.search(r'\d{1,2}:\d{2}|\b(?:прошу|поручаю|до|к)\s',t):return 'CARE_WITHOUT_OBLIGATION'
+        if 'гулять' in lemmas and not nouns and re.search(r'\b(?:больше|побольше)\b',t):return 'HEALTH_ADVICE'
         if 'пить' in lemmas and nouns<={'вода'} and re.search(r'\b(?:больше|побольше)\b',t):return 'HEALTH_ADVICE'
         if 'носить' in lemmas and nouns and nouns<={'шапка','шарф','куртка','пальто'} and not re.search(r'\d{1,2}:\d{2}',t):return 'CARE_WITHOUT_OBLIGATION'
         if re.search(r'^да[,]?\s+конечно[,]?\s+сейчас\b',t) and lemmas&{'мир','вселенная'}:return 'RHETORICAL_HYPERBOLE'

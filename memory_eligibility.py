@@ -132,6 +132,10 @@ def exclusion(text):
                     and p[1]=='VERB' and p[2]!='impr' for _,p in verbs)
     if reporting and (':' in t or re.search(r'[«»"“”]',t)):
         return 'REPORTED_SPEECH_NOT_NEW_TASK'
+    if (any(w in ('я','мы') for w in tokens)
+            and verbs and all(p[1]=='VERB' and p[5] in ('past','pres') and p[2]!='impr' for _,p in verbs)
+            and not re.search(r'\b(?:напомни|прошу|обещаю|обязуюсь)\b',t)):
+        return 'PRESENT_OR_PAST_REPORT'
     if re.fullmatch(r'(?:ну\s+)?(?:давай(?:те)?[,! ]*\s*)?(?:до связи|до скорого|до встречи)[!. ]*',t):
         return 'SOCIAL_FAREWELL'
     # Attention-getting imperatives need a concrete complement or scheduled action.

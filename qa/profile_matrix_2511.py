@@ -65,11 +65,13 @@ async def main(a):
                     reports.append(dict(profiles=count,control_latency_p95_seconds=p95,latencies=latency,result='PASS' if p95<=3 else 'NO_GO'))
                     print(json.dumps(reports[-1]),flush=True)
                     await until(lambda:not r.db.execute('SELECT 1 FROM jr_inbox').fetchone(),120)
-                await until(lambda:r.voice.counts['completed']>=sum((1,5,10,25,50)),180)
+                # Штатный лимит 18 запросов/мин: 91 mock-ASR не могут честно
+                # завершиться за 180 секунд. Квоты не поднимаем ради теста.
+                await until(lambda:r.voice.counts['completed']>=sum((1,5,10,25,50)),600)
                 briefing=await r.work(101,lambda account:account.store.db.execute('SELECT count(*) FROM jmb_daily').fetchone()[0])
                 assert briefing>0
             finally:r.stopping.set();await asyncio.wait_for(loop,90)
-    report=dict(format=1,result='PASS' if all(v['result']=='PASS' for v in reports) else 'NO_GO',profiles=reports,voice_completed=r.voice.counts['completed'],morning_briefing_records=briefing,peak_rss_bytes=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss*1024,external_services='mock',embedding='real pinned E5',llm='BASELINE disabled',production='NOT_TOUCHED')
+    report=dict(format=1,result='PASS' if all(v['result']=='PASS' for v in reports) else 'NO_GO',profiles=reports,voice_completed=r.voice.counts['completed'],voice_counts=dict(r.voice.counts),morning_briefing_records=briefing,peak_rss_bytes=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss*1024,external_services='mock',embedding='real pinned E5',llm='BASELINE disabled',production='NOT_TOUCHED')
     a.output.parent.mkdir(parents=True,exist_ok=True);a.output.write_bytes((json.dumps(report,indent=2)+'\n').encode())
     if report['result']!='PASS':raise SystemExit(1)
 if __name__=='__main__':
