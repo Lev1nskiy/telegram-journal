@@ -1,0 +1,46 @@
+name: Journal 2.5.1.1 language research
+on:
+  push:
+    branches: [release/servercheap-2.5.1.1]
+    paths: [.github/workflows/language-2511.yml]
+  workflow_dispatch:
+    inputs:
+      model:
+        default: all
+        type: choice
+        options: [all, qwen35-08-q4, qwen3-06-q8, qwen35-2-q4]
+      split:
+        default: development
+        type: choice
+        options: [development, validation, frozen_holdout, adversarial]
+      samples:
+        default: '24'
+      contexts:
+        default: '1024,2048'
+      variants:
+        default: 'legacy,prompt_json,compact_schema,enum_grammar'
+permissions:
+  contents: read
+jobs:
+  language:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ${{ fromJSON(inputs.model && inputs.model != 'all' && format('["{0}"]', inputs.model) || '["qwen35-08-q4","qwen3-06-q8","qwen35-2-q4"]') }}
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.lock -r requirements-research.lock
+      - run: python qa/benchmark_language_2511.py --model '${{ matrix.model }}' --work /tmp/language --output /tmp/language-report/report.json --split '${{ inputs.split || 'development' }}' --samples '${{ inputs.samples || '24' }}' --contexts '${{ inputs.contexts || '1024,2048' }}' --variants '${{ inputs.variants || 'legacy,prompt_json,compact_schema,enum_grammar' }}'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: language-${{ matrix.model }}-${{ inputs.split || 'development' }}
+          path: /tmp/language-report/
