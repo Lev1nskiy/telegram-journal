@@ -23,15 +23,16 @@ class DeliveryTest(unittest.IsolatedAsyncioTestCase):
     async def pending(self,owner):return await self.runtime.profile_work(owner,lambda a:a.store.db.execute('SELECT count(*) FROM queue').fetchone()[0])
     async def drain(self,owner):
         until=time.monotonic()+20
-        while await self.pending(owner):
+        while await self.pending(owner) or owner in self.runtime.sending:
             if time.monotonic()>until:self.fail('Outbox did not drain')
             await asyncio.sleep(.05)
 
     async def queue_edit(self,owner):
         def create(account):
-            search=account.store.search;token,state=search.new(owner)
-            account.store.db.execute('DELETE FROM queue');state['message']=100
-            search.save(token,state);search.send(token,state)
+            with account.store.db:
+                search=account.store.search;token,state=search.new(owner)
+                account.store.db.execute('DELETE FROM queue');state['message']=100
+                search.save(token,state);search.send(token,state)
             return token
         return await self.runtime.profile_work(owner,create)
 
@@ -41,7 +42,8 @@ class DeliveryTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.api.sent),1);self.assertEqual(self.api.sent[0][1],'sendMessage')
         self.assertFalse(any(k.startswith('_') and k!='_upload' for k in self.api.sent[0][2]))
         def again(a):
-            state=a.store.search.valid(11,token);state['revision']+=1;a.store.search.send(token,state)
+            with a.store.db:
+                state=a.store.search.valid(11,token);state['revision']+=1;a.store.search.send(token,state)
         self.api.errors[11]=bot.ApiError(400,category='edit_unavailable')
         await self.runtime.profile_work(11,again);await self.drain(11);self.assertEqual(len(self.api.sent),1)
 
