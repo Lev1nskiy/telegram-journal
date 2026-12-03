@@ -551,6 +551,33 @@ def future_question(tokens, analyses, text):
     return True, complement, verb[0] in PLAN_QUESTIONS
 
 
+JOINT_AGREEMENT = re.compile(
+    r"^мы(?:\s+с\s+(?:тобой|вами))?\s+(?:договорились|условились|решили)"
+    r"\s+(?:(?:вместе|совместно|коллективно)\s+)?(?P<action>[а-я].*)$"
+)
+AGREEMENT_TIME_NOUNS = {
+    "день", "неделя", "месяц", "год", "час", "минута", "секунда",
+    "время", "утро", "вечер", "ночь", "обед", "полдень", "полночь",
+    "понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье",
+}
+
+
+def joint_agreement(text):
+    """A reported agreement needs a concrete future action of its own."""
+    match = JOINT_AGREEMENT.fullmatch(text)
+    if not match or "?" in text or re.search(
+        r"\b(?:не|если|бы|вчера|уже|тогда-то|когда-нибудь|отменили|передумали)\b", text
+    ):
+        return False
+    from memory_eligibility import evidence, SOCIAL, STATE
+
+    _, tokens, verbs, nouns, _ = evidence(match["action"])
+    if not tokens or not verbs or not nouns - AGREEMENT_TIME_NOUNS:
+        return False
+    position, verb = verbs[0]
+    return position == 0 and verb[1] == "INFN" and verb[0] not in SOCIAL | STATE
+
+
 def classify_rules(text, role, confirmed=False):
     """Scores are ranking heuristics, not calibrated probabilities."""
     from memory_pragmatics import semantic_text
@@ -592,6 +619,11 @@ def classify_rules(text, role, confirmed=False):
         return Decision("confirmation", confidence=0.9, decision="context")
     if re.search(r"\b(?:может быть|когда-нибудь|наверное|возможно|если)\b", t):
         return Decision(intent="uncertain", reason="uncertain")
+    if joint_agreement(t):
+        return Decision(
+            "joint_plan", "joint", text.strip(), 0.93,
+            "suggest", "EXPLICIT_JOINT_AGREEMENT",
+        )
     protective = bool(re.search(r"\bне забудь(?:те)?\b|\bне забыть\b", t))
     polite = polite_conditional(t)
     negative_text = (

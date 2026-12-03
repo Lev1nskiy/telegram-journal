@@ -98,3 +98,23 @@ class RelevanceTest(unittest.TestCase):
         header=json.dumps(meta,ensure_ascii=False,separators=(',',':')).encode()
         self.s.db.execute('UPDATE js_documents SET payload=? WHERE version=1',(self.s.cipher.encrypt(struct.pack('<I',len(header))+header+raw[4+size:]),))
         with patch('search_reranker.shared',return_value=Reject()):self.assertEqual(self.search('погода')[0],[])
+
+    def test_topic_parser_preserves_content_query_and_explicit_media_filter(self):
+        query=parse_query(11,'Найди документы для поездки',now=self.now)
+        self.assertEqual(query.query,'документы для поездки')
+        self.assertIsNone(query.filters.media)
+        explicit=parse_query(11,'--type photo фотографии с отпуска',now=self.now)
+        self.assertEqual(explicit.filters.media,'photo')
+        self.assertEqual(explicit.query,'фотографии с отпуска')
+
+    def test_topic_admission_and_reply_retrieval_do_not_require_dense_cutoff(self):
+        self.index.encoder.spec={**self.index.encoder.spec,'topic_ranking':True,'threshold':2.0}
+        message(self.s,1,'На шоссе гололёд',now=self.now-30)
+        message(self.s,2,'Договорились',now=self.now,reply_to_message={'message_id':1})
+        message(self.s,3,'Сегодня бюджет отдела',now=self.now-30)
+        message(self.s,4,'Договорились',now=self.now,reply_to_message={'message_id':3})
+        drain(self.index)
+        rows,state=self.search('--semantic погода')
+        self.assertEqual([v.source_id for v in rows],[1,2])
+        self.assertEqual(state['relevance_state'],'TOPIC_HYBRID')
+        self.assertIn('гололёд',rows[1].excerpt)

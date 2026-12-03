@@ -28,6 +28,7 @@
         }
       },
       "threshold": 0.8250000000000004,
+      "topic_ranking": true,
       "semantic_rrf_weight": 0.5
     }
   }

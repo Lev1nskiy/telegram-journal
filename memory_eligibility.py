@@ -237,6 +237,7 @@ def eligibility(text, role, decision, mode="balanced", confirmed=False):
         finite
         and not confirmed
         and decision.intent not in ("explicit_reminder", "request")
+        and decision.reason != "EXPLICIT_JOINT_AGREEMENT"
     ):
         index, predicate = finite[0]
         from journal_nlp import morphology
@@ -273,6 +274,7 @@ def eligibility(text, role, decision, mode="balanced", confirmed=False):
         practical = any(p[0] not in SOCIAL | STATE for _, p in verbs)
         if not (practical or meeting) or not (
             confirmed
+            or decision.reason == "EXPLICIT_JOINT_AGREEMENT"
             or meeting
             or invitation
             or future

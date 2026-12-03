@@ -124,13 +124,16 @@ def parse_query(owner, value, *, now, zone='Europe/Moscow', filters=None, mode='
             result.notices.append('«В начале месяца» неоднозначно; уточните период в фильтрах.')
         hints = ((r'\b(?:в каком\s+)?голосовом\b','voice'), (r'\bдокументы\b','document'),
                  (r'\b(?:фото|фотографии)\b','photo'), (r'\bвидео\b','video'))
+        from search_topics import named_topic
+        phrase = re.sub(r'^(?:найди|покажи|поищи)\s+', '', phrase, flags=re.I)
         for pattern, kind in hints:
+            if kind in ('document','photo') and named_topic(phrase) is not None:
+                continue  # A named topic can be discussed in a plain text message.
             if result.filters.media is None and re.search(pattern, phrase, re.I):
                 result.filters.media = kind
                 phrase = re.sub(pattern, '', phrase, flags=re.I)
         if re.search(r'\bссылк[ауи]\b',phrase,re.I):
             result.filters.links = True
-        phrase = re.sub(r'^(?:найди|покажи|поищи)\s+', '', phrase, flags=re.I)
         phrase = re.sub(r'\s+', ' ', phrase).strip(' ?,.')
     if not 1 <= len(phrase) <= 200:
         raise ValueError('Введите поисковую фразу от 1 до 200 символов.')

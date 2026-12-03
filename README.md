@@ -1,4 +1,4 @@
-Актуальный процесс 2.5.1.1 RC: [локальные проверки и релизный пакет](docs/SIMPLE_RELEASE_PROCESS.md), [ручной деплой](docs/LOCAL_DEPLOYMENT.md). GitHub Actions и runner необязательны. Статус продукта: NO_GO, см. отчёт готовности.
+Актуальный процесс 2.5.1.1 RC: [локальные проверки и релизный пакет](docs/SIMPLE_RELEASE_PROCESS.md), [ручной деплой](docs/LOCAL_DEPLOYMENT.md). GitHub Actions и runner необязательны. Результаты конкретного кандидата приведены в отчёте готовности пакета.
 
 # Telegram Journal 2.5.1.1 RC
 

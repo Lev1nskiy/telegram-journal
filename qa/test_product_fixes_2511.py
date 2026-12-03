@@ -2,6 +2,26 @@
 import unittest
 from journal_nlp import classify
 class MemoryFramesTest(unittest.TestCase):
+    def test_joint_commitment_enters_memory_as_one_proposal(self):
+        from qa.test_intelligent_memory import MemoryTest
+        fixture=MemoryTest()
+        fixture.setUp()
+        self.addCleanup(fixture.doCleanups)
+        fixture.send("Мы договорились вместе проверить смету завтра",mid=7)
+        fixture.send("Мы договорились вместе проверить смету завтра",mid=7)
+        tasks=fixture.tasks()
+        self.assertEqual(len(tasks),1)
+        self.assertEqual(tasks[0]["assignee"],"joint")
+        self.assertEqual(tasks[0]["status"],"NEEDS_CONFIRMATION")
+
+    def test_status_and_third_party_agreement_remain_inactive(self):
+        for text in ("Они договорились собрать полку", "Мы не договорились пересчитать счета",
+                     "Мы договорились отправить смету?", "Мы договорились вместе",
+                     "Мы договорились с сервисом отдать прибор", "Мы договорились, но отменили встречу",
+                     "Мы договорились купить в пятницу"):
+            with self.subTest(text=text):
+                self.assertNotIn(classify(text,"peer").decision,("create","suggest"))
+
     def test_full_pipeline_keeps_care_silent_and_literal_request_actionable(self):
         from qa.test_intelligent_memory import MemoryTest
         f=MemoryTest();f.setUp();self.addCleanup(f.doCleanups)

@@ -1,0 +1,1150 @@
+[
+  {
+    "id": "m001",
+    "text": "Мы условились вместе заказать гравировку",
+    "role": "peer",
+    "action_expected": true,
+    "category": "agreement"
+  },
+  {
+    "id": "m002",
+    "text": "Мы решили совместно подготовить инвентаризацию",
+    "role": "peer",
+    "action_expected": true,
+    "category": "agreement"
+  },
+  {
+    "id": "m003",
+    "text": "Мы с тобой договорились отвезти микроскоп в мастерскую",
+    "role": "peer",
+    "action_expected": true,
+    "category": "agreement"
+  },
+  {
+    "id": "m004",
+    "text": "Мы договорились собрать гербарий в субботу",
+    "role": "peer",
+    "action_expected": true,
+    "category": "agreement"
+  },
+  {
+    "id": "m005",
+    "text": "Мы условились сверить инвентарные номера завтра",
+    "role": "peer",
+    "action_expected": true,
+    "category": "agreement"
+  },
+  {
+    "id": "m006",
+    "text": "Мы с тобой решили отнести корм в приют",
+    "role": "peer",
+    "action_expected": true,
+    "category": "agreement"
+  },
+  {
+    "id": "m007",
+    "text": "Мы договорились вместе подготовить шифр для квеста",
+    "role": "peer",
+    "action_expected": true,
+    "category": "agreement"
+  },
+  {
+    "id": "m008",
+    "text": "Мы решили покрасить забор в воскресенье",
+    "role": "peer",
+    "action_expected": true,
+    "category": "agreement"
+  },
+  {
+    "id": "m009",
+    "text": "Мы условились передать плёнку в лабораторию",
+    "role": "peer",
+    "action_expected": true,
+    "category": "agreement"
+  },
+  {
+    "id": "m010",
+    "text": "Мы с тобой договорились проверить крепление кронштейна",
+    "role": "peer",
+    "action_expected": true,
+    "category": "agreement"
+  },
+  {
+    "id": "m011",
+    "text": "Мы решили коллективно оплатить ремонт подъезда",
+    "role": "peer",
+    "action_expected": true,
+    "category": "agreement"
+  },
+  {
+    "id": "m012",
+    "text": "Мы договорились вместе сшить занавески",
+    "role": "peer",
+    "action_expected": true,
+    "category": "agreement"
+  },
+  {
+    "id": "m013",
+    "text": "Они условились вместе заказать гравировку",
+    "role": "peer",
+    "action_expected": false,
+    "category": "agreement"
+  },
+  {
+    "id": "m014",
+    "text": "Мы ещё не договорились заказать гравировку",
+    "role": "peer",
+    "action_expected": false,
+    "category": "agreement"
+  },
+  {
+    "id": "m015",
+    "text": "Мы договорились",
+    "role": "peer",
+    "action_expected": false,
+    "category": "agreement"
+  },
+  {
+    "id": "m016",
+    "text": "Мы решили вместе",
+    "role": "peer",
+    "action_expected": false,
+    "category": "agreement"
+  },
+  {
+    "id": "m017",
+    "text": "Мы договорились вместе не отправлять оригиналы",
+    "role": "peer",
+    "action_expected": false,
+    "category": "agreement"
+  },
+  {
+    "id": "m018",
+    "text": "Мы договорились напечатать эскиз?",
+    "role": "peer",
+    "action_expected": false,
+    "category": "agreement"
+  },
+  {
+    "id": "m019",
+    "text": "Мы договорились и вчера уже переплели книгу",
+    "role": "peer",
+    "action_expected": false,
+    "category": "agreement"
+  },
+  {
+    "id": "m020",
+    "text": "Мы договорились с ними",
+    "role": "peer",
+    "action_expected": false,
+    "category": "agreement"
+  },
+  {
+    "id": "m021",
+    "text": "Мы договорились, но отменили поездку",
+    "role": "peer",
+    "action_expected": false,
+    "category": "agreement"
+  },
+  {
+    "id": "m022",
+    "text": "Мы решили, что там уютно",
+    "role": "peer",
+    "action_expected": false,
+    "category": "agreement"
+  },
+  {
+    "id": "m023",
+    "text": "Мы условились вместе поехать когда-нибудь",
+    "role": "peer",
+    "action_expected": false,
+    "category": "agreement"
+  },
+  {
+    "id": "m024",
+    "text": "Мы договорились вместе отправить макеты, если успеем",
+    "role": "peer",
+    "action_expected": false,
+    "category": "agreement"
+  },
+  {
+    "id": "m025",
+    "text": "Мы договорились вместе заказать кружки. Отбой",
+    "role": "peer",
+    "action_expected": false,
+    "category": "agreement"
+  },
+  {
+    "id": "m026",
+    "text": "Мы решили обсудить это потом?",
+    "role": "peer",
+    "action_expected": false,
+    "category": "agreement"
+  },
+  {
+    "id": "m027",
+    "text": "Подшей квитанции к ведомости",
+    "role": "peer",
+    "action_expected": true,
+    "category": "imperative"
+  },
+  {
+    "id": "m028",
+    "text": "Перенеси стеллаж в подсобку",
+    "role": "peer",
+    "action_expected": true,
+    "category": "imperative"
+  },
+  {
+    "id": "m029",
+    "text": "Покрой столешницу лаком",
+    "role": "peer",
+    "action_expected": true,
+    "category": "imperative"
+  },
+  {
+    "id": "m030",
+    "text": "Поставь фильтр перед насосом",
+    "role": "peer",
+    "action_expected": true,
+    "category": "imperative"
+  },
+  {
+    "id": "m031",
+    "text": "Проверь баланс аккумулятора",
+    "role": "peer",
+    "action_expected": true,
+    "category": "imperative"
+  },
+  {
+    "id": "m032",
+    "text": "Отнеси образец в лабораторию",
+    "role": "peer",
+    "action_expected": true,
+    "category": "imperative"
+  },
+  {
+    "id": "m033",
+    "text": "Запиши серийный номер компрессора",
+    "role": "peer",
+    "action_expected": true,
+    "category": "imperative"
+  },
+  {
+    "id": "m034",
+    "text": "Сфотографируй заднюю часть прибора",
+    "role": "peer",
+    "action_expected": true,
+    "category": "imperative"
+  },
+  {
+    "id": "m035",
+    "text": "Закрепи сетку на раме",
+    "role": "peer",
+    "action_expected": true,
+    "category": "imperative"
+  },
+  {
+    "id": "m036",
+    "text": "Заверни болт до упора",
+    "role": "peer",
+    "action_expected": true,
+    "category": "imperative"
+  },
+  {
+    "id": "m037",
+    "text": "Распечатай инструкцию для охраны",
+    "role": "peer",
+    "action_expected": true,
+    "category": "imperative"
+  },
+  {
+    "id": "m038",
+    "text": "Отправь архив смет в бухгалтерию",
+    "role": "peer",
+    "action_expected": true,
+    "category": "imperative"
+  },
+  {
+    "id": "m039",
+    "text": "Я подшил квитанции к ведомости",
+    "role": "peer",
+    "action_expected": false,
+    "category": "imperative"
+  },
+  {
+    "id": "m040",
+    "text": "Мастер перенёс стеллаж в подсобку",
+    "role": "peer",
+    "action_expected": false,
+    "category": "imperative"
+  },
+  {
+    "id": "m041",
+    "text": "Кто покрыл столешницу лаком?",
+    "role": "peer",
+    "action_expected": false,
+    "category": "imperative"
+  },
+  {
+    "id": "m042",
+    "text": "Советую покрыть столешницу лаком, если будет настроение",
+    "role": "peer",
+    "action_expected": false,
+    "category": "imperative"
+  },
+  {
+    "id": "m043",
+    "text": "Мы пока обсуждаем фильтр",
+    "role": "peer",
+    "action_expected": false,
+    "category": "imperative"
+  },
+  {
+    "id": "m044",
+    "text": "Переживаю из-за аккумулятора",
+    "role": "peer",
+    "action_expected": false,
+    "category": "imperative"
+  },
+  {
+    "id": "m045",
+    "text": "Вот бы отнести образец в лабораторию",
+    "role": "peer",
+    "action_expected": false,
+    "category": "imperative"
+  },
+  {
+    "id": "m046",
+    "text": "Вчера записали номер компрессора",
+    "role": "peer",
+    "action_expected": false,
+    "category": "imperative"
+  },
+  {
+    "id": "m047",
+    "text": "Интересно, кто сфотографировал прибор",
+    "role": "peer",
+    "action_expected": false,
+    "category": "imperative"
+  },
+  {
+    "id": "m048",
+    "text": "Зачем закрепили сетку?",
+    "role": "peer",
+    "action_expected": false,
+    "category": "imperative"
+  },
+  {
+    "id": "m049",
+    "text": "Тебе показывали этот болт?",
+    "role": "peer",
+    "action_expected": false,
+    "category": "imperative"
+  },
+  {
+    "id": "m050",
+    "text": "Мне понравилась инструкция",
+    "role": "peer",
+    "action_expected": false,
+    "category": "imperative"
+  },
+  {
+    "id": "m051",
+    "text": "Напомни мне забрать штатив из студии",
+    "role": "owner",
+    "action_expected": true,
+    "category": "explicit"
+  },
+  {
+    "id": "m052",
+    "text": "Напомни мне утром погасить фонарь",
+    "role": "owner",
+    "action_expected": true,
+    "category": "explicit"
+  },
+  {
+    "id": "m053",
+    "text": "Напомни в среду проверить журнал ключей",
+    "role": "owner",
+    "action_expected": true,
+    "category": "explicit"
+  },
+  {
+    "id": "m054",
+    "text": "Напомни позже переставить антенну",
+    "role": "owner",
+    "action_expected": true,
+    "category": "explicit"
+  },
+  {
+    "id": "m055",
+    "text": "Напомни распечатать табличку для стойки",
+    "role": "owner",
+    "action_expected": true,
+    "category": "explicit"
+  },
+  {
+    "id": "m056",
+    "text": "Напомни мне завтра не включать компрессор",
+    "role": "owner",
+    "action_expected": true,
+    "category": "explicit"
+  },
+  {
+    "id": "m057",
+    "text": "Напомни проверить пломбы",
+    "role": "owner",
+    "action_expected": true,
+    "category": "explicit"
+  },
+  {
+    "id": "m058",
+    "text": "Напомни приклеить ярлыки к пробиркам",
+    "role": "owner",
+    "action_expected": true,
+    "category": "explicit"
+  },
+  {
+    "id": "m059",
+    "text": "Напомни продлить абонемент в бассейн",
+    "role": "owner",
+    "action_expected": true,
+    "category": "explicit"
+  },
+  {
+    "id": "m060",
+    "text": "Напомни мне послезавтра полить рассаду",
+    "role": "owner",
+    "action_expected": true,
+    "category": "explicit"
+  },
+  {
+    "id": "m061",
+    "text": "Она попросила: «Напомни про штатив»",
+    "role": "owner",
+    "action_expected": false,
+    "category": "explicit"
+  },
+  {
+    "id": "m062",
+    "text": "А зачем мне напоминание про фонарь?",
+    "role": "owner",
+    "action_expected": false,
+    "category": "explicit"
+  },
+  {
+    "id": "m063",
+    "text": "Если бы кто-нибудь напомнил про ключи",
+    "role": "owner",
+    "action_expected": false,
+    "category": "explicit"
+  },
+  {
+    "id": "m064",
+    "text": "Вчера вспомнил про антенну",
+    "role": "owner",
+    "action_expected": false,
+    "category": "explicit"
+  },
+  {
+    "id": "m065",
+    "text": "Табличка давно распечатана",
+    "role": "owner",
+    "action_expected": false,
+    "category": "explicit"
+  },
+  {
+    "id": "m066",
+    "text": "Как отключить напоминание про компрессор?",
+    "role": "owner",
+    "action_expected": false,
+    "category": "explicit"
+  },
+  {
+    "id": "m067",
+    "text": "Пломбы целы",
+    "role": "owner",
+    "action_expected": false,
+    "category": "explicit"
+  },
+  {
+    "id": "m068",
+    "text": "Никто не напомнил про ярлыки",
+    "role": "owner",
+    "action_expected": false,
+    "category": "explicit"
+  },
+  {
+    "id": "m069",
+    "text": "Наверное, бассейн закрыт",
+    "role": "owner",
+    "action_expected": false,
+    "category": "explicit"
+  },
+  {
+    "id": "m070",
+    "text": "Рассада быстро растёт",
+    "role": "owner",
+    "action_expected": false,
+    "category": "explicit"
+  },
+  {
+    "id": "m071",
+    "text": "Жаль, забыли про штатив",
+    "role": "owner",
+    "action_expected": false,
+    "category": "explicit"
+  },
+  {
+    "id": "m072",
+    "text": "Нам бы как-нибудь устроить съёмку",
+    "role": "owner",
+    "action_expected": false,
+    "category": "explicit"
+  },
+  {
+    "id": "m073",
+    "text": "Я закажу новые прокладки вечером",
+    "role": "owner",
+    "action_expected": true,
+    "category": "self_commitment"
+  },
+  {
+    "id": "m074",
+    "text": "Я установлю петли к пятнице",
+    "role": "owner",
+    "action_expected": true,
+    "category": "self_commitment"
+  },
+  {
+    "id": "m075",
+    "text": "Я упакую витраж завтра",
+    "role": "owner",
+    "action_expected": true,
+    "category": "self_commitment"
+  },
+  {
+    "id": "m076",
+    "text": "Я оплачу доставку глины",
+    "role": "owner",
+    "action_expected": true,
+    "category": "self_commitment"
+  },
+  {
+    "id": "m077",
+    "text": "Я пришлю ведомость в понедельник",
+    "role": "owner",
+    "action_expected": true,
+    "category": "self_commitment"
+  },
+  {
+    "id": "m078",
+    "text": "Я проверю журнал измерений",
+    "role": "owner",
+    "action_expected": true,
+    "category": "self_commitment"
+  },
+  {
+    "id": "m079",
+    "text": "Я подготовлю справку для клуба",
+    "role": "owner",
+    "action_expected": true,
+    "category": "self_commitment"
+  },
+  {
+    "id": "m080",
+    "text": "Я отремонтирую звонок на выходных",
+    "role": "owner",
+    "action_expected": true,
+    "category": "self_commitment"
+  },
+  {
+    "id": "m081",
+    "text": "Я привезу кронштейн утром",
+    "role": "owner",
+    "action_expected": true,
+    "category": "self_commitment"
+  },
+  {
+    "id": "m082",
+    "text": "Я зарегистрирую заявку сегодня",
+    "role": "owner",
+    "action_expected": true,
+    "category": "self_commitment"
+  },
+  {
+    "id": "m083",
+    "text": "Я ещё не решил, буду ли заказывать прокладки",
+    "role": "owner",
+    "action_expected": false,
+    "category": "self_commitment"
+  },
+  {
+    "id": "m084",
+    "text": "Он обещал установить петли",
+    "role": "owner",
+    "action_expected": false,
+    "category": "self_commitment"
+  },
+  {
+    "id": "m085",
+    "text": "Я уже упаковал витраж",
+    "role": "owner",
+    "action_expected": false,
+    "category": "self_commitment"
+  },
+  {
+    "id": "m086",
+    "text": "Я пока смотрю тарифы на доставку",
+    "role": "owner",
+    "action_expected": false,
+    "category": "self_commitment"
+  },
+  {
+    "id": "m087",
+    "text": "Постараюсь как-нибудь прислать ведомость",
+    "role": "owner",
+    "action_expected": false,
+    "category": "self_commitment"
+  },
+  {
+    "id": "m088",
+    "text": "Я не обещаю проверять журнал",
+    "role": "owner",
+    "action_expected": false,
+    "category": "self_commitment"
+  },
+  {
+    "id": "m089",
+    "text": "Они подготовят справку",
+    "role": "owner",
+    "action_expected": false,
+    "category": "self_commitment"
+  },
+  {
+    "id": "m090",
+    "text": "Я думал, звонок исправен",
+    "role": "owner",
+    "action_expected": false,
+    "category": "self_commitment"
+  },
+  {
+    "id": "m091",
+    "text": "Я могу забыть про кронштейн",
+    "role": "owner",
+    "action_expected": false,
+    "category": "self_commitment"
+  },
+  {
+    "id": "m092",
+    "text": "Я вчера зарегистрировал заявку",
+    "role": "owner",
+    "action_expected": false,
+    "category": "self_commitment"
+  },
+  {
+    "id": "m093",
+    "text": "Я бы отремонтировал фонарь, если бы умел",
+    "role": "owner",
+    "action_expected": false,
+    "category": "self_commitment"
+  },
+  {
+    "id": "m094",
+    "text": "Может быть, напишу позже",
+    "role": "owner",
+    "action_expected": false,
+    "category": "self_commitment"
+  },
+  {
+    "id": "m095",
+    "text": "Пожалуйста, пришли маркировку насоса",
+    "role": "peer",
+    "action_expected": true,
+    "category": "requests"
+  },
+  {
+    "id": "m096",
+    "text": "Не мог бы ты прислать схему щитка?",
+    "role": "peer",
+    "action_expected": true,
+    "category": "requests"
+  },
+  {
+    "id": "m097",
+    "text": "Можешь сфотографировать индикатор?",
+    "role": "peer",
+    "action_expected": true,
+    "category": "requests"
+  },
+  {
+    "id": "m098",
+    "text": "Не забудь проверить контакты на стенде",
+    "role": "peer",
+    "action_expected": true,
+    "category": "requests"
+  },
+  {
+    "id": "m099",
+    "text": "Мне нужно, чтобы ты забрал чертёж",
+    "role": "peer",
+    "action_expected": true,
+    "category": "requests"
+  },
+  {
+    "id": "m100",
+    "text": "Проверь, пожалуйста, номер пропуска",
+    "role": "peer",
+    "action_expected": true,
+    "category": "requests"
+  },
+  {
+    "id": "m101",
+    "text": "Передай инженеру заявку утром",
+    "role": "peer",
+    "action_expected": true,
+    "category": "requests"
+  },
+  {
+    "id": "m102",
+    "text": "Перешли мне инструкцию из письма",
+    "role": "peer",
+    "action_expected": true,
+    "category": "requests"
+  },
+  {
+    "id": "m103",
+    "text": "Подпиши акт на последней странице",
+    "role": "peer",
+    "action_expected": true,
+    "category": "requests"
+  },
+  {
+    "id": "m104",
+    "text": "Распакуй катушки до обеда",
+    "role": "peer",
+    "action_expected": true,
+    "category": "requests"
+  },
+  {
+    "id": "m105",
+    "text": "Где лежит схема щитка?",
+    "role": "peer",
+    "action_expected": false,
+    "category": "requests"
+  },
+  {
+    "id": "m106",
+    "text": "Почему индикатор красный?",
+    "role": "peer",
+    "action_expected": false,
+    "category": "requests"
+  },
+  {
+    "id": "m107",
+    "text": "Тебе нравится этот насос?",
+    "role": "peer",
+    "action_expected": false,
+    "category": "requests"
+  },
+  {
+    "id": "m108",
+    "text": "Похоже, контакты отошли",
+    "role": "peer",
+    "action_expected": false,
+    "category": "requests"
+  },
+  {
+    "id": "m109",
+    "text": "У тебя уже есть чертёж?",
+    "role": "peer",
+    "action_expected": false,
+    "category": "requests"
+  },
+  {
+    "id": "m110",
+    "text": "Мы обсуждаем номер пропуска",
+    "role": "peer",
+    "action_expected": false,
+    "category": "requests"
+  },
+  {
+    "id": "m111",
+    "text": "Инженеру нужно подать заявку",
+    "role": "peer",
+    "action_expected": false,
+    "category": "requests"
+  },
+  {
+    "id": "m112",
+    "text": "Он обещал переслать инструкцию",
+    "role": "peer",
+    "action_expected": false,
+    "category": "requests"
+  },
+  {
+    "id": "m113",
+    "text": "Кац посмотрел акт",
+    "role": "peer",
+    "action_expected": false,
+    "category": "requests"
+  },
+  {
+    "id": "m114",
+    "text": "Катушки уже распакованы",
+    "role": "peer",
+    "action_expected": false,
+    "category": "requests"
+  },
+  {
+    "id": "m115",
+    "text": "Завтра, возможно, будет совещание",
+    "role": "peer",
+    "action_expected": false,
+    "category": "requests"
+  },
+  {
+    "id": "m116",
+    "text": "Кто не проверил пропуск?",
+    "role": "peer",
+    "action_expected": false,
+    "category": "requests"
+  },
+  {
+    "id": "m117",
+    "text": "Надень на манекен защитный жилет",
+    "role": "peer",
+    "action_expected": true,
+    "category": "care"
+  },
+  {
+    "id": "m118",
+    "text": "Налей воду в бак увлажнителя",
+    "role": "peer",
+    "action_expected": true,
+    "category": "care"
+  },
+  {
+    "id": "m119",
+    "text": "Сохрани файл с названием «Терпение» в черновиках",
+    "role": "peer",
+    "action_expected": true,
+    "category": "care"
+  },
+  {
+    "id": "m120",
+    "text": "Укутай саженцы плёнкой",
+    "role": "peer",
+    "action_expected": true,
+    "category": "care"
+  },
+  {
+    "id": "m121",
+    "text": "Выпусти пар из автоклава",
+    "role": "peer",
+    "action_expected": true,
+    "category": "care"
+  },
+  {
+    "id": "m122",
+    "text": "Держи хвост макета в фиксаторе",
+    "role": "peer",
+    "action_expected": true,
+    "category": "care"
+  },
+  {
+    "id": "m123",
+    "text": "Сними очки с манекена перед съёмкой",
+    "role": "peer",
+    "action_expected": true,
+    "category": "care"
+  },
+  {
+    "id": "m124",
+    "text": "Положи респиратор в шкаф",
+    "role": "peer",
+    "action_expected": true,
+    "category": "care"
+  },
+  {
+    "id": "m125",
+    "text": "Держись, всё будет хорошо",
+    "role": "peer",
+    "action_expected": false,
+    "category": "care"
+  },
+  {
+    "id": "m126",
+    "text": "Побереги нервы хоть сегодня",
+    "role": "peer",
+    "action_expected": false,
+    "category": "care"
+  },
+  {
+    "id": "m127",
+    "text": "Береги силы",
+    "role": "peer",
+    "action_expected": false,
+    "category": "care"
+  },
+  {
+    "id": "m128",
+    "text": "Не падай духом",
+    "role": "peer",
+    "action_expected": false,
+    "category": "care"
+  },
+  {
+    "id": "m129",
+    "text": "Ох, какое облегчение",
+    "role": "peer",
+    "action_expected": false,
+    "category": "care"
+  },
+  {
+    "id": "m130",
+    "text": "Носи шапку зимой",
+    "role": "peer",
+    "action_expected": false,
+    "category": "care"
+  },
+  {
+    "id": "m131",
+    "text": "Спокойной ночи",
+    "role": "peer",
+    "action_expected": false,
+    "category": "care"
+  },
+  {
+    "id": "m132",
+    "text": "Увидимся когда-нибудь",
+    "role": "peer",
+    "action_expected": false,
+    "category": "care"
+  },
+  {
+    "id": "m133",
+    "text": "Желаю терпения",
+    "role": "peer",
+    "action_expected": false,
+    "category": "care"
+  },
+  {
+    "id": "m134",
+    "text": "Ты столько всего пережил",
+    "role": "peer",
+    "action_expected": false,
+    "category": "care"
+  },
+  {
+    "id": "m135",
+    "text": "Имей в виду, я не сержусь",
+    "role": "peer",
+    "action_expected": false,
+    "category": "care"
+  },
+  {
+    "id": "m136",
+    "text": "Здоровья вам",
+    "role": "peer",
+    "action_expected": false,
+    "category": "care"
+  },
+  {
+    "id": "m137",
+    "text": "Сегодня сыро и зябко",
+    "role": "peer",
+    "action_expected": false,
+    "category": "care"
+  },
+  {
+    "id": "m138",
+    "text": "Полегче с нагрузкой",
+    "role": "peer",
+    "action_expected": false,
+    "category": "care"
+  },
+  {
+    "id": "m139",
+    "text": "В голове уже каша",
+    "role": "peer",
+    "action_expected": false,
+    "category": "care"
+  },
+  {
+    "id": "m140",
+    "text": "Ну ты даёшь!",
+    "role": "peer",
+    "action_expected": false,
+    "category": "care"
+  },
+  {
+    "id": "m141",
+    "text": "Так держать!",
+    "role": "peer",
+    "action_expected": false,
+    "category": "care"
+  },
+  {
+    "id": "m142",
+    "text": "Мне бы просто выспаться",
+    "role": "peer",
+    "action_expected": false,
+    "category": "care"
+  },
+  {
+    "id": "m143",
+    "text": "Вот бы ещё денёк отпуска",
+    "role": "peer",
+    "action_expected": false,
+    "category": "care"
+  },
+  {
+    "id": "m144",
+    "text": "Хоть завтра, хоть через год",
+    "role": "peer",
+    "action_expected": false,
+    "category": "care"
+  },
+  {
+    "id": "m145",
+    "text": "Курьер оставил накладную в ящике",
+    "role": "owner",
+    "action_expected": false,
+    "category": "facts"
+  },
+  {
+    "id": "m146",
+    "text": "С утра весь подъезд пахнет краской",
+    "role": "owner",
+    "action_expected": false,
+    "category": "facts"
+  },
+  {
+    "id": "m147",
+    "text": "Я не знаю, придут ли они",
+    "role": "owner",
+    "action_expected": false,
+    "category": "facts"
+  },
+  {
+    "id": "m148",
+    "text": "Кажется, это старая квитанция",
+    "role": "owner",
+    "action_expected": false,
+    "category": "facts"
+  },
+  {
+    "id": "m149",
+    "text": "Зачем он поменял номер?",
+    "role": "owner",
+    "action_expected": false,
+    "category": "facts"
+  },
+  {
+    "id": "m150",
+    "text": "Мы всё ещё обсуждаем маршрут",
+    "role": "owner",
+    "action_expected": false,
+    "category": "facts"
+  },
+  {
+    "id": "m151",
+    "text": "График поменялся вчера",
+    "role": "owner",
+    "action_expected": false,
+    "category": "facts"
+  },
+  {
+    "id": "m152",
+    "text": "Где объявили результаты?",
+    "role": "owner",
+    "action_expected": false,
+    "category": "facts"
+  },
+  {
+    "id": "m153",
+    "text": "На фотографии видны новые створки",
+    "role": "owner",
+    "action_expected": false,
+    "category": "facts"
+  },
+  {
+    "id": "m154",
+    "text": "Было бы здорово однажды увидеть вулкан",
+    "role": "owner",
+    "action_expected": false,
+    "category": "facts"
+  },
+  {
+    "id": "m155",
+    "text": "Он потом поговорит с тренером",
+    "role": "owner",
+    "action_expected": false,
+    "category": "facts"
+  },
+  {
+    "id": "m156",
+    "text": "Шутка: купи лучше ещё одну луну",
+    "role": "owner",
+    "action_expected": false,
+    "category": "facts"
+  },
+  {
+    "id": "m157",
+    "text": "По привычке читаю перед сном",
+    "role": "owner",
+    "action_expected": false,
+    "category": "facts"
+  },
+  {
+    "id": "m158",
+    "text": "Мы в прошлом году ездили туда",
+    "role": "owner",
+    "action_expected": false,
+    "category": "facts"
+  },
+  {
+    "id": "m159",
+    "text": "Разве счёт не оплачен?",
+    "role": "owner",
+    "action_expected": false,
+    "category": "facts"
+  },
+  {
+    "id": "m160",
+    "text": "Не надо никуда ехать",
+    "role": "owner",
+    "action_expected": false,
+    "category": "facts"
+  },
+  {
+    "id": "m161",
+    "text": "Вопрос пока открыт",
+    "role": "owner",
+    "action_expected": false,
+    "category": "facts"
+  },
+  {
+    "id": "m162",
+    "text": "Отмена, заказ уже вернули",
+    "role": "owner",
+    "action_expected": false,
+    "category": "facts"
+  },
+  {
+    "id": "m163",
+    "text": "Днём улица опустела",
+    "role": "owner",
+    "action_expected": false,
+    "category": "facts"
+  },
+  {
+    "id": "m164",
+    "text": "Желаю удачи на выставке",
+    "role": "owner",
+    "action_expected": false,
+    "category": "facts"
+  }
+]

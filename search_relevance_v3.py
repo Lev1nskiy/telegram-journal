@@ -23,7 +23,29 @@ def context_text(index,source,now):
             or (previous['data'].get('edited_at') or previous['data']['sent_at'])>data['sent_at']):return source['semantic_text'][:2048],False
     return (previous['semantic_text'][:1024]+'\n'+source['semantic_text'][:1024]),True
 
-def select(index,query,values):
+def select(index,query,values,*,topic=None):
+    if topic is not None:
+        # Exact keeps precedence. Topical results use ordered lexical evidence
+        # and cosine, followed by the bounded and independently verified replies.
+        protected=[]
+        topical=[]
+        for value in values:
+            lex=value['lexical']
+            if lex is not None and lex[0]<=1:
+                protected.append(value)
+                continue
+            if not value.get('topic_evidence'):
+                continue
+            context=value['source'].get('topic_context')
+            if context:
+                value['contextual']=True
+                value['context_excerpt']='Контекст ответа:\n'+context
+            topical.append(value)
+        topical.sort(key=lambda v:(-v['topic_evidence'],v['semantic_order']))
+        accepted=protected+topical
+        return accepted,dict(relevance_engine=3,relevance_state='TOPIC_HYBRID',
+                             candidates=len(values),accepted=len(accepted),
+                             semantic_pool_limit=200,semantic_rerank_limit=32)
     from search_reranker import shared
     reranker=shared();semantic=[];protected=[]
     for value in values:
