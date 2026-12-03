@@ -8,7 +8,8 @@ EMOTION_PREFIX = re.compile(r'^\s*(?:бля(?:ть|дь)?|заебал(?:ся|а
 
 def semantic_text(text):
     # A detached emotional preface is not the predicate of the independent commitment.
-    return EMOTION_PREFIX.sub('',text,count=1)
+    text=EMOTION_PREFIX.sub('',text,count=1)
+    return re.sub(r'^\s*(?:слушай|послушай|слышь|слышишь|смотри)\s*[,!—:]\s*','',text,count=1,flags=re.I)
 
 
 def exclusion(text):

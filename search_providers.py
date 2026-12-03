@@ -162,10 +162,13 @@ class HybridSearchProvider:
         best={}
         for value in sorted(fused.values(),key=order):
             best.setdefault(value['source']['ident'],value)
+        from search_relevance_v3 import select
+        accepted,relevance=select(self.index,query,list(best.values()))
+        self.status.update(relevance)
         results=[]
-        for value in list(best.values())[:min(MAX_RESULTS,query.limit)]:
+        for value in accepted[:min(MAX_RESULTS,query.limit)]:
             source=value['source']; lex=value['lexical']
-            reason=('Точное совпадение' if lex[0]<=1 else 'Морфологическое совпадение' if lex[0]==2 else 'Раскладка или похожее написание') if lex else 'Похожее по смыслу'
+            reason=('Совпадение имени файла' if source['data'].get('file_name') and rank(query.query,source['data']['file_name'],__import__('archive_search').normalize(source['data']['file_name'])) is not None else 'Точное совпадение' if lex[0]<=1 else 'Морфологическое совпадение' if lex[0]==2 else 'Раскладка или похожее написание') if lex else 'Контекстное совпадение' if value.get('contextual') else 'Семантическое совпадение'
             results.append(SearchResult(source_id=source['ident'],source_version=source['version'],
                 source_type=source['data'].get('media_type') or 'text',source_scope=source['scope'],
                 source_timestamp=source['data']['sent_at'],excerpt=source['transcript'] or source['text'],

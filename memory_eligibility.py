@@ -216,6 +216,15 @@ def eligibility(text, role, decision, mode="balanced", confirmed=False):
         return decision
     t, tokens, verbs, nouns, dated = evidence(text)
 
+    # Классификатор может только снять автоматическое поручение. Явное
+    # напоминание и подтверждённое действие не теряются из-за бытовой лексики.
+    if (not confirmed and decision.intent=='instruction' and decision.decision=='create'
+            and decision.reason!='EXPLICIT_INDIRECT_REQUEST'
+            and not re.search(r'\b(?:напомни|напомните|не забудь|не забудьте|я прошу|я поручаю)\b',t)):
+        from language_understanding_v4 import non_actionable
+        if non_actionable(text,role):
+            return Decision(reason='CONVERSATIONAL_NON_OBLIGATION_V4')
+
     def reject(code):
         return Decision(reason=code)
 

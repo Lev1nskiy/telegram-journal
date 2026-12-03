@@ -95,6 +95,12 @@ def verify_models(files):
         if not re.fullmatch(r"[0-9a-f]{64}", expected) or sha256(files[model]) != expected:
             raise ValueError("Нарушена внутренняя контрольная сумма модели: " + model)
         result[model] = expected
+    sidecar='nlp/v4/conversation-v4.sha256';model='nlp/v4/conversation-v4.json.gz'
+    if sidecar in files:
+        expected=files[sidecar].decode('ascii').strip()
+        if not re.fullmatch(r'[0-9a-f]{64}',expected) or sha256(files[model])!=expected:
+            raise ValueError('Нарушена контрольная сумма разговорной модели V4')
+        result[model]=expected
     if 'search_models.json' in files:
         import sys
         sys.path.insert(0,str(Path(__file__).resolve().parents[1]))

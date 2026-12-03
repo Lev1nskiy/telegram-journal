@@ -1,0 +1,27 @@
+name: Journal 2.5.1.1 search relevance
+on:
+  push:
+    branches: [release/servercheap-2.5.1.1]
+    paths: [.github/workflows/relevance-2511.yml]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  relevance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.lock
+      - run: python qa/benchmark_relevance_2511.py --work /tmp/relevance --output /tmp/relevance-report/report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: relevance-2511
+          path: /tmp/relevance-report/

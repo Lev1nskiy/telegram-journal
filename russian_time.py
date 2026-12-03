@@ -12,7 +12,7 @@ CLOCK = re.compile(r'\b(?:(?:пол\s*|половин[ауы]\s+)('+ORD+r')|че
                    r'без\s+(десяти|пятнадцати|четверти|пяти|двадцати|\d{1,2})\s+('+NUM+r'|\d{1,2}))'
                    r'(?:\s+(утра|дня|вечера|ночи))?\b', re.I)
 VAGUE = re.compile(r'\b(?:в начале (?:'+ORD+r')|к обеду|после обеда|под вечер|ближе к ночи)\b', re.I)
-RELATIVE = re.compile(r'\bчерез\s+(полтора\s+часа|четверть\s+часа)\b', re.I)
+RELATIVE = re.compile(r'\bчерез\s+(полтора\s+часа|четверть\s+часа|пару\s+(?:часов|минут|дней))\b', re.I)
 
 
 @dataclass(frozen=True)
@@ -20,10 +20,13 @@ class Rewrite:
     text: str
     expressions: tuple = ()
     reason: str = ''
+    approximate: bool = False
 
 
 def rewrite(text):
     """An explicit half-day is required: a date alone cannot select 01:30 vs 13:30."""
+    conditional=re.search(r'\b(?:через\s+(?:\d+|[а-яё]+)\s+(?:минут\w*|час\w*|дн\w*|день|недел\w*)\s+после\b.{1,80}|(?:перед|после)\s+(?:выходом|выхода|встречей|встречи|совещанием|совещания|звонком|звонка))',text,re.I)
+    if conditional:return Rewrite(text,(conditional[0],),'unknown')
     matches=list(CLOCK.finditer(text))
     if len(matches)>1:return Rewrite(text,tuple(m[0] for m in matches),'ambiguous')
     if matches:
@@ -40,11 +43,14 @@ def rewrite(text):
             if not 1<=value<=12 or not 1<=minutes<=59:return Rewrite(text,(match[0],),'invalid')
             hour=(value-1)%12;minute=60-minutes
         if period in ('дня','вечера'):hour+=12
-        return Rewrite(text[:match.start()]+f'в {hour:02d}:{minute:02d}'+text[match.end():],(match[0],))
+        before=text[:match.start()]
+        # «после полтретьего» -> «после 14:30», а не «после в14:30».
+        prefix='' if re.search(r'\b(?:в|к|до|после|перед|около)\s+$',before,re.I) else 'в '
+        return Rewrite(before+prefix+f'{hour:02d}:{minute:02d}'+text[match.end():],(match[0],))
     relative=RELATIVE.search(text)
     if relative:
-        minutes={'полтора часа':90,'четверть часа':15}[relative[1]]
-        return Rewrite(text[:relative.start()]+f'через {minutes} минут'+text[relative.end():],(relative[0],))
+        minutes={'полтора часа':90,'четверть часа':15,'пару часов':120,'пару минут':2,'пару дней':2880}[relative[1]]
+        return Rewrite(text[:relative.start()]+f'через {minutes} минут'+text[relative.end():],(relative[0],),approximate='пару' in relative[1])
     vague=VAGUE.search(text)
     if vague:return Rewrite(text,(vague[0],),'unknown')
     return Rewrite(text)

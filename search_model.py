@@ -53,6 +53,7 @@ def compatibility(spec):
     value['files'] = {name: data['sha256'] for name, data in spec['files'].items()}
     value['ort_optimization'] = spec.get('ort_optimization','all')
     value['disable_prepacking'] = bool(spec.get('disable_prepacking',False))
+    value['passage_projection'] = 'content-only-v2'
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 

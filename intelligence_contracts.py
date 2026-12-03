@@ -42,7 +42,7 @@ def schema(refs,task_refs=()):
       'task_ref':{'enum':[None,*task_refs]},'requires_confirmation':{'type':'boolean','const':True}}}
 
 
-def validate(value,context):
+def validate_structure(value,context):
     required=set(schema(context['allowed_refs'],context.get('task_refs',()))['required'])
     if not isinstance(value,dict) or set(value)!=required:raise ValueError('OUTPUT_FIELDS_INVALID')
     if type(value['schema_version']) is not int or value['schema_version']!=1:raise ValueError('SCHEMA_VERSION_INVALID')
@@ -52,6 +52,15 @@ def validate(value,context):
     if not isinstance(refs,list) or len(refs)>30 or any(type(v) is not str for v in refs) or len(set(refs))!=len(refs) or not set(refs)<=set(context['allowed_refs']):raise ValueError('SOURCE_REFERENCE_INVALID')
     if value['task_ref'] is not None and (type(value['task_ref']) is not str or value['task_ref'] not in context.get('task_refs',())):raise ValueError('TASK_REFERENCE_INVALID')
     if value['requires_confirmation'] is not True:raise ValueError('OUTPUT_TYPE_INVALID')
+    for key,limit in [('action',512),('temporal_expression',160)]:
+        item=value[key]
+        if item is not None and (type(item) is not str or not 0<len(item)<=limit):raise ValueError('OUTPUT_TYPE_INVALID')
+    return value
+
+
+def validate(value,context):
+    validate_structure(value,context)
+    refs=value['source_refs']
     texts=[v['text'] for v in context['messages'] if v['ref'] in refs]
     for key,limit in [('action',512),('temporal_expression',160)]:
         item=value[key]

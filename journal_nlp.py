@@ -31,7 +31,7 @@ SLANG = {
 }
 FILLERS = {"блять", "бля", "блин", "пожалуйста", "плиз", "пж", "плз"}
 CONVERSATIONAL = re.compile(
-    r"^(?:представь(?: себе)?|скажи честно|смотри какой|смотри как|слушай|живи и радуйся|иди нахуй|пошел нахуй|давай не будем)(?:\W|$)",
+    r"^(?:представь(?: себе)?|скажи честно|смотри какой|смотри как|живи и радуйся|иди нахуй|пошел нахуй|давай не будем)(?:\W|$)",
     re.I,
 )
 CANCEL = re.compile(
@@ -224,6 +224,8 @@ def temporal(text, stamp, zone="Europe/Moscow"):
         return Temporal(precision=value.reason, expression='  '.join(value.expressions),
                         label='Уточни время: ' + ', '.join(value.expressions))
     result = _temporal(value.text, stamp, zone)
+    if value.approximate and result.due is not None:
+        result=replace(result,precision='approximate',label=result.label+' (примерно)')
     if value.expressions:
         result = replace(result, expression='  '.join(value.expressions))
     return result
@@ -318,7 +320,7 @@ def _temporal(text, stamp, zone="Europe/Moscow"):
     if re.search(r"\b\d{1,2}:\d{2}\b", t) and not clocks:
         return Temporal(precision="invalid", label="Некорректное время")
     words = re.search(
-        r"\b(?:к|до|в)\s+("
+        r"\b(?:к|до|в|после|перед|около)\s+("
         + number
         + r")(?:\s+час(?:а|ов)?)?(?:\s*(утра|дня|вечера|ночи))?\b",
         t,
@@ -390,7 +392,8 @@ def _temporal(text, stamp, zone="Europe/Moscow"):
         return Temporal(precision="invalid", label="Некорректное время")
     if re.search(r"\b(?:до|к|не позднее)\b", t) and precision == "exact":
         precision = "deadline"
-    if clocks and re.search(r"\bпосле\s+" + re.escape(clocks[0][0]), t):
+    if (clocks and re.search(r"\bпосле\s+" + re.escape(clocks[0][0]), t)
+            or words and words[0].startswith('после ')):
         precision = "interval"
         endhour = 23
     local = datetime.combine(target, datetime.min.time(), now.tzinfo).replace(
@@ -550,7 +553,8 @@ def future_question(tokens, analyses, text):
 
 def classify_rules(text, role, confirmed=False):
     """Scores are ranking heuristics, not calibrated probabilities."""
-    t = normalize(text)
+    from memory_pragmatics import semantic_text
+    t = normalize(semantic_text(text))
     if not t or len(t) > 1200 or t.startswith("/") or CONVERSATIONAL.search(t):
         return Decision(reason="conversation")
     if re.search(
@@ -558,6 +562,14 @@ def classify_rules(text, role, confirmed=False):
         t,
     ):
         return Decision(intent="quote_or_hypothetical", reason="not a new instruction")
+    # Косвенная просьба с явным адресатом, а не любое придаточное «чтобы».
+    indirect=re.search(r'\b(?:мне (?:нужно|надо|важно)|я (?:прошу|поручаю))\s*[,]?\s*чтобы\s+(?:ты|вы)\s+(.+)',t)
+    if indirect and not re.search(r'\b(?:не|если|бы)\b',indirect[1]):
+        from memory_eligibility import evidence,SOCIAL,STATE
+        _,tokens,verbs,nouns,_=evidence(indirect[1])
+        practical=any(p[0] not in SOCIAL|STATE and p[1] in ('VERB','INFN') for _,p in verbs)
+        if practical and (nouns or any(w in ('мне','нам','ему','ей') for w in tokens)):
+            return Decision('request','owner' if role=='peer' else 'peer',text.strip(),.96,'create' if role=='peer' else 'ignore','EXPLICIT_INDIRECT_REQUEST')
     if "?" in t and (CANCEL.search(t) or DONE.search(t)):
         return Decision(
             intent="question", reason="asking about status, not changing it"

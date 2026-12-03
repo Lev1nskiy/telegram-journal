@@ -12,7 +12,7 @@ from memory_eligibility import exclusion,time_fragment
 TIME_NOUNS={'час','минута','день','утро','вечер','ночь','неделя','месяц','год','срок','время','отбой','отмена',
  'понедельник','вторник','среда','четверг','пятница','суббота','воскресенье','задача','поручение'}
 TIME_NOUNS.update({'январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь'})
-CONTEXT_FILLERS=re.compile(r'\b(?:только|лучше|теперь|пожалуйста|именно|давай|давайте|нужны|нужно|нужен|нужна|срок|дедлайн)\b',re.I)
+CONTEXT_FILLERS=re.compile(r'\b(?:тогда|только|лучше|теперь|пожалуйста|именно|давай|давайте|нужны|нужно|нужен|нужна|срок|дедлайн)\b',re.I)
 
 def nouns(text):
  from russian_time import remove_clock_spans
@@ -66,6 +66,7 @@ class CrossMessageContext:
 
  def intent(self,text):
   t=normalize(text);d=classify(text,'owner' if self.msg['from']['id']==self.owner else 'peer',mode=self.m.mode(self.owner,self.chat))
+  if self.msg['from']['id']==self.owner and re.fullmatch(r'(?:я\s+)?не смогу\s+(?:сегодня|завтра|послезавтра)(?:[.! ]*)',t):return 'AVAILABILITY_CONSTRAINT'
   if exclusion(text):return None
   if d.intent in ('uncertain','negation','quote_or_hypothetical','third_party','question'):return None
   if re.fullmatch(r'(?:только|именно|лучше)\s+(?:в\s+)?(?:pdf|docx?|xlsx?|csv|txt|zip)(?:[.! ]*)',t):return 'UPDATE_CONTENT'
@@ -143,7 +144,8 @@ class CrossMessageContext:
    from zoneinfo import ZoneInfo
    zone=ZoneInfo(self.m.zone(self.owner));date=datetime.fromtimestamp(old['due'],zone)
    clock=datetime.fromtimestamp(when.due,zone)
-   when=replace(when,due=int(date.replace(hour=clock.hour,minute=clock.minute,second=0).timestamp()))
+   due=int(date.replace(hour=clock.hour,minute=clock.minute,second=0).timestamp());delta=due-when.due
+   when=replace(when,due=due,end=when.end+delta if when.end else None,label=datetime.fromtimestamp(due,zone).strftime('%d.%m.%Y %H:%M')+when.label[16:])
   return when
 
  def handle(self,replay=False):
@@ -165,7 +167,9 @@ class CrossMessageContext:
    if not replay:self.record('refinement',pending=True);self.save()
    return True
   item=targets[0];old_due=item.get('due');old_assignee=item.get('assignee');old_status=item['status'];old_label=(item.get('temporal') or {}).get('label','не указан');when=None;status=None
-  if intention=='SET_DEADLINE':
+  if intention=='AVAILABILITY_CONSTRAINT':
+   when=Temporal(precision='unknown',expression=self.msg['text'],label='Срок требует согласования');status='NEEDS_CONFIRMATION'
+  elif intention=='SET_DEADLINE':
    when=self.parsed_time(item)
    if when.due is None or when.precision in ('invalid','ambiguous','unknown') or not self.now<when.due<item['deadline']:
     self.reason='CLARIFY'
