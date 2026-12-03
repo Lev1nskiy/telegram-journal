@@ -1,8 +1,8 @@
 {
   "format": 1,
-  "model_sha256": "2117f7df745b54e35b802c67161349f62ba9cc026d896f8f8b479700b80e2b82",
-  "threshold": 0.8,
+  "model_sha256": "4e36a485ba40abe8bd32109b656c722508f89b2240d5f0aff78f294a046aec57",
+  "threshold": 0.97,
   "use": "negative_veto_only",
-  "dataset_sha256": "0ca2cb6626dcf215ccf1e23aacdf8d04b5ecb7275cfb8e8c482042c1c6c6f416",
+  "dataset_sha256": "4b8683e0ad663ec3f4eda127dc2a6f711b6b392414856fd921b44fefc85f993f",
   "historical_frozen_holdout_opened": false
 }

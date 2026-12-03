@@ -19,6 +19,7 @@ CARE='''Одевайся теплее|Оденься потеплее|Берег
 IDIOM='''Купи себе мозги|Включи голову|Убейся об стену|Закатай губу|Губу раскатай|Ищи дурака|Провались сквозь землю|Не морочь голову|Не пудри мне мозги|Катись колбаской|Иди лесом|Засунь своё мнение подальше|Сходи проветрись|Проснись уже|Не смеши мои тапочки|Держи карман шире|Поищи совесть|Протри глаза|Выбрось это из головы|Не вешай мне лапшу|Перестань нести чушь|Отвали от меня|Уйди с глаз моих|Прикуси язык'''.split('|')
 REAL='''Купи молоко|Пришли документы|Подготовь отчёт|Сделай презентацию|Забери заказ|Одень ребёнка к восьми|Купи мозги для учебного макета|Включи компьютер|Открой файл|Проверь сервер|Перепаяй деталь|Позвони маме|Согласуй договор|Прополощи фильтр|Забронируй билеты|Забери шапку из гардероба|Держи дверь открытой для курьера|Напиши письмо|Сохрани резервную копию|Распечатай заявление|Передай справку|Отправь квитанцию|Оплати интернет|Замени пароль|Привези воду для офиса|Разберись с ошибкой|Созвонись с мастером|Закрой окно в кабинете|Закажи ужин на троих|Уточни адрес'''.split('|')
 ORDINARY='''Хорошего рабочего дня, солнце|Завтра будет холодно|Какая прекрасная погода|Ты уже отправил письмо?|Когда закончится встреча?|Он обещал привезти бумаги|Просто обсуждаем варианты|Если бы ты сделал отчёт|Спасибо за помощь|Желаю хороших выходных|Я бы на твоём месте позвонил|Не помню, что обсуждали|Вот бы увидеть море|Нам бы встретиться когда-нибудь|Мы сейчас работаем|Мы уже едем|Вчера забрали заказ|Срок пока неизвестен|Да, конечно, сейчас побегу спасать весь мир|Хоть убей, не помню'''.split('|')
+REAL+=['Убей уже этот баг','Убей зависший процесс','Прибей тестовую сессию','Разнеси расходы по категориям','Сходи проверь сервер','Отвали старую штукатурку от стены','Выбрось старый фильтр','Включи голову робота на стенде']
 
 def digest(v):return hashlib.sha256(v.encode()).hexdigest()
 def write(p,v):p.write_bytes((json.dumps(v,ensure_ascii=False,indent=2)+'\n').encode())
@@ -40,7 +41,7 @@ def main():
       rows.append(dict(id=digest(family+prefix+role)[:20],family=family,split=split,text=prefix+phrase,role=role,label='positive' if prefix.startswith('Напомни') or role=='peer' else 'negative',category='explicit_care_request',annotation='author_semantic_label'))
  (out/'conversational-v4.jsonl').write_bytes(('\n'.join(json.dumps(v,ensure_ascii=False,sort_keys=True) for v in rows)+'\n').encode())
  # Только train предыдущего набора; ни test, ни validation не переназначаются.
- old=[json.loads(v) for v in (ROOT/'nlp/v3/dataset-v3.jsonl').read_text().splitlines()]
+ old=[json.loads(v) for v in (ROOT/'nlp/v3/dataset-v3.jsonl').read_text(encoding='utf-8').splitlines()]
  old=[v for v in old if v['split']=='train' and not v.get('context_dependency')]
  random.Random(2511).shuffle(old);old=old[:6000]
  train=[v for v in rows if v['split']=='train'];val=[v for v in rows if v['split']=='validation']
@@ -56,11 +57,15 @@ def main():
  raw=gzip.compress(json.dumps(artifact,separators=(',',':')).encode(),mtime=0);sha=hashlib.sha256(raw).hexdigest();safe=IntentModel(artifact)
  def score(v):
   label,prob=safe.predict(normalize(v['text']),v['role']);return prob if label=='negative' else 1-prob
- probabilities=[score(v) for v in val];positive=[v['label']=='positive' for v in val]
+ probabilities=[score(v) for v in val]
+ import re
+ # Явные напоминания не участвуют в калибровке veto: они защищены приложением.
+ positive=[v['label']=='positive' for v in val]
+ protected=[bool(re.search(r'\b(?:напомни|напомните|не забудь|не забудьте|я прошу|я поручаю)\b',normalize(v['text']))) for v in val]
  grid=[]
  for cutoff in (.8,.85,.9,.92,.95,.97,.99):
-  fp=sum(p>=cutoff and gold for p,gold in zip(probabilities,positive));neg=sum(not v for v in positive)
-  grid.append(dict(veto_threshold=cutoff,positive_false_veto=fp,positive_count=sum(positive),negative_coverage=sum(p>=cutoff and not gold for p,gold in zip(probabilities,positive))/max(1,neg)))
+  fp=sum(p>=cutoff and gold and not bypass for p,gold,bypass in zip(probabilities,positive,protected));neg=sum(not gold and not bypass for gold,bypass in zip(positive,protected))
+  grid.append(dict(veto_threshold=cutoff,positive_false_veto=fp,positive_count=sum(gold and not bypass for gold,bypass in zip(positive,protected)),negative_coverage=sum(p>=cutoff and not gold and not bypass for p,gold,bypass in zip(probabilities,positive,protected))/max(1,neg)))
  eligible=[v for v in grid if v['positive_false_veto']==0]
  selected=max(eligible,key=lambda v:(v['negative_coverage'],v['veto_threshold'])) if eligible else dict(veto_threshold=.99)
  cutoff=selected['veto_threshold'];observations=[]

@@ -123,7 +123,17 @@ class CrossMessageContext:
    rows=[t for t in rows if not any(e['kind']=='other'
       and (t.get('context_last_at',t.get('source_message_time',t['created_at'])),t.get('context_last_mid',t.get('source_mid',t['mid'])))<(e['date'],e['mid'])<order
       for e in self.state['events'])]
-  if intent=='CONFIRM_TASK' and self.msg['from']['id']!=self.owner:return []
+  if intent=='AVAILABILITY_CONSTRAINT':
+   from datetime import datetime
+   from zoneinfo import ZoneInfo
+   when=temporal(re.sub(r'^(?:я )?не смогу\s+','',normalize(self.msg['text'])),stamp,self.m.zone(self.owner))
+   zone=ZoneInfo(self.m.zone(self.owner))
+   rows=[t for t in rows if when.due and t.get('due') and datetime.fromtimestamp(t['due'],zone).date()==datetime.fromtimestamp(when.due,zone).date()]
+  if intent=='CONFIRM_TASK' and self.msg['from']['id']!=self.owner:
+   # Подтверждение собеседника может дополнить доказательства уже согласованного
+   # владельцем срока. Оно не назначает владельца и не создаёт обязательство.
+   rows=[t for t in rows if t['status']=='SCHEDULED' and t.get('assignee')=='owner'
+         and any(e['mid']==t.get('context_last_mid') and e['author']==self.owner and e['kind']=='refinement' for e in self.state['events'])]
   if intent=='COMPLETE_TASK' and self.msg['from']['id']!=self.owner and not re.search(r'\bуже забрали\b',normalize(self.msg['text'])):return []
   return rows if len(rows)==1 else []
 

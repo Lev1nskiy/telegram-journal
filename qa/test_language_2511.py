@@ -58,6 +58,8 @@ class LanguageTest(unittest.TestCase):
         self.assertEqual(task['temporal']['precision'],'interval')
         revision=task['revision'];f.send('Только после полтретьего дня',sender=11,mid=4)
         self.assertEqual(f.tasks()[0]['revision'],revision)
+        f.clear();f.send('Договорились',mid=5)
+        self.assertEqual(f.tasks()[0]['related_ids'],[1,2,3,4,5]);self.assertEqual(f.tasks()[0]['revision'],revision);self.assertEqual(f.jobs(),[])
 
     def test_two_targets_and_topic_barrier_do_not_guess(self):
         f=self.fixture();f.send('Купи молоко');f.send('Забери заказ')

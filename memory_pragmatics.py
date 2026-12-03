@@ -16,6 +16,23 @@ def exclusion(text):
     from journal_nlp import normalize,morphology
     t=normalize(text);words=re.findall(r'[а-яa-z]+',t)
     lemmas={p[0][0] for w in words if (p:=morphology(w))}
+    if not re.search(r'\b(?:напомни|напомните|не забудь|не забудьте|я прошу|я поручаю)\b',t):
+        # Предикат + метафорический объект. Дополнительный физический объект
+        # снимает идиоматическое чтение: «мозги для макета», «голову робота».
+        predicates={'купить':{'мозг'},'включить':{'голова'},'искать':{'дурак','совесть'},
+            'поискать':{'дурак','совесть'},'раскатать':{'губа'},'закатать':{'губа'},
+            'морочить':{'голова'},'пудрить':{'мозг'},'нести':{'чушь'},'вешать':{'лапша'},
+            'прикусить':{'язык'},'смешить':{'тапочка','тапочек'},'провалиться':{'земля'}}
+        nouns={p[0][0] for w in words if (p:=morphology(w)) and p[0][1]=='NOUN'}
+        for predicate,objects in predicates.items():
+            if predicate in lemmas and nouns and nouns<=objects:return 'METAPHORICAL_DISMISSAL'
+        if 'убиться' in lemmas and nouns=={'стена'}:return 'HYPERBOLIC_DISMISSAL'
+        # Забота описывает состояние адресата, а не передаваемый результат.
+        self_care={'одеваться','одеться','утепляться','высыпаться','нервничать','грустить','мерзнуть','простудиться','унывать','проветриться'}
+        if lemmas&self_care and not nouns and not re.search(r'\d{1,2}:\d{2}|\b(?:прошу|поручаю|до|к)\s',t):return 'CARE_WITHOUT_OBLIGATION'
+        if 'пить' in lemmas and nouns<={'вода'} and re.search(r'\b(?:больше|побольше)\b',t):return 'HEALTH_ADVICE'
+        if 'носить' in lemmas and nouns and nouns<={'шапка','шарф','куртка','пальто'} and not re.search(r'\d{1,2}:\d{2}',t):return 'CARE_WITHOUT_OBLIGATION'
+        if re.search(r'^да[,]?\s+конечно[,]?\s+сейчас\b',t) and lemmas&{'мир','вселенная'}:return 'RHETORICAL_HYPERBOLE'
     if DISMISSIVE_DIRECTION.search(t) and (lemmas & DISMISSIVE_VERBS or re.search(r'\bпошл[оиа]\b',t)):
         return 'IDIOMATIC_DISMISSAL'
     if re.fullmatch(r'(?:ну\s+)?(?:ты|вы)\s+да(?:ешь|ете)[!.? ]*',t):

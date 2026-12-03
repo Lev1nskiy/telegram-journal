@@ -44,7 +44,7 @@ def manifest(root):
     if not required.issubset(files):
         raise ValueError("Incomplete release manifest")
     version_source=(root/'bot_22_experimental.py').read_text(encoding='utf-8')
-    if any('VERSION = "'+v+' RC"' in version_source for v in ('2.5.0','2.5.0.1','2.5.0.2','2.5.0.3','2.5.1')):
+    if any('VERSION = "'+v+' RC"' in version_source for v in ('2.5.0','2.5.0.1','2.5.0.2','2.5.0.3','2.5.1','2.5.1.1')):
         search_required={'deep_search.py','search_index.py','search_model.py','search_models.json',
                          'search_runtime.py','search_contracts.py','search_providers.py','intelligence_core.py',
                          'requirements-search.lock','ops/migrate_250.py','ops/prepare_rollback_250.py',
@@ -58,9 +58,12 @@ def manifest(root):
         if not {'ingress_recovery.py','ops/recovery_gate_2502.py','ops/baseline_2_5_0_1.sha256','ops/deployment_receipt_2502.py'}.issubset(files):raise ValueError('Incomplete recovery release')
     if 'VERSION = "2.5.0.3 RC"' in version_source:
         if not {'control_plane.py','runtime_safety.py','ingress_recovery.py','ops/recovery_gate_2503.py','ops/baseline_2_5_0_2.sha256','ops/migrate_2503.py','ops/prepare_rollback_2503.py','ops/deployment_receipt_2503.py'}.issubset(files):raise ValueError('Incomplete V4 recovery release')
-    if 'VERSION = "2.5.1 RC"' in version_source:
+    if 'VERSION = "2.5.1 RC"' in version_source or 'VERSION = "2.5.1.1 RC"' in version_source:
         needed={'morning_briefing.py','deep_search_ui.py','intelligence_context.py','intelligence_router.py','intelligence_runtime.py','intelligence_contracts.py','intelligence_models.json','ops/migrate_251.py','ops/prepare_rollback_251.py','ops/deployment_receipt_251.py','ops/baseline_2_5_0_3.sha256','ops/install_intelligence_251.py','ops/telegram-journal-llm.service'}
         if not needed.issubset(files):raise ValueError('Неполный релиз 2.5.1')
+    if 'VERSION = "2.5.1.1 RC"' in version_source:
+        needed={'language_understanding_v4.py','search_relevance_v3.py','search_reranker.py','search_rerankers.json','nlp/v4/conversation-v4.json.gz','nlp/v4/conversation-v4.sha256','nlp/v4/conversation-v4-metadata.json','ops/ci_evidence.py','ops/deployment_runner.py','ops/deployment_status.py','ops/deployment_smoke.py','ops/prepare_rollback_2511.py','ops/baseline_2_5_1.sha256','qa/deployment_smoke_catalog.json'}
+        if not needed.issubset(files):raise ValueError('Неполный релиз 2.5.1.1')
     files["SHA256SUMS"] = digest(root / "SHA256SUMS")
     return files
 

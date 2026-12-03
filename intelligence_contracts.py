@@ -4,7 +4,15 @@ import re
 
 INTENTS=('DIRECT_TASK','INDIRECT_TASK','SELF_COMMITMENT','COUNTERPART_COMMITMENT','JOINT_AGREEMENT',
  'DEADLINE_CLARIFICATION','ACTION_CLARIFICATION','RESCHEDULE','CANCEL_TASK','COMPLETE_TASK','TASK_REFERENCE',
- 'QUESTION','ADVICE','HYPOTHETICAL','GENERAL_STATEMENT','JOKE','SARCASM','INSULT','NO_ACTION','AMBIGUOUS')
+ 'QUESTION','ADVICE','HYPOTHETICAL','GENERAL_STATEMENT','JOKE','SARCASM','INSULT','NO_ACTION','AMBIGUOUS',
+ 'EXPLICIT_REMINDER','CARE_EXPRESSION','GREETING','WISH','RHETORICAL_EXPRESSION')
+# Канонические категории V4. Старые wire-имена остаются совместимыми с 2.5.1.
+INTENT_ALIASES={'DIRECT_TASK':'DIRECT_REQUEST','INDIRECT_TASK':'INDIRECT_REQUEST',
+ 'ACTION_CLARIFICATION':'TASK_CLARIFICATION','TASK_REFERENCE':'TASK_CLARIFICATION',
+ 'CANCEL_TASK':'CANCEL','COMPLETE_TASK':'COMPLETE','HYPOTHETICAL':'NO_ACTION'}
+def canonical_intent(value):
+    if value not in INTENTS:raise ValueError('OUTPUT_ENUM_INVALID')
+    return INTENT_ALIASES.get(value,value)
 ROLES=('ACCOUNT_OWNER','COUNTERPART','JOINT','UNKNOWN')
 DECISIONS=('NO_ACTION','SUGGEST','ABSTAIN')
 SYSTEM_PROMPT='''Ты анализируешь разрешённый фрагмент русскоязычного диалога. Верни только JSON по схеме.
@@ -29,7 +37,12 @@ source_refs [«m1»], task_ref null, requires_confirmation true.
 SUGGEST, ACCOUNT_OWNER, action null, temporal_expression «после двух», task_ref «t1».
 Различай конкретные QUESTION, ADVICE, HYPOTHETICAL, JOKE, SARCASM и GENERAL_STATEMENT:
 не подменяй их все одним intent NO_ACTION, хотя decision в этих случаях NO_ACTION.'''
-PROMPT_REVISION='context-intent-v2-development'
+SYSTEM_PROMPT+='''
+CARE_EXPRESSION (забота), GREETING (приветствие), WISH (пожелание), RHETORICAL_EXPRESSION
+не создают обязательств. «Одевайся теплее» — забота. «Купи себе мозги» — INSULT.
+«Напомни завтра одеться теплее» — EXPLICIT_REMINDER, SUGGEST, ACCOUNT_OWNER.
+Конкретный смысл важнее отдельных слов: «Убей этот баг» — DIRECT_TASK, а не INSULT.'''
+PROMPT_REVISION='context-intent-v3-conversational-2511'
 
 
 def schema(refs,task_refs=()):
@@ -67,7 +80,7 @@ def validate(value,context):
         if item is not None and (type(item) is not str or not 0<len(item)<=limit or not any(item in text for text in texts)):
             raise ValueError('UNSUPPORTED_OUTPUT_SPAN')
     if value['decision']=='SUGGEST' and (not refs or not value['requires_confirmation']):raise ValueError('UNCONFIRMED_PROPOSAL_REJECTED')
-    if value['decision']=='SUGGEST' and value['intent'] in ('QUESTION','ADVICE','HYPOTHETICAL','GENERAL_STATEMENT','JOKE','SARCASM','INSULT','NO_ACTION','AMBIGUOUS'):raise ValueError('INCONSISTENT_PROPOSAL_REJECTED')
+    if value['decision']=='SUGGEST' and value['intent'] in ('QUESTION','ADVICE','HYPOTHETICAL','GENERAL_STATEMENT','JOKE','SARCASM','INSULT','NO_ACTION','AMBIGUOUS','CARE_EXPRESSION','GREETING','WISH','RHETORICAL_EXPRESSION'):raise ValueError('INCONSISTENT_PROPOSAL_REJECTED')
     if value['intent'] in ('RESCHEDULE','CANCEL_TASK','COMPLETE_TASK','DEADLINE_CLARIFICATION','ACTION_CLARIFICATION') and value['decision']=='SUGGEST' and value['task_ref'] is None:raise ValueError('LINK_EVIDENCE_REQUIRED')
     # Возвращается новое дерево, которое не содержит неизвестных типов/полей.
     return json.loads(json.dumps(value,ensure_ascii=False))

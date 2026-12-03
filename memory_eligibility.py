@@ -218,7 +218,7 @@ def eligibility(text, role, decision, mode="balanced", confirmed=False):
 
     # Классификатор может только снять автоматическое поручение. Явное
     # напоминание и подтверждённое действие не теряются из-за бытовой лексики.
-    if (not confirmed and decision.intent=='instruction' and decision.decision=='create'
+    if (not confirmed and decision.intent in ('instruction','request')
             and decision.reason!='EXPLICIT_INDIRECT_REQUEST'
             and not re.search(r'\b(?:напомни|напомните|не забудь|не забудьте|я прошу|я поручаю)\b',t)):
         from language_understanding_v4 import non_actionable

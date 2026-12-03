@@ -27,6 +27,11 @@ class LocalProvider:
         request={'model':self.spec['id'],'messages':[{'role':'system','content':SYSTEM_PROMPT},{'role':'user','content':encoded}],
             'temperature':0,'max_tokens':192,'stream':False,'chat_template_kwargs':{'enable_thinking':False},
             'response_format':{'type':'json_schema','json_schema':{'name':'context_analysis','strict':True,'schema':schema(context['allowed_refs'],context.get('task_refs',()))}}}
+        compact=self.spec.get('contract')=='compact_frame_v3'
+        if compact:
+            from intelligence_compact import PROMPT,schema as compact_schema
+            request['messages'][0]['content']=PROMPT;request['max_tokens']=96
+            request['response_format']['json_schema']['schema']=compact_schema(context)
         async with asyncio.timeout(max(.001,deadline-time.time())):
             async with self.client.stream('POST','/v1/chat/completions',json=request) as response:
                 response.raise_for_status();chunks=[];size=0
@@ -36,6 +41,9 @@ class LocalProvider:
                     chunks.append(raw)
             data=json.loads(b''.join(chunks));content=data['choices'][0]['message']['content']
             if not isinstance(content,str) or len(content.encode())>8192:raise ValueError('OUTPUT_RESOURCE_LIMIT')
+            if compact:
+                from intelligence_compact import proposal
+                return proposal(json.loads(content),context)
             return validate(json.loads(content),context)
 
     async def close(self):await self.client.aclose()

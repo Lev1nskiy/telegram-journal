@@ -18,7 +18,7 @@ INTENT_GBNF=r'root ::= "{\"task\":" ws ("true" | "false") "}"'+'\n'+r'ws ::= [ \
 
 def main():
  p=argparse.ArgumentParser();p.add_argument('--model',required=True);p.add_argument('--work',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--split',default='development');p.add_argument('--samples',type=int,default=24);p.add_argument('--contexts',default='1024,2048');p.add_argument('--variants',default='legacy,prompt_json,compact_schema,enum_grammar');a=p.parse_args()
- assert set(a.variants.split(','))<={'legacy','prompt_json','compact_schema','enum_grammar'}
+ assert set(a.variants.split(','))<={'legacy','prompt_json','compact_schema','enum_grammar','compact_frame'}
  a.work.mkdir(parents=True,exist_ok=True);a.output.parent.mkdir(parents=True,exist_ok=True)
  registry=json.loads((ROOT/'intelligence_models.json').read_text());spec=next(v for v in registry['models'] if v['id']==a.model);backend=next(v for v in registry['backends'] if v['platform']=='ubuntu-x64')
  download(backend['url'],a.work/backend['filename'],backend['sha256'],backend['size']);binaries=a.work/'backend';binaries.mkdir(exist_ok=True)
@@ -52,14 +52,21 @@ def main():
      for variant in a.variants.split(','):
       observations=[]
       for row in rows:
-       old=variant=='legacy';started=time.monotonic();parsed=None;parse_valid=False;schema_valid=False;evidence_valid=False;error=None;usage={};finish=None
+       old=variant=='legacy';frame=variant=='compact_frame';started=time.monotonic();parsed=None;parse_valid=False;schema_valid=False;evidence_valid=False;error=None;usage={};finish=None
        fmt=({'type':'json_schema','json_schema':{'name':'analysis','strict':True,'schema':schema(row['allowed_refs'],row.get('task_refs',()))}} if old else {'type':'json_schema','json_schema':{'name':'intent','strict':True,'schema':SMALL}}) if variant!='prompt_json' else None
        request=dict(model='local',messages=[dict(role='system',content=SYSTEM_PROMPT if old else INTENT_PROMPT),dict(role='user',content=json.dumps(public_context(row),ensure_ascii=False))],temperature=0,seed=2511,max_tokens=192 if old else 24,stream=False,cache_prompt=False,chat_template_kwargs={'enable_thinking':False})
-       if fmt:request['response_format']=fmt
+       if frame:
+        from intelligence_compact import PROMPT,schema as compact_schema
+        request['messages'][0]['content']=PROMPT;request['max_tokens']=96
+        request['response_format']={'type':'json_schema','json_schema':{'name':'frame','strict':True,'schema':compact_schema(row)}}
+       elif fmt:request['response_format']=fmt
        if variant=='enum_grammar':request.pop('response_format',None);request['grammar']=INTENT_GBNF
        try:
         response=client.post('/v1/chat/completions',json=request);response.raise_for_status();raw=response.json();choice=raw['choices'][0];finish=choice.get('finish_reason');usage=raw.get('usage',{});parsed=json.loads(choice['message']['content']);parse_valid=True
-        if old:
+        if frame:
+         from intelligence_compact import proposal
+         parsed=proposal(parsed,row);schema_valid=True;evidence_valid=True
+        elif old:
          # Типовая схема и фактическое извлечение — разные gates.
          try:validate_structure(parsed,row);schema_valid=True
          except (ValueError,KeyError,TypeError):schema_valid=False
@@ -67,7 +74,7 @@ def main():
          except (ValueError,KeyError,TypeError) as exc:error=str(exc) if isinstance(exc,ValueError) else type(exc).__name__
         else:schema_valid=isinstance(parsed,dict) and set(parsed)=={'task'} and type(parsed['task']) is bool;evidence_valid=schema_valid
        except Exception as exc:error=type(exc).__name__
-       action=bool(parse_valid and isinstance(parsed,dict) and (parsed.get('decision')=='SUGGEST' and parsed.get('intent') in ('DIRECT_TASK','INDIRECT_TASK','SELF_COMMITMENT','JOINT_AGREEMENT') if old else schema_valid and parsed.get('task')))
+       action=bool(parse_valid and isinstance(parsed,dict) and (parsed.get('decision')=='SUGGEST' and parsed.get('intent') in ('DIRECT_TASK','INDIRECT_TASK','SELF_COMMITMENT','JOINT_AGREEMENT','EXPLICIT_REMINDER') if old or frame else schema_valid and parsed.get('task')))
        observations.append(dict(id=row['id'],expected=row['expected']['action_expected'],action=action,validated_action=action and evidence_valid,seconds=time.monotonic()-started,json_valid=parse_valid,schema_valid=schema_valid,evidence_valid=evidence_valid,error=error,finish_reason=finish,usage=usage))
        # Checkpoint: длительный/прерванный запуск не теряет уже измеренные строки.
        report['checkpoint']=dict(context=context,variant=variant,observations=observations)

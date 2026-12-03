@@ -32,8 +32,8 @@ def metrics(rows):
     p=tp/max(1,tp+fp);r=tp/max(1,tp+fn)
     return dict(precision=p,recall=r,f1=2*p*r/max(1e-15,p+r),tp=tp,fp=fp,fn=fn,tn=tn,hard_negative_false_positive=fp/max(1,fp+tn))
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--work',type=Path,required=True);p.add_argument('--output',type=Path,required=True);a=p.parse_args();a.work.mkdir(exist_ok=True,parents=True);a.output.parent.mkdir(exist_ok=True,parents=True)
-    registry=json.loads((ROOT/'search_rerankers.json').read_bytes());spec=registry['models']['mmarco-minilm-int8'];folder=a.work/'reranker'
+    p=argparse.ArgumentParser();p.add_argument('--work',type=Path,required=True);p.add_argument('--output',type=Path,required=True);p.add_argument('--reranker',default='mmarco-minilm-int8');a=p.parse_args();a.work.mkdir(exist_ok=True,parents=True);a.output.parent.mkdir(exist_ok=True,parents=True)
+    registry=json.loads((ROOT/'search_rerankers.json').read_bytes());spec=registry['models'][a.reranker];folder=a.work/a.reranker
     for name,record in spec['files'].items():fetch(record['url'],folder/name,record['sha256'])
     encoder=model(a.work/'e5');encoder.load();reranker=Reranker(spec,folder,protected=False)
     docs=[text for _,texts in TOPICS for text in texts.split('|')]+JUNK;vectors=encoder.encode(docs,batch_size=8);rows=[];latencies=[]
