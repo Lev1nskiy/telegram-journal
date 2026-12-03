@@ -20,7 +20,7 @@ from cryptography.fernet import Fernet
 
 from archive_media import fetch_file, multipart
 from archive_search import ArchiveSearch
-from dialog_archive import DialogArchive, is_ephemeral
+from dialog_archive import DialogArchive
 from event_inspector import EventInspector as Diagnostics
 from journal_accounts import Account, Accounts
 from journal_memory import JournalMemory
@@ -333,18 +333,14 @@ def notification(store, owner, title, author, mid, *, details=(), quotes=()):
 
 def snapshot(msg):
     if (msg.get("has_protected_content") or (msg.get("chat") or {}).get("has_protected_content")
-            or is_ephemeral(msg) or "paid_media" in msg):
+            or "paid_media" in msg):
         return {"body": "[Защищённое содержимое]"}
     text = msg.get("text") or msg.get("caption") or ""
     for field, (method, label) in MEDIA.items():
         if field not in msg:
             continue
         media = msg[field]
-        if isinstance(media, dict) and is_ephemeral(media):
-            return {"body": "[Защищённое содержимое]"}
         if field == "photo":
-            if isinstance(media, list) and any(is_ephemeral(p) for p in media if isinstance(p, dict)):
-                return {"body": "[Защищённое содержимое]"}
             media = max((p for p in media if p.get("file_id")),
                         key=lambda p: p.get("width", 0) * p.get("height", 0), default={})
         if not media.get("file_id"):
@@ -520,7 +516,7 @@ def handle_legacy(store: Store, owner: int, kind: str, msg: dict, observed: floa
                                       int(observed) + CACHE_SECONDS)
         return
     mid = msg["message_id"]
-    if not mid or is_ephemeral(msg):
+    if not mid:
         return
     old = store.get(*prefix, mid)
     if old and old.get("deleted"):

@@ -104,7 +104,9 @@ class DialogArchive:
                                'Прежние сроки и явные запреты сохранены. Доступ к чатам меняется в Telegram → '
                                'Автоматизация чатов. /dialogs — обнаруженные диалоги; '
                                '/archive_delete ID_чата — удалить сохранённое и прекратить хранение. '
-                               'Одноразовое и защищённое содержимое не копируется. Memory и распознавание обычных голосовых включены постоянно: аудио доступного диалога отправляется в Groq без истории и Telegram ID. /voice_status — состояние; ограничить обработку — убрать доступ бота к чату в Telegram или /archive_delete ID_чата.')
+                               'Одноразовые фото, видео и кружки в доступных диалогах сохраняются в архив как '
+                               'обычные вложения. Защищённое (запрет пересылки) и платное содержимое не копируется; '
+                               'если Telegram не передал файл, сохраняется только отметка о сообщении. Memory и распознавание обычных голосовых включены постоянно: аудио доступного диалога отправляется в Groq без истории и Telegram ID. /voice_status — состояние; ограничить обработку — убрать доступ бота к чату в Telegram или /archive_delete ID_чата.')
             elif parts[0] == '/archive_delete' and len(parts) == 2 and re.fullmatch(r'[1-9][0-9]{0,15}', parts[1]):
                 self.revoke(owner, int(parts[1]))
             elif parts[0] == '/dialogs' and len(parts) == 1:
@@ -253,9 +255,41 @@ class DialogArchive:
                     and type(msg.get("message_id")) is int and msg["message_id"] <= boundary):
                 return True
             self.capture(owner, scope, kind, msg, policy, now)
+            self.reveal(owner, scope, msg, policy, now)
             if self.store.memory and not is_ephemeral(msg):
                 self.store.memory.observe(owner, msg, policy, now, kind=kind)
         return True
+
+    def reveal(self, owner, scope, msg, policy, now):
+        """Copy one-time media from the reply snapshot taken before it is opened.
+
+        Telegram does not document a way to fetch such an attachment from a business
+        update. A reply sent to that message before viewing it carries the original
+        in ``reply_to_message``; until it expires the nested object still has a usable
+        ``file_id``. Nothing is fetched here: the ordinary pending lane downloads it.
+        """
+        reply = msg.get("reply_to_message")
+        if not isinstance(reply, dict) or not reply.get("ttl_seconds") or "paid_media" in reply:
+            return
+        medium, media = media_info(reply, self.media_types)
+        field = next((name for name in self.media_types if name in reply), None)
+        file_id = media.get("file_id")
+        if field is None or medium == "text" or not isinstance(file_id, str) or not file_id:
+            return
+        mid = reply.get("message_id")
+        if type(mid) is not int or mid <= 0:
+            return
+        original = {
+            "business_connection_id": msg["business_connection_id"],
+            "chat": msg["chat"], "message_id": mid,
+            "date": reply.get("date") or msg.get("date"),
+            "from": reply.get("from") if isinstance(reply.get("from"), dict) else {"id": msg["chat"]["id"]},
+            field: reply[field],
+        }
+        if isinstance(reply.get("caption"), str):
+            original["caption"] = reply["caption"]
+        # A reply snapshot is evidence, not a new revision of the enclosing message.
+        self.capture(owner, scope, "business_message", original, policy, now)
 
     def select(self, identity):
         return self.db.execute("""SELECT id,retain_until,latest,latest_at,deleted
@@ -284,11 +318,15 @@ class DialogArchive:
             return
         edit = msg.get("edit_date") if kind == "edited_business_message" else None
         rev_time = edit or stamp
+        one_time = bool(msg.get("ttl_seconds") or (media.get("ttl_seconds") if isinstance(media, dict) else False))
         ephemeral = is_ephemeral(msg) or is_ephemeral(media)
-        protected = (ephemeral or msg.get("has_protected_content")
+        protected = (msg.get("has_protected_content")
                      or msg["chat"].get("has_protected_content") or "paid_media" in msg)
-        file_id = media.get("file_id") if not protected else None
-        classification = "restricted" if protected else "pending" if file_id else (
+        # Only one-time media (ttl_seconds) keeps the file_id; other ephemeral
+        # signals (ephemeral_message_id, is_ephemeral, self_destruct_type) strip it.
+        file_id = media.get("file_id") if not protected and (not ephemeral or one_time) else None
+        restricted = protected or bool(ephemeral and not file_id)
+        classification = "restricted" if restricted else "pending" if file_id else (
             "text_only" if medium == "text" else "file_unavailable")
         name = " ".join(filter(None, (sender.get("first_name"), sender.get("last_name"))))
         reply = msg.get("reply_to_message")
@@ -297,17 +335,17 @@ class DialogArchive:
             "business_connection_id": cid, "chat_id": chat, "message_id": mid,
             "sender_id": sender["id"], "sender_name": name or str(sender["id"]),
             "sender_username": sender.get("username"), "message_type": medium,
-            "message_text": None if protected else (msg.get("text") or msg.get("caption", "")),
+            "message_text": None if restricted else (msg.get("text") or msg.get("caption", "")),
             "media_type": medium if medium != "text" else None, "media_path": None,
-            "file_id": file_id, "file_unique_id": media.get("file_unique_id") if not protected else None,
+            "file_id": file_id, "file_unique_id": media.get("file_unique_id") if not restricted else None,
             "reply_to_message_id": reply.get("message_id"),
             "sent_at": stamp, "edited_at": edit, "is_edited": kind == "edited_business_message",
             "is_ephemeral": True if ephemeral else None, "archive_status": "recorded",
         }
-        if not protected and isinstance(media.get('file_name'),str) and media['file_name']:
+        if not restricted and isinstance(media.get('file_name'),str) and media['file_name']:
             data['file_name']=media['file_name'][:255]
         from journal_diff import entities
-        source_entities = [] if protected else entities(msg.get('entities', msg.get('caption_entities', [])), data['message_text'] or '')
+        source_entities = [] if restricted else entities(msg.get('entities', msg.get('caption_entities', [])), data['message_text'] or '')
         data['text_entities'] = source_entities
         if self.db.execute("SELECT EXISTS(SELECT 1 FROM ja_versions LIMIT 1 OFFSET ?)",
                            (MAX_VERSIONS - 1,)).fetchone()[0]:

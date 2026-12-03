@@ -84,12 +84,22 @@ class Metrics:
 
 
 def minimize(value):
-    """Never spool protected bytes, captions or nested protected file identifiers."""
+    """Never spool protected or paid bytes, captions or nested file identifiers.
+
+    One-time (TTL) attachments are the exception: saving them is an owner-approved
+    feature and the reply snapshot arrives flagged as protected as well. Such an
+    object keeps its media reference while the inbox stays encrypted and bounded.
+    Other ephemeral signals (ephemeral_message_id, is_ephemeral, self_destruct_type)
+    still strip the media as before.
+    """
     if isinstance(value, list):
         return [minimize(item) for item in value]
     if not isinstance(value, dict):
         return value
-    if is_ephemeral(value) or value.get('has_protected_content') or (value.get('chat') or {}).get('has_protected_content'):
+    is_one_time = bool(value.get('ttl_seconds'))
+    if not is_one_time and (is_ephemeral(value) or value.get('has_protected_content')
+                            or value.get('chat', {}).get('has_protected_content')
+                            or 'paid_media' in value):
         safe = {k: minimize(v) for k, v in value.items() if k in (
             'message_id', 'business_connection_id', 'chat', 'from', 'date', 'edit_date',
             'ttl_seconds', 'has_protected_content', 'is_ephemeral', 'ephemeral_message_id')}

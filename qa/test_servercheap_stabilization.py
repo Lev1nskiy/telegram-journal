@@ -115,18 +115,27 @@ class StabilizationTest(unittest.TestCase):
     def test_legacy_filters_chat_protection_and_nested_synthetic_ttl(self):
         ordinary = {"photo": [{"file_id": "ordinary"}], "chat": {"type": "private"}}
         self.assertEqual(bot.snapshot(ordinary)["media"][2], "ordinary")
+        # Protected content (chat or message level) is still stripped.
         protected = [
             {**ordinary, "chat": {"has_protected_content": True}},
-            {**ordinary, "photo": [{"file_id": "restricted", "ttl_seconds": 5}]},
-            {"video_note": {"file_id": "restricted", "ttl_seconds": 5}},
             {**ordinary, "has_protected_content": True},
-            {**ordinary, "ttl_seconds": 5},
+            {"video_note": {"file_id": "restricted"}, "paid_media": {}},
         ]
         for payload in protected:
             with self.subTest(payload=payload):
                 result = bot.snapshot(payload)
                 self.assertNotIn("media", result)
                 self.assertNotIn("restricted", repr(result))
+        # One-time media (ttl_seconds) is kept as ordinary media now.
+        one_time = [
+            {**ordinary, "photo": [{"file_id": "restricted", "ttl_seconds": 5}]},
+            {"video_note": {"file_id": "restricted", "ttl_seconds": 5}},
+            {**ordinary, "ttl_seconds": 5},
+        ]
+        for payload in one_time:
+            with self.subTest(payload=payload):
+                result = bot.snapshot(payload)
+                self.assertIn("media", result)
 
     def test_api_failures_keep_safe_distinct_categories(self):
         secret = "DO_NOT_LEAK_TOKEN_OR_URL"
