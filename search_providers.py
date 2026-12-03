@@ -8,6 +8,7 @@ from archive_search import SCAN_LIMIT, MAX_RESULTS
 from search_contracts import SearchResult
 from search_matching import rank
 from search_model import ModelUnavailable
+from search_topics import REPLY, topic_for
 
 
 def matches(source, query):
@@ -69,8 +70,11 @@ class SemanticSearchProvider:
 
     def search(self,query):
         index=self.index
+        self.exact=[]
         vector=index.encoder.encode([query.query],query=True,batch_size=1)[0]
         threshold=float(index.encoder.spec.get('threshold',.8))
+        topic=topic_for(query,index.encoder.spec)
+        replies=[]
         queue=[]; exact=[]; corrupt=[]; allowed_scopes={}
         folded=__import__('archive_search').normalize(query.query)
         terms=folded.split()
@@ -95,13 +99,19 @@ class SemanticSearchProvider:
                         entry=(priority,score,source)
                         if len(exact)<MAX_RESULTS*2:heapq.heappush(exact,entry)
                         elif priority>exact[0][0]:heapq.heapreplace(exact,entry)
+                content=source.get('semantic_text','').strip()
+                if not content:continue
                 score=float((vectors@vector).max())
-                if score>=threshold:
-                    item=(score,-source['version'],source)
-                    if len(queue)<MAX_RESULTS*2:
-                        heapq.heappush(queue,item)
-                    elif item[:2]>queue[0][:2]:
-                        heapq.heapreplace(queue,item)
+                if topic:
+                    evidence=topic.score(content)
+                    if not evidence and len(content)<=80 and REPLY.fullmatch(content):
+                        entry=(source['data']['sent_at'],source['version'],score,source)
+                        if len(replies)<32:heapq.heappush(replies,entry)
+                        elif entry[:2]>replies[0][:2]:heapq.heapreplace(replies,entry)
+                    if evidence:
+                        self.push(queue,score,evidence,source)
+                elif score>=threshold:
+                    self.push(queue,score,0,source)
             except (InvalidToken,ValueError,KeyError,TypeError,OverflowError):
                 if len(corrupt)<32:
                     corrupt.append(row[0])
@@ -114,7 +124,22 @@ class SemanticSearchProvider:
                         index.db.execute('INSERT OR IGNORE INTO js_jobs(version) VALUES (?)',(version,))
                 index.store.put('INDEX_REPAIR','js_error')
         self.exact=[dict(source=source,lexical=score) for _,score,source in sorted(exact,reverse=True)]
-        return [dict(source=source,semantic=score) for score,_,source in sorted(queue,reverse=True)]
+        if topic and replies:
+            from search_relevance_v3 import context_text
+            for _,_,score,source in replies:
+                content,linked=context_text(index,source,query.requested_at)
+                if linked and topic.score(content):
+                    self.push(queue,score,1,{**source,'topic_context':content})
+        return [dict(source=source,semantic=score,topic_evidence=evidence)
+                for evidence,score,_,source in sorted(queue,reverse=True)]
+
+    @staticmethod
+    def push(queue,score,evidence,source):
+        item=(evidence,score,-source['version'],source)
+        if len(queue)<MAX_RESULTS*2:
+            heapq.heappush(queue,item)
+        elif item[:3]>queue[0][:3]:
+            heapq.heapreplace(queue,item)
 
 
 class HybridSearchProvider:
@@ -155,6 +180,7 @@ class HybridSearchProvider:
                 value[name]=hit[name]
                 value[name+'_order']=position
                 value['score']+=factor/(60+position)
+                if name=='semantic':value['topic_evidence']=hit['topic_evidence']
         def order(value):
             lex=value['lexical']
             tier=lex[0] if lex is not None and lex[0]<=1 else 2
@@ -162,13 +188,31 @@ class HybridSearchProvider:
         best={}
         for value in sorted(fused.values(),key=order):
             best.setdefault(value['source']['ident'],value)
+        from search_relevance_v3 import select
+        topic=topic_for(query,self.index.encoder.spec) if not reason else None
+        accepted,relevance=select(self.index,query,list(best.values()),topic=topic)
+        self.status.update(relevance)
         results=[]
-        for value in list(best.values())[:min(MAX_RESULTS,query.limit)]:
+        for value in accepted[:min(MAX_RESULTS,query.limit)]:
             source=value['source']; lex=value['lexical']
-            reason=('Точное совпадение' if lex[0]<=1 else 'Морфологическое совпадение' if lex[0]==2 else 'Раскладка или похожее написание') if lex else 'Похожее по смыслу'
+            if lex:
+                filename=source['data'].get('file_name')
+                if filename and rank(query.query,filename,__import__('archive_search').normalize(filename)) is not None:
+                    reason='Совпадение имени файла'
+                else:
+                    reason=('Точное совпадение' if lex[0]<=1 else 'Морфологическое совпадение'
+                            if lex[0]==2 else 'Раскладка или похожее написание')
+            elif value.get('contextual'):
+                reason='Контекстное совпадение'
+            elif self.status.get('relevance_state')=='TOPIC_HYBRID':
+                reason='Совпадение по теме'
+            elif self.status.get('relevance_state')=='CROSS_ENCODER':
+                reason='Семантическое совпадение'
+            else:
+                reason='Дополнительный результат по смыслу'
             results.append(SearchResult(source_id=source['ident'],source_version=source['version'],
                 source_type=source['data'].get('media_type') or 'text',source_scope=source['scope'],
-                source_timestamp=source['data']['sent_at'],excerpt=source['transcript'] or source['text'],
+                source_timestamp=source['data']['sent_at'],excerpt=value.get('context_excerpt') or (source['text'] if reason=='Совпадение имени файла' else source.get('semantic_text') or source['text']),
                 lexical_rank=value['lexical_order'],semantic_rank=value['semantic_order'],
                 final_rank=value['score'],match_reason=reason,availability=source['availability'],
                 navigation_reference=source['version']))

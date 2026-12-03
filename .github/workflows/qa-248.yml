@@ -1,9 +1,6 @@
 name: Journal 2.4.8 QA
 on:
-  push:
-    branches: [release/servercheap-2.4.8]
-  pull_request:
-    branches: [release/servercheap-2.4.7]
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -11,6 +8,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   regression:
+  workflow_dispatch:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:

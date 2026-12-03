@@ -31,7 +31,7 @@ SLANG = {
 }
 FILLERS = {"блять", "бля", "блин", "пожалуйста", "плиз", "пж", "плз"}
 CONVERSATIONAL = re.compile(
-    r"^(?:представь(?: себе)?|скажи честно|смотри какой|смотри как|слушай|живи и радуйся|иди нахуй|пошел нахуй|давай не будем)(?:\W|$)",
+    r"^(?:представь(?: себе)?|скажи честно|смотри какой|смотри как|живи и радуйся|иди нахуй|пошел нахуй|давай не будем)(?:\W|$)",
     re.I,
 )
 CANCEL = re.compile(
@@ -224,6 +224,8 @@ def temporal(text, stamp, zone="Europe/Moscow"):
         return Temporal(precision=value.reason, expression='  '.join(value.expressions),
                         label='Уточни время: ' + ', '.join(value.expressions))
     result = _temporal(value.text, stamp, zone)
+    if value.approximate and result.due is not None:
+        result=replace(result,precision='approximate',label=result.label+' (примерно)')
     if value.expressions:
         result = replace(result, expression='  '.join(value.expressions))
     return result
@@ -318,7 +320,7 @@ def _temporal(text, stamp, zone="Europe/Moscow"):
     if re.search(r"\b\d{1,2}:\d{2}\b", t) and not clocks:
         return Temporal(precision="invalid", label="Некорректное время")
     words = re.search(
-        r"\b(?:к|до|в)\s+("
+        r"\b(?:к|до|в|после|перед|около)\s+("
         + number
         + r")(?:\s+час(?:а|ов)?)?(?:\s*(утра|дня|вечера|ночи))?\b",
         t,
@@ -390,7 +392,8 @@ def _temporal(text, stamp, zone="Europe/Moscow"):
         return Temporal(precision="invalid", label="Некорректное время")
     if re.search(r"\b(?:до|к|не позднее)\b", t) and precision == "exact":
         precision = "deadline"
-    if clocks and re.search(r"\bпосле\s+" + re.escape(clocks[0][0]), t):
+    if (clocks and re.search(r"\bпосле\s+" + re.escape(clocks[0][0]), t)
+            or words and words[0].startswith('после ')):
         precision = "interval"
         endhour = 23
     local = datetime.combine(target, datetime.min.time(), now.tzinfo).replace(
@@ -548,9 +551,37 @@ def future_question(tokens, analyses, text):
     return True, complement, verb[0] in PLAN_QUESTIONS
 
 
+JOINT_AGREEMENT = re.compile(
+    r"^мы(?:\s+с\s+(?:тобой|вами))?\s+(?:договорились|условились|решили)"
+    r"\s+(?:(?:вместе|совместно|коллективно)\s+)?(?P<action>[а-я].*)$"
+)
+AGREEMENT_TIME_NOUNS = {
+    "день", "неделя", "месяц", "год", "час", "минута", "секунда",
+    "время", "утро", "вечер", "ночь", "обед", "полдень", "полночь",
+    "понедельник", "вторник", "среда", "четверг", "пятница", "суббота", "воскресенье",
+}
+
+
+def joint_agreement(text):
+    """A reported agreement needs a concrete future action of its own."""
+    match = JOINT_AGREEMENT.fullmatch(text)
+    if not match or "?" in text or re.search(
+        r"\b(?:не|если|бы|вчера|уже|тогда-то|когда-нибудь|отменили|передумали)\b", text
+    ):
+        return False
+    from memory_eligibility import evidence, SOCIAL, STATE
+
+    _, tokens, verbs, nouns, _ = evidence(match["action"])
+    if not tokens or not verbs or not nouns - AGREEMENT_TIME_NOUNS:
+        return False
+    position, verb = verbs[0]
+    return position == 0 and verb[1] == "INFN" and verb[0] not in SOCIAL | STATE
+
+
 def classify_rules(text, role, confirmed=False):
     """Scores are ranking heuristics, not calibrated probabilities."""
-    t = normalize(text)
+    from memory_pragmatics import semantic_text
+    t = normalize(semantic_text(text))
     if not t or len(t) > 1200 or t.startswith("/") or CONVERSATIONAL.search(t):
         return Decision(reason="conversation")
     if re.search(
@@ -558,6 +589,18 @@ def classify_rules(text, role, confirmed=False):
         t,
     ):
         return Decision(intent="quote_or_hypothetical", reason="not a new instruction")
+    if t.startswith('напомни') and re.search(r'\bне\s',t):
+        from memory_eligibility import evidence
+        _,_,verbs,_,_=evidence(re.sub(r'^напомни(?:\s+мне)?[,: ]*','',t))
+        if verbs:return Decision('explicit_reminder','owner',text.strip(),.99,'create','EXPLICIT_NEGATED_REMINDER')
+    # Косвенная просьба с явным адресатом, а не любое придаточное «чтобы».
+    indirect=re.search(r'\b(?:мне (?:нужно|надо|важно)|я (?:прошу|поручаю))\s*[,]?\s*чтобы\s+(?:ты|вы)\s+(.+)',t)
+    if indirect and not re.search(r'\b(?:не|если|бы)\b',indirect[1]):
+        from memory_eligibility import evidence,SOCIAL,STATE
+        _,tokens,verbs,nouns,_=evidence(indirect[1])
+        practical=any(p[0] not in SOCIAL|STATE and p[1] in ('VERB','INFN') for _,p in verbs)
+        if practical and (nouns or any(w in ('мне','нам','ему','ей') for w in tokens)):
+            return Decision('request','owner' if role=='peer' else 'peer',text.strip(),.96,'create' if role=='peer' else 'ignore','EXPLICIT_INDIRECT_REQUEST')
     if "?" in t and (CANCEL.search(t) or DONE.search(t)):
         return Decision(
             intent="question", reason="asking about status, not changing it"
@@ -576,6 +619,11 @@ def classify_rules(text, role, confirmed=False):
         return Decision("confirmation", confidence=0.9, decision="context")
     if re.search(r"\b(?:может быть|когда-нибудь|наверное|возможно|если)\b", t):
         return Decision(intent="uncertain", reason="uncertain")
+    if joint_agreement(t):
+        return Decision(
+            "joint_plan", "joint", text.strip(), 0.93,
+            "suggest", "EXPLICIT_JOINT_AGREEMENT",
+        )
     protective = bool(re.search(r"\bне забудь(?:те)?\b|\bне забыть\b", t))
     polite = polite_conditional(t)
     negative_text = (
@@ -590,6 +638,9 @@ def classify_rules(text, role, confirmed=False):
     ):
         return Decision(intent="third_party", assignee="third_party")
     tokens = re.findall(r"[а-яa-z]+", t)[:80]
+    content_tokens=[v for v in tokens if v not in FILLERS and v not in ('ну','короче')]
+    if content_tokens and content_tokens[0] in QUESTION_WORDS:
+        return Decision(intent='question',reason='WH_QUESTION_NOT_ASSIGNMENT')
     analyses = [morphology(w) for w in tokens]
     imperative = any(
         variants
@@ -622,6 +673,11 @@ def classify_rules(text, role, confirmed=False):
         or future_request
         or re.search(r"\b(?:сможешь|можешь|будь добр|прошу|пожалуйста)\b", t)
     )
+    if request and not polite and not imperative and not infinitive and not future_request:
+        # «Пожалуйста, завтра будет холодно» не содержит просьбы. Голая
+        # модальная просьба «сможешь?» остаётся неоднозначным кандидатом.
+        if not re.search(r'\b(?:можешь|сможешь|прошу)\b',t):
+            return Decision(reason='POLITENESS_WITHOUT_ACTION')
     obligation = bool(
         re.search(r"\b(?:нужно|надо|необходимо|должен|должна|дедлайн)\b", t)
     )

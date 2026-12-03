@@ -1,0 +1,853 @@
+[
+  {
+    "workflow": "fast-systemd-2511.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "systemd",
+        "runs_on": "ubuntu-24.04",
+        "privileged": true,
+        "routing": "isolated-admin-VM-required",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "/usr/bin/python3 qa/wait_release_qa_2511.py --workflow qa-2511.yml --sha '${{ github.sha }}'",
+          "/usr/bin/python3 qa/wait_release_qa_2511.py --workflow systemd-2511.yml --sha '${{ github.sha }}'",
+          "sudo apt-get update -qq\nsudo apt-get install -y --no-install-recommends age python3-venv\ngit worktree add --detach /tmp/baseline 8e2b0a05ad1534a458f28e1da5236ced8a5c69fd\n",
+          "sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_WORKSPACE,GITHUB_TOKEN /usr/bin/python3 qa/verify_systemd_2511.py --source \"$GITHUB_WORKSPACE\" --baseline-dir /tmp/baseline --baseline-version '2.5.1' --qa-run-id '${{ steps.qa.outputs.run_id }}' --systemd-run-id '${{ steps.full.outputs.run_id }}' --fast --output /tmp/fast-systemd/report.json"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "fault-soak-2501.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "recovery",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "python -m pip install -r requirements.lock\ngit worktree add --detach /tmp/baseline-248 495ae861b228b8e67467dfb6037b2fac3e10bc11\ngit worktree add --detach /tmp/baseline-250 cf62d2a9de3f991c96009547a4741a3045543be4\npython qa/verify_recovery_2501.py --source . --baseline /tmp/${{ matrix.baseline }} --case '${{ matrix.case }}' --output /tmp/fault/report.json\n"
+        ]
+      },
+      {
+        "job": "load",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": true,
+        "commands": [
+          "python -m pip install -r requirements.lock\nmkdir -p /tmp/load\npython - <<'PY'\nimport asyncio,json\nfrom qa.benchmark_concurrency import exercise\nresults=[asyncio.run(exercise(n,native=True)) for n in (1,2,3,6,10,25,50)]\nassert all(r['integrity_ok'] and r['inbox_remaining']==0 for r in results)\nopen('/tmp/load/report.json','w').write(json.dumps(results,indent=2))\nprint('LOAD_MATRIX_PASS '+str([r['users'] for r in results]))\nPY\n"
+        ]
+      },
+      {
+        "job": "soak",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": true,
+        "commands": [
+          "python -m pip install -r requirements.lock",
+          "python qa/soak_incident_2501.py --seconds 20 --output /tmp/soak/preflight.json",
+          "python qa/soak_incident_2501.py --seconds '${{ inputs.soak_seconds || '7200' }}' --output /tmp/soak/report.json"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "fault-soak-2503.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "recovery",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "python -m pip install -r requirements.lock\ngit worktree add --detach /tmp/baseline-248 495ae861b228b8e67467dfb6037b2fac3e10bc11\ngit worktree add --detach /tmp/baseline-250 cf62d2a9de3f991c96009547a4741a3045543be4\npython qa/verify_recovery_2501.py --source . --baseline /tmp/${{ matrix.baseline }} --case '${{ matrix.case }}' --output /tmp/fault/report.json\n"
+        ]
+      },
+      {
+        "job": "load",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": true,
+        "commands": [
+          "python -m pip install -r requirements.lock\nmkdir -p /tmp/load\npython - <<'PY'\nimport asyncio,json\nfrom qa.benchmark_concurrency import exercise\nresults=[asyncio.run(exercise(n,native=True)) for n in (1,2,3,6,10,25,50)]\nassert all(r['integrity_ok'] and r['inbox_remaining']==0 for r in results)\nopen('/tmp/load/report.json','w').write(json.dumps(results,indent=2))\nprint('LOAD_MATRIX_PASS '+str([r['users'] for r in results]))\nPY\n"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "incident-2501.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "baseline-deadlock",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "python -m pip install -r requirements.lock\ngit worktree add --detach /tmp/baseline-248 495ae861b228b8e67467dfb6037b2fac3e10bc11\ngit worktree add --detach /tmp/baseline-250 cf62d2a9de3f991c96009547a4741a3045543be4\n",
+          "python qa/reproduce_incident_2501.py --source '/tmp/${{ matrix.baseline }}' --case '${{ matrix.case }}' --output /tmp/incident-baseline/report.json"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "language-2511.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "language",
+        "runs_on": "ubuntu-24.04",
+        "privileged": true,
+        "routing": "isolated-admin-VM-required",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": true,
+        "commands": [
+          "python -m pip install -r requirements.lock -r requirements-research.lock",
+          "python qa/benchmark_language_2511.py --model '${{ matrix.model }}' --work /tmp/language --output /tmp/language-report/report.json --split '${{ inputs.split || 'development' }}' --samples '${{ inputs.samples || '24' }}' --contexts '${{ inputs.contexts || '1024,2048' }}' --variants '${{ inputs.variants || 'legacy,prompt_json,compact_schema,enum_grammar' }}'"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "model-research-251.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "model",
+        "runs_on": "ubuntu-24.04",
+        "privileged": true,
+        "routing": "isolated-admin-VM-required",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": true,
+        "commands": [
+          "python -m pip install -r requirements.lock -r requirements-research.lock",
+          "python qa/benchmark_llm_251.py --model '${{ matrix.model }}' --work /tmp/model --output /tmp/model-report/report.json --split '${{ inputs.split || 'development' }}' --per-window '${{ inputs.per_window || '12' }}' --windows '${{ inputs.windows || '512,1024,2048,4096' }}' --messages '${{ inputs.messages || '0' }}' --constrained"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "qa-247.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "regression",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "python -m pip install -r requirements.lock",
+          "python qa/report_suite_2451.py --output /tmp/unittest.json"
+        ]
+      },
+      {
+        "job": "release-integrity",
+        "runs_on": "ubuntu-22.04",
+        "privileged": true,
+        "routing": "isolated-admin-VM-required",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "python -m pip install -r requirements.lock\nsudo apt-get update -qq\nsudo apt-get install -y --no-install-recommends age bubblewrap\nmkdir -p /tmp/release-qa\ngit worktree add --detach /tmp/baseline-246 996471ed245d709ec61c20b7510de46059fe1c7a\n",
+          "test -z \"$(git status --porcelain --untracked-files=no)\"\npython tools/release_manifest.py verify --tree HEAD --root . --archive --output /tmp/release-qa/integrity.json\npython ops/release_files.py validate --source .\nsha256sum --quiet -c SHA256SUMS\ngit archive HEAD -o /tmp/release-qa/candidate.tar\nmkdir /tmp/release-qa/archive\ntar -xf /tmp/release-qa/candidate.tar -C /tmp/release-qa/archive\n(cd /tmp/release-qa/archive && sha256sum --quiet -c SHA256SUMS)\npython ops/release_files.py validate --source /tmp/release-qa/archive\n(cd /tmp/baseline-246 && sha256sum --quiet -c SHA256SUMS)\n(cd /tmp/baseline-246 && sha256sum --quiet -c \"$GITHUB_WORKSPACE/ops/baseline_2_4_6.sha256\")\n",
+          "python qa/verify_manifest_247.py",
+          "python qa/verify_upgrade_247.py --baseline-dir /tmp/baseline-246 --output /tmp/release-qa/upgrade.json",
+          "python qa/verify_installer_247.py --baseline-dir /tmp/baseline-246 --output /tmp/release-qa/installer.json",
+          "python qa/verify_backup_restore_2451.py --age-bin /usr/bin --output /tmp/release-qa/age-restore.json"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "qa-248.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "regression",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "python -m pip install -r requirements.lock",
+          "python qa/report_suite_2451.py --output /tmp/unittest-248.json",
+          "python tools/release_manifest.py verify --tree HEAD --root . --archive"
+        ]
+      },
+      {
+        "job": "release-integrity",
+        "runs_on": "ubuntu-22.04",
+        "privileged": true,
+        "routing": "isolated-admin-VM-required",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": true,
+        "commands": [
+          "python -m pip install -r requirements.lock\nsudo apt-get update -qq\nsudo apt-get install -y --no-install-recommends age bubblewrap\nmkdir -p /tmp/release-qa\ngit worktree add --detach /tmp/baseline-247 c4a34628a839649c887a87fa1be4ea1797fe0125\n",
+          "test -z \"$(git status --porcelain --untracked-files=no)\"\npython tools/release_manifest.py verify --tree HEAD --root . --archive --output /tmp/release-qa/integrity.json\npython ops/release_files.py validate --source .\nsha256sum --quiet -c SHA256SUMS\ngit archive HEAD -o /tmp/release-qa/candidate.tar\nmkdir /tmp/release-qa/archive\ntar -xf /tmp/release-qa/candidate.tar -C /tmp/release-qa/archive\n(cd /tmp/release-qa/archive && sha256sum --quiet -c SHA256SUMS)\npython ops/release_files.py validate --source /tmp/release-qa/archive\n(cd /tmp/baseline-247 && sha256sum --quiet -c SHA256SUMS)\n(cd /tmp/baseline-247 && sha256sum --quiet -c \"$GITHUB_WORKSPACE/ops/baseline_2_4_7.sha256\")\n",
+          "python qa/verify_manifest_247.py",
+          "python qa/verify_upgrade_248.py --baseline-dir /tmp/baseline-247 --output /tmp/release-qa/upgrade.json",
+          "python qa/verify_installer_248.py --baseline-dir /tmp/baseline-247 --output /tmp/release-qa/installer.json",
+          "python qa/verify_backup_restore_2451.py --age-bin /usr/bin --output /tmp/release-qa/age-restore.json",
+          "python qa/benchmark_broadcast_248.py --source /tmp/baseline-247 --output /tmp/release-qa/benchmark-247.json\npython qa/benchmark_broadcast_248.py --source . --output /tmp/release-qa/benchmark-248.json\n"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "qa-250.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "regression",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "python -m pip install -r requirements.lock",
+          "python qa/report_suite_2451.py --output /tmp/unittest-250.json",
+          "python tools/release_manifest.py verify --tree HEAD --root . --archive"
+        ]
+      },
+      {
+        "job": "release-integrity",
+        "runs_on": "ubuntu-22.04",
+        "privileged": true,
+        "routing": "isolated-admin-VM-required",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "python -m pip install -r requirements.lock\nsudo apt-get update -qq\nsudo apt-get install -y --no-install-recommends age bubblewrap\ngit worktree add --detach /tmp/baseline-248 495ae861b228b8e67467dfb6037b2fac3e10bc11\ngit worktree add --detach /tmp/baseline-247 c4a34628a839649c887a87fa1be4ea1797fe0125\nmkdir -p /tmp/release-qa-250\n",
+          "python tools/release_manifest.py verify --tree HEAD --root . --archive --output /tmp/release-qa-250/integrity.json\npython ops/release_files.py validate --source .\nsha256sum --quiet -c SHA256SUMS\n(cd /tmp/baseline-248 && sha256sum --quiet -c \"$GITHUB_WORKSPACE/ops/baseline_2_4_8.sha256\")\npython qa/verify_manifest_247.py\n",
+          "(cd /tmp/baseline-248 && python qa/verify_upgrade_248.py --baseline-dir /tmp/baseline-247 --output /tmp/release-qa-250/upgrade-247-to-248.json)\npython qa/verify_upgrade_250.py --baseline-dir /tmp/baseline-248 --output /tmp/release-qa-250/upgrade-248-to-250.json\n",
+          "python qa/verify_installer_250.py --baseline-dir /tmp/baseline-248 --output /tmp/release-qa-250/installer.json",
+          "python qa/verify_backup_restore_2451.py --age-bin /usr/bin --output /tmp/release-qa-250/age.json"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "qa-2501.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "regression",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "python -m pip install -r requirements.lock",
+          "python qa/report_suite_2451.py --output /tmp/qa-2501/unittest.json",
+          "python tools/release_manifest.py verify --tree HEAD --root . --archive"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "qa-2502.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "regression",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "python -m pip install -r requirements.lock",
+          "python qa/report_suite_2451.py --output /tmp/qa/report.json",
+          "python tools/release_manifest.py verify --tree HEAD --root . --archive"
+        ]
+      },
+      {
+        "job": "systemd",
+        "runs_on": "ubuntu-24.04",
+        "privileged": true,
+        "routing": "isolated-admin-VM-required",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "sudo apt-get update -qq\nsudo apt-get install -y --no-install-recommends age python3-venv\ngit worktree add --detach /tmp/baseline-2501 1b35dc05cdfbd6b1346df7b5881b65f4c639eb08\ncase '${{ matrix.baseline }}' in\n  2.5.0) sha=cf62d2a9de3f991c96009547a4741a3045543be4;;\n  2.5.0.1) sha=1b35dc05cdfbd6b1346df7b5881b65f4c639eb08;;\n  *) sha=495ae861b228b8e67467dfb6037b2fac3e10bc11;;\nesac\ngit worktree add --detach /tmp/baseline \"$sha\"\n",
+          "sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_WORKSPACE /usr/bin/python3 qa/verify_systemd_2502.py --source \"$GITHUB_WORKSPACE\" --baseline-dir /tmp/baseline --baseline-version '${{ matrix.baseline }}' --output /tmp/systemd/report.json"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "qa-2503.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "regression",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "python -m pip install -r requirements.lock",
+          "python qa/report_suite_2451.py --output /tmp/qa/report.json",
+          "python tools/release_manifest.py verify --tree HEAD --root . --archive"
+        ]
+      },
+      {
+        "job": "incident-compare",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "python -m pip install -r requirements.lock\ngit worktree add --detach /tmp/baseline-2502 3467fd9931b46c3408dffa38c271f3bd5fab854c\npython qa/replay_incident_2503.py --root /tmp/baseline-2502 --expect baseline --output /tmp/compare/baseline.json\npython qa/replay_incident_2503.py --root . --expect candidate --output /tmp/compare/candidate.json\n"
+        ]
+      },
+      {
+        "job": "systemd",
+        "runs_on": "ubuntu-24.04",
+        "privileged": true,
+        "routing": "isolated-admin-VM-required",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "sudo apt-get update -qq\nsudo apt-get install -y --no-install-recommends age python3-venv\ngit worktree add --detach /tmp/baseline-2501 1b35dc05cdfbd6b1346df7b5881b65f4c639eb08\ncase '${{ matrix.baseline }}' in\n  2.5.0) sha=cf62d2a9de3f991c96009547a4741a3045543be4;;\n  2.5.0.2|stopped-2502) sha=3467fd9931b46c3408dffa38c271f3bd5fab854c;;\n  2.5.0.1) sha=1b35dc05cdfbd6b1346df7b5881b65f4c639eb08;;\n  *) sha=495ae861b228b8e67467dfb6037b2fac3e10bc11;;\nesac\ngit worktree add --detach /tmp/baseline \"$sha\"\n",
+          "sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_WORKSPACE /usr/bin/python3 qa/verify_systemd_2503.py --source \"$GITHUB_WORKSPACE\" --baseline-dir /tmp/baseline --baseline-version '${{ matrix.baseline }}' --output /tmp/systemd/report.json"
+        ]
+      },
+      {
+        "job": "ingress-load",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "python -m pip install -r requirements.lock",
+          "python qa/load_ingress_2503.py --output /tmp/ingress/report.json"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "qa-251.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "scope",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": true,
+        "commands": [
+          "python - <<'PY'\nimport os,re,subprocess\nbefore=os.environ.get('BEFORE','')\nfull=os.environ['EVENT']!='push' or not re.fullmatch('[0-9a-f]{40}',before) or set(before)=={'0'}\nnames=[] if full else subprocess.check_output(['git','diff','--name-only',before,'HEAD'],text=True).splitlines()\nruntime=full or any(('/' not in n and n.endswith('.py')) or n.startswith('nlp/') or n in ('requirements.lock','search_models.json','intelligence_models.json','qa/soak_incident_2503.py','qa/benchmark_search_runtime_250.py','qa/test_concurrency.py','qa/test_voice_intelligence.py') for n in names)\nsystemd=runtime or any(n.startswith('ops/') or (n.startswith('qa/test') and n.endswith('.py')) or n.startswith('qa/verify_') for n in names)\nwith open(os.environ['GITHUB_OUTPUT'],'a') as out:\n    out.write(f'runtime={str(runtime).lower()}\\nsystemd={str(systemd).lower()}\\n')\nprint({'runtime':runtime,'systemd':systemd,'changed_paths':names})\nPY\n"
+        ]
+      },
+      {
+        "job": "regression",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "python -m pip install -r requirements.lock",
+          "python qa/report_suite_2451.py --output /tmp/qa/report.json",
+          "python qa/audit_corpus_251.py --output /tmp/qa/dataset-near-audit.json",
+          "python tools/release_manifest.py verify --tree HEAD --root . --archive"
+        ]
+      },
+      {
+        "job": "integration",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": true,
+        "commands": [
+          "python -m pip install -r requirements.lock",
+          "python qa/benchmark_search_runtime_250.py --work /tmp/search-runtime --output /tmp/integration/concurrency.json",
+          "python qa/soak_incident_2503.py --seconds 1800 --output /tmp/integration/soak.json"
+        ]
+      },
+      {
+        "job": "systemd",
+        "runs_on": "ubuntu-24.04",
+        "privileged": true,
+        "routing": "isolated-admin-VM-required",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "sudo apt-get update -qq\nsudo apt-get install -y --no-install-recommends age python3-venv\ngit worktree add --detach /tmp/baseline b0d5127d3c65f4829d13eb1e2936aa97c111e33b\ngit worktree add --detach /tmp/baseline-2501 1b35dc05cdfbd6b1346df7b5881b65f4c639eb08\n",
+          "sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_WORKSPACE /usr/bin/python3 qa/verify_systemd_251.py --source \"$GITHUB_WORKSPACE\" --baseline-dir /tmp/baseline --baseline-version '2.5.0.3' --output /tmp/systemd/report.json"
+        ]
+      },
+      {
+        "job": "llm-isolation",
+        "runs_on": "ubuntu-24.04",
+        "privileged": true,
+        "routing": "isolated-admin-VM-required",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "python -m pip install -r requirements.lock",
+          "sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT \"$(command -v python)\" qa/verify_llm_isolation_251.py --output /tmp/llm-isolation/report.json"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "qa-2511.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "scope",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": true,
+        "commands": [
+          "python - <<'PY'\nimport os,re,subprocess\nbefore=os.environ.get('BEFORE','')\nfull=os.environ['EVENT']!='push' or not re.fullmatch('[0-9a-f]{40}',before) or set(before)=={'0'}\nnames=[] if full else subprocess.check_output(['git','diff','--name-only',before,'HEAD'],text=True).splitlines()\nruntime=full or any(('/' not in n and n.endswith('.py')) or n.startswith('nlp/') or n in ('requirements.lock','search_models.json','intelligence_models.json','qa/soak_incident_2503.py','qa/benchmark_search_runtime_250.py','qa/test_concurrency.py','qa/test_voice_intelligence.py') for n in names)\nsystemd=runtime or any(n.startswith('ops/') or (n.startswith('qa/test') and n.endswith('.py')) or n.startswith('qa/verify_') for n in names)\nwith open(os.environ['GITHUB_OUTPUT'],'a') as out:\n    out.write(f'runtime={str(runtime).lower()}\\nsystemd={str(systemd).lower()}\\n')\nprint({'runtime':runtime,'systemd':systemd,'changed_paths':names})\nPY\n"
+        ]
+      },
+      {
+        "job": "regression",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": true,
+        "commands": [
+          "python -m pip install -r requirements.lock",
+          "python qa/report_suite_2451.py --output /tmp/qa/report.json",
+          "python qa/audit_corpus_251.py --output /tmp/qa/dataset-near-audit.json\ngit worktree add --detach /tmp/memory-baseline 8e2b0a05ad1534a458f28e1da5236ced8a5c69fd\npython qa/benchmark_memory_2511.py --source /tmp/memory-baseline --output /tmp/qa/memory-baseline.json\npython qa/benchmark_memory_2511.py --output /tmp/qa/memory-candidate.json\npython qa/audit_semantic_2511.py --output /tmp/qa/dataset-semantic-audit.json\npython qa/evaluate_audit_2511.py --output /tmp/qa/natural-language-audit-v2.json\n",
+          "python tools/release_manifest.py verify --tree HEAD --root . --archive"
+        ]
+      },
+      {
+        "job": "integration",
+        "runs_on": "ubuntu-24.04",
+        "privileged": true,
+        "routing": "isolated-admin-VM-required",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": true,
+        "commands": [
+          "python -m pip install -r requirements.lock",
+          "sudo systemd-run --wait --pipe --collect --uid=\"$(id -u)\" --working-directory=\"$GITHUB_WORKSPACE\" -p CPUQuota=200% -p MemoryMax=3800M -p MemorySwapMax=0 --setenv=OPENBLAS_NUM_THREADS=1 --setenv=TOKENIZERS_PARALLELISM=false \"$(command -v python)\" qa/run_resource_profile_2511.py --output /tmp/integration"
+        ]
+      },
+      {
+        "job": "llm-isolation",
+        "runs_on": "ubuntu-24.04",
+        "privileged": true,
+        "routing": "isolated-admin-VM-required",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "python -m pip install -r requirements.lock",
+          "sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT \"$(command -v python)\" qa/verify_llm_isolation_251.py --output /tmp/llm-isolation/report.json"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "relevance-2511.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "relevance",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": true,
+        "commands": [
+          "python -m pip install -r requirements.lock -r requirements-research.lock",
+          "python qa/benchmark_relevance_2511.py --work /tmp/relevance --output /tmp/relevance-report/report.json"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "runner-preflight-2511.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "preflight",
+        "runs_on": [
+          "self-hosted",
+          "Linux",
+          "X64",
+          "journal-ci"
+        ],
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "/usr/bin/python3 qa/runner_preflight_2511.py --output \"$RUNNER_TEMP/journal-preflight-$GITHUB_RUN_ID/report.json\""
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "search-benchmark-250.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "resources",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": true,
+        "commands": [
+          "python -m pip install -r requirements.lock psutil==7.2.2",
+          "python qa/benchmark_search_250.py --size '${{ matrix.size }}' --work /tmp/search-benchmark --output /tmp/search-results/resources.json"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "search-integration-250.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "concurrency",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": true,
+        "commands": [
+          "python -m pip install -r requirements.lock",
+          "python qa/benchmark_search_runtime_250.py --work /tmp/search-runtime --output /tmp/search-integration/concurrency.json",
+          "python qa/verify_search_quality_250.py --work /tmp/search-runtime --output /tmp/search-integration/conversation-quality.json"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "search-integration-2501.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "concurrency",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": true,
+        "commands": [
+          "python -m pip install -r requirements.lock",
+          "python qa/benchmark_search_runtime_250.py --work /tmp/search-runtime --output /tmp/search-integration/concurrency.json"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "search-memory-250.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "probe",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "python -m pip install onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5 psutil==7.2.2",
+          "python qa/probe_model_memory_250.py --optimization '${{ matrix.optimization }}' --work /tmp/memory-probe"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "search-research-250.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "compare",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": true,
+        "commands": [
+          "python -m pip install -r requirements.lock onnxruntime==1.32.0 tokenizers==0.23.3 numpy==2.5.5 psutil==7.2.2",
+          "python qa/research_search_250.py --model '${{ matrix.model }}' --work /tmp/search-research --output /tmp/research-result/result.json"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "soak-2502.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "concurrency",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": true,
+        "commands": [
+          "python -m pip install -r requirements.lock",
+          "python qa/benchmark_search_runtime_250.py --work /tmp/search-runtime --output /tmp/search-integration/concurrency.json",
+          "python qa/soak_incident_2501.py --seconds 900 --output /tmp/search-integration/soak.json"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "soak-2503.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "concurrency",
+        "runs_on": "ubuntu-24.04",
+        "privileged": false,
+        "routing": "reviewed-manual-selfhost-compatible",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": true,
+        "commands": [
+          "python -m pip install -r requirements.lock",
+          "python qa/benchmark_search_runtime_250.py --work /tmp/search-runtime --output /tmp/search-integration/concurrency.json",
+          "python qa/soak_incident_2503.py --seconds 1800 --output /tmp/search-integration/soak.json"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "systemd-248.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "real-systemd",
+        "runs_on": "ubuntu-24.04",
+        "privileged": true,
+        "routing": "isolated-admin-VM-required",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "sudo apt-get update -qq\nsudo apt-get install -y --no-install-recommends age python3-venv\ngit worktree add --detach /tmp/systemd-baseline-247 c4a34628a839649c887a87fa1be4ea1797fe0125\nsha256sum --quiet -c SHA256SUMS\n(cd /tmp/systemd-baseline-247 && sha256sum --quiet -c SHA256SUMS)\n",
+          "sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_WORKSPACE /usr/bin/python3 qa/verify_systemd_248.py --source \"$GITHUB_WORKSPACE\" --baseline-dir /tmp/systemd-baseline-247 --output /tmp/systemd-qa/report.json\n"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "systemd-250.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "real-systemd",
+        "runs_on": "ubuntu-24.04",
+        "privileged": true,
+        "routing": "isolated-admin-VM-required",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "sudo apt-get update -qq\nsudo apt-get install -y --no-install-recommends age python3-venv\ngit worktree add --detach /tmp/systemd-baseline-248 495ae861b228b8e67467dfb6037b2fac3e10bc11\nsha256sum --quiet -c SHA256SUMS\n(cd /tmp/systemd-baseline-248 && sha256sum --quiet -c SHA256SUMS)\n",
+          "sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_WORKSPACE /usr/bin/python3 qa/verify_systemd_250.py --source \"$GITHUB_WORKSPACE\" --baseline-dir /tmp/systemd-baseline-248 --output /tmp/systemd-qa/report.json\n"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "systemd-2501.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "install",
+        "runs_on": "ubuntu-24.04",
+        "privileged": true,
+        "routing": "isolated-admin-VM-required",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "sudo apt-get update -qq\nsudo apt-get install -y --no-install-recommends age python3-venv\nif [[ '${{ matrix.baseline }}' == '2.4.8' ]]; then sha=495ae861b228b8e67467dfb6037b2fac3e10bc11; else sha=cf62d2a9de3f991c96009547a4741a3045543be4; fi\ngit worktree add --detach /tmp/baseline \"$sha\"\nsha256sum --quiet -c SHA256SUMS\n",
+          "sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_WORKSPACE /usr/bin/python3 qa/verify_systemd_2501.py --source \"$GITHUB_WORKSPACE\" --baseline-dir /tmp/baseline --baseline-version '${{ matrix.baseline }}' --output /tmp/systemd-qa/report.json"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "workflow": "systemd-2511.yml",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "jobs": [
+      {
+        "job": "systemd",
+        "runs_on": "ubuntu-24.04",
+        "privileged": true,
+        "routing": "isolated-admin-VM-required",
+        "dependencies": "Python 3.12 + pinned project locks; git; outbound HTTPS; see individual run commands",
+        "heavy": false,
+        "commands": [
+          "/usr/bin/python3 qa/wait_release_qa_2511.py --workflow qa-2511.yml --sha '${{ github.sha }}' --run-id '${{ inputs.qa_run_id || '0' }}'",
+          "sudo apt-get update -qq\nsudo apt-get install -y --no-install-recommends age python3-venv\ngit worktree add --detach /tmp/baseline 8e2b0a05ad1534a458f28e1da5236ced8a5c69fd\n",
+          "sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_WORKSPACE,GITHUB_TOKEN /usr/bin/python3 qa/verify_systemd_2511.py --source \"$GITHUB_WORKSPACE\" --baseline-dir /tmp/baseline --baseline-version '2.5.1' --qa-run-id '${{ steps.qa.outputs.run_id }}' --output /tmp/systemd/report.json"
+        ]
+      }
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  },
+  {
+    "path": ".github/workflows/selfhost-qa-2511.yml",
+    "routing": "manual self-hosted journal-ci id 21, nonprivileged only",
+    "events": [
+      "workflow_dispatch"
+    ],
+    "stages": [
+      "regression",
+      "relevance",
+      "resource",
+      "language"
+    ],
+    "requirements": [
+      "Ubuntu24.04",
+      "Python3.12+venv",
+      "git",
+      "user-systemd+cgroupv2",
+      "MemAvailable4300MiB heavy",
+      "disk5GiB+model budget",
+      "GitHub/PyPI/HuggingFace"
+    ],
+    "sudo": false,
+    "production_secrets": false,
+    "fallback": ".github/workflows/qa-2511.yml",
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
+  }
+]

@@ -1,0 +1,98 @@
+name: Journal 2.5.1.1 RC regression
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scope:
+    runs-on: ubuntu-24.04
+    outputs:
+      runtime: ${{ steps.paths.outputs.runtime }}
+      systemd: ${{ steps.paths.outputs.systemd }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: paths
+        env:
+          BEFORE: ${{ github.event.before }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          python - <<'PY'
+          import os,re,subprocess
+          before=os.environ.get('BEFORE','')
+          full=os.environ['EVENT']!='push' or not re.fullmatch('[0-9a-f]{40}',before) or set(before)=={'0'}
+          names=[] if full else subprocess.check_output(['git','diff','--name-only',before,'HEAD'],text=True).splitlines()
+          runtime=full or any(('/' not in n and n.endswith('.py')) or n.startswith('nlp/') or n in ('requirements.lock','search_models.json','intelligence_models.json','qa/soak_incident_2503.py','qa/benchmark_search_runtime_250.py','qa/test_concurrency.py','qa/test_voice_intelligence.py') for n in names)
+          systemd=runtime or any(n.startswith('ops/') or (n.startswith('qa/test') and n.endswith('.py')) or n.startswith('qa/verify_') for n in names)
+          with open(os.environ['GITHUB_OUTPUT'],'a') as out:
+              out.write(f'runtime={str(runtime).lower()}\nsystemd={str(systemd).lower()}\n')
+          print({'runtime':runtime,'systemd':systemd,'changed_paths':names})
+          PY
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [baseline, candidate]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ matrix.source == 'baseline' && '8e2b0a05ad1534a458f28e1da5236ced8a5c69fd' || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.lock
+      - run: python qa/report_suite_2451.py --output /tmp/qa/report.json
+      - if: matrix.source == 'candidate'
+        run: |
+          python qa/audit_corpus_251.py --output /tmp/qa/dataset-near-audit.json
+          git worktree add --detach /tmp/memory-baseline 8e2b0a05ad1534a458f28e1da5236ced8a5c69fd
+          python qa/benchmark_memory_2511.py --source /tmp/memory-baseline --output /tmp/qa/memory-baseline.json
+          python qa/benchmark_memory_2511.py --output /tmp/qa/memory-candidate.json
+          python qa/audit_semantic_2511.py --output /tmp/qa/dataset-semantic-audit.json
+          python qa/evaluate_audit_2511.py --output /tmp/qa/natural-language-audit-v2.json
+
+      - run: python tools/release_manifest.py verify --tree HEAD --root . --archive
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-251-${{ matrix.source }}
+          path: /tmp/qa/
+  integration:
+    needs: scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.lock
+      - run: sudo systemd-run --wait --pipe --collect --uid="$(id -u)" --working-directory="$GITHUB_WORKSPACE" -p CPUQuota=200% -p MemoryMax=3800M -p MemorySwapMax=0 --setenv=OPENBLAS_NUM_THREADS=1 --setenv=TOKENIZERS_PARALLELISM=false "$(command -v python)" qa/run_resource_profile_2511.py --output /tmp/integration
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-251
+          path: /tmp/integration/
+  llm-isolation:
+    needs: scope
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.lock
+      - run: sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT "$(command -v python)" qa/verify_llm_isolation_251.py --output /tmp/llm-isolation/report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: llm-isolation-251
+          path: /tmp/llm-isolation/

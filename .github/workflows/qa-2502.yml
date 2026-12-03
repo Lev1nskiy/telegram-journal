@@ -1,7 +1,5 @@
 name: Journal 2.5.0.2 P0 recovery
 on:
-  push:
-    branches: [release/servercheap-2.5.0.2]
   workflow_dispatch:
 permissions:
   contents: read

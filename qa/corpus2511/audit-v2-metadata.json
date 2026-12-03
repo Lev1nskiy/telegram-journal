@@ -1,0 +1,9 @@
+{
+  "format": 2,
+  "rows": 170,
+  "sha256": "be23bb497dad53fd5e2f3afbf4fde649e85d73f0af680f6f2c32d1cc50a87561",
+  "training_allowed": false,
+  "human_review": "NOT_VERIFIED",
+  "independent_reference_llm": "NOT_VERIFIED",
+  "purpose": "Новые естественные фразы без механического добавления конфликтующих времён. Не использовались для обучения V4."
+}

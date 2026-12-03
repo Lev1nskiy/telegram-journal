@@ -1,0 +1,37 @@
+name: Journal self-hosted engineering QA
+on:
+  workflow_dispatch:
+    inputs:
+      stage:
+        type: choice
+        default: regression
+        options: [regression, relevance, resource, language]
+      model:
+        type: choice
+        default: qwen35-08-q4
+        options: [qwen35-08-q4, qwen3-06-q8, qwen35-2-q4]
+permissions:
+  contents: read
+concurrency:
+  group: journal-ci-exclusive
+  cancel-in-progress: false
+jobs:
+  nonprivileged:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'Lev1nskiy/telegram-journal' && github.ref == 'refs/heads/release/servercheap-2.5.1.1' && (github.actor == github.repository_owner || github.actor == vars.JOURNAL_CI_OPERATOR)
+    runs-on: [self-hosted, Linux, X64, journal-ci]
+    timeout-minutes: 70
+    env:
+      CI_STAGE: ${{ inputs.stage }}
+      CI_MODEL: ${{ inputs.model }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          fetch-depth: 0
+          clean: true
+          persist-credentials: false
+      - run: /usr/bin/python3 qa/selfhost_job_2511.py --mode "$CI_STAGE" --model "$CI_MODEL" --output "$RUNNER_TEMP/journal-qa-$GITHUB_RUN_ID"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: journal-ci-${{ inputs.stage }}
+          path: ${{ runner.temp }}/journal-qa-${{ github.run_id }}/

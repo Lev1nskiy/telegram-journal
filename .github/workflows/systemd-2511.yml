@@ -1,0 +1,31 @@
+name: Journal 2.5.1.1 full installation
+on:
+  workflow_dispatch:
+    inputs:
+      qa_run_id:
+        default: '0'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  systemd:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - id: qa
+        run: /usr/bin/python3 qa/wait_release_qa_2511.py --workflow qa-2511.yml --sha '${{ github.sha }}' --run-id '${{ inputs.qa_run_id || '0' }}'
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends age python3-venv
+          git worktree add --detach /tmp/baseline 8e2b0a05ad1534a458f28e1da5236ced8a5c69fd
+      - run: sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_WORKSPACE,GITHUB_TOKEN /usr/bin/python3 qa/verify_systemd_2511.py --source "$GITHUB_WORKSPACE" --baseline-dir /tmp/baseline --baseline-version '2.5.1' --qa-run-id '${{ steps.qa.outputs.run_id }}' --output /tmp/systemd/report.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: systemd-2511
+          path: /tmp/systemd/

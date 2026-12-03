@@ -1,10 +1,12 @@
-# Telegram Journal 2.5.1 RC
+Порядок выпуска 2.5.1.1 RC описан в [локальном процессе](docs/SIMPLE_RELEASE_PROCESS.md) и [инструкции ручного деплоя](docs/LOCAL_DEPLOYMENT.md). Результаты кандидата привязаны к Git SHA в отчётах пакета.
 
-Утренняя сводка V1, компактный поиск с карточкой сообщения и исследовательский локальный интеллект. [Draft PR19](https://github.com/Lev1nskiy/telegram-journal/pull/19). Репозиторий приватный; merge и production не выполнялись.
+# Telegram Journal 2.5.1.1 RC
 
-[Релиз](docs/RELEASE_2_5_1.md) · [QA](docs/QA_2_5_1.md) · [Допуск](docs/DEPLOYMENT_READINESS_2_5_1.md) · [Установка](docs/DEPLOYMENT_2_5_1.md) · [Откат](docs/ROLLBACK_2_5_1.md) · [Сводка](docs/MORNING_BRIEFING_V1.md) · [Поиск](docs/DEEP_SEARCH_RESULT_UI_V2.md) · [LLM](docs/LOCAL_LLM_RESEARCH.md).
+Memory распознаёт договорённость о совместном действии. Гибридный поиск учитывает тематические признаки, смысл и явную связь ответов. Изменения выпускаются в приватной ветке. [Draft PR №20](https://github.com/Lev1nskiy/telegram-journal/pull/20)
 
-**Draft RC: полная интеллектуальная активация не допущена.** По умолчанию BASELINE, модель не выбрана. /briefing настраивает сводку; preview не расходует ежедневную отправку. Сводка и поиск не требуют LLM. Текущие незакрытые критерии перечислены в документе допуска.
+[Релиз](docs/RELEASE_2_5_1_1.md) · [Пользователю](docs/USER_GUIDE_2_5_1_1.md) · [QA](docs/QA_2_5_1_1.md) · [Допуск](docs/DEPLOYMENT_READINESS_2_5_1_1.md) · [Установка](docs/DEPLOYMENT_2_5_1_1.md) · [Статус установки](docs/DEPLOYMENT_DIAGNOSTICS.md) · [Откат](docs/ROLLBACK_2_5_1_1.md).
+
+Локальные продуктовые пороги пройдены. Production-статус определяется после проверки фактически установленной версии, журнала сервиса, бэкапа и пользовательских сценариев. Экспериментальные LLM и cross-encoder остаются выключены.
 
 <details><summary>История прежних версий и исходные справочные материалы</summary>
 

@@ -8,6 +8,9 @@ from intelligence_contracts import SYSTEM_PROMPT,PROMPT_REVISION,schema,validate
 
 
 def download(url,target,expected,size):
+    if os.environ.get('JOURNAL_CI_MODEL_CACHE'):
+        from qa.ci_asset_cache_2511 import materialize
+        return materialize(url,target,expected,size)
     target=Path(target)
     if target.exists() and target.stat().st_size==size and hashlib.sha256(target.read_bytes()).hexdigest()==expected:return
     part=target.with_suffix(target.suffix+'.part');req=urllib.request.Request(url,headers={'User-Agent':'telegram-journal-research'})

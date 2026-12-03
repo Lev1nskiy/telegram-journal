@@ -4,9 +4,6 @@
 # Финальная проверка после deadline fencing, Health V2 и independent notifier.
 name: Journal 2.5.0.3 recovery load soak
 on:
-  push:
-    branches: [release/servercheap-2.5.0.3]
-    paths: [.github/workflows/fault-soak-2503.yml]
   workflow_dispatch:
     inputs:
       soak_seconds:

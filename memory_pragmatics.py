@@ -8,13 +8,53 @@ EMOTION_PREFIX = re.compile(r'^\s*(?:бля(?:ть|дь)?|заебал(?:ся|а
 
 def semantic_text(text):
     # A detached emotional preface is not the predicate of the independent commitment.
-    return EMOTION_PREFIX.sub('',text,count=1)
+    text=EMOTION_PREFIX.sub('',text,count=1)
+    return re.sub(r'^\s*(?:слушай|послушай|слышь|слышишь|смотри)\s*[,!—:]\s*','',text,count=1,flags=re.I)
 
 
 def exclusion(text):
     from journal_nlp import normalize,morphology
-    t=normalize(text);words=re.findall(r'[а-яa-z]+',t)
+    t=normalize(semantic_text(text));t=re.sub(r'^пожалуйста[,\s]+','',t);words=re.findall(r'[а-яa-z]+',t)
     lemmas={p[0][0] for w in words if (p:=morphology(w))}
+    if not re.search(r'\b(?:напомни|напомните|не забудь|не забудьте|я прошу|я поручаю)\b',t):
+        # Предикат + метафорический объект. Дополнительный физический объект
+        # снимает идиоматическое чтение: «мозги для макета», «голову робота».
+        predicates={'купить':{'мозг'},'включить':{'голова'},'искать':{'дурак','совесть'},
+            'поискать':{'дурак','совесть'},'раскатать':{'губа'},'закатать':{'губа'},
+            'морочить':{'голова'},'пудрить':{'мозг'},'нести':{'чушь'},'вешать':{'лапша'},
+            'прикусить':{'язык'},'смешить':{'тапочка','тапочек'},'провалиться':{'земля'}}
+        nouns={p[0][0] for w in words if (p:=morphology(w)) and p[0][1]=='NOUN'}
+        for predicate,objects in predicates.items():
+            if predicate in lemmas and nouns and nouns<=objects:return 'METAPHORICAL_DISMISSAL'
+        # Рамка переносного значения: предикат + аргументы. Любой внешний
+        # предмет/источник снимает автоматический veto: пар ИЗ КОТЛА,
+        # глаза МАНЕКЕНА, хвост СОБАКИ, очки ДЛЯ СЪЁМКИ.
+        frames={
+            'выпустить':{'пар'},'выпускать':{'пар'},
+            'разуть':{'глаз'},'разувать':{'глаз'},
+            'искать':{'ветер','поле'},'поискать':{'ветер','поле'},
+            'засунуть':{'совет','мнение'},'засовывать':{'совет','мнение'},
+        }
+        for predicate,arguments in frames.items():
+            if predicate in lemmas and nouns and nouns<=arguments:return 'FIGURATIVE_ARGUMENT_FRAME'
+        # «пар» омонимичен родительному множественному «пара» у морфоанализатора.
+        if lemmas&{'выпустить','выпускать'} and 'пар' in words and nouns<={'пар','пара'}:return 'FIGURATIVE_ARGUMENT_FRAME'
+        if lemmas&{'снять','снимать'} and nouns=={'очки'} and 'розовый' in lemmas:return 'FIGURATIVE_ARGUMENT_FRAME'
+        if 'держать' in lemmas and nouns=={'хвост','пистолет'}:return 'ENCOURAGEMENT_NOT_OBLIGATION'
+        emotional_states={'спокойствие','самообладание','оптимизм','уверенность','терпение','надежда'}
+        if lemmas&{'сохранить','сохранять','терять','потерять'} and nouns and nouns<=emotional_states:return 'EMOTIONAL_STATE_ADVICE'
+        if lemmas&{'надеть','надевать','одеться','одеваться','кутаться','укутаться'} and not nouns and re.search(r'\b(?:теплее|потеплее|тепло|что-нибудь)\b',t):return 'CARE_WITHOUT_OBLIGATION'
+        if 'убиться' in lemmas and nouns=={'стена'}:return 'HYPERBOLIC_DISMISSAL'
+        if 'взять' in lemmas and nouns=={'рука'} and 'себя' in words:return 'EMOTIONAL_IDIOM'
+        if 'уйти' in lemmas and 'глаз' in nouns and re.search(r'\bс глаз\w* (?:моих|моего)\b',t):return 'SOCIAL_DISMISSAL'
+        if lemmas&{'идти','катиться'} and nouns and nouns<={'лес','колбаска','колбаса'}:return 'FIGURATIVE_DISMISSAL'
+        # Забота описывает состояние адресата, а не передаваемый результат.
+        self_care={'одеваться','одеться','утепляться','высыпаться','нервничать','грустить','мерзнуть','простудиться','унывать','проветриться'}
+        if lemmas&self_care and not nouns and not re.search(r'\d{1,2}:\d{2}|\b(?:прошу|поручаю|до|к)\s',t):return 'CARE_WITHOUT_OBLIGATION'
+        if 'гулять' in lemmas and not nouns and re.search(r'\b(?:больше|побольше)\b',t):return 'HEALTH_ADVICE'
+        if 'пить' in lemmas and nouns<={'вода'} and re.search(r'\b(?:больше|побольше)\b',t):return 'HEALTH_ADVICE'
+        if 'носить' in lemmas and nouns and nouns<={'шапка','шарф','куртка','пальто'} and not re.search(r'\d{1,2}:\d{2}',t):return 'CARE_WITHOUT_OBLIGATION'
+        if re.search(r'^да[,]?\s+конечно[,]?\s+сейчас\b',t) and lemmas&{'мир','вселенная'}:return 'RHETORICAL_HYPERBOLE'
     if DISMISSIVE_DIRECTION.search(t) and (lemmas & DISMISSIVE_VERBS or re.search(r'\bпошл[оиа]\b',t)):
         return 'IDIOMATIC_DISMISSAL'
     if re.fullmatch(r'(?:ну\s+)?(?:ты|вы)\s+да(?:ешь|ете)[!.? ]*',t):

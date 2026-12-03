@@ -1,7 +1,5 @@
 name: Journal 2.4.8 real systemd
 on:
-  push:
-    branches: [release/servercheap-2.4.8]
   workflow_dispatch:
 permissions:
   contents: read

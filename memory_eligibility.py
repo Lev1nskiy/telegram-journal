@@ -132,6 +132,10 @@ def exclusion(text):
                     and p[1]=='VERB' and p[2]!='impr' for _,p in verbs)
     if reporting and (':' in t or re.search(r'[«»"“”]',t)):
         return 'REPORTED_SPEECH_NOT_NEW_TASK'
+    if (any(w in ('я','мы') for w in tokens)
+            and verbs and all(p[1]=='VERB' and p[5] in ('past','pres') and p[2]!='impr' for _,p in verbs)
+            and not re.search(r'\b(?:напомни|прошу|обещаю|обязуюсь)\b',t)):
+        return 'PRESENT_OR_PAST_REPORT'
     if re.fullmatch(r'(?:ну\s+)?(?:давай(?:те)?[,! ]*\s*)?(?:до связи|до скорого|до встречи)[!. ]*',t):
         return 'SOCIAL_FAREWELL'
     # Attention-getting imperatives need a concrete complement or scheduled action.
@@ -216,6 +220,15 @@ def eligibility(text, role, decision, mode="balanced", confirmed=False):
         return decision
     t, tokens, verbs, nouns, dated = evidence(text)
 
+    # Классификатор может только снять автоматическое поручение. Явное
+    # напоминание и подтверждённое действие не теряются из-за бытовой лексики.
+    if (not confirmed and decision.intent in ('instruction','request')
+            and decision.reason!='EXPLICIT_INDIRECT_REQUEST'
+            and not re.search(r'\b(?:напомни|напомните|не забудь|не забудьте|я прошу|я поручаю)\b',t)):
+        from language_understanding_v4 import non_actionable
+        if non_actionable(text,role):
+            return Decision(reason='CONVERSATIONAL_NON_OBLIGATION_V4')
+
     def reject(code):
         return Decision(reason=code)
 
@@ -224,6 +237,7 @@ def eligibility(text, role, decision, mode="balanced", confirmed=False):
         finite
         and not confirmed
         and decision.intent not in ("explicit_reminder", "request")
+        and decision.reason != "EXPLICIT_JOINT_AGREEMENT"
     ):
         index, predicate = finite[0]
         from journal_nlp import morphology
@@ -260,6 +274,7 @@ def eligibility(text, role, decision, mode="balanced", confirmed=False):
         practical = any(p[0] not in SOCIAL | STATE for _, p in verbs)
         if not (practical or meeting) or not (
             confirmed
+            or decision.reason == "EXPLICIT_JOINT_AGREEMENT"
             or meeting
             or invitation
             or future

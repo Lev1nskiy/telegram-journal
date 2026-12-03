@@ -1,0 +1,47 @@
+{
+  "format": 1,
+  "selected": null,
+  "models": {
+    "mmarco-minilm-int8": {
+      "id": "mmarco-minilm-int8",
+      "repository": "cross-encoder/mmarco-mMiniLMv2-L12-H384-v1",
+      "revision": "1427fd652930e4ba29e8149678df786c240d8825",
+      "license": "apache-2.0",
+      "status": "NOT_VERIFIED",
+      "files": {
+        "model.onnx": {
+          "size": 118620016,
+          "sha256": "6c2513767fb63d008a4377bef7a7a3555433d9436342bb53e35a3a72ffc52d4b",
+          "url": "https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1/resolve/1427fd652930e4ba29e8149678df786c240d8825/onnx/model_quint8_avx2.onnx?download=true"
+        },
+        "tokenizer.json": {
+          "size": 17082660,
+          "sha256": "62c24cdc13d4c9952d63718d6c9fa4c287974249e16b7ade6d5a85e7bbb75626",
+          "url": "https://huggingface.co/cross-encoder/mmarco-mMiniLMv2-L12-H384-v1/resolve/1427fd652930e4ba29e8149678df786c240d8825/tokenizer.json?download=true"
+        }
+      }
+    },
+    "bge-v2-m3-int8": {
+      "id": "bge-v2-m3-int8",
+      "repository": "onnx-community/bge-reranker-v2-m3-ONNX",
+      "revision": "6f5ff65298512715a1e669753bc754d2bc8f367b",
+      "license": "apache-2.0",
+      "upstream": "BAAI/bge-reranker-v2-m3",
+      "upstream_revision": "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e",
+      "conversion_parity": "NOT_VERIFIED",
+      "status": "NOT_VERIFIED",
+      "files": {
+        "model.onnx": {
+          "size": 570727094,
+          "sha256": "912fc1215c2dbff6499700534bd8d31253af01573861abbfc43afd1fab6cce5d",
+          "url": "https://huggingface.co/onnx-community/bge-reranker-v2-m3-ONNX/resolve/6f5ff65298512715a1e669753bc754d2bc8f367b/onnx/model_int8.onnx?download=true"
+        },
+        "tokenizer.json": {
+          "size": 17082900,
+          "sha256": "8bf8afbfd11306bd872018c53bfdf2e160a56f8edbcf49933324404791c148d3",
+          "url": "https://huggingface.co/onnx-community/bge-reranker-v2-m3-ONNX/resolve/6f5ff65298512715a1e669753bc754d2bc8f367b/tokenizer.json?download=true"
+        }
+      }
+    }
+  }
+}

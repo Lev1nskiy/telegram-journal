@@ -1,0 +1,24 @@
+name: Journal self-hosted runner preflight
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: journal-ci-exclusive
+  cancel-in-progress: false
+jobs:
+  preflight:
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'Lev1nskiy/telegram-journal' && github.ref == 'refs/heads/release/servercheap-2.5.1.1' && (github.actor == github.repository_owner || github.actor == vars.JOURNAL_CI_OPERATOR)
+    runs-on: [self-hosted, Linux, X64, journal-ci]
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          clean: true
+      - run: /usr/bin/python3 qa/runner_preflight_2511.py --output "$RUNNER_TEMP/journal-preflight-$GITHUB_RUN_ID/report.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: journal-ci-preflight
+          path: ${{ runner.temp }}/journal-preflight-${{ github.run_id }}/
