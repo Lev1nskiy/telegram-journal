@@ -1,5 +1,8 @@
 name: Journal 2.5.1 local model research
 on:
+  push:
+    branches: [release/servercheap-2.5.1]
+    paths: [.github/workflows/model-research-251.yml]
   workflow_dispatch:
     inputs:
       per_window:
@@ -30,11 +33,11 @@ jobs:
           cache: pip
       - run: python -m pip install -r requirements.lock
       - name: Подлинный CPU GGUF, cgroup1792MiB/1CPU, без swap
-        run: python qa/benchmark_llm_251.py --model '${{ matrix.model }}' --work /tmp/model --output /tmp/model-report/report.json --split '${{ inputs.split }}' --per-window '${{ inputs.per_window }}' --constrained
+        run: python qa/benchmark_llm_251.py --model '${{ matrix.model }}' --work /tmp/model --output /tmp/model-report/report.json --split '${{ inputs.split || 'development' }}' --per-window '${{ inputs.per_window || '12' }}' --constrained
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: model-${{ matrix.model }}-${{ inputs.split }}
+          name: model-${{ matrix.model }}-${{ inputs.split || 'development' }}
           path: |
             /tmp/model-report/
             /tmp/model/server-*.log
