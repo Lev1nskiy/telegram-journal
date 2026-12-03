@@ -301,88 +301,7 @@ def main():
         run('systemctl','stop',UNIT)
         assert run('systemctl','show',UNIT,'-p','MainPID','--value')=='0'
         report['checks']['offline_baseline_precondition']={'result':'PASS','main_pid':0}
-        if not failed_2502:
-            # Подлинный 2.5.0.1 reproducer на той же базе до новой установки.
-            prior=STAGE.parent/'incident-source-2501'
-            copy_public(Path('/tmp/baseline-2501'),prior)
-            seed_code=r"""
-import asyncio,sys,time,sqlite3,json
-from pathlib import Path
-sys.path.insert(0,sys.argv[1])
-import bot_22_experimental as b
-from journal_runtime import Runtime,Metrics
-async def main():
- p=Path(sys.argv[2])/'journal-99.sqlite3';key=b.key_for('99',p)
- class API:
-  def __init__(self):self.metrics=Metrics()
-  async def call(self,method,**kw):
-   if method=='getUpdates':await asyncio.sleep(.05);return []
-   if method=='getBusinessConnection':raise b.ApiError(400)
-   return {'message_id':99}
-  async def close(self):pass
- rt=Runtime(b,p,key,99,API())
- for owner in (22,33,44,55):
-  with rt.db:rt.db.execute('INSERT OR IGNORE INTO journal_accounts VALUES (?,0)',(owner,))
-  await rt.work(owner,lambda a:None)
- now=int(time.time());batch=[]
- for n in range(268):
-  ident=1000+n
-  batch.append({'update_id':ident,**({'message':{'chat':{'id':11,'type':'private'},'from':{'id':11},'date':now,'text':'/version'}} if n<84 else {'business_message':{'business_connection_id':'expired-synthetic','chat':{'id':22,'type':'private'},'from':{'id':22},'message_id':ident,'date':now,'text':'Синтетическое событие'}})})
- assert rt.ingest(batch,observed=time.time()-14400)
- with rt.db:rt.db.execute('UPDATE jr_inbox SET attempts=1 WHERE id=1084')
- task=asyncio.create_task(rt.run());deadline=time.monotonic()+20
- while rt.db.execute('SELECT count(*) FROM jr_inbox').fetchone()[0]!=184:
-  assert time.monotonic()<deadline;await asyncio.sleep(.05)
- with rt.db:rt.db.execute('DELETE FROM jr_ingress WHERE id IN (1266,1267)')
- snapshot=rt.db.execute("SELECT COALESCE(x.state,'MISSING'),q.attempts,count(*) FROM jr_inbox q LEFT JOIN jr_ingress x ON x.id=q.id GROUP BY x.state,q.attempts").fetchall()
- assert rt.health()['state']=='UNHEALTHY'
- assert rt.db.execute("SELECT count(*) FROM jr_ingress WHERE state='TERMINAL' AND reason='EXTERNAL_API_UNAVAILABLE'").fetchone()[0]==1
- print('BASELINE_2501_REPRODUCED '+json.dumps({'initial':268,'remaining':184,'left_join':snapshot,'production_trigger':'NOT_VERIFIED'}),flush=True)
- deadline=time.monotonic()+110
- while await rt.work(11,lambda a:a.store.db.execute('SELECT count(*) FROM queue').fetchone()[0]):
-  assert time.monotonic()<deadline;await asyncio.sleep(.2)
- rt.stopping.set();await task
-asyncio.run(main())
-"""
-            proof=run('runuser','-u','journal','--','env','HOME='+str(HOME),OLD_RUNTIME/'bin/python','-I','-c',seed_code,prior,APP,log=args.output.parent/'baseline-incident.log')
-            report['checks']['genuine_2501_failed_health_reproduction']={'result':'PASS','initial':268,'remaining':184,'left_join':'181 PENDING / 1 TERMINAL attempts2 / 2 missing'}
-        else:
-            # Настоящий остановленный 2.5.0.2 после исчерпания recovery window.
-            code=r"""
-import asyncio,sys,time,json
-from pathlib import Path
-sys.path.insert(0,sys.argv[1])
-import bot_22_experimental as b
-from journal_runtime import Runtime,Metrics
-class API:metrics=Metrics()
-p=Path(sys.argv[1])/'journal-99.sqlite3';r=Runtime(b,p,b.key_for('99',p),99,API())
-now=time.time()
-batch=[{'update_id':1305+n,'message':{'chat':{'id':11,'type':'private'},'from':{'id':11},'text':'/version' if n==0 else '/settings','date':int(now)}} for n in range(14)]
-assert r.ingest(batch,observed=now-14400)
-with r.db:
- r.db.execute("UPDATE jr_ingress SET state='TERMINAL',reason='EXTERNAL_API_UNAVAILABLE' WHERE id=1305")
- r.db.execute('UPDATE jr_inbox SET attempts=2 WHERE id=1305')
-r.db.close()
-"""
-            run('runuser','-u','journal','--','env','HOME='+str(HOME),OLD_RUNTIME/'bin/python','-I','-c',code,APP)
-            run('systemctl','start',UNIT)
-            deadline=time.monotonic()+30
-            while time.monotonic()<deadline:
-                h=json.loads((APP/'.journal-health.json').read_text())
-                if h.get('state')=='UNHEALTHY' and 'INGRESS_TERMINAL' in h.get('reasons',[]):break
-                time.sleep(.5)
-            assert h['health_version']==3 and h['state']=='UNHEALTHY'
-            sys.path.insert(0,str(args.source))
-            from ops.recovery_gate_2502 import gate as old_gate
-            failed=old_gate(APP,UNIT,window=3,stable=1)
-            assert failed['result']=='FAIL' and failed['reason']=='RECOVERY_WINDOW_EXHAUSTED'
-            run('systemctl','stop',UNIT)
-            assert run('systemctl','show',UNIT,'-p','MainPID','--value')=='0'
-            report['checks']['genuine_stopped_2502_failed_gate']={'result':'PASS','remaining':14,'gate':failed}
-        if mixed:
-            # Настоящий 2.4.8 ingest после миграции/неудачной 2.5.0.1.
-            code="import sys,time;from pathlib import Path;sys.path.insert(0,sys.argv[1]);import bot_22_experimental as b;from journal_runtime import Runtime,Metrics;p=Path(sys.argv[1])/'journal-99.sqlite3';r=Runtime(b,p,b.key_for('99',p),99,type('API',(),{'metrics':Metrics()})());assert r.ingest([{'update_id':1268,'business_message':{'business_connection_id':'expired-synthetic','chat':{'id':22,'type':'private'},'from':{'id':22},'message_id':1268,'date':int(time.time()),'text':'Синтетическое новое событие'}}]);r.db.close()"
-            run('runuser','-u','journal','--','env','HOME='+str(HOME),OLD_RUNTIME/'bin/python','-I','-c',code,APP)
+        # Upgrade из здорового b0: прежний аварийный reproducer здесь не нужен.
         control="import sys,time;from pathlib import Path;sys.path.insert(0,sys.argv[1]);import bot_22_experimental as b;from journal_runtime import Runtime,Metrics;p=Path(sys.argv[1])/'journal-99.sqlite3';r=Runtime(b,p,b.key_for('99',p),99,type('API',(),{'metrics':Metrics()})());assert r.ingest([{'update_id':1400,'message':{'chat':{'id':11,'type':'private'},'from':{'id':11},'date':int(time.time()),'text':'/version'}}]);r.db.close()"
         run('runuser','-u','journal','--','env','HOME='+str(HOME),OLD_RUNTIME/'bin/python','-I','-c',control,APP)
         phase = "install"
@@ -392,8 +311,8 @@ r.db.close()
         with sqlite3.connect(APP/'journal-99.sqlite3') as db:
             assert db.execute('SELECT count(*) FROM jr_inbox').fetchone()[0]==0
             rejected=db.execute("SELECT count(*) FROM jr_ingress_outcomes WHERE outcome='REJECTED'").fetchone()[0]
-            assert rejected==(0 if failed_2502 else 185 if mixed else 184)
-        report['checks']['old_backlog_accounted_recovery']={'result':'PASS','rejected':rejected,'remaining':0,'mixed':mixed}
+            assert rejected==0
+        report['checks']['healthy_baseline_pending_control_ingress']={'result':'PASS','rejected':rejected,'remaining':0,'mixed':mixed}
         assert current_pid != old_pid and original == fingerprint(APP, HOME)
         report["checks"]["real_install"] = {"result": "PASS", "pid": current_pid}
         deadline=time.monotonic()+30

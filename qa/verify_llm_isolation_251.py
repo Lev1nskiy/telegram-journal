@@ -81,7 +81,9 @@ async def verify(output):
                 result=await asyncio.gather(inference,return_exceptions=True);assert isinstance(result[0],Exception)
                 await command(102);assert not r.stopping.is_set()
                 report['checks']['sigkill_inference_control_alive']={'result':'PASS','control_seconds':latencies.copy()}
-                run('systemctl','reset-failed',unit.name);run('systemctl','set-property','--runtime',unit.name,'MemoryMax=64M','MemoryHigh=48M');run('systemctl','start',unit.name)
+                # Для отдельной OOM-инъекции мягкий throttle равен hard limit:
+                # иначе MemoryHigh замедляет рост раньше OOM до request deadline.
+                run('systemctl','reset-failed',unit.name);run('systemctl','set-property','--runtime',unit.name,'MemoryMax=64M','MemoryHigh=64M');run('systemctl','start',unit.name)
                 await asyncio.sleep(.5)
                 await provider.close();provider=LocalProvider({'id':'local'})
                 await provider.infer(context,time.time()+5)
