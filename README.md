@@ -1,12 +1,12 @@
-Актуальный процесс 2.5.1.1 RC: [локальные проверки и релизный пакет](docs/SIMPLE_RELEASE_PROCESS.md), [ручной деплой](docs/LOCAL_DEPLOYMENT.md). GitHub Actions и runner необязательны. Результаты конкретного кандидата приведены в отчёте готовности пакета.
+Порядок выпуска 2.5.1.1 RC описан в [локальном процессе](docs/SIMPLE_RELEASE_PROCESS.md) и [инструкции ручного деплоя](docs/LOCAL_DEPLOYMENT.md). Результаты кандидата привязаны к Git SHA в отчётах пакета.
 
 # Telegram Journal 2.5.1.1 RC
 
-Понимание разговорной речи и контекста, проверяемая установка и исследование релевантности поиска. [Draft PR20](https://github.com/Lev1nskiy/telegram-journal/pull/20) в 2.5.1. Репозиторий приватный; merge/production не выполняются.
+Memory распознаёт договорённость о совместном действии. Гибридный поиск учитывает тематические признаки, смысл и явную связь ответов. Изменения выпускаются в приватной ветке. [Draft PR №20](https://github.com/Lev1nskiy/telegram-journal/pull/20)
 
 [Релиз](docs/RELEASE_2_5_1_1.md) · [Пользователю](docs/USER_GUIDE_2_5_1_1.md) · [QA](docs/QA_2_5_1_1.md) · [Допуск](docs/DEPLOYMENT_READINESS_2_5_1_1.md) · [Установка](docs/DEPLOYMENT_2_5_1_1.md) · [Статус установки](docs/DEPLOYMENT_DIAGNOSTICS.md) · [Откат](docs/ROLLBACK_2_5_1_1.md).
 
-**Draft / NO_GO полной интеллектуальной активации.** LLM и reranker не выбраны. Рабочий synthetic corpus и новый frozen natural-language audit дают разные результаты; открытые quality gates не скрыты. Предыдущая 2.5.1 остаётся подтверждённым владельцем production baseline. ASR не переобучался; основной упор — NLP/LLM понимание.
+Локальные продуктовые пороги пройдены. Production-статус определяется после проверки фактически установленной версии, журнала сервиса, бэкапа и пользовательских сценариев. Экспериментальные LLM и cross-encoder остаются выключены.
 
 <details><summary>История прежних версий и исходные справочные материалы</summary>
 

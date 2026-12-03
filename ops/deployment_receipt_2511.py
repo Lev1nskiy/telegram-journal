@@ -60,6 +60,27 @@ def systemd(unit, prop):
     return subprocess.check_output(["systemctl", "show", unit, "-p", prop, "--value"], text=True).strip()
 
 
+def verify_encrypted_backup(backup):
+    """Validate the protected age file and its exact-name checksum."""
+    if not backup.is_absolute():
+        raise ValueError("Нужен абсолютный путь резервной копии")
+    root_path(backup)
+    info = backup.stat()
+    if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077 or not backup.name.endswith(".tar.gz.age"):
+        raise ValueError("Недоверенный зашифрованный backup")
+    header = b"age-encryption.org/v1\n"
+    checksum = hashlib.sha256()
+    with backup.open("rb") as stream:
+        if stream.read(len(header)) != header:
+            raise ValueError("Backup не является age-файлом")
+        checksum.update(header)
+        for block in iter(lambda: stream.read(1024 * 1024), b""):
+            checksum.update(block)
+    expected = protected_read(backup.with_suffix(backup.suffix + ".sha256"), 1024).decode().split()
+    if expected != [checksum.hexdigest(), backup.name]:
+        raise ValueError("Контрольная сумма backup не подтверждена")
+
+
 def create_receipt(app, backup, commit, previous, environment="production", enabled=False,
                    directory=Path("/var/lib/telegram-journal-deployments"),
                    key_path=Path("/etc/telegram-journal/deployment.key")):
@@ -96,20 +117,7 @@ def create_receipt(app, backup, commit, previous, environment="production", enab
     args = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
     if args[:2] != [expected_runtime.encode(), str(app / "bot_22_experimental.py").encode()]:
         raise ValueError("Процесс не соответствует установленной версии")
-    root_path(backup)
-    info = backup.stat()
-    if not stat.S_ISREG(info.st_mode) or info.st_mode & 0o077 or not backup.name.endswith(".tar.gz.age"):
-        raise ValueError("Недоверенный зашифрованный backup")
-    checksum = hashlib.sha256()
-    with backup.open("rb") as stream:
-        if stream.read(22) != b"age-encryption.org/v1\n":
-            raise ValueError("Backup не является age-файлом")
-        stream.seek(0)
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            checksum.update(block)
-    expected = protected_read(backup.with_suffix(backup.suffix + ".sha256"), 1024).decode().split()
-    if expected != [checksum.hexdigest(), backup.name]:
-        raise ValueError("Контрольная сумма backup не подтверждена")
+    verify_encrypted_backup(backup)
     notes = load_notes(app / "release_notes.json", version=versions[0], expected_digest=entries["release_notes.json"])
     created = not directory.exists()
     directory.mkdir(mode=0o755, parents=True, exist_ok=True)
@@ -155,6 +163,16 @@ def create_receipt(app, backup, commit, previous, environment="production", enab
 
 
 if __name__ == "__main__":
+    if sys.argv[1:2] == ["--verify-backup"]:
+        backup_parser = argparse.ArgumentParser()
+        backup_parser.add_argument("--verify-backup", type=Path, required=True)
+        args = backup_parser.parse_args()
+        try:
+            verify_encrypted_backup(args.verify_backup)
+        except (OSError, ValueError):
+            raise SystemExit("Не подтверждены формат, защита или контрольная сумма резервной копии.") from None
+        raise SystemExit(0)
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--app", type=Path, required=True)
     parser.add_argument("--backup", type=Path, required=True)

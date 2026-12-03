@@ -55,3 +55,28 @@ class DiagnosticsTest(unittest.TestCase):
     def test_status_rejects_path_traversal(self):
         from ops.deployment_status import status
         with self.assertRaises(ValueError):status(Path('.'),'../../etc/passwd')
+
+
+class BackupChecksumTest(unittest.TestCase):
+    def test_backup_bytes_and_sidecar_name_are_both_verified(self):
+        from ops.deployment_receipt_2511 import verify_encrypted_backup
+
+        payload = b'age-encryption.org/v1\nsynthetic ciphertext'
+        with tempfile.TemporaryDirectory() as folder:
+            backup = Path(folder) / 'application-fixture.tar.gz.age'
+            backup.write_bytes(payload)
+            # Windows can exercise content verification. POSIX path and file
+            # permission enforcement is exercised by the real installer.
+            sidecar = f'{hashlib.sha256(payload).hexdigest()}  {backup.name}\n'.encode()
+            with patch('ops.deployment_receipt_2511.root_path'), \
+                    patch('ops.deployment_receipt_2511.stat.S_ISREG', return_value=True), \
+                    patch.object(Path, 'stat', return_value=type('PrivateMode', (), {'st_mode': 0o600})()), \
+                    patch('ops.deployment_receipt_2511.protected_read', return_value=sidecar) as read:
+                verify_encrypted_backup(backup)
+                read.return_value = sidecar.replace(backup.name.encode(), b'another.tar.gz.age')
+                with self.assertRaises(ValueError):
+                    verify_encrypted_backup(backup)
+                read.return_value = sidecar
+                backup.write_bytes(payload + b'altered')
+                with self.assertRaises(ValueError):
+                    verify_encrypted_backup(backup)

@@ -1,22 +1,9 @@
-> Актуальное решение владельца: [простой локальный процесс](SIMPLE_RELEASE_PROCESS.md), [ручной деплой без Actions](LOCAL_DEPLOYMENT.md). Обязательные инфраструктурные требования ниже относятся к историческому CI пути; новый LOCAL_VERIFIED использует независимое внешнее одобрение, без GitHub API. Продуктовые quality gates и статус NO_GO сохраняются.
+# Ручная установка 2.5.1.1 RC
 
-# Ручная установка кандидата
+Требуется точный установленный baseline 2.5.1 8e2b0a05ad1534a458f28e1da5236ced8a5c69fd. Перед запуском сверяются системная служба, код приложения, свободное место и публичный получатель age. Пакет проверяется внешней политикой, которая хранится отдельно на VPS. Используется режим LOCAL_VERIFIED через ops/manual_deploy.sh.
 
-Текущий допуск смотрите в `DEPLOYMENT_READINESS_2_5_1_1.md`: пока NO_GO, production не обновлять. Ни одна команда установки в этой работе на VPS не запускалась.
+Приложение находится в /opt/telegram-journal/app. Релиз распаковывается в отдельный /opt/telegram-journal-releases/2.5.1.1. Этот каталог и его родители принадлежат root и защищены от записи группой и другими пользователями. Runtime размещается в /opt/journal-runtime-2.5.1.1.
 
-После закрытия gates владелец просматривает exact commit и manifest, подготавливает отдельный защищённый stage `/opt/telegram-journal-releases/2.5.1.1`. Stage и каждый родитель root-owned, без group/world write; рекурсивный chmod всего /opt не нужен. Установщик откажется до release Python при недоверенном пути. Код приложения остаётся `/opt/telegram-journal/app`; новый immutable runtime — `/opt/journal-runtime-2.5.1.1`.
+Перед остановкой службы установщик создаёт зашифрованный снимок и сверяет его SHA-256. После запуска recovery gate проверяет устойчивость systemd, очередь и целостность SQLite. Квитанция установки и защищённый журнал позволяют восстановить точный SHA, путь к копии и каталог кодового отката. В случае DEGRADED сохраните диагностику и проверьте очередь.
 
-Обязателен точный baseline 2.5.1 `8e2b0a0...`, оригинальные ключи и публичный age recipient. Trust policy/token устанавливаются отдельно по `DEPLOYMENT_EVIDENCE_TRUST.md`.
-
-Пример синтаксиса после допуска (SHA/recipient берутся из проверенного пакета):
-
-```bash
-sudo bash /opt/telegram-journal-releases/2.5.1.1/ops/install_candidate.sh AGE_PUBLIC_RECIPIENT REVIEWED_40_HEX_SHA --ci-evidence /etc/telegram-journal/ci-evidence.json
-```
-
-Для FULL_LOCAL сначала нужна онлайн-верификация evidence с сохранением защищённого cache; затем тот же вызов без двух последних аргументов. Backup/recovery/receipt и отсутствие announcements обязательны в обоих режимах.
-
-
-## Собственный CI journal-ci
-
-См. [инструкцию runner](SELF_HOSTED_RUNNER.md), [архитектуру](CI_ARCHITECTURE.md), [безопасность](RUNNER_SECURITY.md) и [диагностику](RUNNER_TROUBLESHOOTING.md). Непривилегированный QA на journal-ci не заменяет LLM isolation и реальный FULL_LOCAL/VERIFIED_FAST install/rollback в одноразовом административном стенде. До новых exact-SHA артефактов текущие проверки NOT_VERIFIED; итоговый продуктовый статус NO_GO сохраняется. Production deployment и merge не выполняются. Существующие команды ручного деплоя применимы только после независимого допуска всех обязательных gates.
+[Последовательность команд и проверок](LOCAL_DEPLOYMENT.md) · [Кодовый откат](ROLLBACK_2_5_1_1.md) · [Диагностика](DEPLOYMENT_DIAGNOSTICS.md)

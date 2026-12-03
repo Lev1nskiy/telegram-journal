@@ -89,9 +89,8 @@ if [[ ${1:-} == --rollback ]]; then
     previous=${2:?Supply the exact code rollback directory}
     [[ $previous == /var/backups/telegram-journal-code/*/code && -f $previous/rollback.json ]]
     trusted_tree "$(dirname -- "$previous")" || exit 1
-    # The supported 2.4.8 baseline shares the durable inbox protocol.
+    # The exact 2.5.1 baseline shares the durable inbox protocol.
     verify_baseline "$previous"
-    # 2.4.8 and 2.5.1.1 use the same durable inbox protocol. Retain pending rows.
     trusted_tree "$runtime" || exit 1
     systemctl stop "$unit"
     [[ $(systemctl show "$unit" -p MainPID --value) == 0 ]]
@@ -214,6 +213,8 @@ backup_output=$("$runtime/bin/python" -I "$stage/ops/backup_application.py" --ap
 printf '%s\n' "$backup_output"
 backup_file=$(printf '%s\n' "$backup_output" | /usr/bin/grep -E '^/var/backups/telegram-journal/application-[^/]+\.tar\.gz\.age$')
 [[ -f $backup_file && ! -L $backup_file ]]
+"$runtime/bin/python" -I "$stage/ops/deployment_receipt_2511.py" --verify-backup "$backup_file"
+printf 'JOURNAL_BACKUP_VERIFIED:%s\n' "$backup_file"
 phase=stop; printf 'JOURNAL_PHASE:%s\n' "$phase"
 stopped=1
 systemctl stop "$unit"

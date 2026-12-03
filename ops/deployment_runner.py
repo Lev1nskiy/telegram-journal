@@ -69,6 +69,12 @@ def main():
                         message=f'Проверки: {counts[1]} из {counts[2]} · прошло {now-start:.0f} с'
                         print(message,flush=True);operator.write(message+'\n');operator.flush()
                 elif line.startswith('AVAILABLE_DEGRADED:'):value['degraded']=True
+                elif line.startswith('JOURNAL_BACKUP_VERIFIED:'):
+                    backup=re.fullmatch(r'JOURNAL_BACKUP_VERIFIED:(/var/backups/telegram-journal/application-[0-9]{8}T[0-9]{6}\.[0-9]{6}Z\.tar\.gz\.age)',line.rstrip('\n'))
+                    if backup:
+                        value['verified_backup']=backup[1]
+                        operator.write('Резервная копия проверена по SHA-256.\n')
+                        operator.flush()
                 elif line.startswith('DEPLOYMENT_VERIFIED:'):value['receipt_id']=line.strip().split(':',1)[1].strip()
                 elif line.startswith('CI_EVIDENCE_REJECTED:') or line.startswith('Installer failed:') or 'RECOVERY_GATE_FAILED' in line:
                     print(line.strip(),flush=True);operator.write(line);operator.flush()
