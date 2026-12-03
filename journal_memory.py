@@ -359,6 +359,8 @@ class JournalMemory(TaskMemoryMixin, LegacyMemory):
     def __init__(self, store, archive, format_time):
         super().__init__(store, archive, format_time)
         self.init_tasks()
+        from morning_briefing import MorningBriefing
+        self.store.briefing=MorningBriefing(store)
 
     def command(self, owner, text):
         if self.task_command(owner, text):

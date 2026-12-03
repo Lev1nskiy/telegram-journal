@@ -1,0 +1,37 @@
+{
+  "format": 1,
+  "result": "PASS",
+  "synthetic_only": true,
+  "nlp": 1500,
+  "dialogues": 500,
+  "temporal": 300,
+  "search": 300,
+  "splits": {
+    "development": 740,
+    "validation": 260,
+    "frozen_holdout": 280,
+    "adversarial": 220
+  },
+  "exact_duplicates": [],
+  "family_leakage": 0,
+  "near_duplicate_semantic_audit": "NOT VERIFIED",
+  "independent_semantic_label_audit": "NOT VERIFIED",
+  "limitations": [
+    "Шаблонные семейства, а не независимый естественный корпус.",
+    "Структурный аудит не подтверждает правильность каждой семантической метки.",
+    "Ассигнация и intent размечены шаблонными семействами; требуется независимая проверка естественности и смысла."
+  ],
+  "sha256": {
+    "nlp-development.jsonl": "e740c4cac624bee1c1f2e06c24c85287c64d1fad82b312ebcee7a727ef8b5e7a",
+    "search-development.jsonl": "f69e16d35939138ad73e4f2f25bb8eb04c69d7f67ca26912f04a5680477aae7f",
+    "nlp-validation.jsonl": "4d02c932231c0dfaed785c1b62fb35b95bf44dbd2a45ba9e5b065c7699c9a064",
+    "search-validation.jsonl": "78921b7af6932c2ddac403347d279406aa0737a264b76932826e6566005f1c0a",
+    "nlp-frozen_holdout.jsonl": "e4c2de1566f336c8ef2640f7a65149a417969f57f0a503e2082d44a0098f19cb",
+    "search-frozen_holdout.jsonl": "7601a458787c7751ad3e564f468c32982e88d15c769ba0823d124e29e54b8211",
+    "nlp-adversarial.jsonl": "eb122b06c3f130adebf60ebcf342c3a943ef6b03356e6680df348d2a72b3bb9d",
+    "search-adversarial.jsonl": "491e537281242227a3b08b1965d37a709d71219baeb4991218281d761a9bb9b9"
+  },
+  "dataset_revision": 3,
+  "search_unique_queries": 300,
+  "revision_reason": "context-00 сгруппирован с development; search заменён на300 уникальных запросов с группировкой по действию. NLP frozen/adversarial неизменны."
+}

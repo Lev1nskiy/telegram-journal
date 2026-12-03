@@ -77,7 +77,9 @@ class AsyncTelegram:
                     category=('bot_blocked' if 'blocked by the user' in description else
                               'private_chat_unavailable' if any(v in description for v in ('user is deactivated','initiate conversation','chat not found')) else 'platform_restricted')
                 elif code==400:
-                    category=('private_chat_unavailable' if 'chat not found' in description else
+                    category=('message_not_modified' if 'message is not modified' in description else
+                              'edit_unavailable' if method.startswith('editMessage') and any(v in description for v in ('message to edit not found',"message can't be edited",'message can not be edited')) else
+                              'private_chat_unavailable' if 'chat not found' in description else
                               'invalid_attachment' if any(v in description for v in ('file identifier','file_id','file is too big','wrong file')) else 'message_invalid')
                 raise self.error(code, retry,category=category)
             except httpx.TimeoutException:

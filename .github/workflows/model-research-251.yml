@@ -1,0 +1,51 @@
+name: Journal 2.5.1 local model research
+# Prompt v2: диагностические ответы только на development; holdout не открыт.
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        default: all
+        type: choice
+        options: [all, qwen35-08-q4, qwen3-06-q8, qwen35-2-q4, smollm2-17-q4, qwen35-08-q8, qwen3-17-q8]
+      windows:
+        default: '512,1024,2048,4096'
+        description: Context token budgets
+      messages:
+        default: '0'
+        description: 'Synthetic context ablation: 0, 3, 5, 10, 20, 30'
+      per_window:
+        default: '12'
+        description: Examples per context window; 0 means full split
+      split:
+        default: development
+        type: choice
+        options: [development, validation, frozen_holdout, adversarial]
+permissions:
+  contents: read
+jobs:
+  model:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        model: ${{ fromJSON(inputs.model && inputs.model != 'all' && format('["{0}"]', inputs.model) || '["qwen35-08-q4","qwen3-06-q8","qwen35-2-q4","smollm2-17-q4"]') }}
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+      - run: python -m pip install -r requirements.lock -r requirements-research.lock
+      - name: Подлинный CPU GGUF, cgroup1792MiB/1CPU, без swap
+        run: python qa/benchmark_llm_251.py --model '${{ matrix.model }}' --work /tmp/model --output /tmp/model-report/report.json --split '${{ inputs.split || 'development' }}' --per-window '${{ inputs.per_window || '12' }}' --windows '${{ inputs.windows || '512,1024,2048,4096' }}' --messages '${{ inputs.messages || '0' }}' --constrained
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: model-${{ matrix.model }}-${{ inputs.split || 'development' }}-m${{ inputs.messages || '0' }}
+          path: |
+            /tmp/model-report/
+            /tmp/model/server-*.log

@@ -127,6 +127,8 @@ class WorkerProfiles:
             account = r.bot.open_profile(path, key, diagnostics, r.probe_fetch if diagnostics else None)
             store = account.store
             store.voice.root = r.path.parent
+            from intelligence_context import SourceJobs
+            store.intelligence=SourceJobs(store,getattr(getattr(r,'intelligence',None),'mode','BASELINE'))
             if store.get('owner') not in (None, owner):
                 account.close()
                 raise RuntimeError('Account owner mismatch')
@@ -246,6 +248,8 @@ class Runtime:
         self.control=ControlPlane(self)
         from voice_runtime import VoiceRuntime
         self.voice = VoiceRuntime(self)
+        from intelligence_runtime import IntelligenceRuntime
+        self.intelligence=IntelligenceRuntime(self)
         from search_runtime import SearchRuntime
         self.search = SearchRuntime(self)
         from journal_broadcast import BroadcastManager
@@ -544,6 +548,9 @@ class Runtime:
             if store.get('account_update', ident):
                 return
             boundary = store.archive.queue_boundary()
+            private=update.get('message') or {}
+            if Accounts.private_sender(private)==owner and isinstance((private.get('from')or{}).get('first_name'),str):
+                store.put(private['from']['first_name'][:50],'briefing_name',owner)
             if connection is not None and 'business_connection' not in update:
                 store.archive.access.remember(connection, received)
             if (update.get('message') or {}).get('text', '').strip() == '/runtime_status':
@@ -603,6 +610,13 @@ class Runtime:
         started = time.monotonic()
         store = account.store
         if method=='answerCallbackQuery':return method,{k:v for k,v in payload.items() if k!='_journal_owner'},None
+        if '_morning_briefing' in payload:
+            # Создание UI-сессий/кнопок пишет state. Завершить короткую
+            # транзакцию до возвращения в event loop и до внешнего HTTP.
+            with store.db:return store.briefing.build(store.get('owner'),payload['_morning_briefing'])
+        if '_deep_search' in payload:
+            if not store.search.delivery_valid(store.get('owner'),payload['_deep_search']):return None
+            payload={k:v for k,v in payload.items() if k!='_deep_search'}
         if '_journal_ui' in payload:
             if not self.ui_valid(store,payload):return None
             payload={k:v for k,v in payload.items() if k!='_journal_ui'}
@@ -632,6 +646,10 @@ class Runtime:
         row = account.store.db.execute('SELECT job FROM queue WHERE id=?', (job,)).fetchone()
         if not row or row[0] != blob:
             return False
+        marker=account.store.unpack(blob)[1].get('_morning_briefing')
+        if deadline and marker and not account.store.briefing.valid(account.store.get('owner'),marker):return False
+        search_marker=account.store.unpack(blob)[1].get('_deep_search')
+        if deadline and search_marker and not account.store.search.delivery_valid(account.store.get('owner'),search_marker):return False
         if deadline and not self.ui_valid(account.store,account.store.unpack(blob)[1]):return False
         row = account.store.db.execute('SELECT deadline,scope FROM ja_queue WHERE id=?', (job,)).fetchone()
         return (not deadline or not row or row[0] > time.time()
@@ -642,6 +660,9 @@ class Runtime:
         if not self.valid(account, item, deadline=False):
             return
         with store.db:
+            if store.unpack(item[1])[1].get('_morning_briefing'):
+                sent=store.db.execute('SELECT state FROM jr_sends WHERE id=?',(job,)).fetchone()
+                store.briefing.finish(job,error,bool(sent and sent[0]=='SENDING'))
             if error is not None and error.category in ('timeout','network','invalid_response'):
                 store.db.execute("UPDATE jr_sends SET state='UNKNOWN',updated=? WHERE id=?",(time.time(),job))
                 self.metrics.count('outbox_unknown_delivery');return
@@ -728,28 +749,55 @@ class Runtime:
                 method,params,upload=built
                 def claim_send(account):
                     if not self.valid(account,item):return False
+                    refreshed=self.build(account,item) if account.store.unpack(item[1])[1].get('_morning_briefing') else True
+                    if not refreshed:return False
                     with account.store.db:
                         account.store.db.execute("INSERT INTO jr_sends VALUES (?,'SENDING',?,?) ON CONFLICT(id) DO UPDATE SET state='SENDING',run=excluded.run,updated=excluded.updated",(item[0],self.boot_id,time.time()))
-                    return True
-                if not await self.profile_work(owner,claim_send):return
+                    return refreshed
+                claimed=await self.profile_work(owner,claim_send)
+                if not claimed:return
+                if isinstance(claimed,tuple):method,params,upload=claimed
                 error = None
                 try:
                     self.metrics.sample('send_wait_seconds', max(0, time.time()-item[3]))
                     self.send_after[owner] = time.time()+1
                     try:
-                        await self.api.call(method, _upload=upload, **params)
+                        result=await self.api.call(method, _upload=upload, **params)
                     except self.bot.ApiError as initial:
                         if initial.code != 400 or not await self.work(owner, self.valid, item):
                             raise
                         if method in ('editMessageText','editMessageCaption','editMessageReplyMarkup'):
-                            pass  # Missing or already-identical card; no duplicate/new error message.
+                            result=None
+                            if initial.category=='edit_unavailable' and method=='editMessageText':
+                                def fallback(account):
+                                    store=account.store
+                                    if not self.valid(account,item):return None
+                                    raw=store.unpack(item[1])[1];marker=raw.get('_deep_search')
+                                    with store.db:
+                                        if not marker or not store.search.claim_fallback(owner,marker):return None
+                                        raw=dict(raw);raw.pop('message_id',None)
+                                        blob=store.pack(('sendMessage',raw))
+                                        store.db.execute('UPDATE queue SET job=? WHERE id=?',(blob,item[0]))
+                                    replacement=(*item[:1],blob,*item[2:4],'sendMessage',raw,False)
+                                    return replacement,self.build(account,replacement)
+                                replacement=await self.profile_work(owner,fallback)
+                                if replacement:
+                                    item,built=replacement
+                                    if built:
+                                        method,params,upload=built
+                                        result=await self.api.call(method,_upload=upload,**params)
                         elif upload and method != 'sendDocument':
-                            await self.api.call(method, **params)
+                            result=await self.api.call(method, **params)
                         elif method not in ('sendMessage','answerCallbackQuery'):
-                            await self.api.call('sendMessage', chat_id=owner,
+                            result=await self.api.call('sendMessage', chat_id=owner,
                                                 text='Telegram не смог отправить вложение или экспорт.')
                         else:
                             raise
+                    marker=item[5].get('_deep_search')
+                    if marker and result is not None:
+                        def remember_card(account):
+                            with account.store.db:account.store.search.delivered(owner,marker,result)
+                        await self.profile_work(owner,remember_card)
                 except asyncio.CancelledError:
                     def uncertain(account):
                         with account.store.db:account.store.db.execute("UPDATE jr_sends SET state='UNKNOWN',updated=? WHERE id=?",(time.time(),item[0]))
@@ -839,6 +887,8 @@ class Runtime:
         with account.store.db:
             account.store.voice.cleanup(now)
         wait = account.store.memory.step(now)
+        account.store.briefing.schedule(owner,now)
+        self.intelligence.queues[owner]=account.store.intelligence.stats()
         if account.store.probe:
             account.store.probe.step()
             wait = min(wait, 1)
@@ -895,6 +945,7 @@ class Runtime:
         if not count:self.recovering=False
         report['voice']=self._final_voice if hasattr(self,'_final_voice') else self.voice.snapshot()
         report['search']=self.search.snapshot()
+        report['intelligence']=self.intelligence.snapshot()
         report['voice_status']=report['voice']
         report['search_index_status']=report['search']
         report['deployment_reader']={'status':self.broadcast.deployment_inbox.status}
@@ -951,6 +1002,7 @@ class Runtime:
             owners = [r[0] for r in self.db.execute('SELECT user_id FROM journal_accounts a WHERE NOT EXISTS(SELECT 1 FROM jr_profile_bootstrap b WHERE b.owner=a.user_id) ORDER BY next_tick,user_id')]
             available=[o for o in owners if not any(v['owner']==o and not v['export'] for v in self.pending_work.values())]
             self.voice.schedule_many(available)
+            self.intelligence.schedule_many([o for o in available if o not in self.handling_owners])
             self.search.schedule_many([o for o in available if o not in self.handling_owners])
             self.broadcast.schedule_tick()
             for owner in available:
@@ -1004,7 +1056,7 @@ class Runtime:
         if self.recovery.probe_future and not self.recovery.probe_future.done():self.requires_hard_exit=True
         self.recovery.probe_pool.shutdown(wait=False,cancel_futures=True)
         self._final_voice=self.voice.snapshot()
-        for close in (self.voice.close,self.search.close,self.api.close):
+        for close in (self.intelligence.close,self.voice.close,self.search.close,self.api.close):
             try:
                 async with asyncio.timeout(max(.05,deadline-time.monotonic())):await close()
             except (Exception,asyncio.CancelledError):self.requires_hard_exit=True

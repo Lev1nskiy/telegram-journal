@@ -100,6 +100,12 @@ class DeepSearch(ArchiveSearch):
         return f"ds:{token}:{state['revision']}:{action}"
 
     def render(self,token,state):
+        if state['view'] in ('results','detail','search_settings'):
+            from deep_search_ui import render
+            return render(self,token,state)
+        return self.render_legacy(token,state)
+
+    def render_legacy(self,token,state):
         owner=state['owner'];zone=self.zone(owner);refs=[]
         cb=lambda action:self.callback_data(token,state,action)
         b=lambda label,action:button(label,cb(action))
@@ -211,6 +217,24 @@ class DeepSearch(ArchiveSearch):
         keys += common+[[b('Новый запрос','input'),b('Завершить','stop')]]
         return Card('\n'.join(lines),keys),refs
 
+    def delivery_valid(self,owner,marker):
+        state=self.valid(owner,marker.get('token'))
+        return bool(state and state['revision']==marker.get('revision'))
+
+    def claim_fallback(self,owner,marker):
+        state=self.valid(owner,marker.get('token'))
+        if not state or state['revision']!=marker.get('revision') or state.get('fallback_used'):return False
+        state['fallback_used']=True
+        self.save(marker['token'],state)
+        return True
+
+    def delivered(self,owner,marker,result):
+        state=self.valid(owner,marker.get('token'))
+        mid=result.get('message_id') if isinstance(result,dict) else None
+        if state and state['revision']==marker.get('revision') and type(mid) is int and mid>0:
+            state['message']=mid
+            self.save(marker['token'],state)
+
     def send(self,token,state):
         card,refs=self.render(token,state)
         # История ограничена по числу строк и по Telegram UTF-16 лимиту.
@@ -221,6 +245,7 @@ class DeepSearch(ArchiveSearch):
                   references=[(v['version'],v['digest']) for v in refs])
         payload=dict(chat_id=state['owner'],text=card.text,parse_mode='HTML',link_preview_options={'is_disabled':True},
                      reply_markup={'inline_keyboard':card.keyboard},_journal_ui=info)
+        payload['_deep_search']=dict(token=token,revision=state['revision'])
         if state.get('message'):payload['message_id']=state['message']
         self.store.send('editMessageText' if state.get('message') else 'sendMessage',**payload)
         if getattr(self.store,'ui',None):
@@ -305,7 +330,7 @@ class DeepSearch(ArchiveSearch):
             acknowledge('Поиск устарел. /search');return True
         state['message']=message.get('message_id');requery=False
         if action=='stop':self.command(owner,'/search_stop');acknowledge('Поиск завершён.');return True
-        if action in ('period','chats','filters','status','rebuild'):state['view']=action
+        if action in ('period','chats','filters','status','rebuild','search_settings'):state['view']=action
         elif action.startswith('nav.') and action[4:] in ('tasks','settings','files'):
             ui=getattr(self.store,'ui',None)
             if ui:
@@ -349,10 +374,23 @@ class DeepSearch(ArchiveSearch):
             elif action[7:] in periods:
                 start,end=periods[action[7:]];state['filters'].update(after=int(start.timestamp()),before=int(end.timestamp()));requery=True
         elif action=='rebuild.yes' and state['view']=='rebuild':self.index.rebuild();state['view']='status'
+        elif action=='noop':acknowledge('Текущая страница.');return True
+        elif action.startswith('pick.'):
+            number=action[5:];visible=self.visible(state)
+            reference=next((ref for ref,source in visible if number.isdigit() and ref['version']==int(number)),None)
+            if not reference:acknowledge('Результат больше недоступен.');return True
+            state.update(selected=reference,view='detail',detail_mode='message',context_shift=0)
+        elif action in ('detail.prev','detail.next'):
+            visible=self.visible(state);position=next((i for i,(ref,source) in enumerate(visible) if ref==state.get('selected')),None)
+            target=position+(1 if action=='detail.next' else -1) if position is not None else -1
+            if not 0<=target<len(visible):acknowledge('Соседний результат недоступен.');return True
+            state.update(selected=visible[target][0],page=target//PAGE_SIZE,view='detail',detail_mode='message',context_shift=0)
+        elif action in ('context.prev','context.next'):
+            state.update(view='detail',detail_mode='context',context_shift=state.get('context_shift',0)+(5 if action=='context.next' else -5))
         elif action.startswith(('open.','source.')):
             number=action.split('.')[1];visible=self.visible(state)
-            if number.isdigit() and int(number)<len(visible):state.update(selected=visible[int(number)][0],view='detail',detail_mode='context' if action.startswith('open.') else 'source')
-        elif action.startswith('detail.') and action[7:] in ('source','context','history','transcript'):state.update(view='detail',detail_mode=action[7:])
+            if number.isdigit() and int(number)<len(state['results']) and any(ref==state['results'][int(number)] for ref,source in visible):state.update(selected=state['results'][int(number)],view='detail',detail_mode='context' if action.startswith('open.') else 'source')
+        elif action.startswith('detail.') and action[7:] in ('source','context','history','transcript','message'):state.update(view='detail',detail_mode=action[7:])
         elif action=='download':
             selected=state.get('selected') or {};source=self.index.read_source(selected.get('version',0))
             if source and source['digest']==selected.get('digest'):self.download(owner,source['version'])

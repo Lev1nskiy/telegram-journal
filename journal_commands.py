@@ -48,6 +48,7 @@ COMMANDS = tuple(
         ("reminders", "Мои запланированные напоминания", "ui", "", "Memory"),
         ("tasks", "Задачи и управление ими", "ui", "", "Memory"),
         ("settings", "Настройки и внешний вид", "ui", "", "Настройки"),
+        ("briefing", "Утренняя сводка", "ui", "", "Настройки"),
         ("task_done", "Выполнить задачу", "memory", "ID", "Memory"),
         ("task_cancel", "Отменить задачу", "memory", "ID", "Memory"),
         ("task_delete", "Удалить сохранённую задачу", "memory", "ID", "Memory"),

@@ -1,3 +1,13 @@
+# Telegram Journal 2.5.1 RC
+
+Утренняя сводка V1, компактный поиск с карточкой сообщения и исследовательский локальный интеллект. [Draft PR19](https://github.com/Lev1nskiy/telegram-journal/pull/19). Репозиторий приватный; merge и production не выполнялись.
+
+[Релиз](docs/RELEASE_2_5_1.md) · [QA](docs/QA_2_5_1.md) · [Допуск](docs/DEPLOYMENT_READINESS_2_5_1.md) · [Установка](docs/DEPLOYMENT_2_5_1.md) · [Откат](docs/ROLLBACK_2_5_1.md) · [Сводка](docs/MORNING_BRIEFING_V1.md) · [Поиск](docs/DEEP_SEARCH_RESULT_UI_V2.md) · [LLM](docs/LOCAL_LLM_RESEARCH.md).
+
+**Draft RC: полная интеллектуальная активация не допущена.** По умолчанию BASELINE, модель не выбрана. /briefing настраивает сводку; preview не расходует ежедневную отправку. Сводка и поиск не требуют LLM. Текущие незакрытые критерии перечислены в документе допуска.
+
+<details><summary>История прежних версий и исходные справочные материалы</summary>
+
 # Telegram Journal 2.5.0.3 RC
 
 Аварийная стабилизация runtime. [Релиз](docs/RELEASE_2_5_0_3.md), [QA](docs/QA_2_5_0_3.md), [допуск](docs/DEPLOYMENT_READINESS_2_5_0_3.md), [инцидент 2.5.0.2](docs/INCIDENT_ROOT_CAUSE_2_5_0_2.md), [ручная установка](docs/DEPLOYMENT_2_5_0_3.md), [откат](docs/ROLLBACK_2_5_0_3.md).
@@ -89,3 +99,5 @@ python3.12 -m venv .venv
 Локальный semantic/hybrid search и signed automatic announcements реализованы в кандидате; их фактический QA и ограничения описаны выше. Цели Recall@5≥0.85 и дополнительного idle≤350MiB не достигнуты. Внутренний текст PDF/DOCX/OCR, полная интеграция отдельной Event Storage ветки и потоковый экспорт остаются будущими этапами. Реальные Groq ASR, клиенты Telegram, восстановление рабочего бэкапа и длительные проверки этой версии не подтверждены.
 
 Предыдущие версии: [2.4.6](docs/RELEASE_2_4_6.md), [2.4.5.2](docs/RELEASE_2_4_5_2.md), [2.4.5.1](docs/RELEASE_2_4_5_1.md). Их исторические результаты не считаются проверкой 2.4.7.
+
+</details>
