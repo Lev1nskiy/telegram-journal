@@ -83,13 +83,24 @@ class SourceJobs:
         store.db.executescript('''CREATE TABLE IF NOT EXISTS ji_control(mode TEXT NOT NULL);
           CREATE TABLE IF NOT EXISTS ji_jobs(source INTEGER PRIMARY KEY,state TEXT NOT NULL,due REAL NOT NULL,expires REAL NOT NULL);
           CREATE TABLE IF NOT EXISTS ji_results(source INTEGER PRIMARY KEY,key BLOB NOT NULL);
+          CREATE TABLE IF NOT EXISTS ji_evidence(source INTEGER NOT NULL,key BLOB NOT NULL,PRIMARY KEY(source,key));
+          DROP TRIGGER IF EXISTS ji_source_deleted;
           CREATE TRIGGER IF NOT EXISTS ji_archive_event AFTER INSERT ON ja_versions
           WHEN (SELECT mode FROM ji_control LIMIT 1)='SHADOW' AND (SELECT count(*) FROM ji_jobs)<16
           BEGIN INSERT OR IGNORE INTO ji_jobs SELECT NEW.id,'PENDING',0,MIN(retain_until,strftime('%s','now')+120) FROM ja_messages WHERE id=NEW.msg;END;
           CREATE TRIGGER IF NOT EXISTS ji_source_deleted AFTER DELETE ON ja_versions BEGIN
           DELETE FROM ji_jobs WHERE source=OLD.id;
-          DELETE FROM state WHERE k IN (SELECT key FROM ji_results WHERE source=OLD.id);
+          DELETE FROM state WHERE k IN (SELECT key FROM ji_evidence WHERE source=OLD.id)
+            OR k IN (SELECT key FROM ji_results WHERE source=OLD.id);
+          DELETE FROM ji_evidence WHERE source=OLD.id;
           DELETE FROM ji_results WHERE source=OLD.id;END;
+          CREATE TRIGGER IF NOT EXISTS ji_cache_removed AFTER DELETE ON state BEGIN
+            DELETE FROM ji_results WHERE key=OLD.k;DELETE FROM ji_evidence WHERE key=OLD.k;END;
+          CREATE TRIGGER IF NOT EXISTS ji_context_edited AFTER UPDATE OF latest ON ja_messages
+          WHEN OLD.latest IS NOT NEW.latest BEGIN
+            DELETE FROM state WHERE k IN (SELECT key FROM ji_evidence WHERE source=OLD.latest);END;
+          CREATE TRIGGER IF NOT EXISTS ji_context_changed AFTER UPDATE OF data,availability ON ja_versions BEGIN
+            DELETE FROM state WHERE k IN (SELECT key FROM ji_evidence WHERE source=NEW.id);END;
           CREATE TRIGGER IF NOT EXISTS ji_latest_changed AFTER UPDATE OF latest ON ja_messages
           WHEN NEW.latest IS NOT NULL AND (SELECT mode FROM ji_control LIMIT 1)='SHADOW' AND (SELECT count(*) FROM ji_jobs)<16
           BEGIN INSERT OR IGNORE INTO ji_jobs VALUES(NEW.latest,'PENDING',0,MIN(NEW.retain_until,strftime('%s','now')+120));END;
@@ -99,10 +110,12 @@ class SourceJobs:
         with store.db:
             store.db.execute('DELETE FROM ji_control');store.db.execute('INSERT INTO ji_control VALUES (?)',(mode,))
         for event in ('INSERT','UPDATE'):
-            store.db.executescript(f'''CREATE TRIGGER IF NOT EXISTS ji_transcript_{event.lower()} AFTER {event} ON js_transcripts
-              WHEN (SELECT mode FROM ji_control LIMIT 1)='SHADOW' AND (SELECT count(*) FROM ji_jobs)<16
-              BEGIN INSERT OR IGNORE INTO ji_jobs SELECT NEW.version,'PENDING',0,MIN(m.retain_until,strftime('%s','now')+120)
-                FROM ja_versions v JOIN ja_messages m ON m.id=v.msg WHERE v.id=NEW.version;END;''')
+            store.db.executescript(f'''DROP TRIGGER IF EXISTS ji_transcript_{event.lower()};
+              CREATE TRIGGER ji_transcript_{event.lower()} AFTER {event} ON js_transcripts BEGIN
+              DELETE FROM state WHERE k IN (SELECT key FROM ji_evidence WHERE source=NEW.version);
+              INSERT OR IGNORE INTO ji_jobs SELECT NEW.version,'PENDING',0,MIN(m.retain_until,strftime('%s','now')+120)
+                FROM ja_versions v JOIN ja_messages m ON m.id=v.msg WHERE v.id=NEW.version
+                AND (SELECT mode FROM ji_control LIMIT 1)='SHADOW' AND (SELECT count(*) FROM ji_jobs)<16;END;''')
 
     def stats(self):
         now=time.time()
@@ -132,6 +145,8 @@ class SourceJobs:
                 self.store.put(dict(proposal=proposal,reason=reason,mode='SHADOW'),'ji_shadow',owner,source,expires_at=int(expires))
                 self.store.archive.track_cache(key,owner,snapshot['chat'])
                 self.store.db.execute('INSERT OR REPLACE INTO ji_results VALUES (?,?)',(source,self.store.index(key)))
+                self.store.db.executemany('INSERT OR IGNORE INTO ji_evidence VALUES (?,?)',
+                    [(version,self.store.index(key)) for version,digest in snapshot['references'].values()])
             self.store.db.execute('DELETE FROM ji_jobs WHERE source=?',(snapshot['source'],))
             self.store.db.execute('DELETE FROM ji_results WHERE NOT EXISTS(SELECT 1 FROM state WHERE k=ji_results.key)')
         return valid

@@ -83,9 +83,18 @@ async def verify(output):
                 report['checks']['sigkill_inference_control_alive']={'result':'PASS','control_seconds':latencies.copy()}
                 run('systemctl','reset-failed',unit.name);run('systemctl','set-property','--runtime',unit.name,'MemoryMax=64M','MemoryHigh=48M');run('systemctl','start',unit.name)
                 await asyncio.sleep(.5)
+                await provider.close();provider=LocalProvider({'id':'local'})
+                await provider.infer(context,time.time()+5)
                 oom={**context,'messages':[dict(ref='m1',role='peer',text='FORCE_OOM')]}
                 result=await asyncio.gather(provider.infer(oom,time.time()+10),return_exceptions=True);assert isinstance(result[0],Exception)
-                await command(103);assert run('systemctl','show',unit.name,'-p','Result','--value')=='oom-kill'
+                await command(103)
+                until=time.monotonic()+5
+                while time.monotonic()<until and run('systemctl','show',unit.name,'-p','Result','--value')!='oom-kill':await asyncio.sleep(.1)
+                output.parent.mkdir(parents=True,exist_ok=True)
+                (output.parent/'sidecar.log').write_text(run('journalctl','-u',unit.name,'--no-pager','-n','70'))
+                properties=run('systemctl','show',unit.name,'-p','Result','-p','ActiveState','-p','MemoryMax','-p','MemoryPeak')
+                (output.parent/'properties.txt').write_text(properties)
+                assert run('systemctl','show',unit.name,'-p','Result','--value')=='oom-kill',properties
                 report['checks']['actual_cgroup_oom_control_alive']={'result':'PASS','unit_result':'oom-kill','control_seconds':latencies[-1]}
             finally:
                 r.stopping.set();await asyncio.wait_for(running,25)

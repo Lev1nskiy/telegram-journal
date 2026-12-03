@@ -88,6 +88,22 @@ class ContextTest(unittest.TestCase):
         self.assertIn('reply_to',last)
         parent=next(v for v in snap['context']['messages'] if v['ref']==last['reply_to'])
         self.assertEqual(parent['text'],'Купи молоко')
+    def test_deleting_or_editing_context_neighbor_removes_derived_shadow_and_feedback(self):
+        from intelligence_adapters import AdaptiveContextLearningAdapter
+        for operation in ('delete','edit'):
+            message(self.s,1,'Купи молоко завтра',now=self.now-10)
+            message(self.s,2,'Только после двух',now=self.now,reply_to_message={'message_id':1})
+            version=self.s.db.execute('SELECT max(id) FROM ja_versions').fetchone()[0]
+            snap=self.jobs.builder.build(version)
+            self.assertTrue(self.jobs.finish(snap,proposal(),'test'))
+            self.assertTrue(AdaptiveContextLearningAdapter(self.s).record(snap,'HELPFUL'))
+            with self.s.db:
+                if operation=='delete':
+                    neighbor=next(v for v,d in snap['references'].values() if v!=version)
+                    self.s.db.execute('DELETE FROM ja_versions WHERE id=?',(neighbor,))
+                else:message(self.s,1,'Отмена',now=self.now+1,kind='edited_business_message')
+            self.assertIsNone(self.s.get('ji_shadow',11,version));self.assertIsNone(self.s.get('ji_feedback',11,version))
+            with self.s.db:self.s.db.execute('DELETE FROM ja_messages')
 
 
 class ProviderTest(unittest.IsolatedAsyncioTestCase):

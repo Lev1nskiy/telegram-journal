@@ -45,4 +45,6 @@ class AdaptiveContextLearningAdapter(EvidenceAdapter):
         with self.store.db:
             self.store.put(dict(label=label,digest=snapshot['digest'],training=False),*key,expires_at=int(snapshot['expires']))
             self.store.archive.track_cache(key,owner,snapshot['chat'])
+            self.store.db.executemany('INSERT OR IGNORE INTO ji_evidence VALUES (?,?)',
+                [(version,self.store.index(key)) for version,digest in snapshot['references'].values()])
         return True
