@@ -145,8 +145,7 @@ printf 'JOURNAL_MODE:%s\n' "$deployment_mode"
 if [[ $deployment_mode == VERIFIED_FAST ]]; then
     runuser -u journal -- env -i PATH="$PATH" HOME=/tmp "$runtime/bin/python" -I "$stage/ops/deployment_smoke.py"
 else
-    runuser -u journal -- env -i PATH="$PATH" HOME=/tmp "$runtime/bin/python" -I -c \
-        'import sys,unittest; sys.path.insert(0,sys.argv[1]); suite=unittest.defaultTestLoader.discover(sys.argv[1]+"/qa"); result=unittest.TextTestRunner().run(suite); raise SystemExit(not result.wasSuccessful())' "$stage"
+    runuser -u journal -- env -i PATH="$PATH" HOME=/tmp "$runtime/bin/python" -I "$stage/ops/deployment_checks.py"
 fi
 
 rollback_root=$(mktemp -d /var/backups/telegram-journal-code/release-XXXXXXXX)

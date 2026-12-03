@@ -95,6 +95,7 @@ class SemanticSearchProvider:
                         entry=(priority,score,source)
                         if len(exact)<MAX_RESULTS*2:heapq.heappush(exact,entry)
                         elif priority>exact[0][0]:heapq.heapreplace(exact,entry)
+                if not source.get('semantic_text','').strip():continue
                 score=float((vectors@vector).max())
                 if score>=threshold:
                     item=(score,-source['version'],source)

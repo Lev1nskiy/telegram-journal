@@ -30,7 +30,8 @@ class Reranker:
         with self.lock:
             encoded=self.tokenizer.encode_batch([(query,v) for v in texts])
             values=dict(input_ids=np.array([v.ids for v in encoded],dtype=np.int64),attention_mask=np.array([v.attention_mask for v in encoded],dtype=np.int64),token_type_ids=np.array([v.type_ids for v in encoded],dtype=np.int64))
-            output=self.session.run(None,{v.name:values[v.name] for v in self.session.get_inputs()})[0]
+            try:output=self.session.run(None,{v.name:values[v.name] for v in self.session.get_inputs()})[0]
+            except Exception:raise ModelUnavailable('RERANKER_INFERENCE') from None
         scores=[float(v) for v in output.reshape(-1)]
         if len(scores)!=len(texts) or not all(math.isfinite(v) for v in scores):raise ModelUnavailable('RERANKER_OUTPUT')
         return scores

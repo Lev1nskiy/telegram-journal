@@ -1,3 +1,11 @@
+# Текущий этап 2.5.1.1 RC
+
+В одном кандидате развиваются разговорное понимание/Memory V4, ограниченный Search V3, Local LLM Research V2 и Fast Deployment V1. Практические исправления реализованы, но общие quality gates ещё NO_GO. Утренняя сводка V1 и Search UI V2 сохраняются. Полный roadmap 2.5.2–2.5.5 не считается выполненным и автоматически не начинается.
+
+Подробности: [допуск](DEPLOYMENT_READINESS_2_5_1_1.md), [языковая модель](MEMORY_CONTEXT_INTELLIGENCE_V4.md), [данные](DATASET_AUDIT_2511.md), [LLM](LOCAL_LLM_RESEARCH_V2.md).
+
+## Предыдущая дорожная карта
+
 # P0: 2.5.0.2 — восстановление ingress и deployment gate
 
 Текущий кандидат release/servercheap-2.5.0.2. Production recovery не подтверждено; следующие продукты приостановлены. Подробности: [аварийный отчёт](EMERGENCY_2_5_0_2.md). Ниже сохранена история прежних кандидатов.

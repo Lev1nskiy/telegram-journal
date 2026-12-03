@@ -54,6 +54,8 @@ jobs:
           git worktree add --detach /tmp/memory-baseline 8e2b0a05ad1534a458f28e1da5236ced8a5c69fd
           python qa/benchmark_memory_2511.py --source /tmp/memory-baseline --output /tmp/qa/memory-baseline.json
           python qa/benchmark_memory_2511.py --output /tmp/qa/memory-candidate.json
+          python qa/audit_semantic_2511.py --output /tmp/qa/dataset-semantic-audit.json
+          python qa/evaluate_audit_2511.py --output /tmp/qa/natural-language-audit-v2.json
 
       - run: python tools/release_manifest.py verify --tree HEAD --root . --archive
       - uses: actions/upload-artifact@v4
@@ -75,9 +77,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.lock
-      - run: sudo systemd-run --wait --pipe --collect --uid="$(id -u)" --working-directory="$GITHUB_WORKSPACE" -p CPUQuota=200% -p MemoryMax=3800M -p MemorySwapMax=0 --setenv=OPENBLAS_NUM_THREADS=1 --setenv=TOKENIZERS_PARALLELISM=false "$(command -v python)" qa/benchmark_search_runtime_250.py --work /tmp/search-runtime --output /tmp/integration/concurrency.json
-      - run: sudo systemd-run --wait --pipe --collect --uid="$(id -u)" --working-directory="$GITHUB_WORKSPACE" -p CPUQuota=200% -p MemoryMax=3800M -p MemorySwapMax=0 --setenv=OPENBLAS_NUM_THREADS=1 --setenv=TOKENIZERS_PARALLELISM=false "$(command -v python)" qa/profile_matrix_2511.py --work /tmp/search-runtime --output /tmp/integration/profiles.json
-      - run: sudo systemd-run --wait --pipe --collect --uid="$(id -u)" --working-directory="$GITHUB_WORKSPACE" -p CPUQuota=200% -p MemoryMax=3800M -p MemorySwapMax=0 --setenv=OPENBLAS_NUM_THREADS=1 --setenv=TOKENIZERS_PARALLELISM=false "$(command -v python)" qa/soak_incident_2503.py --seconds 1800 --output /tmp/integration/soak.json
+      - run: sudo systemd-run --wait --pipe --collect --uid="$(id -u)" --working-directory="$GITHUB_WORKSPACE" -p CPUQuota=200% -p MemoryMax=3800M -p MemorySwapMax=0 --setenv=OPENBLAS_NUM_THREADS=1 --setenv=TOKENIZERS_PARALLELISM=false "$(command -v python)" qa/run_resource_profile_2511.py --output /tmp/integration
       - uses: actions/upload-artifact@v4
         if: always()
         with:

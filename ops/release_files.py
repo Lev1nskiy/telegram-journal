@@ -63,6 +63,7 @@ def manifest(root):
         if not needed.issubset(files):raise ValueError('Неполный релиз 2.5.1')
     if 'VERSION = "2.5.1.1 RC"' in version_source:
         needed={'language_understanding_v4.py','search_relevance_v3.py','search_reranker.py','search_rerankers.json','nlp/v4/conversation-v4.json.gz','nlp/v4/conversation-v4.sha256','nlp/v4/conversation-v4-metadata.json','ops/ci_evidence.py','ops/deployment_runner.py','ops/deployment_status.py','ops/deployment_smoke.py','ops/prepare_rollback_2511.py','ops/baseline_2_5_1.sha256','qa/deployment_smoke_catalog.json'}
+        needed.update({'intelligence_compact.py','ops/deployment_checks.py'})
         if not needed.issubset(files):raise ValueError('Неполный релиз 2.5.1.1')
     files["SHA256SUMS"] = digest(root / "SHA256SUMS")
     return files

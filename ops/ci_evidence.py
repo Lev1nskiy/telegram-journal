@@ -97,7 +97,7 @@ def verify(policy,evidence,commit,manifest_sha256,api,now=None):
             if len(selected)!=1 or selected[0].file_size>16*1024**2:raise EvidenceError('SPECIALIZED_REPORT_SIZE')
             data=json.loads(bundle.read(selected[0]))
         if data.get('source_commit')!=commit or data.get('result')!='PASS' or any(data.get('checks',{}).get(name,{}).get('result')!='PASS' for name in required['checks']):raise EvidenceError('SPECIALIZED_REPORT_NOT_SUCCESS')
-    return dict(format=1,mode='VERIFIED_FAST',commit=commit,baseline=policy['baseline'],profile=policy['profile'],run_id=run_id,artifact_id=artifact_id,artifact_digest=digest,tests_passed=report['pass'],manifest_sha256=manifest_sha256,verified_at=now,result='PASS')
+    return dict(format=1,mode='VERIFIED_FAST',commit=commit,baseline=policy['baseline'],profile=policy['profile'],run_id=run_id,artifact_id=artifact_id,artifact_digest=digest,tests_passed=report['pass'],manifest_sha256=manifest_sha256,verified_at=now,expires_at=created+policy.get('max_age_seconds',14*86400),result='PASS')
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--evidence',type=Path);p.add_argument('--cache-only',action='store_true');p.add_argument('--stage',type=Path,required=True);p.add_argument('--commit',required=True);p.add_argument('--policy',type=Path,default=Path('/etc/telegram-journal/ci-trust.json'));p.add_argument('--token',type=Path,default=Path('/etc/telegram-journal/github-actions.token'));a=p.parse_args()
@@ -109,7 +109,7 @@ def main():
     cache=Path('/var/lib/telegram-journal-ci')/(a.commit+'.json')
     if a.cache_only:
         value=json.loads(protected(cache))
-        if value.get('policy_sha256')!=policy_hash or value.get('commit')!=a.commit or value.get('manifest_sha256')!=manifest_hash or value.get('result')!='PASS' or value.get('profile')!=policy['profile'] or not 0<=time.time()-value['verified_at']<=policy.get('max_age_seconds',14*86400):raise EvidenceError('CACHED_CI_EVIDENCE_INVALID')
+        if value.get('policy_sha256')!=policy_hash or value.get('commit')!=a.commit or value.get('manifest_sha256')!=manifest_hash or value.get('result')!='PASS' or value.get('profile')!=policy['profile'] or time.time()>value.get('expires_at',0) or not 0<=time.time()-value['verified_at']<=policy.get('max_age_seconds',14*86400):raise EvidenceError('CACHED_CI_EVIDENCE_INVALID')
         print(json.dumps({**value,'mode':'FULL_LOCAL'}));return
     evidence=json.loads(protected(a.evidence));token=protected(a.token,private=True).decode().strip()
     if not token or '\n' in token:raise EvidenceError('TOKEN_INVALID')
