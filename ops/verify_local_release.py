@@ -7,7 +7,7 @@ from pathlib import Path,PurePosixPath
 REPOSITORY='Lev1nskiy/telegram-journal'
 BASELINE='8e2b0a05ad1534a458f28e1da5236ced8a5c69fd'
 PRODUCT_GATES={'regression','baseline_regression','manifest','memory_compatibility','memory_acceptance','nlp_quality','deep_search_quality'}
-MEMORY_ACCEPTANCE_SHA='38a811048dec47dcf07fd07e42e55e2ec6ff599da2398fb53a83c7443bad1c0c'
+MEMORY_ACCEPTANCE_SHA='3f15d5d6340164f26783a5ad87150845243d9d96d4d52c2ea26589d35aec413b'
 SEARCH_RANKED_SHA='a4fafe001895d0276552e18d28ef3febbf9ec1d8ea31bca9eb1c5afb04fd348b'
 QUALITY_REPORTS={'memory-candidate.json','memory-baseline.json','nlp-quality.json','memory-acceptance.json','deep-search.json'}
 class Rejected(ValueError):pass

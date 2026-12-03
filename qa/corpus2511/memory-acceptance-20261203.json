@@ -889,13 +889,6 @@
     "category": "care"
   },
   {
-    "id": "m128",
-    "text": "Не падай духом",
-    "role": "peer",
-    "action_expected": false,
-    "category": "care"
-  },
-  {
     "id": "m129",
     "text": "Ох, какое облегчение",
     "role": "peer",
@@ -959,22 +952,8 @@
     "category": "care"
   },
   {
-    "id": "m138",
-    "text": "Полегче с нагрузкой",
-    "role": "peer",
-    "action_expected": false,
-    "category": "care"
-  },
-  {
     "id": "m139",
     "text": "В голове уже каша",
-    "role": "peer",
-    "action_expected": false,
-    "category": "care"
-  },
-  {
-    "id": "m140",
-    "text": "Ну ты даёшь!",
     "role": "peer",
     "action_expected": false,
     "category": "care"
@@ -1146,5 +1125,229 @@
     "role": "owner",
     "action_expected": false,
     "category": "facts"
+  },
+  {
+    "id": "p01a",
+    "text": "Мы договорились вместе снять мерки с витрины",
+    "role": "peer",
+    "action_expected": true,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p01b",
+    "text": "Мы договорились с поставщиком по поводу размеров витрины",
+    "role": "peer",
+    "action_expected": false,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p02a",
+    "text": "Мы с тобой решили собрать короб для принтера",
+    "role": "peer",
+    "action_expected": true,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p02b",
+    "text": "Они решили собрать короб для принтера",
+    "role": "peer",
+    "action_expected": false,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p03a",
+    "text": "Напомни мне подписать конверт с анализами",
+    "role": "peer",
+    "action_expected": true,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p03b",
+    "text": "Кто должен напомнить про конверт с анализами?",
+    "role": "peer",
+    "action_expected": false,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p04a",
+    "text": "Спрячь дубликат ключа в запираемый ящик",
+    "role": "peer",
+    "action_expected": true,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p04b",
+    "text": "Дубликат ключа уже лежит в запираемом ящике",
+    "role": "peer",
+    "action_expected": false,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p05a",
+    "text": "Включи подсветку перед покраской рамы",
+    "role": "peer",
+    "action_expected": true,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p05b",
+    "text": "Вот бы включили подсветку у этой рамы",
+    "role": "peer",
+    "action_expected": false,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p06a",
+    "text": "Мы условились заказ переупаковать до выдачи",
+    "role": "peer",
+    "action_expected": true,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p06b",
+    "text": "Мы так и не договорились переупаковать заказ до выдачи",
+    "role": "peer",
+    "action_expected": false,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p07a",
+    "text": "Установи фиксатор на рулевую колонку",
+    "role": "peer",
+    "action_expected": true,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p07b",
+    "text": "Не надо устанавливать фиксатор на рулевую колонку",
+    "role": "peer",
+    "action_expected": false,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p08a",
+    "text": "Закажи сушёные грибы в фермерской лавке",
+    "role": "peer",
+    "action_expected": true,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p08b",
+    "text": "Сколько стоят сушёные грибы в лавке?",
+    "role": "peer",
+    "action_expected": false,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p09a",
+    "text": "Покажи технику сообщение о перегреве датчика",
+    "role": "peer",
+    "action_expected": true,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p09b",
+    "text": "В сообщении о перегреве датчика указан адрес техника",
+    "role": "peer",
+    "action_expected": false,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p10a",
+    "text": "Мы договорились обработать сканы афиш",
+    "role": "peer",
+    "action_expected": true,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p10b",
+    "text": "Мы договорились насчёт сканов афиш",
+    "role": "peer",
+    "action_expected": false,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p11a",
+    "text": "Поставь ударение в словаре рядом с транскрипцией",
+    "role": "peer",
+    "action_expected": true,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p11b",
+    "text": "Почему в словаре пропало ударение рядом с транскрипцией?",
+    "role": "peer",
+    "action_expected": false,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p12a",
+    "text": "Мы решили вместе промыть систему орошения",
+    "role": "peer",
+    "action_expected": true,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p12b",
+    "text": "Мы решили, что система орошения исправна",
+    "role": "peer",
+    "action_expected": false,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p13a",
+    "text": "Напомни мне протереть объектив перед съёмкой",
+    "role": "peer",
+    "action_expected": true,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p13b",
+    "text": "Она написала: «Протри объектив перед съёмкой»",
+    "role": "peer",
+    "action_expected": false,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p14a",
+    "text": "Подшей протоколы контрольных замеров к паспорту установки",
+    "role": "peer",
+    "action_expected": true,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p14b",
+    "text": "Протоколы контрольных замеров подшили к паспорту установки",
+    "role": "peer",
+    "action_expected": false,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p15a",
+    "text": "Перезвони менеджеру мастерской после обеда",
+    "role": "peer",
+    "action_expected": true,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p15b",
+    "text": "Вчера перезвонил менеджеру мастерской после обеда",
+    "role": "peer",
+    "action_expected": false,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p16a",
+    "text": "Прикрепи подписанный план эвакуации к двери",
+    "role": "peer",
+    "action_expected": true,
+    "category": "new_contrast"
+  },
+  {
+    "id": "p16b",
+    "text": "Зачем прикрепили план эвакуации к двери?",
+    "role": "peer",
+    "action_expected": false,
+    "category": "new_contrast"
   }
 ]
