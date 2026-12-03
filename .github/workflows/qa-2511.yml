@@ -65,7 +65,6 @@ jobs:
           path: /tmp/qa/
   integration:
     needs: scope
-    if: needs.scope.outputs.runtime == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 50
     env:
@@ -85,7 +84,6 @@ jobs:
           path: /tmp/integration/
   llm-isolation:
     needs: scope
-    if: needs.scope.outputs.runtime == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 8
     steps:

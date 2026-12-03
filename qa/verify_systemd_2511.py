@@ -332,7 +332,9 @@ def main():
         from ops.deployment_status import status
         deployment=status();assert deployment['result']=='PASS' and deployment['mode']==report['deployment_mode'],deployment
         assert deployment.get('receipt_id')
-        report['checks']['protected_deployment_diagnostics']={'result':'PASS','mode':deployment['mode'],'elapsed_seconds':deployment['elapsed_seconds'],'phase_durations_seconds':deployment['phase_durations_seconds']}
+        expected_tests=len(json.loads((STAGE/'qa/deployment_smoke_catalog.json').read_bytes())) if args.fast else json.loads((Path('/var/lib/telegram-journal-ci')/(report['source_commit']+'.json')).read_bytes())['tests_passed']
+        assert deployment.get('tests_completed')==expected_tests and deployment.get('tests_total')==expected_tests,deployment
+        report['checks']['protected_deployment_diagnostics']={'result':'PASS','mode':deployment['mode'],'tests_completed':deployment['tests_completed'],'tests_total':deployment['tests_total'],'elapsed_seconds':deployment['elapsed_seconds'],'phase_durations_seconds':deployment['phase_durations_seconds']}
         with sqlite3.connect(APP/'journal-99.sqlite3') as db:
             assert db.execute('SELECT count(*) FROM jr_inbox').fetchone()[0]==0
             rejected=db.execute("SELECT count(*) FROM jr_ingress_outcomes WHERE outcome='REJECTED'").fetchone()[0]
