@@ -1,5 +1,6 @@
 """Fail-closed откат: никакого автоматического повтора неопределённой доставки."""
 import argparse
+from contextlib import closing
 from pathlib import Path
 import sqlite3
 import sys
@@ -11,7 +12,7 @@ def prepare(app,previous_version):
     if previous_version!='2.5.0.3 RC':raise ValueError('Unsupported rollback baseline')
     # Служба должна быть остановлена установщиком до вызова. Только чтение до полного preflight.
     for path,_ in databases(Path(app)):
-        with sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True) as db:
+        with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True)) as db:
             tables={v[0] for v in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             if 'jr_control' in tables and db.execute("SELECT 1 FROM jr_control WHERE state IN ('SENDING','UNKNOWN','PENDING') LIMIT 1").fetchone():raise ValueError('ROLLBACK_BLOCKED_CONTROL_DELIVERY')
             if 'jr_sends' in tables and db.execute("SELECT 1 FROM jr_sends WHERE state IN ('SENDING','UNKNOWN') LIMIT 1").fetchone():
