@@ -84,11 +84,13 @@ def task_notification(item, prefix, labels):
 
 
 def task_manager(items, *, view='all', page=0, selected=None, zone='Europe/Moscow', now=0, callback=lambda a: a):
+    from morning_briefing import effective_due
+    items=[{**item,'due':effective_due(item)} for item in items]
     today = datetime.fromtimestamp(now, ZoneInfo(zone)).date()
     is_today = lambda i: bool(i.get('due')) and datetime.fromtimestamp(i['due'], ZoneInfo(zone)).date() == today
     active = [i for i in items if i['status'] in ('PENDING', 'SCHEDULED', 'NEEDS_CONFIRMATION')]
     counts = f"Активных: {len(active)} · Сегодня: {sum(map(is_today, active))} · Просрочено: {sum(bool(i.get('due')) and i['due'] < now for i in active)}"
-    filtered = [i for i in active if (is_today(i) if view == 'today' else bool(i.get('due')) if view == 'scheduled' else True)]
+    filtered = [i for i in active if (is_today(i) if view == 'today' else bool(i.get('due')) and i['due']<now if view=='overdue' else bool(i.get('due')) if view == 'scheduled' else True)]
     filtered.sort(key=lambda i: (i.get('due') or float('inf'), i['created_at'], i['id']))
     pages = max(1, (len(filtered)+4)//5); page = max(0, min(page, pages-1))
     lines = ['<b>📋 Мои задачи</b>', counts]; keys = []

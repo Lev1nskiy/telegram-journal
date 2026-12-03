@@ -1,0 +1,50 @@
+name: Journal 2.5.1 RC regression
+on:
+  push:
+    branches: [release/servercheap-2.5.1]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        source: [baseline, candidate]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ matrix.source == 'baseline' && 'b0d5127d3c65f4829d13eb1e2936aa97c111e33b' || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.lock
+      - run: python qa/report_suite_2451.py --output /tmp/qa/report.json
+      - run: python tools/release_manifest.py verify --tree HEAD --root . --archive
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: qa-251-${{ matrix.source }}
+          path: /tmp/qa/
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 50
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      TOKENIZERS_PARALLELISM: 'false'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements.lock
+      - run: python qa/benchmark_search_runtime_250.py --work /tmp/search-runtime --output /tmp/integration/concurrency.json
+      - run: python qa/soak_incident_2503.py --seconds 1800 --output /tmp/integration/soak.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integration-251
+          path: /tmp/integration/

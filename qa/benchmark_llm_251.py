@@ -53,7 +53,7 @@ def main():
     reference=baseline(rows);windows=[]
     for context in map(int,a.windows.split(',')):
         port=18000+context//512;unit=f'journal-llm-bench-{os.getpid()}-{context}';log=a.work/f'server-{context}.log'
-        command=[str(executable),'-m',str(weight.resolve()),'--host','127.0.0.1','--port',str(port),'-c',str(context),'-np','1','-t','1','-tb','1','-ngl','0','--log-disable']
+        command=[str(executable),'-m',str(weight.resolve()),'--alias','local','--host','127.0.0.1','--port',str(port),'-c',str(context),'-np','1','-t','1','-tb','1','-ngl','0','--log-disable']
         if a.constrained:
             if os.environ.get('GITHUB_ACTIONS')!='true' or os.environ.get('RUNNER_ENVIRONMENT')!='github-hosted':raise ValueError('DISPOSABLE_RUNNER_REQUIRED')
             command=['sudo','systemd-run','--quiet','--collect','--unit='+unit,'--uid='+__import__('getpass').getuser(),
@@ -72,23 +72,43 @@ def main():
             cold=time.monotonic()-started
             if a.constrained:pid=int(subprocess.check_output(['systemctl','show',unit,'-p','MainPID','--value'],text=True).strip())
             else:pid=process.pid
-            proc=psutil.Process(pid);idle_rss=proc.memory_info().rss
+            proc=psutil.Process(pid);idle_rss=proc.memory_info().rss;cpu_before=sum(proc.cpu_times()[:2]);warm_started=time.monotonic()
             for row in rows:
-                start=time.monotonic();error=None;proposal=None;usage={};timings={};valid=False;intent_ok=False;role_ok=False
+                start=time.monotonic();error=None;proposal=None;usage={};timings={};parsed=None;valid=False;intent_ok=False;role_ok=False
                 request={'model':'local','messages':[{'role':'system','content':SYSTEM_PROMPT},{'role':'user','content':json.dumps(public_context(row),ensure_ascii=False)}],
                   'temperature':0,'seed':251,'max_tokens':192,'stream':False,'cache_prompt':False,'chat_template_kwargs':{'enable_thinking':False},
                   'response_format':{'type':'json_schema','json_schema':{'name':'context_analysis','strict':True,'schema':schema(row['allowed_refs'],row.get('task_refs',()))}}}
                 try:
                     response=client.post('/v1/chat/completions',json=request);response.raise_for_status();raw=response.json();usage=raw.get('usage',{});timings=raw.get('timings',{})
-                    proposal=validate(json.loads(raw['choices'][0]['message']['content']),row);valid=True
+                    parsed=json.loads(raw['choices'][0]['message']['content']);proposal=validate(parsed,row);valid=True
                     intent_ok=proposal['intent']==row['expected']['intent'];role_ok=proposal['assignee_role']==row['expected']['assignee_role']
-                except Exception as exc:error=type(exc).__name__
+                except Exception as exc:error=type(exc).__name__+(':'+str(exc.response.status_code) if isinstance(exc,httpx.HTTPStatusError) else ':'+str(exc) if isinstance(exc,ValueError) and str(exc).isupper() else '')
                 with contextlib.suppress(psutil.Error):peak=max(peak,proc.memory_info().rss)
                 measurements.append({'id':row['id'],'seconds':time.monotonic()-start,'valid':valid,'intent_correct':intent_ok,'assignee_correct':role_ok,
                   'action':bool(proposal and proposal['decision']=='SUGGEST' and proposal['intent'] in ('DIRECT_TASK','INDIRECT_TASK','SELF_COMMITMENT','JOINT_AGREEMENT')),
-                  'expected':row['expected']['action_expected'],'error':error,'usage':usage,'timings':timings})
+                  'expected':row['expected']['action_expected'],'error':error,'synthetic_output':({k:v for k,v in parsed.items() if k in schema(row['allowed_refs'],row.get('task_refs',()))['required']} if isinstance(parsed,dict) and a.split=='development' else None),'usage':usage,'timings':timings})
             duration=[v['seconds'] for v in measurements]
+            # VmHWM включает startup и промежуточные аллокации между ответами.
+            status=Path(f'/proc/{pid}/status').read_text()
+            peak=max(peak,int(next(v.split()[1] for v in status.splitlines() if v.startswith('VmHWM:')))*1024)
+            cpu_seconds=sum(proc.cpu_times()[:2])-cpu_before;warm_seconds=time.monotonic()-warm_started
+            ttft=None;stream_seconds=None;stream_error=None;stream_start=time.monotonic()
+            try:
+                probe={**request,'stream':True,'stream_options':{'include_usage':True}}
+                with client.stream('POST','/v1/chat/completions',json=probe) as response:
+                    response.raise_for_status()
+                    for line in response.iter_lines():
+                        if not line.startswith('data: ') or line=='data: [DONE]':continue
+                        frame=json.loads(line[6:])
+                        if any(v.get('delta',{}).get('content') for v in frame.get('choices',[])) and ttft is None:ttft=time.monotonic()-stream_start
+                stream_seconds=time.monotonic()-stream_start
+            except Exception as exc:stream_error=type(exc).__name__
+            cgroup_usage=None
+            if a.constrained:
+                cgroup_usage=subprocess.check_output(['systemctl','show',unit,'-p','MemoryCurrent','-p','MemoryPeak','-p','CPUUsageNSec','-p','MemorySwapCurrent'],text=True).strip()
             windows.append({'context':context,'cold_start_seconds':cold,'idle_rss_bytes':idle_rss,'peak_rss_bytes':peak,
+              'warm_rss_bytes':proc.memory_info().rss,'cpu_seconds':cpu_seconds,'cpu_percent_one_core':100*cpu_seconds/max(warm_seconds,.001),'cgroup_actual':cgroup_usage,
+              'stream_probe':{'ttft_seconds':ttft,'total_seconds':stream_seconds,'error':stream_error},
               'schema_valid_rate':sum(v['valid'] for v in measurements)/len(measurements),'intent_accuracy':sum(v['intent_correct'] for v in measurements)/len(measurements),
               'assignee_accuracy':sum(v['assignee_correct'] for v in measurements)/len(measurements),**metrics(measurements),
               'latency':{f'p{n}':percentile(duration,n) for n in (50,95,99)},'measurements':measurements})

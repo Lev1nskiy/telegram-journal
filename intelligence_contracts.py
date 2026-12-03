@@ -19,7 +19,17 @@ SYSTEM_PROMPT='''Ты анализируешь разрешённый фрагм
 либо null; temporal_expression — точная временная фраза либо null. Календарь вычисляет приложение.
 source_refs содержат только реально использованные разрешённые ссылки. Все предложения требуют
 прикладной проверки; не выдавай SQL, команды ОС, ссылки на чужие профили и свободный комментарий.'''
-PROMPT_REVISION='context-intent-v1'
+SYSTEM_PROMPT+='''
+requires_confirmation всегда true. Если action нельзя точно процитировать, верни null.
+Пример: сообщение m1 «Купи молоко завтра» → intent DIRECT_TASK, decision SUGGEST,
+assignee_role ACCOUNT_OWNER, action «Купи молоко», temporal_expression «завтра»,
+source_refs [«m1»], task_ref null, requires_confirmation true.
+Пример: «Я бы на твоём месте позвонил» → ADVICE, NO_ACTION, UNKNOWN, action null.
+Пример: «Только после двух» с единственной связанной задачей t1 → DEADLINE_CLARIFICATION,
+SUGGEST, ACCOUNT_OWNER, action null, temporal_expression «после двух», task_ref «t1».
+Различай конкретные QUESTION, ADVICE, HYPOTHETICAL, JOKE, SARCASM и GENERAL_STATEMENT:
+не подменяй их все одним intent NO_ACTION, хотя decision в этих случаях NO_ACTION.'''
+PROMPT_REVISION='context-intent-v2-development'
 
 
 def schema(refs,task_refs=()):
@@ -29,7 +39,7 @@ def schema(refs,task_refs=()):
       'decision':{'type':'string','enum':list(DECISIONS)},'assignee_role':{'type':'string','enum':list(ROLES)},
       'action':{'type':['string','null'],'maxLength':512},'temporal_expression':{'type':['string','null'],'maxLength':160},
       'source_refs':{'type':'array','maxItems':30,'uniqueItems':True,'items':{'type':'string','enum':list(refs)}},
-      'task_ref':{'enum':[None,*task_refs]},'requires_confirmation':{'type':'boolean'}}}
+      'task_ref':{'enum':[None,*task_refs]},'requires_confirmation':{'type':'boolean','const':True}}}
 
 
 def validate(value,context):
@@ -41,7 +51,7 @@ def validate(value,context):
     refs=value['source_refs']
     if not isinstance(refs,list) or len(refs)>30 or any(type(v) is not str for v in refs) or len(set(refs))!=len(refs) or not set(refs)<=set(context['allowed_refs']):raise ValueError('SOURCE_REFERENCE_INVALID')
     if value['task_ref'] is not None and (type(value['task_ref']) is not str or value['task_ref'] not in context.get('task_refs',())):raise ValueError('TASK_REFERENCE_INVALID')
-    if type(value['requires_confirmation']) is not bool:raise ValueError('OUTPUT_TYPE_INVALID')
+    if value['requires_confirmation'] is not True:raise ValueError('OUTPUT_TYPE_INVALID')
     texts=[v['text'] for v in context['messages'] if v['ref'] in refs]
     for key,limit in [('action',512),('temporal_expression',160)]:
         item=value[key]
@@ -54,6 +64,6 @@ def validate(value,context):
 
 
 def public_context(context):
-    return {'messages':[{k:v for k,v in message.items() if k in ('ref','role','text','offset','reply_to')} for message in context['messages']],
+    return {'tasks':[{k:v for k,v in item.items() if k in ('ref','action','status')} for item in context.get('tasks',[])], 'messages':[{k:v for k,v in message.items() if k in ('ref','role','text','offset','reply_to')} for message in context['messages']],
             'available_task_refs':context.get('task_refs',[]),'timezone':context.get('timezone','Europe/Moscow'),
             'source_timestamp':context['timestamp']}

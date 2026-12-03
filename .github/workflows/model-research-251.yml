@@ -1,4 +1,5 @@
 name: Journal 2.5.1 local model research
+# Prompt v2: диагностические ответы только на development; holdout не открыт.
 on:
   push:
     branches: [release/servercheap-2.5.1]

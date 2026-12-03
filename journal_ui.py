@@ -184,6 +184,7 @@ class JournalUI:
                     actions.append([button(label,callback(action+'.'+item['id']+'.'+str(item['revision']))) for action,label in available[start:start+2]])
             actions.append([button('Мои задачи',callback('nav.tasks'))])
             return Card(text,actions)
+        if state['kind']=='briefing':return self.store.briefing.settings_card(owner,callback)
         if state['kind'] == 'settings':
             from journal_broadcast import CATEGORIES, preferences
             project = preferences(self.store)
@@ -192,7 +193,7 @@ class JournalUI:
                         + '\nРедактирования всегда показывают отдельные «Было» и «Стало». Настройки профиля сохранены.\nУведомления проекта:',
                         [[button(('✓ ' if mode == m else '')+label, callback('default.'+m))] for m,label in [('detailed','Подробно'),('inline','Встроенно'),('compact','Компактно')]]
                         + [[button(('✓ ' if project[k] else '○ ')+label,callback('project.'+k))] for k,label in CATEGORIES.items()]
-                        + [[button('Задачи',callback('nav.tasks'))]])
+                        + [[button('☀️ Утренняя сводка',callback('brief.open'))],[button('Задачи',callback('nav.tasks'))]])
         if state['kind'] == 'tasks':
             items = [item for item in memory.rows(owner) if self.task_allowed(owner, item)]
             state['source_chats'] = sorted({item['chat'] for item in items if item['status'] in ('PENDING','SCHEDULED','NEEDS_CONFIRMATION')})
@@ -208,10 +209,10 @@ class JournalUI:
 
     def command(self, owner, text):
         if self.store.get('owner') != owner: return False
-        if text.strip() not in ('/settings','/tasks','/reminders'): return False
+        if text.strip() not in ('/settings','/tasks','/reminders','/briefing'): return False
         self.store.forget('ds_input',owner)
         self.store.forget('ui_input',owner)
-        kind = 'settings' if text.strip() == '/settings' else 'tasks'
+        kind = 'briefing' if text.strip()=='/briefing' else 'settings' if text.strip() == '/settings' else 'tasks'
         token,state = self.new(owner,kind,view='scheduled' if text.strip()=='/reminders' else 'all')
         card = self.render(token,state); self.save(token,state); self.send(owner,card,state=state); return True
 
@@ -233,7 +234,9 @@ class JournalUI:
             self.ack(owner,query,'Карточка устарела или недоступна. /tasks'); return True
         state['message'] = message['message_id']
         response = 'Готово.'
-        if action == 'toggle' and state['kind'] == 'edit':
+        if action.startswith('brief.') and state['kind'] in ('settings','briefing'):
+            response=self.store.briefing.action(owner,action,state,token)
+        elif action == 'toggle' and state['kind'] == 'edit':
             state.update(collapsed=not state.get('collapsed'),page=0,history=False)
         elif action.startswith('mode.') and state['kind'] == 'edit' and action[5:] in MODES:
             # Old live cards remain usable; no legacy per-character presentation.
@@ -254,7 +257,7 @@ class JournalUI:
             if category not in CATEGORIES:return True
             project=preferences(self.store);project[category]=not project[category]
             self.store.put(project,'broadcast_preferences',owner)
-        elif action.startswith('view.') and state['kind']=='tasks' and action[5:] in ('all','today','summary','scheduled'):
+        elif action.startswith('view.') and state['kind']=='tasks' and action[5:] in ('all','today','overdue','summary','scheduled'):
             state.update(view=action[5:],page=0,selected=None)
         elif action.startswith('select.') and state['kind']=='tasks':
             ident=action[7:]; item=self.store.memory.get_task(owner,ident)
@@ -354,6 +357,12 @@ class JournalUI:
             else:self.load_results(pending['token'],state,query=text.strip())
             self.store.forget('ui_input',owner);state['revision']+=1
             card=self.render(pending['token'],state);self.save(pending['token'],state);self.send(owner,card,message=state.get('message'),state=state);return True
+        if pending.get('field','').startswith('briefing.'):
+            if not state or not self.allowed(state):self.store.forget('ui_input',owner);return False
+            try:self.store.briefing.input(owner,pending['field'],text)
+            except ValueError as error:self.store.say(owner,str(error));return True
+            self.store.forget('ui_input',owner);state['revision']+=1;state['kind']='briefing'
+            self.save(pending['token'],state);self.send(owner,self.render(pending['token'],state),message=state.get('message'),state=state);return True
         item=memory.get_task(owner,pending['ident'])
         if not state or not item or not self.task_allowed(owner,item) or item['revision']!=pending['revision']:
             self.store.forget('ui_input',owner);return False
