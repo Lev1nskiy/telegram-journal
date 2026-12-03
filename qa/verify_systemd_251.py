@@ -69,6 +69,16 @@ class OfflineClient(original_client):
   kwargs['transport']=httpx.MockTransport(async_call)
   super().__init__(*args,**kwargs)
 httpx.AsyncClient=OfflineClient
+from journal_runtime import Runtime
+import traceback
+original_spawn=Runtime.spawn
+def traced_spawn(self,coro):
+ task=original_spawn(self,coro)
+ def done(task):
+  if not task.cancelled() and task.exception():traceback.print_exception(task.exception())
+ task.add_done_callback(done)
+ return task
+Runtime.spawn=traced_spawn
 print('systemd-fixture: offline Telegram transport active',flush=True)
 '''
 

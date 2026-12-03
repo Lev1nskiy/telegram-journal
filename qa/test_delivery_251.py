@@ -3,6 +3,10 @@ import asyncio,os,time,unittest
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from unittest.mock import patch
+import tempfile
+from pathlib import Path
+from cryptography.fernet import Fernet
+from journal_runtime import Runtime
 from qa import test_concurrency as fixtures
 import bot_22_experimental as bot
 
@@ -78,3 +82,22 @@ class DeliveryTest(unittest.IsolatedAsyncioTestCase):
             for owner in range(101,151):
                 receipts=await self.runtime.profile_work(owner,lambda a:a.store.db.execute('SELECT state FROM jmb_daily').fetchall())
                 self.assertEqual(receipts,[('SENT',)])
+
+
+class PrimaryBriefingTest(unittest.IsolatedAsyncioTestCase):
+    async def test_existing_primary_profile_briefing_keeps_main_runtime_alive(self):
+        with tempfile.TemporaryDirectory() as temporary,patch.dict(os.environ,{'JOURNAL_MORNING_BRIEFING':'1'}):
+            path=Path(temporary)/'journal-99.sqlite3';key=Fernet.generate_key();account=bot.open_profile(path,key)
+            with account.store.db:
+                account.store.put(11,'owner')
+                account.store.briefing.update(11,time=datetime.now(ZoneInfo('Europe/Moscow')).strftime('%H:%M'))
+            account.close();api=fixtures.FakeAPI();r=Runtime(bot,path,key,99,api);running=asyncio.create_task(r.run())
+            try:
+                r.ingest([fixtures.direct(101,11,'/version')]);deadline=time.monotonic()+10
+                while not any('Доброе утро' in s[2].get('text','') for s in api.sent):
+                    if running.done():await running
+                    if time.monotonic()>deadline:self.fail('Primary briefing was not delivered')
+                    await asyncio.sleep(.05)
+                await asyncio.sleep(.3);self.assertFalse(running.done())
+            finally:
+                r.stopping.set();await asyncio.wait_for(running,20)

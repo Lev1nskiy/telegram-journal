@@ -610,7 +610,10 @@ class Runtime:
         started = time.monotonic()
         store = account.store
         if method=='answerCallbackQuery':return method,{k:v for k,v in payload.items() if k!='_journal_owner'},None
-        if '_morning_briefing' in payload:return store.briefing.build(store.get('owner'),payload['_morning_briefing'])
+        if '_morning_briefing' in payload:
+            # Создание UI-сессий/кнопок пишет state. Завершить короткую
+            # транзакцию до возвращения в event loop и до внешнего HTTP.
+            with store.db:return store.briefing.build(store.get('owner'),payload['_morning_briefing'])
         if '_deep_search' in payload:
             if not store.search.delivery_valid(store.get('owner'),payload['_deep_search']):return None
             payload={k:v for k,v in payload.items() if k!='_deep_search'}
