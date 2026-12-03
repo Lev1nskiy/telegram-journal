@@ -1,6 +1,7 @@
 """Отказ экспериментального LLM до изменений и защита ручного установщика."""
-import copy,json,unittest
+import copy,json,unittest,sqlite3,tempfile
 from pathlib import Path
+from unittest.mock import patch
 from ops.install_intelligence_251 import selection
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -22,3 +23,14 @@ class ReleaseTest(unittest.TestCase):
         unit=(ROOT/'ops/telegram-journal-llm.service').read_text()
         for line in ('User=journal-llm','RestrictAddressFamilies=AF_UNIX','ProtectHome=yes','ProtectSystem=strict','MemoryMax=1536M','MemorySwapMax=0','CPUQuota=100%','InaccessiblePaths=-/opt/telegram-journal'):
             self.assertIn(line,unit)
+    def test_rollback_keeps_unknown_delivery_and_refuses_before_any_mutation(self):
+        from ops.prepare_rollback_251 import prepare
+        with tempfile.TemporaryDirectory() as folder:
+            path=Path(folder)/'journal-99.sqlite3'
+            db=sqlite3.connect(path);db.execute('CREATE TABLE jr_sends(id INTEGER PRIMARY KEY,state TEXT,run TEXT,updated REAL)')
+            db.execute("INSERT INTO jr_sends VALUES(1,'UNKNOWN','synthetic',1)");db.commit();db.close()
+            with patch('ops.prepare_rollback_251.databases',return_value=[(path,'99')]),self.assertRaisesRegex(ValueError,'ROLLBACK_BLOCKED_UNKNOWN_DELIVERY'):
+                prepare(Path(folder),'2.5.0.3 RC')
+            db=sqlite3.connect(path)
+            try:self.assertEqual(db.execute('SELECT state FROM jr_sends').fetchone(),('UNKNOWN',))
+            finally:db.close()

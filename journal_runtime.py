@@ -795,7 +795,9 @@ class Runtime:
                             raise
                     marker=item[5].get('_deep_search')
                     if marker and result is not None:
-                        await self.profile_work(owner,lambda a:a.store.search.delivered(owner,marker,result))
+                        def remember_card(account):
+                            with account.store.db:account.store.search.delivered(owner,marker,result)
+                        await self.profile_work(owner,remember_card)
                 except asyncio.CancelledError:
                     def uncertain(account):
                         with account.store.db:account.store.db.execute("UPDATE jr_sends SET state='UNKNOWN',updated=? WHERE id=?",(time.time(),item[0]))

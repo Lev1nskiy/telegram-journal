@@ -97,6 +97,10 @@ with s.db:
  s.archive.access.remember({'id':'synthetic','user':{'id':11},'user_chat_id':11,'is_enabled':True},time.time())
  assert s.get('broadcast_started',11) is None
  assert len(s.memory.rows(11))==1
+ # Только создание синтетической fixture: Bot API ещё ни разу не вызывался.
+ # Удаляем заведомо неотправленные seed-уведомления до первого baseline start,
+ # чтобы не подменять здоровый upgrade проверкой legacy UNKNOWN delivery.
+ s.db.execute('DELETE FROM queue')
 a.close()
 '''
 

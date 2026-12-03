@@ -85,6 +85,26 @@ class DeliveryTest(unittest.IsolatedAsyncioTestCase):
 
 
 class PrimaryBriefingTest(unittest.IsolatedAsyncioTestCase):
+    async def test_primary_search_receipt_commits_before_return_to_central_loop(self):
+        class API(fixtures.FakeAPI):
+            async def call(self,method,**params):
+                result=await super().call(method,**params)
+                return {'message_id':100} if method=='sendMessage' else result
+        with tempfile.TemporaryDirectory() as temporary,patch.dict(os.environ,{'JOURNAL_MORNING_BRIEFING':'0'}):
+            path=Path(temporary)/'journal-99.sqlite3';key=Fernet.generate_key();account=bot.open_profile(path,key)
+            with account.store.db:account.store.put(11,'owner')
+            account.close();api=API();r=Runtime(bot,path,key,99,api);running=asyncio.create_task(r.run())
+            try:
+                r.ingest([fixtures.direct(101,11,'/search')]);deadline=time.monotonic()+10
+                while not any('Deep Search' in s[2].get('text','') for s in api.sent):
+                    if running.done():await running
+                    if time.monotonic()>deadline:self.fail('Primary search was not delivered')
+                    await asyncio.sleep(.05)
+                await asyncio.sleep(.3)
+                pending=await r.profile_work(11,lambda a:a.store.db.in_transaction)
+                self.assertFalse(pending);self.assertFalse(running.done())
+            finally:r.stopping.set();await asyncio.wait_for(running,20)
+
     async def test_existing_primary_profile_briefing_keeps_main_runtime_alive(self):
         with tempfile.TemporaryDirectory() as temporary,patch.dict(os.environ,{'JOURNAL_MORNING_BRIEFING':'1'}):
             path=Path(temporary)/'journal-99.sqlite3';key=Fernet.generate_key();account=bot.open_profile(path,key)
