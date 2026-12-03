@@ -1,0 +1,86 @@
+{
+  "format": 1,
+  "selected": null,
+  "backend": "llama.cpp",
+  "backend_revision": "b12939",
+  "models": [
+    {
+      "id": "qwen35-08-q4",
+      "repository": "ggml-org/Qwen3.5-0.8B-GGUF",
+      "revision": "1c0b5292de5ccd62235595d1557c0d70d46c3d9d",
+      "license": "apache-2.0",
+      "filename": "Qwen3.5-0.8B-Q4_0.gguf",
+      "format": "GGUF",
+      "quantization": "Q4_0",
+      "sha256": "57d1997790d1744fba5b40a7317df71ea5e2acee28c47e78f0cce39c0703f8cf",
+      "size": 563036064,
+      "backend": "llama.cpp",
+      "backend_revision": "b12939",
+      "context_limit": 4096,
+      "status": "NOT VERIFIED"
+    },
+    {
+      "id": "qwen3-06-q8",
+      "repository": "Qwen/Qwen3-0.6B-GGUF",
+      "revision": "23749fefcc72300e3a2ad315e1317431b06b590a",
+      "license": "apache-2.0",
+      "filename": "Qwen3-0.6B-Q8_0.gguf",
+      "format": "GGUF",
+      "quantization": "Q8_0",
+      "sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+      "size": 639446688,
+      "backend": "llama.cpp",
+      "backend_revision": "b12939",
+      "context_limit": 4096,
+      "status": "NOT VERIFIED"
+    },
+    {
+      "id": "qwen35-2-q4",
+      "repository": "unsloth/Qwen3.5-2B-GGUF",
+      "revision": "f6d5376be1edb4d416d56da11e5397a961aca8ae",
+      "license": "apache-2.0",
+      "filename": "Qwen3.5-2B-Q4_K_M.gguf",
+      "format": "GGUF",
+      "quantization": "Q4_K_M",
+      "sha256": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223",
+      "size": 1280835840,
+      "backend": "llama.cpp",
+      "backend_revision": "b12939",
+      "context_limit": 4096,
+      "status": "NOT VERIFIED"
+    },
+    {
+      "id": "smollm2-17-q4",
+      "repository": "HuggingFaceTB/SmolLM2-1.7B-Instruct-GGUF",
+      "revision": "2d4a76a30b4af41ecd395c35725ac11688d4cfe4",
+      "license": "apache-2.0",
+      "filename": "smollm2-1.7b-instruct-q4_k_m.gguf",
+      "format": "GGUF",
+      "quantization": "q4_k_m",
+      "sha256": "decd2598bc2c8ed08c19adc3c8fdd461ee19ed5708679d1c54ef54a5a30d4f33",
+      "size": 1055609536,
+      "backend": "llama.cpp",
+      "backend_revision": "b12939",
+      "context_limit": 4096,
+      "status": "NOT VERIFIED"
+    }
+  ],
+  "backends": [
+    {
+      "platform": "windows-x64",
+      "revision": "b12939",
+      "filename": "llama-b12939-bin-win-cpu-x64.zip",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12939/llama-b12939-bin-win-cpu-x64.zip",
+      "sha256": "68a6b1fa1c3ed2ee6e0944fb2b377b6f751c6f6942d45d12ba186773332978be",
+      "size": 25586205
+    },
+    {
+      "platform": "ubuntu-x64",
+      "revision": "b12939",
+      "filename": "llama-b12939-bin-ubuntu-x64.tar.gz",
+      "url": "https://github.com/ggml-org/llama.cpp/releases/download/b12939/llama-b12939-bin-ubuntu-x64.tar.gz",
+      "sha256": "eebe8be35ecdb31d4c34ee1c80bcc3e8b197c5373874a37818e170d60679cdd6",
+      "size": 23748482
+    }
+  ]
+}
