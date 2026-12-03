@@ -51,7 +51,8 @@ def render(search,token,state):
         if state['page']:nav.append(b('← Назад','prev'))
         nav.append(b(f'{state["page"]+1}/{pages}','noop'))
         if state['page']+1<pages:nav.append(b('Далее →','next'))
-        keys.extend([nav,[b('⚙️ Поиск и фильтры','search_settings')],[b('🔍 Новый запрос','input'),b('Завершить','stop')]])
+        keys.extend([nav,[b('⚙️ Поиск и фильтры','search_settings')],[b('🔍 Новый запрос','input'),b('Завершить','stop')],
+                     [b('Задачи','nav.tasks'),b('Настройки','nav.settings'),b('Файлы','nav.files')]])
         return Card('\n'.join(lines),keys),refs
     selected=state.get('selected') or {}
     found=next(((i,ref,source) for i,(ref,source) in enumerate(visible) if ref==selected),None)
@@ -104,4 +105,5 @@ def render(search,token,state):
     if position+1<len(visible):nav.append(b('Следующий →','detail.next'))
     if nav:keys.append(nav)
     keys.append([b('📋 К результатам','results')])
+    keys.append([b('Задачи','nav.tasks'),b('Настройки','nav.settings'),b('Файлы','nav.files')])
     return Card('\n'.join(lines),keys),refs

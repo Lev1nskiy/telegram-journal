@@ -51,10 +51,14 @@ class IntelligenceRuntime:
         if self.mode!='SHADOW':return
         try:
             path=Path(os.environ.get('JOURNAL_INTELLIGENCE_REGISTRY','/opt/journal-intelligence-2.5.1/intelligence_models.json'))
+            import stat
+            for entry in (*reversed(path.absolute().parents),path.absolute()):
+                info=entry.lstat()
+                if stat.S_ISLNK(info.st_mode) or info.st_uid!=0 or info.st_mode&0o022:raise ValueError('UNTRUSTED_REGISTRY')
             registry=json.loads(path.read_text(encoding='utf-8'));selected=registry.get('selected')
             spec=next(v for v in registry['models'] if v['id']==selected)
-            if spec.get('status')!='PASS' or len(spec.get('sha256',''))!=64:raise ValueError('MODEL_NOT_VALIDATED')
-            self.model=spec['id'];self.provider=LocalProvider(spec);self.state='STARTING'
+            if spec.get('status')!='SHADOW_VALIDATED' or len(spec.get('sha256',''))!=64:raise ValueError('MODEL_NOT_VALIDATED')
+            self.model=spec['id'];self.provider=LocalProvider({**spec,'id':'local'});self.state='STARTING'
         except Exception:self.state='UNAVAILABLE';self.counts['model_unavailable']+=1
 
     def schedule_many(self,owners):

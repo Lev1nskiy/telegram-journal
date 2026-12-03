@@ -73,11 +73,12 @@ class ContextTest(unittest.TestCase):
         SourceJobs(self.s,'BASELINE');message(self.s,40,'Купи молоко',now=self.now)
         self.assertEqual(self.jobs.stats()['count'],0)
     def test_transcript_arrival_is_independent_event(self):
-        message(self.s,1,None,now=self.now,voice={'file_id':'synthetic','file_unique_id':'synthetic','duration':1})
+        value=message(self.s,1,None,now=self.now,voice={'file_id':'synthetic','file_unique_id':'synthetic','duration':1})
         with self.s.db:
             self.s.db.execute('DELETE FROM ji_jobs')
-            self.s.db.execute('INSERT INTO js_transcripts VALUES (?,?)',(1,self.s.pack({'text':'Купи молоко'})))
+            self.assertTrue(self.s.search.index.record_transcript(11,value,'Купи молоко',{},self.now))
         self.assertEqual(self.jobs.stats()['count'],1)
+        self.assertEqual(self.jobs.claim()['context']['messages'][-1]['text'],'Купи молоко')
 
 
 class ProviderTest(unittest.IsolatedAsyncioTestCase):

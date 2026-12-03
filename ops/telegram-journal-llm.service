@@ -1,0 +1,47 @@
+[Unit]
+Description=Telegram Journal 2.5.1 isolated local inference
+After=local-fs.target
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=journal-llm
+Group=journal-llm-client
+WorkingDirectory=/opt/journal-intelligence-2.5.1
+Environment=HOME=/nonexistent
+Environment=OPENBLAS_NUM_THREADS=1
+RuntimeDirectory=telegram-journal-llm
+RuntimeDirectoryMode=0750
+UMask=0117
+ExecStart=/opt/journal-intelligence-2.5.1/backend/llama-server -m /opt/journal-intelligence-2.5.1/model.gguf --alias local --host /run/telegram-journal-llm/inference.sock -c 2048 -np 1 -t 1 -tb 1 -ngl 0 --log-disable
+Restart=on-failure
+RestartSec=15
+TimeoutStopSec=15
+MemoryHigh=1280M
+MemoryMax=1536M
+MemorySwapMax=0
+CPUQuota=100%
+Nice=10
+OOMPolicy=stop
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+RestrictAddressFamilies=AF_UNIX
+IPAddressDeny=any
+CapabilityBoundingSet=
+LockPersonality=yes
+InaccessiblePaths=-/opt/telegram-journal -/etc/telegram-journal -/var/backups -/var/lib/telegram-journal-deployments
+ReadOnlyPaths=/opt/journal-intelligence-2.5.1
+ReadWritePaths=/run/telegram-journal-llm
+
+[Install]
+WantedBy=multi-user.target

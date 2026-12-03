@@ -38,6 +38,15 @@ def effective_due(item):
     return value if isinstance(value,(int,float)) and not isinstance(value,bool) else None
 
 
+def safe_text(text,budget=220):
+    parts=[];used=0
+    for char in str(text):
+        piece=escape(char);size=len(piece.encode('utf-16-le'))//2
+        if used+size>budget:return ''.join(parts)+'…'
+        parts.append(piece);used+=size
+    return ''.join(parts)
+
+
 class MorningBriefing:
     def __init__(self,store):
         self.store=store
@@ -154,7 +163,7 @@ class MorningBriefing:
                     if due is not None:
                         stamp=datetime.fromtimestamp(due,local.tzinfo);prefix=stamp.strftime('%H:%M') if stamp.date()==local.date() else f'{stamp.day} {MONTHS[stamp.month-1]} · '+stamp.strftime('%H:%M')
                     text=str(item['body']);text=text[:118]+'…' if len(text)>118 else text
-                    lines.append('• '+escape((prefix+' — ' if prefix else '')+text));shown+=1
+                    lines.append('• '+safe_text((prefix+' — ' if prefix else '')+text));shown+=1
                 if shown>=12:break
             if len(items)>shown:lines.append(f'\nИ ещё {len(items)-shown} открытых задач. Полный список — по кнопке ниже.')
             if partial:lines.append('Сводка ограничена первыми 2000 записями. Полный список доступен в Task Manager.')
