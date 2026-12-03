@@ -791,5 +791,32 @@
         ]
       }
     ]
+  },
+  {
+    "path": ".github/workflows/selfhost-qa-2511.yml",
+    "routing": "manual self-hosted journal-ci id 21, nonprivileged only",
+    "events": [
+      "workflow_dispatch",
+      "push registration only, guarded job skipped"
+    ],
+    "stages": [
+      "regression",
+      "relevance",
+      "resource",
+      "language"
+    ],
+    "requirements": [
+      "Ubuntu24.04",
+      "Python3.12+venv",
+      "git",
+      "user-systemd+cgroupv2",
+      "MemAvailable4300MiB heavy",
+      "disk5GiB+model budget",
+      "GitHub/PyPI/HuggingFace"
+    ],
+    "sudo": false,
+    "production_secrets": false,
+    "privileged": "NOT_AUTHORIZED; separate disposable VM required",
+    "fallback": ".github/workflows/qa-2511.yml"
   }
 ]

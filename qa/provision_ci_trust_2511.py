@@ -16,6 +16,7 @@ def provision(source,stage,commit,run_id,systemd_id=None):
     artifacts=api.request(f'/actions/runs/{run_id}/artifacts?per_page=100')['artifacts'];artifact=next(v for v in artifacts if v['name']=='qa-251-candidate')
     policy=dict(format=1,repository='Lev1nskiy/telegram-journal',repository_id=run['repository']['id'],baseline='8e2b0a05ad1534a458f28e1da5236ced8a5c69fd',profile='BASELINE_STAND',branch='release/servercheap-2.5.1.1',workflow_id=run['workflow_id'],workflow_path=workflow,workflow_sha256=hashlib.sha256((source/workflow).read_bytes()).hexdigest(),required_jobs=['scope','regression (baseline)','regression (candidate)','integration','llm-isolation'],artifact_name='qa-251-candidate',minimum_tests=549,producer_sha256={name:hashlib.sha256((source/name).read_bytes()).hexdigest() for name in ('qa/report_suite_2451.py','qa/soak_incident_2503.py','tools/release_manifest.py')})
     evidence=dict(repository=policy['repository'],baseline=policy['baseline'],profile=policy['profile'],commit=commit,manifest_sha256=hashlib.sha256((stage/'SHA256SUMS').read_bytes()).hexdigest(),run_id=int(run_id),artifact_id=artifact['id'])
+    policy['execution']={'kind':'github-hosted'}
     if systemd_id:
         extra=api.request(f'/actions/runs/{systemd_id}');path='.github/workflows/systemd-2511.yml'
         report=next(v for v in api.request(f'/actions/runs/{systemd_id}/artifacts?per_page=100')['artifacts'] if v['name']=='systemd-2511')

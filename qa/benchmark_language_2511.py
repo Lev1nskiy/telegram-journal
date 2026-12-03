@@ -35,10 +35,24 @@ def main():
  report=dict(format=1,source_commit=subprocess.check_output(['git','-C',str(ROOT),'rev-parse','HEAD'],text=True).strip(),model=spec,backend=backend,corpus_sha256=hashlib.sha256(path.read_bytes()).hexdigest(),split=a.split,samples=len(rows),baseline=baseline,prompt_sha256=hashlib.sha256(INTENT_PROMPT.encode()).hexdigest(),reasoning_budget=0,experiments=[],production='NOT TOUCHED',independent_labels='NOT VERIFIED')
  for context in map(int,a.contexts.split(',')):
   unit=f'language-{os.getpid()}-{context}';port=18000+context//512
-  if os.environ.get('GITHUB_ACTIONS')!='true' or os.environ.get('RUNNER_ENVIRONMENT')!='github-hosted':raise ValueError('DISPOSABLE_RUNNER_REQUIRED')
+  selfhost=os.environ.get('RUNNER_ENVIRONMENT')=='self-hosted'
+  if selfhost:
+   from qa.runner_preflight_2511 import trusted_dispatch,memory
+   trusted_dispatch()
+   if os.environ.get('RUNNER_NAME')!='journal-ci' or memory()['MemAvailable_MiB']<2304:raise ValueError('SELFHOST_MODEL_RESOURCES_REQUIRED')
+  elif os.environ.get('GITHUB_ACTIONS')!='true' or os.environ.get('RUNNER_ENVIRONMENT')!='github-hosted':raise ValueError('DISPOSABLE_RUNNER_REQUIRED')
   command=['sudo','systemd-run','--quiet','--collect','--unit='+unit,'--uid='+__import__('getpass').getuser(),'-p','MemoryHigh=1280M','-p','MemoryMax=1792M','-p','MemorySwapMax=0','-p','CPUQuota=100%','-p','Nice=10',str(executable),'-m',str(weight.resolve()),'--alias','local','--host','127.0.0.1','--port',str(port),'-c',str(context),'-np','1','-t','1','-tb','1','-ngl','0','--reasoning-budget','0','--log-disable']
+  if selfhost:
+   from qa.cgroup_probe_2511 import current
+   _,relative,limits=current()
+   report['execution']=dict(kind='self-hosted-persistent-nonprivileged',runner=os.environ['RUNNER_NAME'],run_id=os.environ['GITHUB_RUN_ID'],cgroup=relative,limits=limits,model_process='inherits aggregate production limits')
+   command=command[command.index(str(executable)):]
+  control=['systemctl','--user'] if selfhost else ['systemctl']
+  stop=['systemctl','--user'] if selfhost else ['sudo','systemctl']
   with (a.work/f'server-{context}.log').open('wb') as log:
-   start=time.monotonic();subprocess.run(command,check=True,stdout=log,stderr=subprocess.STDOUT)
+   start=time.monotonic();server=None
+   if selfhost:server=subprocess.Popen(command,stdout=log,stderr=subprocess.STDOUT)
+   else:subprocess.run(command,check=True,stdout=log,stderr=subprocess.STDOUT)
    try:
     with httpx.Client(base_url=f'http://127.0.0.1:{port}',timeout=30,trust_env=False) as client:
      until=start+120
@@ -48,7 +62,7 @@ def main():
       except httpx.HTTPError:pass
       time.sleep(.2)
      else:raise ValueError('START_TIMEOUT')
-     pid=int(subprocess.check_output(['systemctl','show',unit,'-p','MainPID','--value'],text=True));process=psutil.Process(pid);cold=time.monotonic()-start
+     pid=server.pid if selfhost else int(subprocess.check_output([*control,'show',unit,'-p','MainPID','--value'],text=True));process=psutil.Process(pid);cold=time.monotonic()-start
      for variant in a.variants.split(','):
       observations=[]
       for row in rows:
@@ -81,7 +95,12 @@ def main():
        a.output.write_bytes((json.dumps(report,ensure_ascii=False,indent=2)+'\n').encode())
       experiment=dict(context=context,variant=variant,**metrics(observations),validated_metrics=metrics([{**v,'action':v['validated_action']} for v in observations]),json_valid_rate=sum(v['json_valid'] for v in observations)/len(rows),schema_valid_rate=sum(v['schema_valid'] for v in observations)/len(rows),evidence_valid_rate=sum(v['evidence_valid'] for v in observations)/len(rows),latency={f'p{n}':percentile([v['seconds'] for v in observations],n) for n in (50,95,99)},cold_start_seconds=cold,rss_bytes=process.memory_info().rss,observations=observations)
       report['experiments'].append(experiment);report.pop('checkpoint',None);a.output.write_bytes((json.dumps(report,ensure_ascii=False,indent=2)+'\n').encode());print(json.dumps({k:v for k,v in experiment.items() if k!='observations'}),flush=True)
-   finally:subprocess.run(['sudo','systemctl','stop',unit],capture_output=True)
+   finally:
+    if server is not None:
+     if server.poll() is None:server.terminate()
+     try:server.wait(timeout=15)
+     except subprocess.TimeoutExpired:server.kill();server.wait()
+    else:subprocess.run([*stop,'stop',unit],capture_output=True)
  report['result']='PASS';report['meaning']='Эксперимент выполнен; качество/активация проверяются отдельно';a.output.write_bytes((json.dumps(report,ensure_ascii=False,indent=2)+'\n').encode())
 
 

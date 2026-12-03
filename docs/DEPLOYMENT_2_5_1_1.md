@@ -13,3 +13,8 @@ sudo bash /opt/telegram-journal-releases/2.5.1.1/ops/install_candidate.sh AGE_PU
 ```
 
 Для FULL_LOCAL сначала нужна онлайн-верификация evidence с сохранением защищённого cache; затем тот же вызов без двух последних аргументов. Backup/recovery/receipt и отсутствие announcements обязательны в обоих режимах.
+
+
+## Собственный CI journal-ci
+
+См. [инструкцию runner](SELF_HOSTED_RUNNER.md), [архитектуру](CI_ARCHITECTURE.md), [безопасность](RUNNER_SECURITY.md) и [диагностику](RUNNER_TROUBLESHOOTING.md). Непривилегированный QA на journal-ci не заменяет LLM isolation и реальный FULL_LOCAL/VERIFIED_FAST install/rollback в одноразовом административном стенде. До новых exact-SHA артефактов текущие проверки NOT_VERIFIED; итоговый продуктовый статус NO_GO сохраняется. Production deployment и merge не выполняются. Существующие команды ручного деплоя применимы только после независимого допуска всех обязательных gates.

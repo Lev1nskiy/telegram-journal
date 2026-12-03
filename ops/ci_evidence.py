@@ -9,6 +9,36 @@ from pathlib import Path
 
 class EvidenceError(ValueError):pass
 
+def authorize_disposable(execution,authorization,binding,now=None):
+    import base64
+    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+    try:
+        value=authorization['payload'];signature=base64.b64decode(authorization['signature'],validate=True)
+        key=base64.b64decode(execution['authority_ed25519'],validate=True)
+        canonical=json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()
+        Ed25519PublicKey.from_public_bytes(key).verify(signature,canonical)
+        current=time.time() if now is None else now
+        if value.get('purpose')!='DISPOSABLE_CI_ONLY' or not current<value['expires_at']<=current+7200:raise ValueError('expiry')
+        if any(value.get(k)!=v for k,v in binding.items()):raise ValueError('binding')
+        if value.get('runner_id')!=execution['runner_id'] or value.get('runner_name')!=execution['runner_name'] or value.get('runner_name')=='journal-ci':raise ValueError('runner')
+        if value.get('template_sha256') not in execution['allowed_templates'] or not value.get('machine_id') or not value.get('boot_id'):raise ValueError('template')
+        return value
+    except Exception:raise EvidenceError('DISPOSABLE_OPERATOR_AUTHORIZATION_INVALID') from None
+
+def verify_execution(execution,jobs,profile,authorization=None,binding=None):
+    kind=execution.get('kind')
+    if kind=='self-hosted-persistent':
+        if profile!='NONPRIVILEGED':raise EvidenceError('PERSISTENT_RUNNER_NOT_PRODUCTION_PROOF')
+        for job in jobs:
+            if job.get('runner_id')!=execution['runner_id'] or job.get('runner_name')!=execution['runner_name'] or not {'self-hosted','Linux','X64','journal-ci'}<=set(job.get('labels',[])):raise EvidenceError('RUNNER_IDENTITY_MISMATCH')
+    elif kind=='github-hosted':
+        if any('self-hosted' in job.get('labels',[]) or not job.get('runner_name') or not job.get('runner_id') for job in jobs):raise EvidenceError('HOSTED_EXECUTION_IDENTITY_MISMATCH')
+    elif kind=='self-hosted-disposable':
+        authorize_disposable(execution,authorization,binding or {})
+        for job in jobs:
+            if job.get('runner_id')!=execution['runner_id'] or job.get('runner_name')!=execution['runner_name'] or not {'self-hosted','Linux','X64','journal-ci-disposable'}<=set(job.get('labels',[])):raise EvidenceError('DISPOSABLE_RUNNER_IDENTITY_MISMATCH')
+    else:raise EvidenceError('EXECUTION_TRUST_NOT_CONFIGURED')
+
 def protected(path,private=False):
     path=Path(path).absolute()
     for item in (*reversed(path.parents),path):
@@ -67,6 +97,8 @@ def verify(policy,evidence,commit,manifest_sha256,api,now=None):
         job=by_name.get(name)
         if not job or job.get('status')!='completed' or job.get('conclusion')!='success':raise EvidenceError('MANDATORY_JOB_NOT_SUCCESS:'+name)
         if any(v.get('conclusion') in ('failure','cancelled','timed_out','skipped') for v in job.get('steps',[]) if v.get('name') in policy.get('mandatory_steps',[])):raise EvidenceError('MANDATORY_STEP_NOT_SUCCESS')
+    if policy.get('execution'):
+        verify_execution(policy['execution'],[by_name[n] for n in policy['required_jobs']],policy['profile'],evidence.get('operator_authorization'),dict(repository=policy['repository'],commit=commit,run_id=run_id))
     artifact=api.request(f'/actions/artifacts/{artifact_id}')
     if artifact.get('expired') or artifact.get('name')!=policy['artifact_name'] or artifact.get('workflow_run',{}).get('id')!=run_id or artifact.get('workflow_run',{}).get('head_sha')!=commit:raise EvidenceError('ARTIFACT_SOURCE_MISMATCH')
     digest=artifact.get('digest','')
@@ -88,6 +120,9 @@ def verify(policy,evidence,commit,manifest_sha256,api,now=None):
         if hashlib.sha256(base64.b64decode(source['content'])).hexdigest()!=required['sha256']:raise EvidenceError('SPECIALIZED_WORKFLOW_MISMATCH')
         jobs=api.request(f"/actions/runs/{extra['id']}/jobs?per_page=100&filter=latest")
         if jobs.get('total_count',0)>100 or any(not any(j.get('name')==name and j.get('status')=='completed' and j.get('conclusion')=='success' for j in jobs['jobs']) for name in required['jobs']):raise EvidenceError('SPECIALIZED_JOB_NOT_SUCCESS')
+        execution=required.get('execution',policy.get('execution'))
+        if execution:
+            verify_execution(execution,[j for j in jobs['jobs'] if j['name'] in required['jobs']],policy['profile'],reference.get('operator_authorization'),dict(repository=policy['repository'],commit=commit,run_id=extra['id']))
         artifact=api.request(f"/actions/artifacts/{int(reference.get('artifact_id',0))}")
         if artifact.get('expired') or artifact.get('name')!=required['artifact_name'] or artifact.get('workflow_run',{}).get('id')!=extra['id'] or artifact.get('workflow_run',{}).get('head_sha')!=commit:raise EvidenceError('SPECIALIZED_ARTIFACT_MISMATCH')
         archive=api.request(f"/actions/artifacts/{artifact['id']}/zip")
@@ -97,7 +132,7 @@ def verify(policy,evidence,commit,manifest_sha256,api,now=None):
             if len(selected)!=1 or selected[0].file_size>16*1024**2:raise EvidenceError('SPECIALIZED_REPORT_SIZE')
             data=json.loads(bundle.read(selected[0]))
         if data.get('source_commit')!=commit or data.get('result')!='PASS' or any(data.get('checks',{}).get(name,{}).get('result')!='PASS' for name in required['checks']):raise EvidenceError('SPECIALIZED_REPORT_NOT_SUCCESS')
-    return dict(format=1,mode='VERIFIED_FAST',commit=commit,baseline=policy['baseline'],profile=policy['profile'],run_id=run_id,artifact_id=artifact_id,artifact_digest=digest,tests_passed=report['pass'],manifest_sha256=manifest_sha256,verified_at=now,expires_at=created+policy.get('max_age_seconds',14*86400),result='PASS')
+    return dict(format=1,mode='NONPRIVILEGED' if policy['profile']=='NONPRIVILEGED' else 'VERIFIED_FAST',execution=policy.get('execution',{'kind':'LEGACY_UNSPECIFIED'}),commit=commit,baseline=policy['baseline'],profile=policy['profile'],run_id=run_id,artifact_id=artifact_id,artifact_digest=digest,tests_passed=report['pass'],manifest_sha256=manifest_sha256,verified_at=now,expires_at=created+policy.get('max_age_seconds',14*86400),result='PASS')
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--evidence',type=Path);p.add_argument('--cache-only',action='store_true');p.add_argument('--stage',type=Path,required=True);p.add_argument('--commit',required=True);p.add_argument('--policy',type=Path,default=Path('/etc/telegram-journal/ci-trust.json'));p.add_argument('--token',type=Path,default=Path('/etc/telegram-journal/github-actions.token'));a=p.parse_args()
@@ -105,6 +140,7 @@ def main():
     raw=protected(a.policy);policy=json.loads(raw);policy_hash=hashlib.sha256(raw).hexdigest();manifest_hash=hashlib.sha256((a.stage/'SHA256SUMS').read_bytes()).hexdigest()
     expected='BASELINE_STAND' if os.environ.get('JOURNAL_DEPLOYMENT_ENVIRONMENT')=='test' else 'BASELINE'
     if policy.get('profile')!=expected:raise EvidenceError('ENVIRONMENT_PROFILE_MISMATCH')
+    if policy.get('execution',{}).get('kind') not in ('github-hosted','self-hosted-disposable'):raise EvidenceError('ISOLATED_ADMIN_EVIDENCE_NOT_PROVISIONED')
     if expected=='BASELINE' and not policy.get('additional_workflows'):raise EvidenceError('SPECIALIZED_EVIDENCE_REQUIRED')
     cache=Path('/var/lib/telegram-journal-ci')/(a.commit+'.json')
     if a.cache_only:

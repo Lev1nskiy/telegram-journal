@@ -7,3 +7,8 @@
 Незакрытые quality gates: новый frozen natural-language audit V2 precision 0.852/FPR 0.0645; reranker precision/recall targets; полноценная context ablation matrix; независимая семантическая разметка; длительный active-model soak 120 минут; live Telegram/iPhone. Эти статусы не становятся PASS от успешного unittest или JSON=100%.
 
 LLM/reranker selection остаётся null. BASELINE bugfixes и доверенный быстрый установщик имеют отдельные инженерные проверки, но не являются разрешением игнорировать открытые quality gates всего master scope. Производственный CI evidence policy не выдаётся как готовый допуск, пока этот документ NO_GO.
+
+
+## Собственный CI journal-ci
+
+См. [инструкцию runner](SELF_HOSTED_RUNNER.md), [архитектуру](CI_ARCHITECTURE.md), [безопасность](RUNNER_SECURITY.md) и [диагностику](RUNNER_TROUBLESHOOTING.md). Непривилегированный QA на journal-ci не заменяет LLM isolation и реальный FULL_LOCAL/VERIFIED_FAST install/rollback в одноразовом административном стенде. До новых exact-SHA артефактов текущие проверки NOT_VERIFIED; итоговый продуктовый статус NO_GO сохраняется. Production deployment и merge не выполняются. Существующие команды ручного деплоя применимы только после независимого допуска всех обязательных gates.

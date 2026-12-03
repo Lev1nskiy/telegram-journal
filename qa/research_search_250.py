@@ -49,6 +49,9 @@ NEGATIVE = [
 
 
 def fetch(url, target, checksum=None):
+    if __import__('os').environ.get('JOURNAL_CI_MODEL_CACHE') and checksum:
+        from qa.ci_asset_cache_2511 import materialize
+        return materialize(url,target,checksum)
     target.parent.mkdir(parents=True, exist_ok=True)
     if not target.exists() or checksum and file_sha256(target) != checksum:
         temporary = target.with_suffix(target.suffix + '.partial')
