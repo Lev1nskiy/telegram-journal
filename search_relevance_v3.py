@@ -3,12 +3,24 @@ from search_model import ModelUnavailable
 
 def context_text(index,source,now):
     """Только явная reply-связь, тот же разрешённый диалог, прошлое ≤5 минут."""
-    data=source['data'];parent=data.get('reply_to_message_id')
-    if not parent:return source['semantic_text'][:2048],False
+    data=source['data']
+    # Старый производный envelope намеренно содержал лишь поля фильтров,
+    # без CID/message_id/reply_to_message_id. Восстанавливаем их из текущего
+    # HMAC-проверенного источника только для bounded rerank pool, без rebuild.
+    if 'business_connection_id' not in data or 'message_id' not in data:
+        live=index.read_source(source['version'],now)
+        if not live or live['scope']!=source['scope'] or live['digest']!=source.get('digest'):return source['semantic_text'][:2048],False
+        data=live['data']
+    parent=data.get('reply_to_message_id')
+    if type(parent) is not int or parent<=0:return source['semantic_text'][:2048],False
     identity=index.store.index(('ja_message',source['owner'],data['business_connection_id'],source['chat'],parent))
     row=index.db.execute('SELECT latest FROM ja_messages WHERE identity=?',(identity,)).fetchone()
     previous=index.read_source(row[0],now) if row else None
-    if not previous or previous['scope']!=source['scope'] or not 0<=data['sent_at']-previous['data']['sent_at']<=300:return source['semantic_text'][:2048],False
+    if (not previous or previous['scope']!=source['scope']
+            or previous['version']==source['version']
+            or not previous.get('semantic_text','').strip()
+            or not 0<=data['sent_at']-previous['data']['sent_at']<=300
+            or (previous['data'].get('edited_at') or previous['data']['sent_at'])>data['sent_at']):return source['semantic_text'][:2048],False
     return (previous['semantic_text'][:1024]+'\n'+source['semantic_text'][:1024]),True
 
 def select(index,query,values):
@@ -25,9 +37,11 @@ def select(index,query,values):
             # CPU бюджет: не более 20 semantic-only кандидатов; lexical не обрезается.
             bounded=semantic[:20];contexts=[context_text(index,v['source'],query.requested_at) for v in bounded]
             scores=reranker.scores(query.query,[v[0] for v in contexts])
-            for value,score,(_,contextual) in zip(bounded,scores,contexts):
+            for value,score,(text,contextual) in zip(bounded,scores,contexts):
                 if score>=reranker.spec['threshold']:
-                    value['relevance_score']=score;value['contextual']=contextual;selected.append(value)
+                    value['relevance_score']=score;value['contextual']=contextual
+                    if contextual:value['context_excerpt']='Контекст ответа:\n'+text
+                    selected.append(value)
             selected.sort(key=lambda v:-v['relevance_score']);state='CROSS_ENCODER'
         except (ModelUnavailable,OSError,ValueError,KeyError,ImportError,RuntimeError):state='RERANKER_FALLBACK'
     if state!='CROSS_ENCODER':

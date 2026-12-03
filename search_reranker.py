@@ -20,7 +20,12 @@ class Reranker:
             import onnxruntime as ort
             from tokenizers import Tokenizer
             options=ort.SessionOptions();options.intra_op_num_threads=1;options.inter_op_num_threads=1;options.enable_cpu_mem_arena=False
-            self.tokenizer=Tokenizer.from_file(str(self.folder/'tokenizer.json'));self.tokenizer.enable_truncation(max_length=192);self.tokenizer.enable_padding()
+            self.tokenizer=Tokenizer.from_file(str(self.folder/'tokenizer.json'));self.tokenizer.enable_truncation(max_length=192)
+            padding=self.tokenizer.padding or {};pad=padding.get('pad_id')
+            if pad is None:pad=self.tokenizer.token_to_id('<pad>')
+            if pad is None:pad=self.tokenizer.token_to_id('[PAD]')
+            if pad is None:raise ModelUnavailable('RERANKER_PADDING')
+            self.tokenizer.enable_padding(pad_id=pad)
             self.session=ort.InferenceSession(str(self.folder/'model.onnx'),sess_options=options,providers=['CPUExecutionProvider'])
     def scores(self,query,texts):
         if len(texts)>50 or len(query)>200 or any(len(v)>4096 for v in texts):raise ModelUnavailable('RERANKER_BUDGET')

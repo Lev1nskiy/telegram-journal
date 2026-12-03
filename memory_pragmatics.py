@@ -26,6 +26,24 @@ def exclusion(text):
         nouns={p[0][0] for w in words if (p:=morphology(w)) and p[0][1]=='NOUN'}
         for predicate,objects in predicates.items():
             if predicate in lemmas and nouns and nouns<=objects:return 'METAPHORICAL_DISMISSAL'
+        # Рамка переносного значения: предикат + аргументы. Любой внешний
+        # предмет/источник снимает автоматический veto: пар ИЗ КОТЛА,
+        # глаза МАНЕКЕНА, хвост СОБАКИ, очки ДЛЯ СЪЁМКИ.
+        frames={
+            'выпустить':{'пар'},'выпускать':{'пар'},
+            'разуть':{'глаз'},'разувать':{'глаз'},
+            'искать':{'ветер','поле'},'поискать':{'ветер','поле'},
+            'засунуть':{'совет','мнение'},'засовывать':{'совет','мнение'},
+        }
+        for predicate,arguments in frames.items():
+            if predicate in lemmas and nouns and nouns<=arguments:return 'FIGURATIVE_ARGUMENT_FRAME'
+        # «пар» омонимичен родительному множественному «пара» у морфоанализатора.
+        if lemmas&{'выпустить','выпускать'} and 'пар' in words and nouns<={'пар','пара'}:return 'FIGURATIVE_ARGUMENT_FRAME'
+        if lemmas&{'снять','снимать'} and nouns=={'очки'} and 'розовый' in lemmas:return 'FIGURATIVE_ARGUMENT_FRAME'
+        if 'держать' in lemmas and nouns=={'хвост','пистолет'}:return 'ENCOURAGEMENT_NOT_OBLIGATION'
+        emotional_states={'спокойствие','самообладание','оптимизм','уверенность','терпение','надежда'}
+        if lemmas&{'сохранить','сохранять','терять','потерять'} and nouns and nouns<=emotional_states:return 'EMOTIONAL_STATE_ADVICE'
+        if lemmas&{'надеть','надевать','одеться','одеваться','кутаться','укутаться'} and not nouns and re.search(r'\b(?:теплее|потеплее|тепло|что-нибудь)\b',t):return 'CARE_WITHOUT_OBLIGATION'
         if 'убиться' in lemmas and nouns=={'стена'}:return 'HYPERBOLIC_DISMISSAL'
         if 'взять' in lemmas and nouns=={'рука'} and 'себя' in words:return 'EMOTIONAL_IDIOM'
         if 'уйти' in lemmas and 'глаз' in nouns and re.search(r'\bс глаз\w* (?:моих|моего)\b',t):return 'SOCIAL_DISMISSAL'

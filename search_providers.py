@@ -172,7 +172,7 @@ class HybridSearchProvider:
             reason=('Совпадение имени файла' if source['data'].get('file_name') and rank(query.query,source['data']['file_name'],__import__('archive_search').normalize(source['data']['file_name'])) is not None else 'Точное совпадение' if lex[0]<=1 else 'Морфологическое совпадение' if lex[0]==2 else 'Раскладка или похожее написание') if lex else 'Контекстное совпадение' if value.get('contextual') else 'Семантическое совпадение' if self.status.get('relevance_state')=='CROSS_ENCODER' else 'Дополнительный результат по смыслу'
             results.append(SearchResult(source_id=source['ident'],source_version=source['version'],
                 source_type=source['data'].get('media_type') or 'text',source_scope=source['scope'],
-                source_timestamp=source['data']['sent_at'],excerpt=source['transcript'] or source['text'],
+                source_timestamp=source['data']['sent_at'],excerpt=value.get('context_excerpt') or (source['text'] if reason=='Совпадение имени файла' else source.get('semantic_text') or source['text']),
                 lexical_rank=value['lexical_order'],semantic_rank=value['semantic_order'],
                 final_rank=value['score'],match_reason=reason,availability=source['availability'],
                 navigation_reference=source['version']))

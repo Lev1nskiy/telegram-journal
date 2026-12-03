@@ -2,7 +2,7 @@
 import argparse,json,os,platform,runpy,subprocess,sys
 from pathlib import Path
 ROOT=Path(__file__).resolve().parents[1];sys.path.insert(0,str(ROOT))
-TASKS={'memory':'benchmark_memory_2511','nlp-audit':'evaluate_audit_2511','relevance':'benchmark_relevance_2511','language':'benchmark_language_2511','dataset':'audit_semantic_2511'}
+TASKS={'memory':'benchmark_memory_2511','nlp-audit':'evaluate_audit_2511','relevance':'benchmark_relevance_2511','language':'benchmark_language_2511','dataset':'audit_semantic_2511','search-regression':'benchmark_search_regression_2511'}
 def main():
     p=argparse.ArgumentParser();p.add_argument('--task',choices=sorted(TASKS),required=True);a,rest=p.parse_known_args()
     if os.name=='nt':

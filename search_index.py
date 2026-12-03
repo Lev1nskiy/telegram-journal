@@ -117,14 +117,15 @@ class SearchIndexManager:
                         or value.get('revision') != revision.hex()):
                     return None
                 transcription = value['text']
-            body = '\n'.join(v for v in (data.get('message_text'), data.get('file_name'), transcription) if v)
-            raw = '\n'.join((body, data.get('sender_name',''), data.get('sender_username') or '',
-                             self.archive.media_types[data['media_type']][1] if data.get('media_type') else 'Текст'))
+            semantic='\n'.join(v for v in (data.get('message_text'),transcription) if v)
+            # Автор/тип медиа — поля источника, а не лексическое доказательство
+            # по произвольному запросу. Поиск имени файла остаётся доступным.
+            raw = '\n'.join(v for v in (semantic,data.get('file_name')) if v)
             fingerprint = hashlib.sha256(blob + (transcript or b'')).hexdigest()
             return dict(version=version,ident=ident,scope=scope.hex(),identity=identity.hex(),revision=revision.hex(),
                         digest=fingerprint,expires=deadline,owner=owner,chat=chat,latest=latest,deleted=bool(deleted),
                         data=data,availability=availability,transcript=transcription,text=raw[:MAX_TEXT],
-                        semantic_text='\n'.join(v for v in (data.get('message_text'),transcription) if v)[:MAX_TEXT],
+                        semantic_text=semantic[:MAX_TEXT],
                         truncated=len(raw)>MAX_TEXT,folded=normalize(raw[:MAX_TEXT]))
         except (InvalidToken, ValueError, KeyError, TypeError, json.JSONDecodeError):
             return None
@@ -266,6 +267,11 @@ class SearchIndexManager:
         if not 1 <= chunks <= MAX_CHUNKS or vectors.size != chunks*self.encoder.dimension or not np.isfinite(vectors).all():
             raise ValueError('INDEX_VECTOR')
         meta.update(latest=latest,deleted=bool(deleted),availability=availability,expires=min(expires,current_deadline))
+        # Совместимо с уже построенным V2: векторы content-only не меняются,
+        # старые text/folded с именем автора не повышаются в protected exact.
+        if not isinstance(meta.get('semantic_text'),str):raise ValueError('INDEX_TEXT')
+        meta['text']='\n'.join(v for v in (meta['semantic_text'],meta['data'].get('file_name')) if v)[:MAX_TEXT]
+        meta['folded']=normalize(meta['text'])
         return meta,vectors.reshape(chunks,self.encoder.dimension)
 
     def rows(self, now):
