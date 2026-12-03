@@ -16,6 +16,12 @@ class ContextBuilder:
         owner=self.store.get('owner');data=current['data'];stamp=data['sent_at'];topic=words(body(current))
         rows=self.store.db.execute('''SELECT latest FROM ja_messages WHERE scope=? AND retain_until>?
           AND sent_sort<=? ORDER BY sent_sort DESC,id DESC LIMIT 30''',(bytes.fromhex(current['scope']),now,stamp)).fetchall()
+        reply=data.get('reply_to_message_id')
+        if type(reply) is int:
+            identity=self.store.index(('ja_message',owner,data['business_connection_id'],current['chat'],reply))
+            parent=self.store.db.execute('SELECT latest FROM ja_messages WHERE identity=? AND scope=? AND retain_until>? AND sent_sort<=?',
+                (identity,bytes.fromhex(current['scope']),now,stamp)).fetchone()
+            if parent and parent not in rows:rows.append(parent)
         ranked=[]
         for (candidate,) in rows:
             source=index.read_source(candidate,now)
@@ -43,6 +49,10 @@ class ContextBuilder:
             text=body(source).encode()[:self.max_bytes].decode('utf-8',errors='ignore')
             messages.append(dict(ref=ref,role=role,text=text,offset=source['data']['sent_at']-stamp))
             references[ref]=(source['version'],source['digest'])
+        by_message={source['data']['message_id']:'m'+str(i+1) for i,source in enumerate(context)}
+        for source,entry in zip(context,messages):
+            linked=by_message.get(source['data'].get('reply_to_message_id'))
+            if linked:entry['reply_to']=linked
         tasks=[];task_refs={}
         for item in sorted(self.store.memory.rows(owner,current['chat'],active=True),key=lambda v:v.get('updated_at',0),reverse=True)[:4]:
             if item.get('deadline',0)<=now or not self.store.memory.active(owner,item):continue

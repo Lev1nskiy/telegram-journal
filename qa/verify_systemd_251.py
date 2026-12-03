@@ -288,15 +288,16 @@ def main():
         baseline_backup=next(Path('/var/backups/telegram-journal').glob('*.tar.gz.age'))
         run(OLD_RUNTIME/'bin/python','-I',baseline_stage/'ops/deployment_receipt_2503.py',
             '--app',APP,'--backup',baseline_backup,'--commit',BASELINE,'--previous-version',('2.4.7 RC' if args.baseline_version=='2.4.8' else '2.4.8 RC'),
-            '--environment','test',log=args.output.parent/'baseline-receipt.log')
+            '--environment','test','--no-announcement',log=args.output.parent/'baseline-receipt.log')
         deadline=time.monotonic()+30
         while time.monotonic()<deadline:
             with sqlite3.connect(APP/'journal-99.sqlite3') as db:
                 accepted=db.execute("SELECT count(*) FROM jb_deliveries WHERE status='API_ACCEPTED'").fetchone()[0]
-            if accepted==1:break
+                processed=db.execute("SELECT count(*) FROM jb_event_files WHERE state='PROCESSED'").fetchone()[0]
+            if processed==1:break
             time.sleep(.5)
-        assert accepted==1
-        report['checks']['previous_version_signed_announcement']={'result':'PASS','api_accepted':1}
+        assert processed==1 and accepted==0
+        report['checks']['previous_version_signed_receipt_no_announcement']={'result':'PASS','api_accepted':0,'processed':processed}
         run('systemctl','stop',UNIT)
         assert run('systemctl','show',UNIT,'-p','MainPID','--value')=='0'
         report['checks']['offline_baseline_precondition']={'result':'PASS','main_pid':0}
@@ -405,7 +406,7 @@ r.db.close()
         assert delivered==0 and announcements==0
         key_before=hashlib.sha256(Path('/etc/telegram-journal/deployment.key').read_bytes()).hexdigest()
         assert Path('/var/lib/telegram-journal-deployments').stat().st_mode & 0o777 == 0o755
-        report['checks']['signed_event_actual_runtime_announcement']={'result':'PASS','campaigns':0,'api_accepted':0}
+        report['checks']['signed_event_no_automatic_announcement']={'result':'PASS','campaigns':0,'api_accepted':0}
         phase='semantic_query'
         query_code="""import sys,time;from pathlib import Path
 sys.path.insert(0,sys.argv[1])

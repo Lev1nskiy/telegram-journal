@@ -63,6 +63,36 @@
       "backend_revision": "b12939",
       "context_limit": 4096,
       "status": "NOT VERIFIED"
+    },
+    {
+      "id": "qwen35-08-q8",
+      "repository": "ggml-org/Qwen3.5-0.8B-GGUF",
+      "revision": "1c0b5292de5ccd62235595d1557c0d70d46c3d9d",
+      "license": "apache-2.0",
+      "filename": "Qwen3.5-0.8B-Q8_0.gguf",
+      "format": "GGUF",
+      "quantization": "Q8_0",
+      "sha256": "49738991d8d1441056f9048043a518bf61ff8c83bb51eed9b621358f7797da30",
+      "size": 833590240,
+      "backend": "llama.cpp",
+      "backend_revision": "b12939",
+      "context_limit": 4096,
+      "status": "NOT VERIFIED"
+    },
+    {
+      "id": "qwen3-17-q8",
+      "repository": "Qwen/Qwen3-1.7B-GGUF",
+      "revision": "90862c4b9d2787eaed51d12237eafdfe7c5f6077",
+      "license": "apache-2.0",
+      "filename": "Qwen3-1.7B-Q8_0.gguf",
+      "format": "GGUF",
+      "quantization": "Q8_0",
+      "sha256": "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a",
+      "size": 1834426016,
+      "backend": "llama.cpp",
+      "backend_revision": "b12939",
+      "context_limit": 4096,
+      "status": "NOT VERIFIED"
     }
   ],
   "backends": [

@@ -27,7 +27,8 @@ class MorningTest(unittest.TestCase):
         item=dict(id=f'{number:012x}',owner=11,chat=22,cid='fixture',mid=number,source_mid=number,body='Синтетическая задача '+str(number),
             status=status,due=due,temporal={'due':due,'precision':'exact' if due else 'unknown','label':'тест'},
             deadline=max(time.time(),self.now)+10*86400,created_at=self.now-3600,updated_at=self.now-3600,revision=1,
-            intent='instruction',assignee='owner',source_name='Синтетический диалог',related_ids=[number],**changes)
+            intent='instruction',assignee='owner',source_name='Синтетический диалог',related_ids=[number])
+        item.update(changes)
         with self.s.db:self.s.memory.write(item)
         return item
 
@@ -126,3 +127,23 @@ class MorningTest(unittest.TestCase):
             with self.assertRaises(ValueError):self.b.update(11,**change)
         one=self.b.render(11,self.now).text;two=self.b.render(11,self.now+86400).text
         self.assertNotEqual(one.split('\n')[1],two.split('\n')[1])
+
+    def test_calendar_next_slot_respects_dst_and_selected_weekdays(self):
+        s=self.b.update(11,timezone='Europe/Berlin',time='07:00',days=[0])
+        saturday=datetime(2027,3,27,8,tzinfo=ZoneInfo('Europe/Berlin')).timestamp()
+        following=datetime.fromtimestamp(self.b.next_slot(saturday,s),ZoneInfo('Europe/Berlin'))
+        self.assertEqual((following.day,following.hour,following.weekday()),(29,7,0))
+        self.assertNotEqual(following.timestamp()-saturday,47*3600)
+
+    def test_late_window_does_not_leak_into_next_local_day(self):
+        s=self.b.update(11,time='23:30',late_minutes=180)
+        now=datetime.fromtimestamp(self.now,ZoneInfo('Europe/Moscow')).replace(hour=23,minute=30).timestamp()
+        _,start,end=self.b.slot(now,s);self.assertEqual(end-start,1800)
+
+    def test_adversarial_html_is_bounded_and_expired_links_rebuilt(self):
+        for n in range(1,14):self.task(n,body='&<>😀'*200)
+        card=self.b.render(11,self.now);self.assertLess(len(card.text.encode('utf-16-le'))//2,3900)
+        date=datetime.fromtimestamp(self.now,ZoneInfo('Europe/Moscow')).date().isoformat()
+        cache=self.s.get('briefing_links',11,date)
+        self.s.forget('ui_card',11,cache['tasks'])
+        self.assertTrue(self.b.links(11,date));self.assertNotEqual(self.s.get('briefing_links',11,date)['tasks'],cache['tasks'])

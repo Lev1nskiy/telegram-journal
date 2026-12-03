@@ -79,6 +79,15 @@ class ContextTest(unittest.TestCase):
             self.assertTrue(self.s.search.index.record_transcript(11,value,'Купи молоко',{},self.now))
         self.assertEqual(self.jobs.stats()['count'],1)
         self.assertEqual(self.jobs.claim()['context']['messages'][-1]['text'],'Купи молоко')
+    def test_explicit_reply_outside_recent_thirty_is_still_authorized(self):
+        message(self.s,1,'Купи молоко',now=self.now-7200)
+        for mid in range(2,38):message(self.s,mid,'Другая тема '+str(mid),now=self.now-100+mid)
+        message(self.s,100,'Только после двух',now=self.now,reply_to_message={'message_id':1})
+        version=self.s.db.execute('SELECT max(id) FROM ja_versions').fetchone()[0]
+        snap=self.jobs.builder.build(version);last=snap['context']['messages'][-1]
+        self.assertIn('reply_to',last)
+        parent=next(v for v in snap['context']['messages'] if v['ref']==last['reply_to'])
+        self.assertEqual(parent['text'],'Купи молоко')
 
 
 class ProviderTest(unittest.IsolatedAsyncioTestCase):

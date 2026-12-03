@@ -111,6 +111,11 @@ def build():
                 expected=dict(intent=intent,assignee_role='ACCOUNT_OWNER' if certain else 'UNKNOWN',decision='SUGGEST' if certain else 'ABSTAIN',action_expected=False,temporal_expression=last if intent in ('RESCHEDULE','DEADLINE_CLARIFICATION') else None,task_ref='t1' if certain else None)
             record=dict(id=f'{family}-{number:02d}',family=family,split=split,synthetic=True,owner='p1',chat='c1',timestamp=1796202000,timezone='Europe/Moscow',messages=messages,task_refs=task_refs,allowed_refs=refs,expected=expected,tags=[kind,'temporal' if kind=='positive' and index<15 else 'context' if kind=='context' else 'classification'])
             records.append(record)
+    # Лексический аудит обнаружил близость context-00 и context-22 между
+    # development/validation. Обе семьи относятся к development. Frozen holdout
+    # и adversarial не меняются; это исправление leakage, не подгонка меток.
+    for record in records:
+        if record['family']=='context-00':record['split']='development'
     for i in range(300):
         do,inf,obj=ACTIONS[i%20];family=f'search-{i//20:02d}'
         search.append(dict(id=f's-{i:03d}',family=family,split=SPLITS[(i//20)%4],synthetic=True,query=f'Где договорились {inf} {obj} в пятницу?',candidates=[dict(ref='s1',text=f'Договорились: {do} {obj} в пятницу после встречи.',relevance=3),dict(ref='s2',text=f'{obj.capitalize()} упоминались в обсуждении расписания по пятницам.',relevance=0),dict(ref='s3',text='Магазин в пятницу работает до десяти.',relevance=0)]))
@@ -132,7 +137,9 @@ def main():
         seen[digest]=row['id'];families.setdefault(row['family'],set()).add(row['split'])
     assert not duplicates and all(len(v)==1 for v in families.values())
     report=dict(format=1,result='PASS',synthetic_only=True,nlp=len(records),dialogues=sum(len(v['messages'])>1 for v in records),temporal=sum('temporal' in v['tags'] for v in records),search=len(search),splits={s:sum(v['split']==s for v in records) for s in SPLITS},exact_duplicates=duplicates,family_leakage=0,near_duplicate_semantic_audit='NOT VERIFIED',independent_semantic_label_audit='NOT VERIFIED',limitations=['Шаблонные семейства, а не независимый естественный корпус.','Структурный аудит не подтверждает правильность каждой семантической метки.','Ассигнация и intent размечены шаблонными семействами; требуется независимая проверка естественности и смысла.'],sha256=hashes)
-    (target/'dataset-audit.json').write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8');print(json.dumps(report,ensure_ascii=False))
+    report['dataset_revision']=2
+    report['revision_reason']='context-00 перенесён из validation в development после лексического аудита; frozen/adversarial неизменны'
+    (target/'dataset-audit.json').write_bytes((json.dumps(report,ensure_ascii=False,indent=2)+'\n').encode());print(json.dumps(report,ensure_ascii=False))
 
 
 if __name__=='__main__':main()

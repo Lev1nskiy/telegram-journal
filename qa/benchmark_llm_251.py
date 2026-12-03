@@ -38,7 +38,7 @@ def metrics(rows):
 
 def main():
     p=argparse.ArgumentParser();p.add_argument('--model',required=True);p.add_argument('--work',type=Path,required=True);p.add_argument('--output',type=Path,required=True)
-    p.add_argument('--split',default='development');p.add_argument('--per-window',type=int,default=12);p.add_argument('--windows',default='512,1024,2048,4096');p.add_argument('--constrained',action='store_true');a=p.parse_args()
+    p.add_argument('--split',default='development');p.add_argument('--per-window',type=int,default=12);p.add_argument('--windows',default='512,1024,2048,4096');p.add_argument('--messages',type=int,choices=(0,3,5,10,20,30),default=0);p.add_argument('--constrained',action='store_true');a=p.parse_args()
     a.work.mkdir(parents=True,exist_ok=True);a.output.parent.mkdir(parents=True,exist_ok=True)
     registry=json.loads((ROOT/'intelligence_models.json').read_text());spec=next(v for v in registry['models'] if v['id']==a.model)
     backend=next(v for v in registry['backends'] if v['platform']=='ubuntu-x64')
@@ -50,6 +50,11 @@ def main():
     download(url,weight,spec['sha256'],spec['size'])
     corpus=ROOT/'qa/corpus251'/('nlp-'+a.split+'.jsonl');rows=[json.loads(v) for v in corpus.read_text(encoding='utf-8').splitlines()]
     rng=random.Random(251);rng.shuffle(rows);rows=rows[:a.per_window] if a.per_window else rows
+    if a.messages:
+        for row in rows:
+            original=row['messages'];parents=original[:-1][:a.messages-1];noise=[]
+            for n in range(a.messages-len(parents)-1):noise.append(dict(ref='n'+str(n+1),role='peer',text='Сейчас обсуждаем погоду и выходные.',offset=-n-1))
+            row['messages']=parents+noise+[original[-1]];row['allowed_refs']=[v['ref'] for v in row['messages']]
     reference=baseline(rows);windows=[]
     for context in map(int,a.windows.split(',')):
         port=18000+context//512;unit=f'journal-llm-bench-{os.getpid()}-{context}';log=a.work/f'server-{context}.log'
@@ -112,17 +117,21 @@ def main():
               'schema_valid_rate':sum(v['valid'] for v in measurements)/len(measurements),'intent_accuracy':sum(v['intent_correct'] for v in measurements)/len(measurements),
               'assignee_accuracy':sum(v['assignee_correct'] for v in measurements)/len(measurements),**metrics(measurements),
               'latency':{f'p{n}':percentile(duration,n) for n in (50,95,99)},'measurements':measurements})
+        except Exception as exc:
+            windows.append({'context':context,'result':'FAIL','error':type(exc).__name__,'meaning':'Старт/ресурсный отказ окна; качество не подтверждено','completed_samples':len(measurements)})
         finally:
             client.close()
             if a.constrained:subprocess.run(['sudo','systemctl','stop',unit],capture_output=True)
             elif process.poll() is None:process.terminate();process.wait(timeout=15)
             stream.close()
-        report={'format':1,'result':'PASS','meaning':'benchmark executed; quality targets are separate','model':spec,'backend':backend,'prompt_revision':PROMPT_REVISION,
+        report={'format':1,'result':'FAIL' if any(v.get('result')=='FAIL' for v in windows) else 'PASS','meaning':'benchmark executed; quality targets are separate','model':spec,'backend':backend,'prompt_revision':PROMPT_REVISION,
           'prompt_sha256':hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest(),'corpus_sha256':hashlib.sha256(corpus.read_bytes()).hexdigest(),'split':a.split,'baseline':reference,
+          'context_ablation':{'messages':a.messages,'meaning':'Контролируемые синтетические off-topic вставки; не естественный длинный диалог' if a.messages else 'original corpus','evaluated_rows_sha256':hashlib.sha256(json.dumps(rows,ensure_ascii=False,sort_keys=True).encode()).hexdigest()},
           'source_commit':subprocess.check_output(['git','-C',str(ROOT),'rev-parse','HEAD'],text=True).strip(),'windows':windows,'host':{'platform':platform.platform(),'logical_cpus':psutil.cpu_count(),'ram_bytes':psutil.virtual_memory().total},
           'cgroup':{'memory_max_mib':1792,'swap_max':0,'cpu_quota_percent':100} if a.constrained else None,'production':'NOT VERIFIED','independent_label_audit':'NOT VERIFIED'}
         a.output.write_text(json.dumps(report,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
         print(json.dumps({k:v for k,v in windows[-1].items() if k!='measurements'}),flush=True)
+    raise SystemExit(report['result']!='PASS')
 
 
 if __name__=='__main__':main()
