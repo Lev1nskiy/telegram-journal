@@ -1,8 +1,5 @@
 name: Journal 2.5.1.1 full installation
 on:
-  push:
-    branches: [release/servercheap-2.5.1.1]
-    paths: [.github/workflows/systemd-2511.yml]
   workflow_dispatch:
     inputs:
       qa_run_id:

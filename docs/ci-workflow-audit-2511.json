@@ -2,7 +2,6 @@
   {
     "workflow": "fast-systemd-2511.yml",
     "events": [
-      "push",
       "workflow_dispatch"
     ],
     "jobs": [
@@ -20,12 +19,13 @@
           "sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_WORKSPACE,GITHUB_TOKEN /usr/bin/python3 qa/verify_systemd_2511.py --source \"$GITHUB_WORKSPACE\" --baseline-dir /tmp/baseline --baseline-version '2.5.1' --qa-run-id '${{ steps.qa.outputs.run_id }}' --systemd-run-id '${{ steps.full.outputs.run_id }}' --fast --output /tmp/fast-systemd/report.json"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "fault-soak-2501.yml",
     "events": [
-      "push",
       "workflow_dispatch"
     ],
     "jobs": [
@@ -64,12 +64,13 @@
           "python qa/soak_incident_2501.py --seconds '${{ inputs.soak_seconds || '7200' }}' --output /tmp/soak/report.json"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "fault-soak-2503.yml",
     "events": [
-      "push",
       "workflow_dispatch"
     ],
     "jobs": [
@@ -95,12 +96,13 @@
           "python -m pip install -r requirements.lock\nmkdir -p /tmp/load\npython - <<'PY'\nimport asyncio,json\nfrom qa.benchmark_concurrency import exercise\nresults=[asyncio.run(exercise(n,native=True)) for n in (1,2,3,6,10,25,50)]\nassert all(r['integrity_ok'] and r['inbox_remaining']==0 for r in results)\nopen('/tmp/load/report.json','w').write(json.dumps(results,indent=2))\nprint('LOAD_MATRIX_PASS '+str([r['users'] for r in results]))\nPY\n"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "incident-2501.yml",
     "events": [
-      "push",
       "workflow_dispatch"
     ],
     "jobs": [
@@ -116,12 +118,13 @@
           "python qa/reproduce_incident_2501.py --source '/tmp/${{ matrix.baseline }}' --case '${{ matrix.case }}' --output /tmp/incident-baseline/report.json"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "language-2511.yml",
     "events": [
-      "push",
       "workflow_dispatch"
     ],
     "jobs": [
@@ -137,7 +140,9 @@
           "python qa/benchmark_language_2511.py --model '${{ matrix.model }}' --work /tmp/language --output /tmp/language-report/report.json --split '${{ inputs.split || 'development' }}' --samples '${{ inputs.samples || '24' }}' --contexts '${{ inputs.contexts || '1024,2048' }}' --variants '${{ inputs.variants || 'legacy,prompt_json,compact_schema,enum_grammar' }}'"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "model-research-251.yml",
@@ -157,13 +162,14 @@
           "python qa/benchmark_llm_251.py --model '${{ matrix.model }}' --work /tmp/model --output /tmp/model-report/report.json --split '${{ inputs.split || 'development' }}' --per-window '${{ inputs.per_window || '12' }}' --windows '${{ inputs.windows || '512,1024,2048,4096' }}' --messages '${{ inputs.messages || '0' }}' --constrained"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "qa-247.yml",
     "events": [
-      "push",
-      "pull_request"
+      "workflow_dispatch"
     ],
     "jobs": [
       {
@@ -194,13 +200,14 @@
           "python qa/verify_backup_restore_2451.py --age-bin /usr/bin --output /tmp/release-qa/age-restore.json"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "qa-248.yml",
     "events": [
-      "push",
-      "pull_request"
+      "workflow_dispatch"
     ],
     "jobs": [
       {
@@ -233,13 +240,14 @@
           "python qa/benchmark_broadcast_248.py --source /tmp/baseline-247 --output /tmp/release-qa/benchmark-247.json\npython qa/benchmark_broadcast_248.py --source . --output /tmp/release-qa/benchmark-248.json\n"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "qa-250.yml",
     "events": [
-      "push",
-      "pull_request"
+      "workflow_dispatch"
     ],
     "jobs": [
       {
@@ -270,12 +278,14 @@
           "python qa/verify_backup_restore_2451.py --age-bin /usr/bin --output /tmp/release-qa-250/age.json"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "qa-2501.yml",
     "events": [
-      "push"
+      "workflow_dispatch"
     ],
     "jobs": [
       {
@@ -291,12 +301,13 @@
           "python tools/release_manifest.py verify --tree HEAD --root . --archive"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "qa-2502.yml",
     "events": [
-      "push",
       "workflow_dispatch"
     ],
     "jobs": [
@@ -325,12 +336,13 @@
           "sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_WORKSPACE /usr/bin/python3 qa/verify_systemd_2502.py --source \"$GITHUB_WORKSPACE\" --baseline-dir /tmp/baseline --baseline-version '${{ matrix.baseline }}' --output /tmp/systemd/report.json"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "qa-2503.yml",
     "events": [
-      "push",
       "workflow_dispatch"
     ],
     "jobs": [
@@ -382,12 +394,13 @@
           "python qa/load_ingress_2503.py --output /tmp/ingress/report.json"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "qa-251.yml",
     "events": [
-      "push",
       "workflow_dispatch"
     ],
     "jobs": [
@@ -453,12 +466,13 @@
           "sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT \"$(command -v python)\" qa/verify_llm_isolation_251.py --output /tmp/llm-isolation/report.json"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "qa-2511.yml",
     "events": [
-      "push",
       "workflow_dispatch"
     ],
     "jobs": [
@@ -511,12 +525,13 @@
           "sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT \"$(command -v python)\" qa/verify_llm_isolation_251.py --output /tmp/llm-isolation/report.json"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "relevance-2511.yml",
     "events": [
-      "push",
       "workflow_dispatch"
     ],
     "jobs": [
@@ -532,7 +547,9 @@
           "python qa/benchmark_relevance_2511.py --work /tmp/relevance --output /tmp/relevance-report/report.json"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "runner-preflight-2511.yml",
@@ -556,12 +573,13 @@
           "/usr/bin/python3 qa/runner_preflight_2511.py --output \"$RUNNER_TEMP/journal-preflight-$GITHUB_RUN_ID/report.json\""
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "search-benchmark-250.yml",
     "events": [
-      "push",
       "workflow_dispatch"
     ],
     "jobs": [
@@ -577,12 +595,13 @@
           "python qa/benchmark_search_250.py --size '${{ matrix.size }}' --work /tmp/search-benchmark --output /tmp/search-results/resources.json"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "search-integration-250.yml",
     "events": [
-      "push",
       "workflow_dispatch"
     ],
     "jobs": [
@@ -599,12 +618,13 @@
           "python qa/verify_search_quality_250.py --work /tmp/search-runtime --output /tmp/search-integration/conversation-quality.json"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "search-integration-2501.yml",
     "events": [
-      "push",
       "workflow_dispatch"
     ],
     "jobs": [
@@ -620,12 +640,13 @@
           "python qa/benchmark_search_runtime_250.py --work /tmp/search-runtime --output /tmp/search-integration/concurrency.json"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "search-memory-250.yml",
     "events": [
-      "push",
       "workflow_dispatch"
     ],
     "jobs": [
@@ -641,7 +662,9 @@
           "python qa/probe_model_memory_250.py --optimization '${{ matrix.optimization }}' --work /tmp/memory-probe"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "search-research-250.yml",
@@ -661,12 +684,13 @@
           "python qa/research_search_250.py --model '${{ matrix.model }}' --work /tmp/search-research --output /tmp/research-result/result.json"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "soak-2502.yml",
     "events": [
-      "push",
       "workflow_dispatch"
     ],
     "jobs": [
@@ -683,12 +707,13 @@
           "python qa/soak_incident_2501.py --seconds 900 --output /tmp/search-integration/soak.json"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "soak-2503.yml",
     "events": [
-      "push",
       "workflow_dispatch"
     ],
     "jobs": [
@@ -705,12 +730,13 @@
           "python qa/soak_incident_2503.py --seconds 1800 --output /tmp/search-integration/soak.json"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "systemd-248.yml",
     "events": [
-      "push",
       "workflow_dispatch"
     ],
     "jobs": [
@@ -726,12 +752,13 @@
           "sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_WORKSPACE /usr/bin/python3 qa/verify_systemd_248.py --source \"$GITHUB_WORKSPACE\" --baseline-dir /tmp/systemd-baseline-247 --output /tmp/systemd-qa/report.json\n"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "systemd-250.yml",
     "events": [
-      "push",
       "workflow_dispatch"
     ],
     "jobs": [
@@ -747,12 +774,13 @@
           "sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_WORKSPACE /usr/bin/python3 qa/verify_systemd_250.py --source \"$GITHUB_WORKSPACE\" --baseline-dir /tmp/systemd-baseline-248 --output /tmp/systemd-qa/report.json\n"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "systemd-2501.yml",
     "events": [
-      "push",
       "workflow_dispatch"
     ],
     "jobs": [
@@ -768,12 +796,13 @@
           "sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_WORKSPACE /usr/bin/python3 qa/verify_systemd_2501.py --source \"$GITHUB_WORKSPACE\" --baseline-dir /tmp/baseline --baseline-version '${{ matrix.baseline }}' --output /tmp/systemd-qa/report.json"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "workflow": "systemd-2511.yml",
     "events": [
-      "push",
       "workflow_dispatch"
     ],
     "jobs": [
@@ -790,14 +819,15 @@
           "sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_WORKSPACE,GITHUB_TOKEN /usr/bin/python3 qa/verify_systemd_2511.py --source \"$GITHUB_WORKSPACE\" --baseline-dir /tmp/baseline --baseline-version '2.5.1' --qa-run-id '${{ steps.qa.outputs.run_id }}' --output /tmp/systemd/report.json"
         ]
       }
-    ]
+    ],
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   },
   {
     "path": ".github/workflows/selfhost-qa-2511.yml",
     "routing": "manual self-hosted journal-ci id 21, nonprivileged only",
     "events": [
-      "workflow_dispatch",
-      "push registration only, guarded job skipped"
+      "workflow_dispatch"
     ],
     "stages": [
       "regression",
@@ -816,7 +846,8 @@
     ],
     "sudo": false,
     "production_secrets": false,
-    "privileged": "NOT_AUTHORIZED; separate disposable VM required",
-    "fallback": ".github/workflows/qa-2511.yml"
+    "fallback": ".github/workflows/qa-2511.yml",
+    "required_for_release": false,
+    "current_process": "Local QA and offline owner approval; Actions optional"
   }
 ]

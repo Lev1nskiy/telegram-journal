@@ -9,22 +9,6 @@ from pathlib import Path
 
 class EvidenceError(ValueError):pass
 
-def authorize_disposable(execution,authorization,binding,now=None):
-    import base64
-    from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-    try:
-        value=authorization['payload'];signature=base64.b64decode(authorization['signature'],validate=True)
-        key=base64.b64decode(execution['authority_ed25519'],validate=True)
-        canonical=json.dumps(value,ensure_ascii=False,sort_keys=True,separators=(',',':')).encode()
-        Ed25519PublicKey.from_public_bytes(key).verify(signature,canonical)
-        current=time.time() if now is None else now
-        if value.get('purpose')!='DISPOSABLE_CI_ONLY' or not current<value['expires_at']<=current+7200:raise ValueError('expiry')
-        if any(value.get(k)!=v for k,v in binding.items()):raise ValueError('binding')
-        if value.get('runner_id')!=execution['runner_id'] or value.get('runner_name')!=execution['runner_name'] or value.get('runner_name')=='journal-ci':raise ValueError('runner')
-        if value.get('template_sha256') not in execution['allowed_templates'] or not value.get('machine_id') or not value.get('boot_id'):raise ValueError('template')
-        return value
-    except Exception:raise EvidenceError('DISPOSABLE_OPERATOR_AUTHORIZATION_INVALID') from None
-
 def verify_execution(execution,jobs,profile,authorization=None,binding=None):
     kind=execution.get('kind')
     if kind=='self-hosted-persistent':
@@ -34,9 +18,7 @@ def verify_execution(execution,jobs,profile,authorization=None,binding=None):
     elif kind=='github-hosted':
         if any('self-hosted' in job.get('labels',[]) or not job.get('runner_name') or not job.get('runner_id') for job in jobs):raise EvidenceError('HOSTED_EXECUTION_IDENTITY_MISMATCH')
     elif kind=='self-hosted-disposable':
-        authorize_disposable(execution,authorization,binding or {})
-        for job in jobs:
-            if job.get('runner_id')!=execution['runner_id'] or job.get('runner_name')!=execution['runner_name'] or not {'self-hosted','Linux','X64','journal-ci-disposable'}<=set(job.get('labels',[])):raise EvidenceError('DISPOSABLE_RUNNER_IDENTITY_MISMATCH')
+        raise EvidenceError('DISPOSABLE_RUNNER_NOT_PROVISIONED')
     else:raise EvidenceError('EXECUTION_TRUST_NOT_CONFIGURED')
 
 def protected(path,private=False):

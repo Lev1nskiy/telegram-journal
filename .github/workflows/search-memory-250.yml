@@ -1,8 +1,5 @@
 name: Journal 2.5.0 ONNX memory probe
 on:
-  push:
-    branches: [release/servercheap-2.5.0]
-    paths: [qa/probe_model_memory_250.py, .github/workflows/search-memory-250.yml]
   workflow_dispatch:
 permissions:
   contents: read

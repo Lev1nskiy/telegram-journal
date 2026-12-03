@@ -1,7 +1,6 @@
 name: Journal 2.5.0.1 emergency QA
 on:
-  push:
-    branches: [release/servercheap-2.5.0.1]
+  workflow_dispatch:
 permissions:
   contents: read
 concurrency:
@@ -9,6 +8,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   regression:
+  workflow_dispatch:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:

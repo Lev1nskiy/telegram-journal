@@ -1,8 +1,5 @@
 name: Journal 2.5.0.1 dual baseline systemd
 on:
-  push:
-    branches: [release/servercheap-2.5.0.1]
-    paths: ['ops/**','qa/verify_systemd_2501.py','.github/workflows/systemd-2501.yml','bot_22_experimental.py','journal_runtime.py','runtime_safety.py']
   workflow_dispatch:
 permissions:
   contents: read

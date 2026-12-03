@@ -1,8 +1,5 @@
 name: Journal 2.5.0.1 incident reproduction
 on:
-  push:
-    branches: [release/servercheap-2.5.0.1]
-    paths: [qa/reproduce_incident_2501.py, .github/workflows/incident-2501.yml]
   workflow_dispatch:
 permissions:
   contents: read

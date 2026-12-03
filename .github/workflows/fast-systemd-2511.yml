@@ -1,8 +1,5 @@
 name: Journal 2.5.1.1 verified fast installation
 on:
-  push:
-    branches: [release/servercheap-2.5.1.1]
-    paths: [.github/workflows/fast-systemd-2511.yml]
   workflow_dispatch:
 permissions:
   contents: read

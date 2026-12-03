@@ -1,7 +1,5 @@
 name: Journal 2.5.0.1 search integration
 on:
-  push:
-    branches: [release/servercheap-2.5.0.1]
   workflow_dispatch:
 permissions:
   contents: read

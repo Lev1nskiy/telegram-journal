@@ -1,3 +1,5 @@
+Основной процесс не требует runner: см. SIMPLE_RELEASE_PROCESS.md. Ниже только диагностика существующей необязательной VM.
+
 # Диагностика journal-ci
 
 После административных изменений сначала вручную запустить Runner Preflight. В report.json проверить MemAvailable >=4300 МиБ для тяжёлых проверок, disk >=5 ГБ, passwordless_sudo=false, user_cgroup_verified=true. Ожидаемые kernel значения: cpu.max = 200000 100000 (либо эквивалентное отношение 2), memory.max = 3984588800, memory.swap.max = 0.
@@ -29,4 +31,4 @@ df -h "$HOME"
 
 cgroup-enforcement.json содержит измеренное среднее число CPU cores и nr_throttled. resource-profile.json содержит memory.peak, memory.events и memory.swap.peak. PASS требует точного профиля, наблюдаемого throttling, отсутствия OOM и swap. Порог 2,25 cores в коротком probe учитывает периоды измерения, kernel quota остаётся ровно 200%. Это не преднамеренный OOM-тест и не доказательство memory pressure на верхней границе.
 
-После отмены проверить собственные user units: `systemctl --user list-units 'journal-ci-*'`. Останавливать только unit конкретного отменённого run: `systemctl --user stop journal-ci-RUN_ID-ATTEMPT.service`. Не использовать широкую очистку процессов/каталогов. Для привилегированных проверок потребуются отдельная чистая VM и самостоятельная пошаговая инструкция; на постоянном runner их не выполнять.
+После отмены проверить собственные user units: `systemctl --user list-units 'journal-ci-*'`. Останавливать только unit конкретного отменённого run: `systemctl --user stop journal-ci-RUN_ID-ATTEMPT.service`. Не использовать широкую очистку процессов/каталогов. Новые VM для привилегированных проверок не требуются. Если подходящего уже существующего изолированного Linux стенда нет, результат NOT_VERIFIED; на production разрушительные испытания не выполнять.

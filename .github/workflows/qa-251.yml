@@ -1,7 +1,5 @@
 name: Journal 2.5.1 RC regression
 on:
-  push:
-    branches: [release/servercheap-2.5.1]
   workflow_dispatch:
 permissions:
   contents: read

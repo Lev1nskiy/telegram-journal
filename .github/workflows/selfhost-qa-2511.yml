@@ -1,8 +1,5 @@
 name: Journal self-hosted engineering QA
 on:
-  push:
-    branches: [release/servercheap-2.5.1.1]
-    paths: [.github/workflows/selfhost-qa-2511.yml]
   workflow_dispatch:
     inputs:
       stage:

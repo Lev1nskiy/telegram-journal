@@ -1,3 +1,5 @@
+> Актуальное решение владельца: [простой локальный процесс](SIMPLE_RELEASE_PROCESS.md), [ручной деплой без Actions](LOCAL_DEPLOYMENT.md). Обязательные инфраструктурные требования ниже относятся к историческому CI пути; новый LOCAL_VERIFIED использует независимое внешнее одобрение, без GitHub API. Продуктовые quality gates и статус NO_GO сохраняются.
+
 # Доверие CI evidence
 
 Trust root находится вне bundle: `/etc/telegram-journal/ci-trust.json`, root-owned, без group/world write; private GitHub read token — `/etc/telegram-journal/github-actions.token`, 0600. Политика не устанавливается из релизного архива автоматически. Владелец независимо сверяет repository/workflow IDs и SHA256 workflow/producer файлов с просмотренным commit.

@@ -41,6 +41,12 @@ trusted_tree() {
 }
 trusted_tree "$stage" || { echo 'Release and every parent must be root-owned and not group/world writable. Use /opt/telegram-journal-releases/2.5.1.1.' >&2; exit 1; }
 trusted_path /usr/bin/python3 || exit 1
+if [[ ${3:-} == --local-evidence ]]; then
+    [[ $# == 4 && ${2:-} =~ ^[0-9a-f]{40}$ ]]
+    local_verifier=/usr/local/lib/telegram-journal/verify_local_release.py
+    trusted_path "$local_verifier"
+    /usr/bin/python3 -I "$local_verifier" --stage "$stage" --commit "$2" --archive "$4/source.zip" --evidence "$4/evidence.json" --reports "$4/reports"
+fi
 if [[ ${JOURNAL_INSTALL_CHILD:-0} != 1 ]]; then
     exec /usr/bin/python3 -I "$stage/ops/deployment_runner.py" "$@"
 fi
@@ -132,7 +138,13 @@ runuser -u journal -- "$runtime/bin/python" -I "$stage/ops/check_search_model.py
 phase=tests; printf 'JOURNAL_PHASE:%s\n' "$phase"
 # A readable, immutable candidate is tested without privileges or live secrets.
 deployment_mode=FULL_LOCAL
-if [[ ${3:-} == --ci-evidence ]]; then
+if [[ ${3:-} == --local-evidence ]]; then
+    [[ $# == 4 ]]
+    local_verifier=/usr/local/lib/telegram-journal/verify_local_release.py
+    trusted_path "$local_verifier"
+    /usr/bin/python3 -I "$local_verifier" --stage "$stage" --commit "$release_commit" --archive "$4/source.zip" --evidence "$4/evidence.json" --reports "$4/reports"
+    deployment_mode=LOCAL_VERIFIED
+elif [[ ${3:-} == --ci-evidence ]]; then
     [[ $# == 4 ]]
     # Никакое значение окружения не разрешает пропуск полного набора.
     /usr/bin/python3 -I "$stage/ops/ci_evidence.py" --evidence "$4" --stage "$stage" --commit "$release_commit"
@@ -142,7 +154,7 @@ else
     /usr/bin/python3 -I "$stage/ops/ci_evidence.py" --cache-only --stage "$stage" --commit "$release_commit"
 fi
 printf 'JOURNAL_MODE:%s\n' "$deployment_mode"
-if [[ $deployment_mode == VERIFIED_FAST ]]; then
+if [[ $deployment_mode == VERIFIED_FAST || $deployment_mode == LOCAL_VERIFIED ]]; then
     runuser -u journal -- env -i PATH="$PATH" HOME=/tmp "$runtime/bin/python" -I "$stage/ops/deployment_smoke.py"
 else
     runuser -u journal -- env -i PATH="$PATH" HOME=/tmp "$runtime/bin/python" -I "$stage/ops/deployment_checks.py"
