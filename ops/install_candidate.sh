@@ -261,6 +261,6 @@ if ! /usr/bin/python3 -I -c 'import json,sys;sys.exit(json.load(open(sys.argv[1]
 fi
 announcement=(--no-announcement)
 # Автоматическое объявление запрещено для 2.5.1.1 RC.
-"$runtime/bin/python" -I "$stage/ops/deployment_receipt_251.py" --app "$app" --backup "$backup_file" --commit "$release_commit" --previous-version "$previous_version" --environment "${JOURNAL_DEPLOYMENT_ENVIRONMENT:-production}" "${announcement[@]}"
+"$runtime/bin/python" -I "$stage/ops/deployment_receipt_2511.py" --app "$app" --backup "$backup_file" --commit "$release_commit" --previous-version "$previous_version" --environment "${JOURNAL_DEPLOYMENT_ENVIRONMENT:-production}" "${announcement[@]}"
 echo '2.5.1.1 RC запущен; LLM BASELINE по умолчанию. Live Telegram/iPhone: NOT VERIFIED.'
 echo "Code rollback directory: $previous"
