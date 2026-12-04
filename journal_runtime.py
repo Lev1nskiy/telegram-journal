@@ -29,7 +29,6 @@ from archive_media import MAX_FILE
 from dialog_archive import MAX_MEDIA, is_ephemeral
 from journal_accounts import Accounts
 from journal_access import valid_connection
-from journal_icons import IconDispatch
 
 
 @dataclass
@@ -85,22 +84,12 @@ class Metrics:
 
 
 def minimize(value):
-    """Never spool protected or paid bytes, captions or nested file identifiers.
-
-    One-time (TTL) attachments are the exception: saving them is an owner-approved
-    feature and the reply snapshot arrives flagged as protected as well. Such an
-    object keeps its media reference while the inbox stays encrypted and bounded.
-    Other ephemeral signals (ephemeral_message_id, is_ephemeral, self_destruct_type)
-    still strip the media as before.
-    """
+    """Never spool protected bytes, captions or nested protected file identifiers."""
     if isinstance(value, list):
         return [minimize(item) for item in value]
     if not isinstance(value, dict):
         return value
-    is_one_time = bool(value.get('ttl_seconds'))
-    if not is_one_time and (is_ephemeral(value) or value.get('has_protected_content')
-                            or value.get('chat', {}).get('has_protected_content')
-                            or 'paid_media' in value):
+    if is_ephemeral(value) or value.get('has_protected_content') or (value.get('chat') or {}).get('has_protected_content') or 'paid_media' in value:
         safe = {k: minimize(v) for k, v in value.items() if k in (
             'message_id', 'business_connection_id', 'chat', 'from', 'date', 'edit_date',
             'ttl_seconds', 'has_protected_content', 'is_ephemeral', 'ephemeral_message_id')}
@@ -190,7 +179,6 @@ class Runtime:
     def __init__(self, bot, path, key, bot_id, transport, config=None, probe_fetch=None):
         self.bot, self.path, self.key, self.bot_id = bot, Path(path), key, bot_id
         self.api, self.config = transport, config or Config()
-        self.icons = IconDispatch.configured()
         self.metrics = transport.metrics
         self.probe_fetch = probe_fetch
         self.command_menu = None
@@ -776,14 +764,7 @@ class Runtime:
                     self.metrics.sample('send_wait_seconds', max(0, time.time()-item[3]))
                     self.send_after[owner] = time.time()+1
                     try:
-                        raw=item[5]
-                        if any(k in raw for k in ('_journal_icon','_journal_ui','_morning_briefing')) and method in ('sendMessage','editMessageText'):
-                            async def still_valid():
-                                return await self.work(owner,self.valid,item)
-                            semantic='morning' if '_morning_briefing' in raw else raw.get('_journal_icon')
-                            result=await self.icons.send(self.api.call,self.bot.ApiError,method,params,upload,still_valid,semantic=semantic)
-                        else:
-                            result=await self.api.call(method, _upload=upload, **params)
+                        result=await self.api.call(method, _upload=upload, **params)
                     except self.bot.ApiError as initial:
                         if initial.code != 400 or not await self.work(owner, self.valid, item):
                             raise

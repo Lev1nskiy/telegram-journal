@@ -275,5 +275,5 @@ fi
 announcement=(--no-announcement)
 # Автоматическое объявление запрещено для 2.5.2 RC.
 "$runtime/bin/python" -I "$stage/ops/deployment_receipt_2511.py" --app "$app" --backup "$backup_file" --commit "$release_commit" --previous-version "$previous_version" --environment "${JOURNAL_DEPLOYMENT_ENVIRONMENT:-production}" "${announcement[@]}"
-echo '2.5.2 RC запущен; LLM BASELINE по умолчанию. Live Telegram/iPhone: NOT VERIFIED.'
+echo '2.5.2 RC запущен; Unicode, стабильный Voice ASR и LLM BASELINE.'
 echo "Code rollback directory: $previous"

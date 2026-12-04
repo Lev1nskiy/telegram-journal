@@ -301,11 +301,9 @@ class VoiceProfile:
         if not self.valid(key, data, now):
             self.finish(key, "RESTRICTED")
             return False
-        from voice_normalize import normalize_transcript
-        normalized = normalize_transcript(text)
         m = {
             **data["message"],
-            "text": normalized,
+            "text": text,
             "source_type": "voice",
             "audio_duration": data["duration"],
             "asr_provider": "groq",
@@ -319,7 +317,7 @@ class VoiceProfile:
             # Durable Voice хранит аудио-ID отдельно от минимального message.
             # Вернём его только для сверки с текущим разрешённым источником.
             source_message={**m,'voice':{'file_id':data['file_id']}}
-            self.store.search.index.record_transcript(self.owner(),source_message,text,quality,now,normalized=normalized)
+            self.store.search.index.record_transcript(self.owner(),source_message,text,quality,now)
         self.store.memory.observe(self.owner(), m, policy, int(now))
         # Replay only bounded later fragments, using original IDs/timestamps; existing tasks deduplicate.
         for later in sorted(

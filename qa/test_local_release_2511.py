@@ -2,11 +2,17 @@
 import copy,hashlib,json,tempfile,time,unittest,zipfile
 from pathlib import Path
 from ops.verify_local_release import (verify,Rejected,BASELINE,HISTORICAL_MEMORY_BASELINE,REPOSITORY,PRODUCT_GATES,
-                                      MEMORY_ACCEPTANCE_SHA,NARRATION_BASELINE,NARRATION_CORPORA,SEARCH_RANKED_SHA)
+                                      MEMORY_ACCEPTANCE_SHA,NARRATION_BASELINE,NARRATION_CORPORA,SEARCH_RANKED_SHA,
+                                      STABLE_VOICE,DEFERRED_GATES,stable_scope)
 class LocalReleaseTest(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name);self.stage=self.root/'stage';self.stage.mkdir();self.reports=self.root/'reports';self.reports.mkdir();self.sha='b'*40;self.now=time.time()
-        (self.stage/'app.py').write_bytes(b'print(1)\n');manifest=hashlib.sha256((self.stage/'app.py').read_bytes()).hexdigest()+'  app.py\n';(self.stage/'SHA256SUMS').write_text(manifest,encoding='utf-8')
+        (self.stage/'app.py').write_bytes(b'print(1)\n')
+        root=Path(__file__).resolve().parents[1]
+        for name in (*STABLE_VOICE,'journal_icons.py'):
+            (self.stage/name).write_bytes((root/name).read_bytes())
+        manifest=''.join(self.digest(path)+'  '+path.name+'\n' for path in sorted(self.stage.iterdir()))
+        (self.stage/'SHA256SUMS').write_text(manifest,encoding='utf-8',newline='\n')
         self.archive=self.root/'source.zip'
         with zipfile.ZipFile(self.archive,'w') as z:
             z.comment=self.sha.encode()
@@ -24,7 +30,7 @@ class LocalReleaseTest(unittest.TestCase):
                                     duplicates=0,cross_message_resolution=.9),
             'live-readiness-252.json':dict(source_commit=self.sha,**{
                 name:dict(result='PASS',evidence='synthetic verifier fixture') for name in
-                ('emoji_live','voice_asr','linux_release','resource_profile')}),
+                ('linux_release','resource_profile')}),
             'nlp-quality.json':dict(**exact,metrics=memory_metrics),
             'memory-acceptance.json':dict(**exact,metrics=memory_metrics,corpus_sha256=MEMORY_ACCEPTANCE_SHA,independent_of_tuning=True),
             'deep-search.json':dict(**exact,evaluation='hybrid_runtime_v1',corpus_sha256=SEARCH_RANKED_SHA,
@@ -37,7 +43,7 @@ class LocalReleaseTest(unittest.TestCase):
                 quality_gate='PASS',source_commit=self.sha,working_tree_dirty=False,comparison_commit=NARRATION_BASELINE,
                 corpus_sha256=checksum,pairs=count,split=key,lost_previous_positives=[],metrics=memory_metrics)
         for name,value in values.items():(self.reports/name).write_text(json.dumps(value),encoding='utf-8')
-        self.value=dict(repository=REPOSITORY,commit=self.sha,baseline=BASELINE,created_at=self.now,expires_at=self.now+3600,readiness='GO',gates={k:'PASS' for k in PRODUCT_GATES},archive_sha256=self.digest(self.archive),manifest_sha256=self.digest(self.stage/'SHA256SUMS'))
+        self.value=dict(repository=REPOSITORY,commit=self.sha,baseline=BASELINE,created_at=self.now,expires_at=self.now+3600,readiness='GO',gates={k:'PASS' for k in PRODUCT_GATES},deferred=dict(DEFERRED_GATES),archive_sha256=self.digest(self.archive),manifest_sha256=self.digest(self.stage/'SHA256SUMS'))
         self.policy=dict(repository=REPOSITORY,approved_commits=[self.sha],minimum_tests=1);self.approve()
     def digest(self,path):return hashlib.sha256(path.read_bytes()).hexdigest()
     def approve(self):
@@ -71,5 +77,13 @@ class LocalReleaseTest(unittest.TestCase):
     def test_narration_audit_is_bound_to_its_corpus(self):
         self.update_report('memory-narration-audit.json',lambda d:d.update(corpus_sha256='a'*64));self.rejects()
     def test_baseline_other_sha_rejected(self):self.update_report('baseline.json',lambda d:d.update(source_commit='c'*40));self.rejects()
-    def test_unverified_telegram_design_cannot_be_approved(self):
-        self.update_report('live-readiness-252.json',lambda d:d['emoji_live'].update(result='NOT_VERIFIED'));self.rejects()
+    def test_unverified_linux_rehearsal_cannot_be_approved(self):
+        self.update_report('live-readiness-252.json',lambda d:d['linux_release'].update(result='NOT_VERIFIED'));self.rejects()
+    def test_deferred_telegram_check_cannot_be_claimed_pass(self):
+        self.value['deferred']['emoji_live']='PASS';self.approve();self.rejects()
+    def test_stable_scope_rejects_reintroduced_experiments(self):
+        entries={**STABLE_VOICE,'journal_icons.py':'0'*64}
+        self.assertTrue(stable_scope(entries,b'unicode'))
+        self.assertFalse(stable_scope({**entries,'voice_memory.py':'0'*64},b'unicode'))
+        self.assertFalse(stable_scope({**entries,'voice_normalize.py':'0'*64},b'unicode'))
+        self.assertFalse(stable_scope(entries,b'icon_custom_emoji_id'))

@@ -295,8 +295,7 @@ class DeepSearch(ArchiveSearch):
         info=dict(expires=state['expires'],sources=[(v['chat'],v['expires']) for v in refs],
                   references=[(v['version'],v['digest']) for v in refs])
         payload=dict(chat_id=state['owner'],text=card.text,parse_mode='HTML',link_preview_options={'is_disabled':True},
-                     reply_markup={'inline_keyboard':card.keyboard},_journal_ui=info,
-                     _journal_icon='contacts' if state['view']=='chats' else 'search')
+                     reply_markup={'inline_keyboard':card.keyboard},_journal_ui=info)
         payload['_deep_search']=dict(token=token,revision=state['revision'])
         if state.get('message'):payload['message_id']=state['message']
         self.store.send('editMessageText' if state.get('message') else 'sendMessage',**payload)

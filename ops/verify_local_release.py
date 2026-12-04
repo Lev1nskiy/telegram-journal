@@ -8,7 +8,16 @@ REPOSITORY='Lev1nskiy/telegram-journal'
 BASELINE='d657f9832db406037db7f5b0130f4a9e967584d2'
 HISTORICAL_MEMORY_BASELINE='8e2b0a05ad1534a458f28e1da5236ced8a5c69fd'
 PRODUCT_GATES={'regression','baseline_regression','manifest','memory_compatibility','memory_acceptance','memory_narration','nlp_quality',
-               'deep_search_quality','cross_message_quality','emoji_live','voice_asr','linux_release','resource_profile'}
+               'deep_search_quality','cross_message_quality','stable_scope','linux_release','resource_profile'}
+STABLE_VOICE={
+    'voice_asr.py':'fd82956472e6873fc8199629ea3c49c2221f6c508bc850799d337b964a7f3fa4',
+    'voice_memory.py':'3f668e48a68142d97f0d67c6a37217fcbefa8cd2f693894ad0534959b3697f98',
+    'voice_runtime.py':'833de2415d1f4aa92e25eff1f514bd17d4cf90da4ab1a6d213453f092acaced0',
+    'requirements.lock':'20a4c8c1d89ca4a4bf932f409da9185a5612e4770d4530051a3fd3c7bff04064',
+    'requirements-nlp.lock':'0f857c0b4c1a22aefdf9d6042f1932db4d5b02315d9c805397915b3af6436270',
+}
+DEFERRED_FILES={'voice_normalize.py','tools/fetch_ios_icons_252.py'}
+DEFERRED_GATES={'emoji_live':'NOT_VERIFIED','voice_asr':'NOT_VERIFIED'}
 MEMORY_ACCEPTANCE_SHA='3f15d5d6340164f26783a5ad87150845243d9d96d4d52c2ea26589d35aec413b'
 NARRATION_BASELINE='16127773c3aaf953443ca4529362e6743de92894'
 NARRATION_CORPORA={
@@ -50,6 +59,13 @@ def rate(value):
 def thresholds(metrics,precision,recall,fpr,negative_key):
     values=[metrics.get(key) for key in ('precision','recall',negative_key)]
     return all(rate(value) for value in values) and values[0]>=precision and values[1]>=recall and values[2]<=fpr
+
+
+def stable_scope(entries, icons):
+    return ('journal_icons.py' in entries
+            and all(entries.get(name)==checksum for name,checksum in STABLE_VOICE.items())
+            and not DEFERRED_FILES.intersection(entries)
+            and not any(marker in icons for marker in (b'tg-emoji',b'icon_custom_emoji_id',b'JOURNAL_ICON_CATALOG')))
 
 
 def quality_gates(reports,commit):
@@ -121,7 +137,7 @@ def quality_gates(reports,commit):
                                      and thresholds(search.get('pair_results',{}).get('test',{}),.95,.85,.05,'hard_negative_false_positive')
                                      and thresholds(hybrid,.95,.85,.05,'hard_negative_false_positive')),
         'cross_message_quality':status(context,context_ok),
-        **{name:verified(name) for name in ('emoji_live','voice_asr','linux_release','resource_profile')},
+        **{name:verified(name) for name in ('linux_release','resource_profile')},
     }
 
 
@@ -131,6 +147,7 @@ def verify(policy,envelope,stage,archive,reports,commit,now=None):
     current=time.time() if now is None else now
     if not re.fullmatch('[0-9a-f]{40}',commit) or commit not in policy['approved_commits'] or value.get('commit')!=commit:raise Rejected('EXACT_SHA_NOT_APPROVED')
     if policy.get('repository')!=REPOSITORY or value.get('repository')!=REPOSITORY or value.get('baseline')!=BASELINE:raise Rejected('SOURCE_BINDING_INVALID')
+    if value.get('deferred')!=DEFERRED_GATES:raise Rejected('RELEASE_SCOPE_INVALID')
     if not 0<=current-value['created_at']<=policy.get('max_age_seconds',7*86400) or current>=value['expires_at'] or value['expires_at']>value['created_at']+14*86400:raise Rejected('RELEASE_EVIDENCE_EXPIRED')
     required=PRODUCT_GATES|set(policy.get('required_gates',[]))
     if any(value.get('gates',{}).get(n)!='PASS' for n in required) or value.get('readiness')!='GO':raise Rejected('PRODUCT_GATES_NOT_PASSED')
@@ -145,6 +162,8 @@ def verify(policy,envelope,stage,archive,reports,commit,now=None):
             total+=member.file_size
             if name in entries or total>256*1024**2 or stat.S_ISLNK(member.external_attr>>16):raise Rejected('ARCHIVE_MEMBERS_INVALID')
             entries[name]=hashlib.sha256(z.read(member)).hexdigest()
+        if not stable_scope(entries,z.read('journal_icons.py') if 'journal_icons.py' in entries else b''):
+            raise Rejected('STABLE_VOICE_UNICODE_SCOPE_REQUIRED')
     if entries.get('SHA256SUMS')!=value['manifest_sha256'] or digest(stage/'SHA256SUMS')!=value['manifest_sha256']:raise Rejected('MANIFEST_DIGEST_MISMATCH')
     # Сверяем все файлы git archive, включая workflow; пакет не исполняется.
     for name,checksum in entries.items():

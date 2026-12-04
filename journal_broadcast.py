@@ -257,7 +257,7 @@ class BroadcastManager:
         await getattr(self.runtime,'profile_work',self.runtime.work)(owner,send)
 
     async def say(self,owner,text,keyboard=None):
-        payload={'text':text,'_journal_icon':'broadcast'}
+        payload={'text':text}
         if keyboard is not None:payload['reply_markup']={'inline_keyboard':keyboard}
         await self.enqueue(owner,'sendMessage',payload)
 

@@ -130,7 +130,7 @@ class SearchIndexManager:
         except (InvalidToken, ValueError, KeyError, TypeError, json.JSONDecodeError):
             return None
 
-    def record_transcript(self, owner, message, text, quality, now, *, normalized=None):
+    def record_transcript(self, owner, message, text, quality, now):
         if owner != self.owner() or not isinstance(text,str) or not text.strip() or len(text)>MAX_TEXT:
             return False
         identity = self.store.index(('ja_message',owner,message['business_connection_id'],message['chat']['id'],message['message_id']))
@@ -144,9 +144,6 @@ class SearchIndexManager:
         if not media.get('file_id') or source['data'].get('file_id') != media['file_id']:
             return False
         value = dict(owner=owner,version=row[0],revision=source['revision'],text=text,quality=quality)
-        if normalized is not None and normalized!=text:
-            if not isinstance(normalized,str) or not normalized.strip() or len(normalized)>MAX_TEXT:return False
-            value['normalized']=normalized
         self.db.execute('INSERT INTO js_transcripts VALUES (?,?) ON CONFLICT(version) DO UPDATE SET data=excluded.data',
                         (row[0],self.store.pack(value)))
         return True

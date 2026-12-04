@@ -66,7 +66,7 @@ def manifest(root):
         needed={'language_understanding_v4.py','search_relevance_v3.py','search_reranker.py','search_rerankers.json','nlp/v4/conversation-v4.json.gz','nlp/v4/conversation-v4.sha256','nlp/v4/conversation-v4-metadata.json','ops/ci_evidence.py','ops/deployment_runner.py','ops/deployment_status.py','ops/deployment_smoke.py','ops/prepare_rollback_2511.py','ops/baseline_2_5_1.sha256','qa/deployment_smoke_catalog.json'}
         needed.update({'intelligence_compact.py','ops/deployment_checks.py','ops/deployment_receipt_2511.py'})
         if not needed.issubset(files):raise ValueError('Неполный релиз 2.5.1.1')
-    if candidate_252 and not {'contact_directory.py','dialogue_state.py','journal_icons.py','voice_normalize.py',
+    if candidate_252 and not {'contact_directory.py','dialogue_state.py','journal_icons.py',
                               'ops/verify_local_release.py','ops/baseline_2_5_1_1.sha256'}.issubset(files):
         raise ValueError('Неполный релиз 2.5.2')
     files["SHA256SUMS"] = digest(root / "SHA256SUMS")

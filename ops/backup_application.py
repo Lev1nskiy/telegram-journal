@@ -184,7 +184,8 @@ def service_context(unit, app):
     return environment, paths
 
 
-def main():
+def main(*, deployment_key=Path('/etc/telegram-journal/deployment.key'),
+         deployment_dir=Path('/var/lib/telegram-journal-deployments')):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--app", type=Path, default=Path("/opt/telegram-journal/app"))
     parser.add_argument("--key-dir", type=Path)
@@ -208,7 +209,7 @@ def main():
         raise BackupError("Backup directory must be owned by root with mode 0700")
     environment, service_files = service_context(args.service, app) if args.service else ({}, [])
     args.include.extend(service_files)
-    args.include.extend(deployment_configuration())
+    args.include.extend(deployment_configuration(deployment_key, deployment_dir))
     args.include=list(dict.fromkeys(args.include))
     key_dir = args.key_dir or Path(environment.get("HOME") or pwd.getpwnam(args.user).pw_dir) / ".telegram-journal-keys"
     if not (app / ".bot-token").is_file() and not environment.get("BOT_TOKEN"):
