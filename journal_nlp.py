@@ -42,7 +42,7 @@ DONE = re.compile(
     r"\b(?:готово|сделано|выполнено|уже (?:отправил|оплатил|забрали|сделал|купил)|задача выполнена)\b",
     re.I,
 )
-MOVE = re.compile(r"\b(?:перенос|перенеси|переносим|лучше|хотя нет|вместо)\b", re.I)
+MOVE = re.compile(r"\b(?:перенос|перенеси(?:те)?|переносим|перенесем|лучше|хотя нет|вместо)\b", re.I)
 CONFIRM = re.compile(
     r"^(?:да(?:,? (?:давай|договорились))?|хорошо|ок(?:ей)?|ладно|соглас(?:ен|на)|подтверждаю|договорились|подходит|сделаю)(?:[.! ]|$)",
     re.I,
@@ -638,9 +638,11 @@ def classify_rules(text, role, confirmed=False):
         return Decision("cancel", confidence=0.95, decision="context")
     if DONE.search(t):
         return Decision("complete", confidence=0.9, decision="context")
-    if MOVE.search(t):
+    move = MOVE.search(t)
+    affirmative_move = bool(move and not re.search(r"\bне\s*$", t[:move.start()]))
+    if affirmative_move or re.search(r"\bне раньше\b", t):
         from memory_eligibility import time_fragment
-        if time_fragment(t) or re.search(r"\b(?:срок|встреч[ау]|созвон|дедлайн|напоминание)\b",t):
+        if time_fragment(t) or (affirmative_move and re.search(r"\b(?:срок|встреч[ау]|созвон|дедлайн|напоминание)\b",t)):
             return Decision("reschedule", confidence=0.85, decision="context")
     if re.fullmatch(r"(?:я )?(?:беру|возьму) (?:это )?на себя[.! ]*|(?:я )?займусь этим[.! ]*|это на мне[.! ]*",t):
         return Decision("confirmation", "owner" if role == "owner" else "peer", confidence=0.95, decision="context")

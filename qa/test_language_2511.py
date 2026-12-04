@@ -111,6 +111,22 @@ class LanguageTest(unittest.TestCase):
             self.assertEqual((formatted(value.due),formatted(value.end)),(start,end))
         self.assertIsNone(temporal('на следующей неделе в 15:00',stamp).due)
 
+    def test_explicit_reschedule_does_not_create_a_new_task(self):
+        phrase='Давай перенесём на завтра'
+        decision=classify(phrase,'peer')
+        self.assertEqual((decision.decision,decision.intent),('context','reschedule'))
+        f=self.fixture()
+        f.send(phrase)
+        self.assertEqual(f.tasks(),[])
+        f.send('Забери заказ послезавтра')
+        before=f.tasks()[0]
+        f.send(phrase)
+        self.assertEqual(len(f.tasks()),1)
+        self.assertEqual(f.tasks()[0]['id'],before['id'])
+        self.assertLess(f.tasks()[0]['due'],before['due'])
+        self.assertEqual(classify('Не раньше трёх дня','peer').intent,'reschedule')
+        self.assertEqual(classify('Не перенесём задачу на завтра','peer').decision,'ignore')
+
     def test_original_timestamp_and_expired_window(self):
         f=self.fixture();f.send('Забери завтра заказ');due=f.tasks()[0]['due'];f.now+=3601
         f.send('Тогда в пятницу');self.assertEqual(f.tasks()[0]['due'],due)
