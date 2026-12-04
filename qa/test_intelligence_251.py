@@ -54,6 +54,23 @@ class ContextTest(unittest.TestCase):
         snap=self.jobs.builder.build(3);text=json.dumps(snap['context'],ensure_ascii=False)
         self.assertNotIn('чужое',text);self.assertNotIn('будущее',text);self.assertEqual(snap['context']['messages'][-1]['text'],'Купи молоко')
         self.assertFalse(self.jobs.builder.valid(snap,snap['expires']+1))
+    def test_context_excludes_later_same_second_messages_and_later_edits(self):
+        message(self.s,1,'Смета октября',now=self.now-30)
+        message(self.s,3,'Смета с другой ссылкой',now=self.now-10)
+        message(self.s,2,'Уточни смету и смета',now=self.now-10)
+        message(self.s,1,'Смета ноября',now=self.now-30,kind='edited_business_message',edit_date=self.now)
+        current = self.s.db.execute('SELECT latest FROM ja_messages WHERE id=3').fetchone()[0]
+        snap=self.jobs.builder.build(current,self.now)
+        self.assertEqual([row['text'] for row in snap['context']['messages']],['Уточни смету и смета'])
+    def test_explicit_reply_wins_over_many_shared_words(self):
+        common=" ".join(f"термин{n}" for n in range(40))
+        message(self.s,1,'Проверь таймер',now=self.now-30)
+        for mid in (2,3,4):message(self.s,mid,common,now=self.now-10+mid)
+        message(self.s,5,common,now=self.now,reply_to_message={'message_id':1})
+        snap=ContextBuilder(self.s,max_messages=3).build(5,self.now)
+        refs=snap['context']['messages']
+        parent=next(row for row in refs if row['ref']==refs[-1]['reply_to'])
+        self.assertEqual(parent['text'],'Проверь таймер')
     def test_edit_revoke_and_delete_invalidate_inflight_result(self):
         for operation in ('edit','revoke','delete'):
             with self.subTest(operation=operation):

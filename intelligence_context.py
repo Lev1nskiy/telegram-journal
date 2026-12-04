@@ -17,29 +17,34 @@ class ContextBuilder:
         now=time.time() if now is None else now;index=self.store.search.index;current=index.read_source(version,now)
         if not current or current['version']!=current['latest'] or not body(current).strip():return None
         owner=self.store.get('owner');data=current['data'];stamp=data['sent_at'];topic=words(body(current))
+        observed_at=data.get('edited_at') or stamp
+        position=(stamp,data['message_id'])
+        scope=bytes.fromhex(current['scope'])
         rows=self.store.db.execute('''SELECT latest FROM ja_messages WHERE scope=? AND retain_until>?
-          AND sent_sort<=? ORDER BY sent_sort DESC,id DESC LIMIT 30''',(bytes.fromhex(current['scope']),now,stamp)).fetchall()
+          AND (sent_sort,id)<=(?,?) ORDER BY sent_sort DESC,id DESC LIMIT 30''',(scope,now,stamp,current['ident'])).fetchall()
         reply=data.get('reply_to_message_id')
         if type(reply) is int:
             identity=self.store.index(('ja_message',owner,data['business_connection_id'],current['chat'],reply))
-            parent=self.store.db.execute('SELECT latest FROM ja_messages WHERE identity=? AND scope=? AND retain_until>? AND sent_sort<=?',
-                (identity,bytes.fromhex(current['scope']),now,stamp)).fetchone()
+            parent=self.store.db.execute('SELECT latest FROM ja_messages WHERE identity=? AND scope=? AND retain_until>? AND (sent_sort,id)<(?,?)',
+                (identity,scope,now,stamp,current['ident'])).fetchone()
             if parent and parent not in rows:rows.append(parent)
         ranked=[]
         for (candidate,) in rows:
             source=index.read_source(candidate,now)
-            if not source or source['chat']!=current['chat'] or source['version']==version or not body(source).strip():continue
-            age=max(0,stamp-source['data']['sent_at'])
+            if not source or source['scope']!=current['scope'] or not body(source).strip():continue
+            previous=source['data']
+            if (previous['sent_at'],previous['message_id'])>=position or (previous.get('edited_at') or previous['sent_at'])>observed_at:
+                continue
+            age=stamp-previous['sent_at']
             overlap=len(topic&words(body(source)))
             # Явный reply имеет приоритет. Без отсылки/лексического подтверждения
             # не вытаскиваем произвольные старые реплики из другой темы.
-            reply=data.get('reply_to_message_id') or data.get('reply_to')
             explicit=reply is not None and source['data'].get('message_id')==reply
             score=reply_or_topic_score(explicit=explicit,overlap=overlap,age=age)
             if score is None:continue
-            ranked.append((score,source['data']['sent_at'],source))
+            ranked.append((explicit,score,source['data']['sent_at'],source))
         context=[current]
-        for _,_,source in sorted(ranked,key=lambda v:(v[0],v[1]),reverse=True):
+        for _,_,_,source in sorted(ranked,key=lambda v:v[:3],reverse=True):
             if len(context)>=self.max_messages:break
             if sum(len(body(v).encode()) for v in context)+len(body(source).encode())>self.max_bytes:continue
             context.append(source)
