@@ -252,6 +252,8 @@ def _temporal(text, stamp, zone="Europe/Moscow"):
     t = normalize(text)
     now = datetime.fromtimestamp(stamp, ZoneInfo(zone))
     hits = []
+    period_days = 0
+    next_week = "на следующей неделе" in t
     number = r"(?:\d{1,3}|" + "|".join(sorted(NUMBERS, key=len, reverse=True)) + ")"
     relative = re.search(
         r"через\s+(полчаса|неделю|час|минуту|несколько дней|"
@@ -302,7 +304,9 @@ def _temporal(text, stamp, zone="Europe/Moscow"):
     weekday = re.search(r"\b(?:" + "|".join(WEEKDAYS) + r")\b", t)
     if weekday:
         days = (WEEKDAYS[weekday[0]] - now.weekday()) % 7
-        if "следующ" in t:
+        if next_week:
+            days = 7 - now.weekday() + WEEKDAYS[weekday[0]]
+        elif "следующ" in t:
             days = days or 7
         target = now.date() + timedelta(days=days)
         hits.append(weekday[0])
@@ -319,11 +323,13 @@ def _temporal(text, stamp, zone="Europe/Moscow"):
             hits.append((date or named)[0])
     except ValueError:
         return Temporal(precision="invalid", label="Некорректная дата")
-    if "выходных" in t:
+    if "на выходных" in t and not hits:
         target = now.date() + timedelta(days=(5 - now.weekday()) % 7)
+        period_days = 1
         hits.append("на выходных")
-    if "на следующей неделе" in t:
+    if next_week and not hits:
         target = now.date() + timedelta(days=7 - now.weekday())
+        period_days = 6
         hits.append("на следующей неделе")
     if "до конца месяца" in t:
         target = now.date().replace(day=calendar.monthrange(now.year, now.month)[1])
@@ -336,13 +342,16 @@ def _temporal(text, stamp, zone="Europe/Moscow"):
     if re.search(r"\b\d{1,2}:\d{2}\b", t) and not clocks:
         return Temporal(precision="invalid", label="Некорректное время")
     words = re.search(
-        r"\b(?:к|до|в|после|перед|около)\s+("
+        r"\b(?:к|до|в|после|перед|около|не раньше)\s+("
         + number
         + r")(?:\s+час(?:а|ов)?)?(?:\s*(утра|дня|вечера|ночи))?\b",
         t,
     )
     if words and named and words.start() <= named.start() < words.end():
         words = None
+    if period_days and (clocks or words or len(hits) != 1):
+        return Temporal(precision="unknown", expression=" ".join(hits),
+                        label="Уточни день для указанного времени")
     hour = minute = None
     precision = "exact"
     endhour = None
@@ -408,8 +417,8 @@ def _temporal(text, stamp, zone="Europe/Moscow"):
         return Temporal(precision="invalid", label="Некорректное время")
     if re.search(r"\b(?:до|к|не позднее)\b", t) and precision == "exact":
         precision = "deadline"
-    if (clocks and re.search(r"\bпосле\s+" + re.escape(clocks[0][0]), t)
-            or words and words[0].startswith('после ')):
+    if (clocks and re.search(r"\b(?:после|не раньше)\s+" + re.escape(clocks[0][0]), t)
+            or words and words[0].startswith(("после ", "не раньше "))):
         precision = "interval"
         endhour = 23
     local = datetime.combine(target, datetime.min.time(), now.tzinfo).replace(
@@ -436,7 +445,11 @@ def _temporal(text, stamp, zone="Europe/Moscow"):
             label="Часы переводятся: уточни первое или второе время",
         )
     expression = " ".join(dict.fromkeys(hits))
-    end = int(local.replace(hour=endhour).timestamp()) if endhour else None
+    end_local = local.replace(hour=endhour) + timedelta(days=period_days) if endhour else None
+    end = int(end_local.timestamp()) if end_local is not None else None
+    if period_days and end is not None:
+        label = local.strftime("%d.%m.%Y %H:%M") + " – " + end_local.strftime("%d.%m.%Y %H:%M")
+        return Temporal(int(local.timestamp()), end, precision, expression, label + " (период)")
     label = local.strftime("%d.%m.%Y %H:%M") + (
         "–" + str(endhour) + ":00 (примерно; напомню в начале)"
         if endhour and endhour != hour
