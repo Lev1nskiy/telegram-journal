@@ -188,7 +188,8 @@ class JournalUI:
             text=escape(task_notification(item,prefix,LABELS))
             actions=[]
             if item['status'] in ACTIVE:
-                available=[('done','✓ Выполнено'),('cancel','Отменить'),('due','Изменить срок'),('snooze','Отложить на час')]
+                available=[('done','✓ Выполнено'),('cancel','Отменить'),('due','Изменить срок'),('snooze','Отложить на час'),
+                           ('correct','Верно'),('false_positive','Это не задача')]
                 if item['status']=='NEEDS_CONFIRMATION':available=[('confirm','Подтвердить'),('false_positive','Это не задача'),('cancel','Отменить')]
                 for start in range(0,len(available),2):
                     actions.append([button(label,callback(action+'.'+item['id']+'.'+str(item['revision']))) for action,label in available[start:start+2]])
@@ -328,7 +329,7 @@ class JournalUI:
         self.ack(owner,query,response);return True
 
     def task_action(self,owner,action,state,token):
-        match=re.fullmatch(r'(done|cancel|snooze|edit|confirm|due|false_positive)\.([0-9a-f]{12})\.(\d{1,8})',action)
+        match=re.fullmatch(r'(done|cancel|snooze|edit|confirm|due|false_positive|correct)\.([0-9a-f]{12})\.(\d{1,8})',action)
         if not match:return 'Действие недоступно.'
         action,ident,revision=match.groups();memory=self.store.memory;item=memory.get_task(owner,ident)
         if not item or not self.task_allowed(owner,item) or item['status'] not in ('PENDING','SCHEDULED','NEEDS_CONFIRMATION') or item['revision']!=int(revision):return 'Задача уже изменена.'
@@ -336,13 +337,18 @@ class JournalUI:
             self.store.put(dict(token=token,ident=ident,revision=item['revision'],field='edit' if action=='edit' else 'due'),
                            'ui_input',owner,expires_at=min(item['deadline'],int(time.time())+600))
             self.archive.track_cache(('ui_input',owner),owner,item['chat'])
-            state.update(kind='prompt',prompt='Отправь новый текст (до 400 символов), «срок: завтра в 17:00», «приоритет: высокий/обычный/низкий» или «категория: Работа».\n/cancel — отменить ввод.')
+            state.update(kind='prompt',prompt='Отправь новый текст (до 400 символов) или уточнение.\n'
+                         'Срок: завтра в 17:00\nИсполнитель: я/мы/собеседник\n'
+                         'Приоритет: высокий/обычный/низкий\nКатегория: Работа\n/cancel — отменить ввод.')
             return 'Жду изменение задачи.'
         if action=='snooze':
             from journal_nlp import temporal
             when=temporal('через час',int(time.time()),memory.zone(owner))
             if when.due>=item['deadline']:return 'Срок выходит за период хранения.'
             memory.update_task(item,when=when,notify=False)
+        elif action=='correct':
+            item['feedback']='correct_by_user'
+            memory.update_task(item,notify=False)
         else:
             if action=='false_positive':
                 item['feedback']='misclassified'
@@ -414,6 +420,12 @@ class JournalUI:
                 if not priority:
                     self.store.say(owner,'Приоритет: высокий, обычный или низкий. /cancel');return True
                 item['priority']=priority;memory.update_task(item,notify=False)
+            elif text.casefold().startswith('исполнитель:'):
+                assignee={'я':'owner','мы':'joint','собеседник':'peer'}.get(text.split(':',1)[1].strip().casefold())
+                if not assignee:
+                    self.store.say(owner,'Исполнитель: я, мы или собеседник. /cancel');return True
+                item.update(assignee=assignee,feedback='assignee_corrected_by_user')
+                memory.update_task(item,notify=False)
             elif text.lower().startswith('категория:'):
                 category=text.split(':',1)[1].strip()
                 if not 1<=len(category)<=60:

@@ -152,6 +152,28 @@ class UIIntegrationTest(unittest.TestCase):
         f.command('приоритет: высокий');self.assertEqual(f.tasks()[0]['priority'],'high');self.assertIn('🔴',f.jobs()[-1][1]['text'])
         self.query(f,self.key(f,'Действия'));self.query(f,self.key(f,'Изменить'));f.command('категория: Быт')
         self.assertEqual(f.tasks()[0]['category'],'Быт');self.assertIn('Быт',f.jobs()[-1][1]['text'])
+    def test_owner_can_correct_assignee_without_altering_the_task_or_due(self):
+        f=self.fixture();f.send('Купи молоко завтра');before=f.tasks()[0];f.command('/tasks')
+        self.query(f,self.key(f,'Действия'));self.query(f,self.key(f,'Изменить'))
+        f.command('исполнитель: неизвестный')
+        self.assertEqual(f.tasks()[0],before)
+        f.clear();f.command('Исполнитель: собеседник');after=f.tasks()[0]
+        self.assertEqual((after['id'],after['body'],after['due']),(before['id'],before['body'],before['due']))
+        self.assertEqual((after['assignee'],after['feedback']),('peer','assignee_corrected_by_user'))
+        self.assertEqual(after['revision'],before['revision']+1)
+        self.assertEqual([method for method,_ in f.jobs()],['editMessageText'])
+        self.query(f,self.key(f,'Действия'));self.assertIn('Исполнитель: собеседник',f.jobs()[-2][1]['text'])
+    def test_explicit_feedback_cannot_be_replayed_or_submitted_by_a_peer(self):
+        f=self.fixture();f.send('Купи молоко');f.command('/tasks')
+        self.query(f,self.key(f,'Действия'));correct=self.key(f,'Верно')
+        self.query(f,correct,owner=22);self.assertIsNone(f.tasks()[0].get('feedback'))
+        self.query(f,correct)
+        self.assertEqual(f.tasks()[0]['feedback'],'correct_by_user')
+        self.query(f,self.key(f,'Действия'));wrong=self.key(f,'Это не задача')
+        self.query(f,wrong);self.query(f,wrong)
+        self.assertEqual(f.tasks()[0]['status'],'CANCELLED')
+        self.assertEqual(f.tasks()[0]['feedback'],'misclassified')
+        self.assertEqual(f.store.get('memory_false_positives',11),1)
     def test_queued_ui_metadata_removed_in_async_build_and_invalid_after_disconnect(self):
         from journal_runtime import Runtime, Metrics
         from types import SimpleNamespace

@@ -7,6 +7,7 @@ from journal_diff import atoms, compare, markup, paginate, units
 from journal_icons import heading
 
 MODES = ('detailed', 'inline', 'compact')
+ASSIGNEE_LABELS = {'owner':'владелец профиля','joint':'вместе','peer':'собеседник','counterpart':'собеседник'}
 
 
 @dataclass(frozen=True)
@@ -81,7 +82,8 @@ def task_notification(item, prefix, labels):
     title,*details=prefix.splitlines()
     when=(item.get('temporal') or {}).get('label', 'не указан')
     deadline='\n'.join(details) if details else 'Срок: '+when
-    return title+'\n'+item['body']+'\n'+deadline+'\nИсточник: '+source
+    assignee = ASSIGNEE_LABELS.get(item.get('assignee'), 'уточняется')
+    return title+'\n'+item['body']+'\n'+deadline+'\nИсполнитель: '+assignee+'\nИсточник: '+source
 
 
 def task_manager(items, *, view='all', page=0, selected=None, zone='Europe/Moscow', now=0, callback=lambda a: a):
@@ -108,11 +110,14 @@ def task_manager(items, *, view='all', page=0, selected=None, zone='Europe/Mosco
             keys.append([button(('Свернуть' if selected == item['id'] else 'Действия') + f' · {index}', callback('select.' + item['id']))])
             if selected == item['id']:
                 lines += [quote(escape(item['body']))]
-                lines += ['Часовой пояс: '+escape(item.get('timezone',zone)),
+                lines += ['Исполнитель: '+ASSIGNEE_LABELS.get(item.get('assignee'), 'уточняется'),
+                          'Часовой пояс: '+escape(item.get('timezone',zone)),
                           'Источник: '+escape(item.get('source_type','text'))]
                 rev = str(item['revision']); ident = item['id']
                 actions = [('done', '✓ Выполнить'), ('snooze', 'Отложить'), ('edit', 'Изменить'), ('cancel', 'Отменить')]
                 if item['status'] == 'NEEDS_CONFIRMATION': actions.insert(0, ('confirm', 'Подтвердить'))
+                else:actions.append(('correct','Верно'))
+                actions.append(('false_positive','Это не задача'))
                 for start in range(0, len(actions), 2):
                     keys.append([button(label, callback(action + '.' + ident + '.' + rev)) for action, label in actions[start:start+2]])
         if not filtered: lines.append('\nПока нет задач.')

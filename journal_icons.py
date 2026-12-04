@@ -49,7 +49,8 @@ BUTTON_ACTIONS = {
     "nav.scoped": "search", "nav.source": "source", "nav.related": "contacts",
     "next": "forward", "prev": "back", "back": "back", "reset": "refresh",
     "download": "download", "toggle": "expand", "confirm": "check", "done": "check",
-    "cancel": "back", "due": "calendar", "snooze": "clock",
+    "cancel": "back", "due": "calendar", "snooze": "clock", "correct": "success",
+    "false_positive": "warning", "nav.file_chat": "contacts",
 }
 CALLBACK = re.compile(r"(?:ds|ju|jb):[0-9a-f]{12}:[0-9]{1,8}:([a-z0-9_.-]{1,39})")
 PLATFORM_BUTTONS = {"Мои чаты":"contacts", "Выбрать диалог":"contacts", "Родные настройки Telegram":"settings"}
