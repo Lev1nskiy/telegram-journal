@@ -64,3 +64,9 @@ class NarrationTest(unittest.TestCase):
         self.assertEqual(account.tasks()[0]["body"], "перекрой дальние ворота")
         plan = classify("Мы договорились вместе проверить задвижку завтра", "peer")
         self.assertEqual(plan.reason, "EXPLICIT_JOINT_AGREEMENT")
+
+    def test_modifier_is_not_mistaken_for_the_subject_of_an_instruction(self):
+        account = self.account()
+        account.send("Из фотолаборатории пришли белые конверты без марок")
+        account.send("Пришли белые конверты в фотолабораторию")
+        self.assertEqual([row["body"] for row in account.tasks()], ["Пришли белые конверты в фотолабораторию"])

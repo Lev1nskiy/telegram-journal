@@ -146,8 +146,16 @@ def _past_or_imperative(words, index, variants):
         if forms and forms[0][1] == "PREP":
             break
         bare.append(word)
-    after_case = [nominal_cases(word, minimum=.015) for word in bare]
-    postposed = [nominal_cases(word, past[4], .015) for word in bare]
+    heads = [
+        word for i, word in enumerate(bare)
+        if not (
+            i + 1 < len(bare)
+            and (forms := morphology(word)) and forms[0][1] == "ADJF"
+            and (next_forms := morphology(bare[i + 1])) and next_forms[0][1] in ("NOUN", "ADJF")
+        )
+    ]
+    after_case = [nominal_cases(word, minimum=.015) for word in heads]
+    postposed = [nominal_cases(word, past[4], .015) for word in heads]
     clear_subject = any("nomn" in cases and "accs" not in all_cases for cases, all_cases in zip(postposed, after_case))
     origin = _SOURCE_FRAME.search(" ".join(before)) or (
         any("datv" in nominal_cases(word) for word in before)
