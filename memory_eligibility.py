@@ -124,6 +124,9 @@ _CLAUSE = re.compile(r"[;.!?]+|[,—](?!\s*(?:что|чтобы|как)\b)\s*")
 _SUBORDINATE = re.compile(r"\b(?:что|чтобы|как|когда)\b")
 _EXPLICIT_NECESSITY = re.compile(r"\b(?:нужно|надо|необходимо|должен|должна)\b")
 _SOURCE_FRAME = re.compile(r"\b(?:из|с|со|от)\s+[а-яa-z]{2,}\b")
+_CONFIRMATION_TEXT = re.compile(
+    r"(?:да(?:,? (?:давай|договорились))?|хорошо|ок(?:ей)?|ладно|согласен|согласна|подтверждаю|договорились|подходит|сделаю)(?:\s+по\s+[а-я0-9 -]+)?[.! ]*"
+)
 
 
 def _past_or_imperative(words, index, variants):
@@ -171,10 +174,10 @@ def _past_or_imperative(words, index, variants):
 def past_narration(text):
     """Resolve conflicting readings at the clause level before scoring an intent."""
     from journal_nlp import (
-        CANCEL, CONFIRM, DONE, INDIRECT_REQUEST, contextual_analysis, joint_agreement, morphology, polite_conditional,
+        CANCEL, DONE, INDIRECT_REQUEST, contextual_analysis, joint_agreement, morphology, polite_conditional,
     )
 
-    if CANCEL.search(text) or DONE.search(text) or CONFIRM.fullmatch(text) or polite_conditional(text):
+    if CANCEL.search(text) or DONE.search(text) or _CONFIRMATION_TEXT.fullmatch(text) or polite_conditional(text):
         # The existing lifecycle rules still confirm a completion or cancellation
         # against a matching task. This check only rejects automatic new actions.
         return False
@@ -523,12 +526,7 @@ def context_admissible(text, intent):
     if intent == "confirmation":
         if re.fullmatch(r"(?:я )?(?:беру|возьму) (?:это )?на себя[.! ]*|(?:я )?займусь этим[.! ]*|это на мне[.! ]*",t):
             return True
-        return bool(
-            re.fullmatch(
-                r"(?:да(?:,? (?:давай|договорились))?|хорошо|ок(?:ей)?|ладно|согласен|согласна|подтверждаю|договорились|подходит|сделаю)(?:\s+по\s+[а-я0-9 -]+)?[.! ]*",
-                t,
-            )
-        )
+        return bool(_CONFIRMATION_TEXT.fullmatch(t))
     if intent in ("cancel", "complete"):
         return "?" not in t and not re.search(
             r"\b(?:вчера|раньше|было|были|бы|обычно|каждый|он|она|они)\b", t
