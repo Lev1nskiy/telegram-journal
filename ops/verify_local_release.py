@@ -7,12 +7,18 @@ from pathlib import Path,PurePosixPath
 REPOSITORY='Lev1nskiy/telegram-journal'
 BASELINE='d657f9832db406037db7f5b0130f4a9e967584d2'
 HISTORICAL_MEMORY_BASELINE='8e2b0a05ad1534a458f28e1da5236ced8a5c69fd'
-PRODUCT_GATES={'regression','baseline_regression','manifest','memory_compatibility','memory_acceptance','nlp_quality',
+PRODUCT_GATES={'regression','baseline_regression','manifest','memory_compatibility','memory_acceptance','memory_narration','nlp_quality',
                'deep_search_quality','cross_message_quality','emoji_live','voice_asr','linux_release','resource_profile'}
 MEMORY_ACCEPTANCE_SHA='3f15d5d6340164f26783a5ad87150845243d9d96d4d52c2ea26589d35aec413b'
+NARRATION_BASELINE='16127773c3aaf953443ca4529362e6743de92894'
+NARRATION_CORPORA={
+    'development':('06ce90121ea4e6f15264430ce392bb9d83a6646d5bb9d071925fae4c23f82053',120),
+    'audit':('8902c16b72099a48086827b2f8b0dcec2dda4ebd89469411826c318c7a1fa9f4',40),
+}
 SEARCH_RANKED_SHA='a4fafe001895d0276552e18d28ef3febbf9ec1d8ea31bca9eb1c5afb04fd348b'
 QUALITY_REPORTS={'memory-candidate.json','memory-baseline.json','nlp-quality.json','memory-acceptance.json','deep-search.json',
-                 'context-252.json','live-readiness-252.json'}
+                 'context-252.json','live-readiness-252.json',
+                 'memory-narration-development.json','memory-narration-audit.json'}
 class Rejected(ValueError):pass
 def digest(path):
     h=hashlib.sha256()
@@ -71,6 +77,17 @@ def quality_gates(reports,commit):
                 and historical['recall']>=max(.90,old['recall']))
     nlp=load('nlp-quality.json')
     fresh=load('memory-acceptance.json')
+    narration={key:load(f'memory-narration-{key}.json') for key in NARRATION_CORPORA}
+    def narration_ok(key, report):
+        corpus, pairs = NARRATION_CORPORA[key]
+        return (
+            report.get('source_commit') == commit and report.get('working_tree_dirty') is False
+            and report.get('comparison_commit') == NARRATION_BASELINE
+            and report.get('corpus_sha256') == corpus and report.get('pairs') == pairs
+            and report.get('split') == key and report.get('lost_previous_positives') == []
+            and report.get('quality_gate') == 'PASS'
+            and thresholds(report.get('metrics', {}), .95, .90, .01, 'false_positive_rate')
+        )
     search=load('deep-search.json')
     ranked=search.get('ranked_results',{})
     hybrid=ranked.get('topic_hybrid',{})
@@ -97,6 +114,7 @@ def quality_gates(reports,commit):
                                    and fresh.get('corpus_sha256')==MEMORY_ACCEPTANCE_SHA
                                    and fresh.get('independent_of_tuning') is True
                                    and thresholds(fresh.get('metrics',{}),.95,.90,.01,'false_positive_rate')),
+        'memory_narration':status(all(narration.values()),all(narration_ok(key, report) for key,report in narration.items())),
         'deep_search_quality':status(search,exact(search) and search.get('quality_gate')=='PASS'
                                      and search.get('evaluation')=='hybrid_runtime_v1'
                                      and search.get('corpus_sha256')==SEARCH_RANKED_SHA and ranked_ok

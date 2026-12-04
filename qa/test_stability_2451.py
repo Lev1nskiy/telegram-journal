@@ -174,15 +174,15 @@ class ReleaseResourceTest(unittest.TestCase):
                 with self.assertRaises(ValueError):check(root,root,root)
             self.assertEqual((root/'payload').read_bytes(),b'fixture')
 
-    def test_release_baseline_is_exact_published_245_and_runtime_is_independent(self):
+    def test_release_baseline_is_exact_installed_2511_and_runtime_is_independent(self):
         root=Path(__file__).resolve().parents[1]
         shell=(root/'ops/install_candidate.sh').read_text()
-        self.assertIn('runtime=/opt/journal-runtime-2.5.1.1',shell)
-        self.assertIn('baseline_2_5_1.sha256',shell)
+        self.assertIn('runtime=/opt/journal-runtime-2.5.2',shell)
+        self.assertIn('baseline_2_5_1_1.sha256',shell)
         self.assertNotIn('baseline_2_4_5_2.sha256',shell)
         self.assertNotIn('baseline_2_4_4.sha256',shell)
         self.assertIn('prepare_rollback_2511.py',shell)
-        self.assertIn('8e2b0a05ad1534a458f28e1da5236ced8a5c69fd',shell)
+        self.assertIn('d657f9832db406037db7f5b0130f4a9e967584d2',shell)
         self.assertIn('phase=recovery',shell)
         self.assertIn('phase=migration',shell)
         self.assertIn('flock -n 9',shell)

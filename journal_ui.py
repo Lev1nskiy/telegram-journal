@@ -172,6 +172,8 @@ class JournalUI:
                     keys.append(row)
             if len(lines)==1:lines.append('\nДоступных совпадений нет.')
             if state.get('more'):keys.append([button('Далее',callback('results.next'))])
+            if state.get('files') and getattr(self.store.search,'deep',False):
+                keys.append([button('Выбрать диалог',callback('nav.file_chat'))])
             keys += [[button('Новый поиск',callback('nav.search')),button('Задачи',callback('nav.tasks'))],[button('Файлы',callback('nav.files')),button('Настройки',callback('nav.settings'))]]
             lines.append('\nДо 3 результатов на странице; окно поиска — до 1500 версий.')
             return Card('\n'.join(lines),keys)
@@ -287,10 +289,10 @@ class JournalUI:
                 state.pop('chat',None);state.update(kind='prompt',prompt='Отправь поисковый запрос (до 200 символов). Ищу только в доступных архивах этого профиля.\n/cancel — отменить ввод.')
                 self.store.put({'token':token,'field':'search'},'ui_input',owner,expires_at=min(state['expires'],int(time.time())+300))
             elif target=='files':
-                if getattr(self.store.search,'deep',False):
-                    self.store.search.open_picker(owner,target='files',message=state['message'])
-                    self.ack(owner,query,'Выберите диалог.');return True
                 state.pop('chat',None);self.load_results(token,state,files=True)
+            elif target=='file_chat' and state.get('files') and getattr(self.store.search,'deep',False):
+                self.store.search.open_picker(owner,target='files',message=state['message'])
+                self.ack(owner,query,'Выберите диалог.');return True
             elif target in ('scoped','source','related') and getattr(self.store.search,'deep',False):
                 chat=state.get('chat');version=state.get('latest')
                 if state['kind']=='task' and target=='source':

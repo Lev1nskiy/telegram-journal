@@ -32,6 +32,11 @@ def legacy_clauses(text):
         flags=re.I,
     )
     from journal_nlp import morphology, normalize
+    from memory_eligibility import exclusion
+
+    whole_reason = exclusion(text)
+    if whole_reason == "PAST_NARRATION_NO_INDEPENDENT_ACTION":
+        return [text]
 
     conjunctions = re.split(r"\s+и\s+", text, flags=re.I)
     if (1 < len(conjunctions) <= 6
@@ -41,8 +46,7 @@ def legacy_clauses(text):
             return any((v:=morphology(word)) and v[0][1] == "VERB"
                        for word in tokens)
         # Do not split objects ("документы и билеты"), quotations or negation from its action.
-        from memory_eligibility import evidence, exclusion
-        hard_exclusion = exclusion(text) in {
+        hard_exclusion = whole_reason in {
             "COURTESY_WITHOUT_DELIVERABLE", "HABIT_OR_GENERAL_RULE",
             "WISH_OR_HYPOTHESIS", "THIRD_PARTY_OBLIGATION",
         }
@@ -92,7 +96,8 @@ def segments(text):
         return [Segment(v,0,len(text)) for v in legacy_clauses(text)]
     from journal_nlp import morphology,normalize
     from memory_eligibility import exclusion
-    if exclusion(text)=='REPORTED_SPEECH_NOT_NEW_TASK':
+    whole_reason = exclusion(text)
+    if whole_reason in ('REPORTED_SPEECH_NOT_NEW_TASK', 'PAST_NARRATION_NO_INDEPENDENT_ACTION'):
         return [Segment(text,0,len(text))]
     if re.search(r'[«»"“”]|\b(?:сказал|сказала|спросил|спросила|попросил|попросила|цитирую|цитата|если|предположим|допустим|шутка)\b',text,re.I):
         return [Segment(text,0,len(text))]
@@ -136,15 +141,13 @@ def segments(text):
                     and (before[punctuation[-1].start()]==';' or first[2]=='impr')):
                 prefix_cut=punctuation[-1].end()
     if len(predicates)<2 and prefix_cut is None:
-        from memory_eligibility import exclusion
-        if exclusion(text) in {'UNCERTAIN_INTENTION','UNCERTAIN_COMMITMENT',
+        if whole_reason in {'UNCERTAIN_INTENTION','UNCERTAIN_COMMITMENT',
                                'NON_COMMITTAL_RESPONSE','UNCONFIRMED_COMMITMENT'}:
             # 'не обещаю, но отправлю' is one hedged proposition. Legacy comma/но
             # splitting must not turn the second half into a firm commitment.
             return [Segment(text,0,len(text))]
         return [Segment(v,0,len(text)) for v in legacy_clauses(text)]
-    from memory_eligibility import exclusion
-    if exclusion(text) in ('COURTESY_WITHOUT_DELIVERABLE','HABIT_OR_GENERAL_RULE','WISH_OR_HYPOTHESIS','THIRD_PARTY_OBLIGATION'):
+    if whole_reason in ('COURTESY_WITHOUT_DELIVERABLE','HABIT_OR_GENERAL_RULE','WISH_OR_HYPOTHESIS','THIRD_PARTY_OBLIGATION'):
         return [Segment(text,0,len(text))]
     boundaries=[0]+([prefix_cut] if prefix_cut else []);explicit_boundaries=[True] if prefix_cut else []
     previous=predicates[0]

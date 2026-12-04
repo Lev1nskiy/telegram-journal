@@ -2,7 +2,7 @@
 import copy,hashlib,json,tempfile,time,unittest,zipfile
 from pathlib import Path
 from ops.verify_local_release import (verify,Rejected,BASELINE,HISTORICAL_MEMORY_BASELINE,REPOSITORY,PRODUCT_GATES,
-                                      MEMORY_ACCEPTANCE_SHA,SEARCH_RANKED_SHA)
+                                      MEMORY_ACCEPTANCE_SHA,NARRATION_BASELINE,NARRATION_CORPORA,SEARCH_RANKED_SHA)
 class LocalReleaseTest(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name);self.stage=self.root/'stage';self.stage.mkdir();self.reports=self.root/'reports';self.reports.mkdir();self.sha='b'*40;self.now=time.time()
@@ -32,6 +32,10 @@ class LocalReleaseTest(unittest.TestCase):
                                     ranked_results=dict(topic_hybrid=dict(**search_metrics,precision_at_5=.92,recall_at_5=.92,ndcg_at_5=.95,mrr=.95,correct_empty=1),
                                                         baseline_hybrid=dict(ndcg_at_5=.65,mrr=.8))),
         }
+        for key,(checksum,count) in NARRATION_CORPORA.items():
+            values[f'memory-narration-{key}.json']=dict(
+                quality_gate='PASS',source_commit=self.sha,working_tree_dirty=False,comparison_commit=NARRATION_BASELINE,
+                corpus_sha256=checksum,pairs=count,split=key,lost_previous_positives=[],metrics=memory_metrics)
         for name,value in values.items():(self.reports/name).write_text(json.dumps(value),encoding='utf-8')
         self.value=dict(repository=REPOSITORY,commit=self.sha,baseline=BASELINE,created_at=self.now,expires_at=self.now+3600,readiness='GO',gates={k:'PASS' for k in PRODUCT_GATES},archive_sha256=self.digest(self.archive),manifest_sha256=self.digest(self.stage/'SHA256SUMS'))
         self.policy=dict(repository=REPOSITORY,approved_commits=[self.sha],minimum_tests=1);self.approve()
@@ -62,6 +66,10 @@ class LocalReleaseTest(unittest.TestCase):
     def test_search_evidence_from_other_commit_rejected(self):self.update_report('deep-search.json',lambda d:d['local_execution'].update(source_commit='c'*40));self.rejects()
     def test_memory_regression_rejected(self):self.update_report('memory-candidate.json',lambda d:d['historical_frozen_metrics'].update(recall=.89));self.rejects()
     def test_memory_acceptance_must_be_held_out(self):self.update_report('memory-acceptance.json',lambda d:d.update(independent_of_tuning=False));self.rejects()
+    def test_narration_cannot_pass_after_losing_a_previous_true_positive(self):
+        self.update_report('memory-narration-audit.json',lambda d:d.update(lost_previous_positives=['001-pos']));self.rejects()
+    def test_narration_audit_is_bound_to_its_corpus(self):
+        self.update_report('memory-narration-audit.json',lambda d:d.update(corpus_sha256='a'*64));self.rejects()
     def test_baseline_other_sha_rejected(self):self.update_report('baseline.json',lambda d:d.update(source_commit='c'*40));self.rejects()
     def test_unverified_telegram_design_cannot_be_approved(self):
         self.update_report('live-readiness-252.json',lambda d:d['emoji_live'].update(result='NOT_VERIFIED'));self.rejects()

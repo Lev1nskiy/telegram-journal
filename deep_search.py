@@ -399,11 +399,10 @@ class DeepSearch(ArchiveSearch):
             if ui:
                 self.store.forget('ds_input',owner)
                 target=action[4:]
-                if target=='files':
-                    self.open_picker(owner,target='files',message=state['message'])
-                    acknowledge('Выберите диалог.');return True
                 new_token,new_state=ui.new(owner,target,view='all')
                 new_state['message']=state['message']
+                if target=='files':
+                    ui.load_results(new_token,new_state,files=True)
                 ui.save(new_token,new_state)
                 ui.send(owner,ui.render(new_token,new_state),message=state['message'],state=new_state)
             acknowledge('Готово.');return True

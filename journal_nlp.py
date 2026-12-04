@@ -47,6 +47,9 @@ CONFIRM = re.compile(
     r"^(?:да(?:,? (?:давай|договорились))?|хорошо|ок(?:ей)?|ладно|соглас(?:ен|на)|подтверждаю|договорились|подходит|сделаю)(?:[.! ]|$)",
     re.I,
 )
+INDIRECT_REQUEST = re.compile(
+    r"\b(?:мне (?:нужно|надо|важно)|я (?:прошу|поручаю))\s*,?\s+чтобы\s+(?:ты|вы)\s+(.+)"
+)
 NUMBERS = {
     "один": 1,
     "одну": 1,
@@ -192,6 +195,19 @@ def morphology(word):
                 p.score,
             )
             for p in warmup().parse(word)[:12]
+        )
+
+
+@lru_cache(maxsize=4096)
+def nominal_cases(word, number=None, minimum=0.15):
+    """Bounded grammatical readings of an argument next to a predicate."""
+    with MORPH_LOCK:
+        return frozenset(
+            p.tag.case
+            for p in warmup().parse(word)[:12]
+            if p.tag.POS in ("NOUN", "NPRO")
+            and (number is None or p.tag.number in (number, None))
+            and p.score >= minimum
         )
 
 
@@ -594,7 +610,7 @@ def classify_rules(text, role, confirmed=False):
         _,_,verbs,_,_=evidence(re.sub(r'^напомни(?:\s+мне)?[,: ]*','',t))
         if verbs:return Decision('explicit_reminder','owner',text.strip(),.99,'create','EXPLICIT_NEGATED_REMINDER')
     # Косвенная просьба с явным адресатом, а не любое придаточное «чтобы».
-    indirect=re.search(r'\b(?:мне (?:нужно|надо|важно)|я (?:прошу|поручаю))\s*[,]?\s*чтобы\s+(?:ты|вы)\s+(.+)',t)
+    indirect=INDIRECT_REQUEST.search(t)
     if indirect and not re.search(r'\b(?:не|если|бы)\b',indirect[1]):
         from memory_eligibility import evidence,SOCIAL,STATE
         _,tokens,verbs,nouns,_=evidence(indirect[1])
