@@ -4,6 +4,7 @@ from html import escape
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from journal_diff import atoms, compare, markup, paginate, units
+from journal_icons import heading
 
 MODES = ('detailed', 'inline', 'compact')
 
@@ -49,7 +50,7 @@ def edit_card(old, new, *, mode='detailed', page=0, zone='Europe/Moscow', conten
     left, right = atoms(before, oe), atoms(after, ne)
     author = escape(new.get('sender_name') or 'Автор неизвестен')
     if new.get('sender_username'): author += ' · @' + escape(new['sender_username'])
-    head = '<b>✏️ Сообщение изменено</b>\n' + author
+    head = heading('edit','Сообщение изменено') + '\n' + author
     a, b = paginate(left), paginate(right); pages = max(len(a), len(b))
     page = max(0, min(page, pages - 1))
     first = markup(a[page]) if page < len(a) else '[Эта часть закончилась]'
@@ -67,7 +68,7 @@ def deletion_card(data, observed, *, page=0, zone='Europe/Moscow', content=None)
     if data and data.get('sender_username'): author += ' · @' + data['sender_username']
     body = content(data) if content else (data or {}).get('message_text') or 'Копии нет: сообщение не поступило в архив.'
     chunks = paginate(atoms(body), 2400); page = max(0, min(page, len(chunks)-1))
-    text = '<b>🗑 Удалённое сообщение</b>\n' + escape(author) + '\n\n' + quote(markup(chunks[page]))
+    text = heading('delete','Удалённое сообщение') + '\n' + escape(author) + '\n\n' + quote(markup(chunks[page]))
     text += '\nОтправлено: ' + clock((data or {}).get('sent_at'), zone)
     text += '\nУдаление зарегистрировано: ' + clock(observed, zone)
     if len(chunks) > 1: text += f' · часть {page+1}/{len(chunks)}'

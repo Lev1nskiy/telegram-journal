@@ -1,7 +1,7 @@
 """Offline trust: пакет, SHA и QA не могут одобрить сами себя."""
 import copy,hashlib,json,tempfile,time,unittest,zipfile
 from pathlib import Path
-from ops.verify_local_release import (verify,Rejected,BASELINE,REPOSITORY,PRODUCT_GATES,
+from ops.verify_local_release import (verify,Rejected,BASELINE,HISTORICAL_MEMORY_BASELINE,REPOSITORY,PRODUCT_GATES,
                                       MEMORY_ACCEPTANCE_SHA,SEARCH_RANKED_SHA)
 class LocalReleaseTest(unittest.TestCase):
     def setUp(self):
@@ -19,7 +19,12 @@ class LocalReleaseTest(unittest.TestCase):
             'regression.json':regression,
             'baseline.json':{**regression,'source_commit':BASELINE},
             'memory-candidate.json':dict(source_commit=self.sha,working_tree_dirty=False,frozen_251_sha256='a'*64,historical_frozen_metrics=dict(precision=1,recall=.94)),
-            'memory-baseline.json':dict(source_commit=BASELINE,frozen_251_sha256='a'*64,historical_frozen_metrics=dict(precision=1,recall=.85)),
+            'memory-baseline.json':dict(source_commit=HISTORICAL_MEMORY_BASELINE,frozen_251_sha256='a'*64,historical_frozen_metrics=dict(precision=1,recall=.85)),
+            'context-252.json':dict(source_commit=self.sha,working_tree_dirty=False,expected_tasks=10,
+                                    duplicates=0,cross_message_resolution=.9),
+            'live-readiness-252.json':dict(source_commit=self.sha,**{
+                name:dict(result='PASS',evidence='synthetic verifier fixture') for name in
+                ('emoji_live','voice_asr','linux_release','resource_profile')}),
             'nlp-quality.json':dict(**exact,metrics=memory_metrics),
             'memory-acceptance.json':dict(**exact,metrics=memory_metrics,corpus_sha256=MEMORY_ACCEPTANCE_SHA,independent_of_tuning=True),
             'deep-search.json':dict(**exact,evaluation='hybrid_runtime_v1',corpus_sha256=SEARCH_RANKED_SHA,
@@ -58,3 +63,5 @@ class LocalReleaseTest(unittest.TestCase):
     def test_memory_regression_rejected(self):self.update_report('memory-candidate.json',lambda d:d['historical_frozen_metrics'].update(recall=.89));self.rejects()
     def test_memory_acceptance_must_be_held_out(self):self.update_report('memory-acceptance.json',lambda d:d.update(independent_of_tuning=False));self.rejects()
     def test_baseline_other_sha_rejected(self):self.update_report('baseline.json',lambda d:d.update(source_commit='c'*40));self.rejects()
+    def test_unverified_telegram_design_cannot_be_approved(self):
+        self.update_report('live-readiness-252.json',lambda d:d['emoji_live'].update(result='NOT_VERIFIED'));self.rejects()

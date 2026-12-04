@@ -29,6 +29,7 @@ from archive_media import MAX_FILE
 from dialog_archive import MAX_MEDIA, is_ephemeral
 from journal_accounts import Accounts
 from journal_access import valid_connection
+from journal_icons import IconDispatch
 
 
 @dataclass
@@ -189,6 +190,7 @@ class Runtime:
     def __init__(self, bot, path, key, bot_id, transport, config=None, probe_fetch=None):
         self.bot, self.path, self.key, self.bot_id = bot, Path(path), key, bot_id
         self.api, self.config = transport, config or Config()
+        self.icons = IconDispatch.configured()
         self.metrics = transport.metrics
         self.probe_fetch = probe_fetch
         self.command_menu = None
@@ -569,7 +571,8 @@ class Runtime:
                 store.say(owner, f'Journal {self.bot.VERSION}. Ваша очередь: {queued}.')
             else:
                 account.store.memory.last_reason=None
-                if (update.get('message') or {}).get('text', '').split()[:1] in (['/archive_export'], ['/archive_export_csv']):
+                parts=private.get('text', '').split()
+                if len(parts)>1 and parts[0] in ('/archive_export','/archive_export_csv'):
                     store.say(owner, 'Запрос принят. Формирую архив.')
                 self.bot.handle(store, update, None, lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError('Unresolved connection')),
                                 account.diagnostics, received)
@@ -617,6 +620,7 @@ class Runtime:
 
     def build(self, account, item):
         job, blob, attempts, created, method, payload, _heavy = item
+        if '_journal_icon' in payload:payload={k:v for k,v in payload.items() if k!='_journal_icon'}
         started = time.monotonic()
         store = account.store
         if method=='answerCallbackQuery':return method,{k:v for k,v in payload.items() if k!='_journal_owner'},None
@@ -772,7 +776,14 @@ class Runtime:
                     self.metrics.sample('send_wait_seconds', max(0, time.time()-item[3]))
                     self.send_after[owner] = time.time()+1
                     try:
-                        result=await self.api.call(method, _upload=upload, **params)
+                        raw=item[5]
+                        if any(k in raw for k in ('_journal_icon','_journal_ui','_morning_briefing')) and method in ('sendMessage','editMessageText'):
+                            async def still_valid():
+                                return await self.work(owner,self.valid,item)
+                            semantic='morning' if '_morning_briefing' in raw else raw.get('_journal_icon')
+                            result=await self.icons.send(self.api.call,self.bot.ApiError,method,params,upload,still_valid,semantic=semantic)
+                        else:
+                            result=await self.api.call(method, _upload=upload, **params)
                     except self.bot.ApiError as initial:
                         if initial.code != 400 or not await self.work(owner, self.valid, item):
                             raise

@@ -31,8 +31,10 @@ def valid_connection(connection, cid, owner=None):
 
 class NativeAccess:
     def __init__(self, store):
+        from contact_directory import ContactDirectory
         self.store, self.db = store, store.db
         self.db.execute('CREATE TABLE IF NOT EXISTS jn_dialogs(scope BLOB PRIMARY KEY, data BLOB NOT NULL)')
+        self.directory = ContactDirectory(self)
 
     def connected(self, cid):
         # Old conn booleans remain readable; never invent a connection for old data.
@@ -69,10 +71,12 @@ class NativeAccess:
         for (scope, blob) in self.db.execute('SELECT scope,data FROM jn_dialogs').fetchall():
             if self.store.unpack(blob)['cid'] == cid:
                 self.db.execute('DELETE FROM queue WHERE id IN (SELECT id FROM ja_queue WHERE scope=?)', (scope,))
+                self.directory.revoke(scope)
         # Also cover pre-2.4.3 queues, without rewriting any old archive records.
         for (scope, blob) in self.db.execute('SELECT scope,observation FROM ja_messages GROUP BY scope').fetchall():
             if self.store.unpack(blob)['business_connection_id'] == cid:
                 self.db.execute('DELETE FROM queue WHERE id IN (SELECT id FROM ja_queue WHERE scope=?)', (scope,))
+                self.directory.revoke(scope)
         self.store.forget('ja_search', self.store.get('owner'))
 
     def discover(self, owner, msg, now):

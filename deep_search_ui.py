@@ -3,6 +3,7 @@ from html import escape
 import time
 from archive_search import PAGE_SIZE,excerpt
 from journal_renderer import Card,button,clock,quote
+from journal_icons import heading
 
 
 def clip(text,budget=2200):
@@ -27,14 +28,14 @@ def render(search,token,state):
     visible=search.visible(state);zone=search.zone(state['owner']);view=state['view']
     if view=='search_settings':
         filters=state['filters'];active=sum(value not in (None,False,'all') for value in filters.values())
-        return Card('<b>⚙️ Настройки поиска</b>\nРежим: '+MODES[state['mode']]+f'\nАктивных фильтров: {active}',
+        return Card(heading('settings','Настройки поиска')+'\nРежим: '+MODES[state['mode']]+f'\nАктивных фильтров: {active}',
           [[b('🔎 Гибридный','mode.hybrid'),b('🧠 По смыслу','mode.semantic')],[b('🎯 Точный','mode.exact')],
            [b('📅 Период','period'),b('💬 Чат','chats')],[b('📎 Тип и фильтры','filters'),b('Сбросить фильтры','reset')],
            [b('Задачи','nav.tasks'),b('Настройки','nav.settings'),b('Файлы','nav.files')],[b('← К результатам','results')]]),[]
     if view=='results':
         pages=max(1,(len(visible)+PAGE_SIZE-1)//PAGE_SIZE);state['page']=max(0,min(state['page'],pages-1));start=state['page']*PAGE_SIZE
         page=visible[start:start+PAGE_SIZE];refs=[]
-        lines=['<b>🔍 Результаты поиска</b>','Запрос: '+escape(state['query']),'Режим: '+MODES[state['mode']],f'Найдено: {len(visible)} · Страница: {state["page"]+1}/{pages}']
+        lines=[heading('search','Результаты поиска'),'Запрос: '+escape(state['query']),'Режим: '+MODES[state['mode']],f'Найдено: {len(visible)} · Страница: {state["page"]+1}/{pages}']
         selectors=[]
         for number,(reference,source) in enumerate(page,1):
             refs.append(source);data=source['data']
@@ -63,14 +64,26 @@ def render(search,token,state):
     if variant in ('history','transcript'):
         old,refs=search.render_legacy(token,state);lines=[old.text]
     elif variant=='context':
+        from dialogue_state import reply_or_topic_score
+        from intelligence_context import words
+        from search_relevance_v3 import reply_chain
+        now=time.time()
+        ancestors=reply_chain(search.index,source,now)
+        reply_versions={item['version'] for item in ancestors}
+        source_words=words(source['semantic_text'])
         rows=search.store.db.execute('''SELECT latest FROM ja_messages WHERE scope=? AND retain_until>?
-          AND sent_sort BETWEEN ? AND ? ORDER BY sent_sort,id LIMIT 200''',
-          (bytes.fromhex(source['scope']),time.time(),data['sent_at']-3600,data['sent_at']+3600)).fetchall()
-        neighbors=[]
+          AND sent_sort BETWEEN ? AND ? ORDER BY ABS(sent_sort-?),id LIMIT 48''',
+          (bytes.fromhex(source['scope']),now,data['sent_at']-3600,data['sent_at']+3600,data['sent_at'])).fetchall()
+        neighbors={item['ident']:item for item in ancestors}
         for (version,) in rows:
-            item=search.index.read_source(version)
-            if item and item['chat']==source['chat'] and item['ident']!=source['ident']:neighbors.append(item)
-        neighbors.append(source);neighbors.sort(key=lambda v:(v['data']['sent_at'],v['version']))
+            item=search.index.read_source(version,now)
+            if (not item or item['chat']!=source['chat'] or item['ident']==source['ident']
+                    or item['data']['business_connection_id']!=data['business_connection_id']):continue
+            same_topic=len(source_words & words(item['semantic_text']))
+            explicit=(version in reply_versions or item['data'].get('reply_to_message_id')==data['message_id'])
+            if reply_or_topic_score(explicit=explicit,overlap=same_topic,age=abs(item['data']['sent_at']-data['sent_at'])) is not None:
+                neighbors[item['ident']]=item
+        neighbors=sorted([*neighbors.values(),source],key=lambda v:(v['data']['sent_at'],v['version']))
         center=neighbors.index(source);start=max(0,min(center-2+state.get('context_shift',0),max(0,len(neighbors)-5)))
         state['context_start']=start;state['context_total']=len(neighbors)
         lines=[f'<b>💬 Контекст результата №{position+1}</b>']

@@ -164,6 +164,16 @@ def exclusion(text):
     ):
         return "THIRD_PARTY_OBLIGATION"
     from journal_nlp import morphology
+    named_obligation = re.match(r"^\s*([^,.;:!?]{1,96})\s+(?:должен|должна|должны|обязан|обязана|обязаны)\b", t)
+    if named_obligation and not any(p[2]=="impr" for _,p in verbs):
+        subject = re.findall(r"[а-яa-z]+", named_obligation[1])
+        temporal_subjects = {"утро","вечер","ночь","день","понедельник","вторник","среда","четверг",
+                             "пятница","суббота","воскресенье","неделя","месяц","год","час","минута","срок"}
+        if not {"я","мы","ты","вы","мне","нам","вам","тебе"}.intersection(subject) and any(
+            (analyses:=morphology(word)) and analyses[0][1]=="NOUN" and analyses[0][0] not in temporal_subjects
+            for word in subject
+        ):
+            return "THIRD_PARTY_OBLIGATION"
     habitual_quantifier = any((v:=morphology(word)) and v[0][0]=="каждый" for word in tokens)
     recurring_period = bool(nouns & {"день","утро","вечер","ночь","неделя","месяц","год"})
     explicit_action = re.search(r"\b(?:напомни|не забудь|прошу|пожалуйста)\b",t)

@@ -68,7 +68,7 @@ def verify_key(database, key_path):
     with closing(sqlite3.connect(database.resolve().as_uri() + "?mode=ro", uri=True)) as db:
         tables = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         checked = 0
-        for table, column in (("state", "v"), ("queue", "job"), ("jr_inbox", "data"), ("jn_dialogs", "data"), ("ja_messages", "observation"),
+        for table, column in (("state", "v"), ("queue", "job"), ("jr_inbox", "data"), ("jn_dialogs", "data"), ("jc_contacts", "data"), ("ja_messages", "observation"),
                               ("ja_versions", "data"), ("ja_versions", "media"), ("jm_tasks", "data"), ("jv_jobs", "data")):
             if table not in tables:
                 continue

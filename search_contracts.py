@@ -122,8 +122,17 @@ def parse_query(owner, value, *, now, zone='Europe/Moscow', filters=None, mode='
                 phrase = phrase[:recent.start()]+phrase[recent.end():]
         if re.search(r'\bв начале месяца\b', phrase, re.I):
             result.notices.append('«В начале месяца» неоднозначно; уточните период в фильтрах.')
-        hints = ((r'\b(?:в каком\s+)?голосовом\b','voice'), (r'\bдокументы\b','document'),
-                 (r'\b(?:фото|фотографии)\b','photo'), (r'\bвидео\b','video'))
+        months = ('январь','февраль','март','апрель','май','июнь','июль','август','сентябрь','октябрь','ноябрь','декабрь')
+        month_expression = re.search(r'\bза\s+('+'|'.join(months)+r')(?:\s+(20\d{2}))?\b',phrase,re.I)
+        if month_expression and result.filters.after is None and result.filters.before is None:
+            month = months.index(month_expression[1].lower())+1
+            year = int(month_expression[2]) if month_expression[2] else current.year-int(month>current.month)
+            start = midnight.replace(year=year,month=month,day=1)
+            finish = (start.replace(day=28)+timedelta(days=4)).replace(day=1)
+            result.filters.after,result.filters.before=int(start.timestamp()),int(finish.timestamp())
+            phrase=phrase[:month_expression.start()]+phrase[month_expression.end():]
+        hints = ((r'^\s*(?:в каком\s+)?голосовом\b','voice'), (r'^\s*документы\b','document'),
+                 (r'^\s*(?:фото|фотографии)\b','photo'), (r'^\s*видео\b','video'))
         from search_topics import named_topic
         phrase = re.sub(r'^(?:найди|покажи|поищи)\s+', '', phrase, flags=re.I)
         for pattern, kind in hints:

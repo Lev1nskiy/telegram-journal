@@ -5,11 +5,14 @@
 import argparse,hashlib,json,math,os,re,stat,time,zipfile
 from pathlib import Path,PurePosixPath
 REPOSITORY='Lev1nskiy/telegram-journal'
-BASELINE='8e2b0a05ad1534a458f28e1da5236ced8a5c69fd'
-PRODUCT_GATES={'regression','baseline_regression','manifest','memory_compatibility','memory_acceptance','nlp_quality','deep_search_quality'}
+BASELINE='d657f9832db406037db7f5b0130f4a9e967584d2'
+HISTORICAL_MEMORY_BASELINE='8e2b0a05ad1534a458f28e1da5236ced8a5c69fd'
+PRODUCT_GATES={'regression','baseline_regression','manifest','memory_compatibility','memory_acceptance','nlp_quality',
+               'deep_search_quality','cross_message_quality','emoji_live','voice_asr','linux_release','resource_profile'}
 MEMORY_ACCEPTANCE_SHA='3f15d5d6340164f26783a5ad87150845243d9d96d4d52c2ea26589d35aec413b'
 SEARCH_RANKED_SHA='a4fafe001895d0276552e18d28ef3febbf9ec1d8ea31bca9eb1c5afb04fd348b'
-QUALITY_REPORTS={'memory-candidate.json','memory-baseline.json','nlp-quality.json','memory-acceptance.json','deep-search.json'}
+QUALITY_REPORTS={'memory-candidate.json','memory-baseline.json','nlp-quality.json','memory-acceptance.json','deep-search.json',
+                 'context-252.json','live-readiness-252.json'}
 class Rejected(ValueError):pass
 def digest(path):
     h=hashlib.sha256()
@@ -61,7 +64,7 @@ def quality_gates(reports,commit):
     historical=candidate.get('historical_frozen_metrics',{})
     old=baseline.get('historical_frozen_metrics',{})
     compatible=(candidate.get('source_commit')==commit and candidate.get('working_tree_dirty') is False
-                and baseline.get('source_commit')==BASELINE and bool(candidate.get('frozen_251_sha256'))
+                and baseline.get('source_commit')==HISTORICAL_MEMORY_BASELINE and bool(candidate.get('frozen_251_sha256'))
                 and candidate['frozen_251_sha256']==baseline.get('frozen_251_sha256')
                 and all(rate(v.get(k)) for v in (historical,old) for k in ('precision','recall'))
                 and historical['precision']>=old['precision']
@@ -76,6 +79,16 @@ def quality_gates(reports,commit):
                and all(rate(prior.get(key)) for key in ('ndcg_at_5','mrr'))
                and hybrid['precision_at_5']>=.90 and hybrid['recall_at_5']>=.85
                and hybrid['ndcg_at_5']>prior['ndcg_at_5'] and hybrid['mrr']>prior['mrr'] and hybrid['correct_empty']>=.95)
+    context=load('context-252.json')
+    resolved=context.get('cross_message_resolution')
+    context_ok=(context.get('source_commit')==commit and context.get('working_tree_dirty') is False and rate(resolved)
+                and resolved>=.90 and context.get('duplicates')==0 and context.get('expected_tasks',0)>0)
+    live=load('live-readiness-252.json')
+    live_bound=live.get('source_commit')==commit
+    def verified(name):
+        value=live.get(name,{})
+        if not value or value.get('result')=='NOT_VERIFIED':return 'NOT_VERIFIED'
+        return 'PASS' if live_bound and value.get('result')=='PASS' and bool(value.get('evidence')) else 'NO_GO'
     return {
         'memory_compatibility':status(candidate and baseline,compatible),
         'nlp_quality':status(nlp,exact(nlp) and nlp.get('quality_gate')=='PASS'
@@ -89,6 +102,8 @@ def quality_gates(reports,commit):
                                      and search.get('corpus_sha256')==SEARCH_RANKED_SHA and ranked_ok
                                      and thresholds(search.get('pair_results',{}).get('test',{}),.95,.85,.05,'hard_negative_false_positive')
                                      and thresholds(hybrid,.95,.85,.05,'hard_negative_false_positive')),
+        'cross_message_quality':status(context,context_ok),
+        **{name:verified(name) for name in ('emoji_live','voice_asr','linux_release','resource_profile')},
     }
 
 

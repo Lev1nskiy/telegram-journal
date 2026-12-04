@@ -30,7 +30,7 @@ UPDATES = ["message", "business_connection", "business_message",
            "edited_business_message", "deleted_business_messages"]
 CACHE_SECONDS = 30 * 86400
 MAX_SEND_ATTEMPTS = 5
-VERSION = "2.5.1.1 RC"
+VERSION = "2.5.2 RC"
 DELIVERY_SLICE_SECONDS = 2.0
 MOSCOW = timezone(timedelta(hours=3))
 MESSAGE_CHARS = 1950  # Conservative limit for Telegram's UTF-16 length.
@@ -207,11 +207,13 @@ class Store:
         self.db.execute("INSERT INTO queue(job) VALUES (?)", (self.pack([method, payload]),))
 
     def say(self, owner, body):
+        from journal_icons import service_icon
         # Even 1950 non-BMP characters fit Telegram's text limit in UTF-16.
         for start in range(0, len(body), 1950):
             chunk = body[start:start + 1950]
+            style={"_journal_icon":service_icon(chunk)} if start==0 else {}
             self.send("sendMessage", chat_id=owner, text=chunk if chunk.strip() else "·" + chunk,
-                      link_preview_options={"is_disabled": True})
+                      link_preview_options={"is_disabled": True}, **style)
 
     def deliver(self, call):
         now = int(time.time())
@@ -281,6 +283,7 @@ class Store:
                 source=self.search.index.read_source(version)
                 if not source or source['digest']!=digest:return
             payload = {k:v for k,v in payload.items() if k != "_journal_ui"}
+        payload = {k:v for k,v in payload.items() if k != "_journal_icon"}
         override = None
         try:
             override, upload = self.archive.outgoing(job_id, payload) if self.archive else (None, None)
@@ -325,10 +328,13 @@ def format_time(stamp):
 
 def notification(store, owner, title, author, mid, *, details=(), quotes=()):
     from journal_renderer import notification_pages
+    from journal_icons import FALLBACK,service_icon
+    icon=next((key for key in ('edit','delete','deep_search','file','warning','error')
+               if title.startswith(FALLBACK[key])),service_icon(title))
     for text in notification_pages(title, author, mid, details=details, quotes=quotes,
                                    fmt_time=format_time, message_chars=MESSAGE_CHARS):
         store.send("sendMessage", chat_id=owner, text=text, parse_mode="HTML",
-                   link_preview_options={"is_disabled": True})
+                   link_preview_options={"is_disabled": True},_journal_icon=icon)
 
 
 def snapshot(msg):

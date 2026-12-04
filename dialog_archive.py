@@ -126,6 +126,9 @@ class DialogArchive:
                                          "/archive_export", "/archive_export_csv", "/archive_file"):
             return False
         cmd = parts[0]
+        if len(parts) == 1 and cmd in ("/archive_export", "/archive_export_csv") and getattr(self.store.search,"deep",False):
+            self.store.search.open_picker(owner,target=cmd[1:])
+            return True
         arity = len(parts) in ((3,) if cmd in ("/archive_offer", "/archive_file")
                               else (2, 3) if cmd in ("/archive_export", "/archive_export_csv") else (2,))
         digits = all(re.fullmatch(r"[1-9][0-9]{0,15}", part) for part in parts[1:])
@@ -192,6 +195,7 @@ class DialogArchive:
 
     def revoke(self, owner, chat):
         scope = self.scope(owner, chat)
+        self.access.directory.revoke(scope)
         if getattr(self.store,'ui',None):
             self.db.execute('DELETE FROM queue WHERE id IN (SELECT id FROM ju_delivery WHERE scope=?)',(scope,))
         if getattr(self.store,"voice",None):
@@ -374,6 +378,8 @@ class DialogArchive:
         self.db.execute("UPDATE ja_messages SET latest=?,latest_at=?,observation=? WHERE id=?",
                         (version.lastrowid, rev_time, jo if previous is None else self.observed_update(ident, now),
                          ident))
+        if not restricted:
+            self.access.directory.observe(owner, msg['chat'], active=rev_time, expires=deadline, now=now)
         if kind == "edited_business_message" and sender["id"] != owner:
             old = self.version(previous)
             boundary = self.queue_boundary()
@@ -483,6 +489,7 @@ class DialogArchive:
         with self.db:
             self.db.execute("DELETE FROM queue WHERE id IN (SELECT id FROM ja_queue WHERE deadline<=?)", (now,))
             self.db.execute("DELETE FROM ja_messages WHERE retain_until<=?", (now,))
+            self.access.directory.cleanup(now)
 
     def open_media(self, version):
         row = self.db.execute("SELECT media,digest,suffix FROM ja_versions WHERE id=? AND availability='stored'",

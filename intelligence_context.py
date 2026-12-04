@@ -1,8 +1,11 @@
 """Разрешённый контекст и bounded shadow jobs; источником истины остаётся архив."""
 import hashlib,json,re,time
+from dialogue_state import reply_or_topic_score
 
 
-def words(text):return set(re.findall(r'[а-яёa-z0-9]{3,}',text.lower()))
+CONTEXT_STOP={'для','что','это','как','там','вот','еще','теперь','потом','тогда','нужно','давай','можно','только'}
+
+def words(text):return set(re.findall(r'[а-яa-z0-9]{3,}',text.casefold().replace('ё','е')))-CONTEXT_STOP
 def body(source):return source['data'].get('message_text') or source.get('transcript') or ''
 
 
@@ -32,8 +35,8 @@ class ContextBuilder:
             # не вытаскиваем произвольные старые реплики из другой темы.
             reply=data.get('reply_to_message_id') or data.get('reply_to')
             explicit=reply is not None and source['data'].get('message_id')==reply
-            if age>3600 and not explicit:continue
-            score=100 if explicit else overlap*4+max(0,2-age/1800)
+            score=reply_or_topic_score(explicit=explicit,overlap=overlap,age=age)
+            if score is None:continue
             ranked.append((score,source['data']['sent_at'],source))
         context=[current]
         for _,_,source in sorted(ranked,key=lambda v:(v[0],v[1]),reverse=True):
