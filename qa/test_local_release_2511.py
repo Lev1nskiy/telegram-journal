@@ -3,7 +3,7 @@ import copy,hashlib,json,tempfile,time,unittest,zipfile
 from pathlib import Path
 from ops.verify_local_release import (verify,Rejected,BASELINE,HISTORICAL_MEMORY_BASELINE,REPOSITORY,PRODUCT_GATES,
                                       MEMORY_ACCEPTANCE_SHA,NARRATION_BASELINE,NARRATION_CORPORA,SEARCH_RANKED_SHA,
-                                      STABLE_VOICE,DEFERRED_GATES,stable_scope)
+                                      STABLE_VOICE,DEFERRED_GATES,LINUX_CHECKS,stable_scope)
 class LocalReleaseTest(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name);self.stage=self.root/'stage';self.stage.mkdir();self.reports=self.root/'reports';self.reports.mkdir();self.sha='b'*40;self.now=time.time()
@@ -21,6 +21,9 @@ class LocalReleaseTest(unittest.TestCase):
         exact=dict(quality_gate='PASS',local_execution=dict(source_commit=self.sha,working_tree_dirty=False))
         memory_metrics=dict(precision=.96,recall=.92,false_positive_rate=.005)
         search_metrics=dict(precision=.96,recall=.92,hard_negative_false_positive=.02)
+        cgroup='/system.slice/telegram-journal-qa-resources-ab.service'
+        limits={'cpu.max':'200000 100000','memory.max':'3984588800','memory.swap.max':'0'}
+        ok=dict(result='PASS',source_commit=self.sha)
         values={
             'regression.json':regression,
             'baseline.json':{**regression,'source_commit':BASELINE},
@@ -31,6 +34,22 @@ class LocalReleaseTest(unittest.TestCase):
             'live-readiness-252.json':dict(source_commit=self.sha,**{
                 name:dict(result='PASS',evidence='synthetic verifier fixture') for name in
                 ('linux_release','resource_profile')}),
+            'linux-rehearsal-252.json':dict(**ok,format=2,archive_sha256=self.digest(self.archive),baseline=BASELINE,
+                                          scope='ISOLATED_LINUX_INSTALL_ROLLBACK',synthetic_only=True,
+                                          cgroup='0::/system.slice/telegram-journal-qa-lifecycle-ab.service',
+                                          checks=dict.fromkeys(LINUX_CHECKS,'PASS')),
+            'resource-profile.json':dict(**ok,cgroup=cgroup,limits=limits,memory_peak_bytes=256*1024**2,
+                                        memory_events=dict(oom=0,oom_kill=0,high=0),
+                                        enforcement_probe=dict(result='PASS',cgroup=cgroup,limits=limits,
+                                                               throttled_periods=7,memory_swap_current_bytes=0,observed_cpu_cores=1.95),
+                                        stages=[dict(script=script,exit_code=0) for script in
+                                                ('qa/benchmark_search_runtime_250.py','qa/profile_matrix_2511.py','qa/soak_incident_2503.py')]),
+            'concurrency.json':dict(**ok,interactive_p95_under_2s=True,indexed_A_during_interactive=1),
+            'profiles.json':dict(result='PASS',profiles=[dict(profiles=n,result='PASS',control_latency_p95_seconds=.8)
+                                                       for n in (1,5,10,25,50)]),
+            'soak.json':dict(platform='linux',result='PASS',actual_seconds=1800,restart_count=2,api_429_injected=1,
+                            sqlite_integrity='PASS',final_readiness='READY',final_inbox=0,final_scheduler_liveness=True,
+                            samples=[dict(scheduler_liveness=True)]),
             'nlp-quality.json':dict(**exact,metrics=memory_metrics),
             'memory-acceptance.json':dict(**exact,metrics=memory_metrics,corpus_sha256=MEMORY_ACCEPTANCE_SHA,independent_of_tuning=True),
             'deep-search.json':dict(**exact,evaluation='hybrid_runtime_v1',corpus_sha256=SEARCH_RANKED_SHA,
@@ -78,7 +97,11 @@ class LocalReleaseTest(unittest.TestCase):
         self.update_report('memory-narration-audit.json',lambda d:d.update(corpus_sha256='a'*64));self.rejects()
     def test_baseline_other_sha_rejected(self):self.update_report('baseline.json',lambda d:d.update(source_commit='c'*40));self.rejects()
     def test_unverified_linux_rehearsal_cannot_be_approved(self):
-        self.update_report('live-readiness-252.json',lambda d:d['linux_release'].update(result='NOT_VERIFIED'));self.rejects()
+        self.update_report('linux-rehearsal-252.json',lambda d:d['checks'].pop('reinstall_runtime'));self.rejects()
+    def test_host_memory_throttling_cannot_be_approved(self):
+        self.update_report('resource-profile.json',lambda d:d['memory_events'].update(high=1));self.rejects()
+    def test_windows_or_short_soak_cannot_be_approved(self):
+        self.update_report('soak.json',lambda d:d.update(platform='win32',actual_seconds=120));self.rejects()
     def test_deferred_telegram_check_cannot_be_claimed_pass(self):
         self.value['deferred']['emoji_live']='PASS';self.approve();self.rejects()
     def test_stable_scope_rejects_reintroduced_experiments(self):

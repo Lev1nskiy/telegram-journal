@@ -98,9 +98,9 @@ async def run(args):
                     h=runtime.health();elapsed=time.monotonic()-start
                     assert not h['inbox'] and not h['reasons'],h['reasons']
                     rss, descriptor_kind, descriptors = process_resources()
-                    sample={'seconds':elapsed,'rss_mib':rss,'cpu_seconds':time.process_time()-cpu,'threads':threading.active_count(),descriptor_kind:descriptors,'tasks':len(asyncio.all_tasks()),'inbox':h['inbox'],'outbox':h.get('outbox'),'counts':h['counts'],'search_batches':runtime.search.batches,'voice_completed':runtime.voice.counts['completed'],'broadcast_delivery':h['broadcast_status']['delivery']}
+                    sample={'seconds':elapsed,'rss_mib':rss,'cpu_seconds':time.process_time()-cpu,'threads':threading.active_count(),descriptor_kind:descriptors,'tasks':len(asyncio.all_tasks()),'inbox':h['inbox'],'outbox':h.get('outbox'),'counts':h['counts'],'search_batches':runtime.search.batches,'voice_completed':runtime.voice.counts['completed'],'broadcast_delivery':h['broadcast_status']['delivery'],'scheduler_liveness':h['scheduler_liveness']}
                     # Windows counts kernel handles, a different unit from Linux fd.
-                    assert rss<700 and sample['threads']<64 and (descriptor_kind!='fd' or descriptors<256),sample
+                    assert rss<700 and sample['threads']<64 and (descriptor_kind!='fd' or descriptors<256) and h['scheduler_liveness'],sample
                     if not samples or elapsed-samples[-1]['seconds']>=60:samples.append(sample)
                     for minute in (15,30,60,120):
                         if elapsed>=minute*60 and minute not in milestones:
@@ -126,6 +126,8 @@ async def run(args):
                 assert accepted>=6
                 if args.seconds>=900:assert restart_count==2 and api.faults>0
                 voice_completed=runtime.voice.counts['completed'];search_batches=runtime.search.batches
+                final_health=runtime.health()
+                assert final_health['scheduler_liveness'] and final_health['inbox']==0 and final_health.get('readiness')=='READY'
             finally:
                 runtime.stopping.set();stop=time.monotonic();await asyncio.wait_for(running,25);shutdown=time.monotonic()-stop
             integrity=[]
@@ -133,7 +135,9 @@ async def run(args):
                 with contextlib.closing(sqlite3.connect(path)) as db:integrity.append(db.execute('PRAGMA integrity_check').fetchone()[0])
             assert all(v=='ok' for v in integrity)
             result={'result':'PASS','restart_count':restart_count,'api_429_injected':api.faults,'counter_scope':'final runtime segment; all samples retained','actual_seconds':actual_active,'voice_completed':voice_completed,'search_batches':search_batches,'broadcast_api_accepted':accepted,'rounds':rounds,'profiles':6,'cumulative_milestones_minutes':milestones,'samples':samples,'shutdown_seconds':shutdown,'sqlite_integrity':'PASS','coverage':['private commands','business create/edit/delete','task-bearing source text','real ONNX indexing and semantic queries','Voice Groq HTTP mock with real runtime validation','archive export','mock broadcast delivery','two admin audience refresh','polling','outbox','health'],'not_covered':['real external ASR inference','live Telegram'],'production':'NOT_TOUCHED'}
-            result.update(platform=sys.platform, cgroup_verification='EXTERNAL_RUNNER_REQUIRED' if os.name!='nt' else 'NOT_AVAILABLE')
+            result.update(platform=sys.platform, cgroup_verification='EXTERNAL_RUNNER_REQUIRED' if os.name!='nt' else 'NOT_AVAILABLE',
+                          final_readiness=final_health['readiness'], final_inbox=final_health['inbox'],
+                          final_scheduler_liveness=final_health['scheduler_liveness'])
             args.output.write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n',encoding='utf-8');print('SOAK_RESULT '+json.dumps({k:v for k,v in result.items() if k!='samples'}),flush=True)
 
 if __name__=='__main__':

@@ -12,6 +12,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+import time
 import zipfile
 from contextlib import closing
 from pathlib import Path, PurePosixPath
@@ -25,11 +26,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path.cwd()))
 import bot_22_experimental as bot
 
-mode, version = sys.argv[1:]
+mode, version, *keyfile = sys.argv[1:]
 if bot.VERSION != version:
     raise RuntimeError('Версия исполняемого кода не совпала')
 path = Path.cwd() / 'journal-99.sqlite3'
-account = bot.open_profile(path, bot.key_for('99', path))
+account = bot.open_profile(path, Path(keyfile[0]).read_bytes() if keyfile else bot.key_for('99', path))
 try:
     store = account.store
     if mode == 'seed':
@@ -60,6 +61,15 @@ from ops.backup_application import main
 home = Path.home()
 main(deployment_key=home/'synthetic-deployment.key', deployment_dir=home/'synthetic-receipts')
 """
+START = """
+from pathlib import Path
+import sys
+sys.path.insert(0, str(Path.cwd()))
+from qa.verify_systemd_2511 import HOOK
+exec(HOOK.replace("if method=='getMyCommands':return []", "if method=='getChatMenuButton':return {'type':'commands'}\\n if method=='getMyCommands':return []"))
+import bot_22_experimental
+bot_22_experimental.run()
+"""
 
 
 def require(condition, reason):
@@ -79,14 +89,14 @@ def protected(path):
                 'Незащищённый путь стенда')
 
 
-def guard(work):
+def guard(work, *, mode='lifecycle'):
     require(sys.platform == 'linux' and os.geteuid() == 0, 'Требуется Linux systemd sandbox')
     require(work.is_absolute() and work.parent == QA_ROOT and work.resolve() == work,
             'Требуется новый каталог в /var/lib/telegram-journal-qa')
     protected(work)
     require(work.stat().st_mode & 0o077 == 0, 'Каталог стенда должен иметь права 0700')
     cgroup = Path('/proc/self/cgroup').read_text()
-    require(re.search(r'/telegram-journal-qa-[0-9a-f]+\.service$', cgroup, re.M) is not None,
+    require(re.search(r'/telegram-journal-qa-'+re.escape(mode)+r'-[0-9a-f]+\.service$', cgroup, re.M) is not None,
             'Требуется отдельный transient unit telegram-journal-qa-*')
     status = Path('/proc/self/status').read_text()
     require(re.search(r'^CapEff:\s+0+$', status, re.M) is not None
@@ -125,7 +135,7 @@ def unpack(archive, commit, destination):
 
 def run(work, candidate, commit, archive_hash):
     cgroup = guard(work)
-    report = dict(format=1, result='FAIL', source_commit=commit, baseline=BASELINE,
+    report = dict(format=2, result='FAIL', source_commit=commit, baseline=BASELINE, archive_sha256=archive_hash,
                   scope='ISOLATED_LINUX_INSTALL_ROLLBACK', synthetic_only=True, cgroup=cgroup, checks={})
     stage = work / 'candidate'
     app = work / 'app'
@@ -137,7 +147,8 @@ def run(work, candidate, commit, archive_hash):
     home.mkdir(mode=0o700)
     restore.mkdir(mode=0o700)
     env = dict(PATH='/usr/sbin:/usr/bin:/sbin:/bin', HOME=str(home), TMPDIR=str(work),
-               LANG='C.UTF-8', PYTHONUTF8='1', VOICE_ENABLED='0', OPENBLAS_NUM_THREADS='1')
+               LANG='C.UTF-8', PYTHONUTF8='1', VOICE_ENABLED='0', OPENBLAS_NUM_THREADS='1',
+               JOURNAL_SEARCH_MODEL_DIR='/opt/journal-search-models')
 
     def step(name, command, *, cwd=app, expected_error=None):
         result = subprocess.run([str(value) for value in command], cwd=cwd, env=env,
@@ -149,6 +160,45 @@ def run(work, candidate, commit, archive_hash):
             require(result.returncode != 0 and expected_error in result.stderr, name + ' не отказал ожидаемым образом')
         report['checks'][name] = 'PASS'
         return result.stdout.strip()
+
+    def ready(name, version):
+        from ops.recovery_gate_2503 import qualifies
+        health = app / '.journal-health.json'
+        health.unlink(missing_ok=True)
+        with (work / (name + '.log')).open('wb') as log:
+            started = time.monotonic()
+            child = subprocess.Popen([sys.executable, '-I', '-u', '-c', START], cwd=app, env=env,
+                                     stdout=log, stderr=subprocess.STDOUT)
+            try:
+                stable = None
+                while time.monotonic()-started < 90:
+                    require(child.poll() is None, name + ' завершился до readiness')
+                    try:
+                        status = json.loads(health.read_bytes())
+                    except FileNotFoundError:
+                        time.sleep(.5)
+                        continue
+                    good = (status.get('version') == version and status.get('state') == 'HEALTHY'
+                            and status.get('readiness') == 'READY' and not status.get('reasons')
+                            and qualifies(status,time.time()) and status.get('inbox') == 0)
+                    now = time.monotonic()
+                    stable = (stable if stable is not None else now) if good else None
+                    if stable is not None and now-stable >= 15:
+                        break
+                    time.sleep(.5)
+                else:
+                    require(False, name + ' не подтвердил HEALTHY/READY')
+            finally:
+                if child.poll() is None:
+                    child.terminate()
+                    try:
+                        child.wait(timeout=45)
+                    except subprocess.TimeoutExpired:
+                        child.kill()
+                        child.wait()
+                        raise
+            require(child.returncode == 0, name + ' аварийно остановился')
+        report['checks'][name] = 'PASS'
 
     try:
         require(digest(candidate) == archive_hash, 'SHA-256 исходного архива кандидата не совпал')
@@ -163,6 +213,7 @@ def run(work, candidate, commit, archive_hash):
         python = sys.executable
         step('baseline_bytes', ['sha256sum', '--strict', '--quiet', '-c', baseline_manifest])
         step('candidate_manifest', [python, '-I', controller, 'validate', '--source', stage])
+        step('dependencies', [python, '-I', '-m', 'pip', 'check'])
         stage.chmod(0o775)
         try:
             step('writable_stage_refused', ['bash', stage / 'ops/install_candidate.sh'],
@@ -174,6 +225,7 @@ def run(work, candidate, commit, archive_hash):
         key_dir = home / '.telegram-journal-keys'
         key = key_dir / '99.key'
         original_key = digest(key)
+        ready('baseline_runtime', '2.5.1.1 RC')
         step('synthetic_recipient', ['age-keygen', '-o', identity])
         recipient = step('recipient_public_key', ['age-keygen', '-y', identity])
         step('backup', [python, '-I', '-c', BACKUP, stage, '--app', app,
@@ -194,23 +246,32 @@ def run(work, candidate, commit, archive_hash):
                 'Ключ или содержимое копии повреждены')
         with closing(sqlite3.connect(restore / 'journal-99.sqlite3')) as restored:
             require(restored.execute('PRAGMA integrity_check').fetchone() == ('ok',), 'SQLite копии повреждён')
+        restore_script = FIXTURE.replace('str(Path.cwd())', repr(str(app)))
+        step('restored_profile', [python, '-I', '-c', restore_script, 'probe', '2.5.1.1 RC', restore / '99.key'], cwd=restore)
         report['checks']['backup_restore'] = 'PASS'
         step('install', [python, '-I', controller, 'install', '--source', stage, '--app', app, '--previous', previous])
         step('installed_bytes', [python, '-I', controller, 'validate', '--source', app])
         step('migration', [python, '-I', stage / 'ops/migrate_251.py', '--app', app])
         step('candidate_fixture', [python, '-I', '-c', FIXTURE, 'probe', '2.5.2 RC'])
+        ready('candidate_runtime', '2.5.2 RC')
+        ready('candidate_restart', '2.5.2 RC')
         rollback_guard = [python, '-I', stage / 'ops/prepare_rollback_2511.py', '--app', app,
                           '--previous-version', '2.5.1.1 RC']
         with closing(sqlite3.connect(app / 'journal-99.sqlite3')) as db, db:
-            db.execute('CREATE TABLE jr_sends(state TEXT)')
-            db.execute("INSERT INTO jr_sends VALUES ('UNKNOWN')")
+            db.execute('CREATE TABLE IF NOT EXISTS jr_sends(id INTEGER PRIMARY KEY,state TEXT NOT NULL,run TEXT NOT NULL,updated REAL NOT NULL)')
+            db.execute("INSERT INTO jr_sends VALUES (-1,'UNKNOWN','qa-rehearsal',?)", (time.time(),))
         step('ambiguous_delivery_refused', rollback_guard, expected_error='ROLLBACK_BLOCKED_UNKNOWN_DELIVERY')
         with closing(sqlite3.connect(app / 'journal-99.sqlite3')) as db, db:
-            db.execute('DROP TABLE jr_sends')
+            db.execute("DELETE FROM jr_sends WHERE id=-1 AND run='qa-rehearsal'")
         step('rollback_guard', rollback_guard)
         step('rollback', [python, '-I', controller, 'rollback', '--app', app, '--previous', previous])
         step('rollback_bytes', ['sha256sum', '--strict', '--quiet', '-c', baseline_manifest])
         step('rollback_fixture', [python, '-I', '-c', FIXTURE, 'probe', '2.5.1.1 RC'])
+        ready('rollback_runtime', '2.5.1.1 RC')
+        step('reinstall', [python, '-I', controller, 'install', '--source', stage, '--app', app,
+                           '--previous', work / 'reinstall-rollback' / 'code'])
+        step('reinstall_migration', [python, '-I', stage / 'ops/migrate_251.py', '--app', app])
+        ready('reinstall_runtime', '2.5.2 RC')
         require(digest(key) == original_key, 'Ключ профиля изменился')
         report['checks']['original_key'] = 'PASS'
         report['result'] = 'PASS'
@@ -218,8 +279,8 @@ def run(work, candidate, commit, archive_hash):
         report['error'] = str(error)
         raise
     finally:
-        report['limitations'] = ['Рабочий systemd unit, Telegram и реальный ASR не затронуты.',
-                                 'Полный production wrapper и нагрузка оцениваются отдельно.']
+        report['limitations'] = ['Отдельный systemd unit, реальные механизмы установки, синтетический Telegram.',
+                                 'Production verifier и ресурсный профиль оцениваются отдельно.']
         (work / 'linux-rehearsal-252.json').write_text(json.dumps(report, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
 
 
