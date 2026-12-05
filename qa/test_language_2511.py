@@ -84,6 +84,49 @@ class LanguageTest(unittest.TestCase):
             self.assertIsNone(temporal(text,1796032800).due,text)
         self.assertEqual(temporal('после полтретьего дня',1796032800).precision,'interval')
 
+    def test_colloquial_uncertainty_and_lower_bound(self):
+        zone=ZoneInfo('Europe/Moscow')
+        stamp=int(datetime(2026,12,4,10,0,tzinfo=zone).timestamp())
+        for text in ('ближе к вечеру','не раньше трёх','к выходным'):
+            value=temporal(text,stamp)
+            self.assertEqual((value.precision,value.due),('unknown',None),text)
+            self.assertTrue(value.expression)
+        value=temporal('через пару дней',stamp)
+        self.assertEqual((value.precision,value.due),('approximate',stamp+172800))
+        for text,hm in (('не раньше трёх дня',(15,0)),('не раньше полтретьего дня',(14,30))):
+            value=temporal(text,stamp)
+            local=datetime.fromtimestamp(value.due,zone)
+            self.assertEqual((value.precision,local.hour,local.minute),('interval',*hm))
+
+    def test_next_week_keeps_the_full_calendar_window(self):
+        zone=ZoneInfo('Europe/Moscow')
+        stamp=int(datetime(2026,12,3,10,0,tzinfo=zone).timestamp())
+        def formatted(value):return datetime.fromtimestamp(value,zone).strftime('%d.%m %H:%M')
+        for phrase, start, end in (
+            ('на выходных','05.12 09:00','06.12 21:00'),
+            ('на следующей неделе','07.12 09:00','13.12 21:00'),
+            ('на следующей неделе в пятницу','11.12 09:00','11.12 21:00'),
+        ):
+            value=temporal(phrase,stamp)
+            self.assertEqual((formatted(value.due),formatted(value.end)),(start,end))
+        self.assertIsNone(temporal('на следующей неделе в 15:00',stamp).due)
+
+    def test_explicit_reschedule_does_not_create_a_new_task(self):
+        phrase='Давай перенесём на завтра'
+        decision=classify(phrase,'peer')
+        self.assertEqual((decision.decision,decision.intent),('context','reschedule'))
+        f=self.fixture()
+        f.send(phrase)
+        self.assertEqual(f.tasks(),[])
+        f.send('Забери заказ послезавтра')
+        before=f.tasks()[0]
+        f.send(phrase)
+        self.assertEqual(len(f.tasks()),1)
+        self.assertEqual(f.tasks()[0]['id'],before['id'])
+        self.assertLess(f.tasks()[0]['due'],before['due'])
+        self.assertEqual(classify('Не раньше трёх дня','peer').intent,'reschedule')
+        self.assertEqual(classify('Не перенесём задачу на завтра','peer').decision,'ignore')
+
     def test_original_timestamp_and_expired_window(self):
         f=self.fixture();f.send('Забери завтра заказ');due=f.tasks()[0]['due'];f.now+=3601
         f.send('Тогда в пятницу');self.assertEqual(f.tasks()[0]['due'],due)

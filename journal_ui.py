@@ -5,6 +5,7 @@ import time
 from html import escape, unescape
 from journal_diff import atoms, markup, paginate, units
 from journal_renderer import content_entities, Card, MODES, button, edit_card, deletion_card, task_manager, clock, quote
+from journal_icons import heading
 
 TTL = 86400
 
@@ -153,17 +154,25 @@ class JournalUI:
             state['page'] = card.page
             if card.pages > 1:
                 keys.append([button('‹ Часть', callback('page.'+str(max(0,card.page-1)))), button(f'{card.page+1}/{card.pages}', callback('page.'+str(card.page))), button('Часть ›', callback('page.'+str(min(card.pages-1,card.page+1))))])
+            if getattr(self.store.search,'deep',False):
+                keys.append([button('Искать в диалоге',callback('nav.scoped'))])
+                if latest:keys.append([button('Связанные сообщения',callback('nav.related'))])
             return Card(text, keys, card.pages, card.page)
         if state['kind']=='results':
             from archive_search import excerpt
-            lines=['<b>📁 Файлы</b>' if state.get('files') else '<b>🔎 Поиск</b>'];keys=[]
+            lines=[heading('files','Файлы') if state.get('files') else heading('deep_search','Поиск')];keys=[]
             for version,data,deadline in self.result_rows(state):
                 lines += ['\n'+escape(self.archive.author(data))+' · '+clock(data.get('edited_at') or data['sent_at'],zone),quote(escape(excerpt(data.get('message_text') or '',[])))]
                 if data.get('media_type') and data.get('content_availability')=='stored':
                     label=self.archive.media_types[data['media_type']][1]
-                    keys.append([button('Скачать · '+label,callback('file.'+str(version)))])
+                    row=[button('Скачать · '+label,callback('file.'+str(version)))]
+                    if getattr(self.store.search,'deep',False):
+                        row.append(button('Сообщение',callback('file_source.'+str(version))))
+                    keys.append(row)
             if len(lines)==1:lines.append('\nДоступных совпадений нет.')
             if state.get('more'):keys.append([button('Далее',callback('results.next'))])
+            if state.get('files') and getattr(self.store.search,'deep',False):
+                keys.append([button('Выбрать диалог',callback('nav.file_chat'))])
             keys += [[button('Новый поиск',callback('nav.search')),button('Задачи',callback('nav.tasks'))],[button('Файлы',callback('nav.files')),button('Настройки',callback('nav.settings'))]]
             lines.append('\nДо 3 результатов на странице; окно поиска — до 1500 версий.')
             return Card('\n'.join(lines),keys)
@@ -178,11 +187,15 @@ class JournalUI:
             text=escape(task_notification(item,prefix,LABELS))
             actions=[]
             if item['status'] in ACTIVE:
-                available=[('done','✓ Выполнено'),('cancel','Отменить'),('due','Изменить срок'),('snooze','Отложить на час')]
+                available=[('done','✓ Выполнено'),('cancel','Отменить'),('due','Изменить срок'),('snooze','Отложить на час'),
+                           ('correct','Верно'),('false_positive','Это не задача')]
                 if item['status']=='NEEDS_CONFIRMATION':available=[('confirm','Подтвердить'),('false_positive','Это не задача'),('cancel','Отменить')]
                 for start in range(0,len(available),2):
                     actions.append([button(label,callback(action+'.'+item['id']+'.'+str(item['revision']))) for action,label in available[start:start+2]])
             actions.append([button('Мои задачи',callback('nav.tasks'))])
+            if getattr(self.store.search,'deep',False):
+                actions.append([button('Источник',callback('nav.source')),
+                                button('Искать в диалоге',callback('nav.scoped'))])
             return Card(text,actions)
         if state['kind']=='briefing':return self.store.briefing.settings_card(owner,callback)
         if state['kind'] == 'settings':
@@ -277,6 +290,23 @@ class JournalUI:
                 self.store.put({'token':token,'field':'search'},'ui_input',owner,expires_at=min(state['expires'],int(time.time())+300))
             elif target=='files':
                 state.pop('chat',None);self.load_results(token,state,files=True)
+            elif target=='file_chat' and state.get('files') and getattr(self.store.search,'deep',False):
+                self.store.search.open_picker(owner,target='files',message=state['message'])
+                self.ack(owner,query,'Выберите диалог.');return True
+            elif target in ('scoped','source','related') and getattr(self.store.search,'deep',False):
+                chat=state.get('chat');version=state.get('latest')
+                if state['kind']=='task' and target=='source':
+                    item=self.store.memory.get_task(owner,state['task'])
+                    if not item or not self.task_allowed(owner,item):
+                        self.ack(owner,query,'Задача недоступна.');return True
+                    identity=self.store.index(('ja_message',owner,item['cid'],chat,item.get('source_mid',item['mid'])))
+                    row=self.archive.select(identity);version=row[2] if row else None
+                if target=='scoped':
+                    opened=self.store.search.open(owner,message=state['message'],await_query=True,chat=chat) if chat else None
+                else:
+                    opened=version and self.store.search.open_source(owner,version,chat=chat,message=state['message'],
+                                                                     context=target=='related')
+                self.ack(owner,query,'Открыто.' if opened else 'Источник недоступен.');return True
             else:return True
         elif action=='results.next' and state['kind']=='results':
             self.load_results(token,state,files=state.get('files',False),next_page=True)
@@ -284,6 +314,11 @@ class JournalUI:
             version=int(action[5:])
             if version in state.get('results',[]):self.store.search.download(owner,version)
             else:response='Файл недоступен.'
+        elif action.startswith('file_source.') and state['kind']=='results' and getattr(self.store.search,'deep',False):
+            candidate=action[12:]
+            row=next((r for r in self.result_rows(state) if candidate.isdigit() and r[0]==int(candidate)),None)
+            opened=row and self.store.search.open_source(owner,row[0],chat=row[1]['chat_id'],message=state['message'])
+            self.ack(owner,query,'Открыто.' if opened else 'Источник недоступен.');return True
         elif state['kind'] in ('tasks','task'):
             response=self.task_action(owner,action,state,token)
         else:
@@ -293,7 +328,7 @@ class JournalUI:
         self.ack(owner,query,response);return True
 
     def task_action(self,owner,action,state,token):
-        match=re.fullmatch(r'(done|cancel|snooze|edit|confirm|due|false_positive)\.([0-9a-f]{12})\.(\d{1,8})',action)
+        match=re.fullmatch(r'(done|cancel|snooze|edit|confirm|due|false_positive|correct)\.([0-9a-f]{12})\.(\d{1,8})',action)
         if not match:return 'Действие недоступно.'
         action,ident,revision=match.groups();memory=self.store.memory;item=memory.get_task(owner,ident)
         if not item or not self.task_allowed(owner,item) or item['status'] not in ('PENDING','SCHEDULED','NEEDS_CONFIRMATION') or item['revision']!=int(revision):return 'Задача уже изменена.'
@@ -301,13 +336,18 @@ class JournalUI:
             self.store.put(dict(token=token,ident=ident,revision=item['revision'],field='edit' if action=='edit' else 'due'),
                            'ui_input',owner,expires_at=min(item['deadline'],int(time.time())+600))
             self.archive.track_cache(('ui_input',owner),owner,item['chat'])
-            state.update(kind='prompt',prompt='Отправь новый текст (до 400 символов), «срок: завтра в 17:00», «приоритет: высокий/обычный/низкий» или «категория: Работа».\n/cancel — отменить ввод.')
+            state.update(kind='prompt',prompt='Отправь новый текст (до 400 символов) или уточнение.\n'
+                         'Срок: завтра в 17:00\nИсполнитель: я/мы/собеседник\n'
+                         'Приоритет: высокий/обычный/низкий\nКатегория: Работа\n/cancel — отменить ввод.')
             return 'Жду изменение задачи.'
         if action=='snooze':
             from journal_nlp import temporal
             when=temporal('через час',int(time.time()),memory.zone(owner))
             if when.due>=item['deadline']:return 'Срок выходит за период хранения.'
             memory.update_task(item,when=when,notify=False)
+        elif action=='correct':
+            item['feedback']='correct_by_user'
+            memory.update_task(item,notify=False)
         else:
             if action=='false_positive':
                 item['feedback']='misclassified'
@@ -336,7 +376,8 @@ class JournalUI:
             def record(self,version):results.append(version)
             def status(self,text):pass
         search=ArchiveSearch(self.store,self.archive.notify,self.archive.fmt_time,presenter=Presenter(),session_token=token)
-        command=('/files_next' if files else '/search_next') if next_page else '/files' if files else '/search '+query
+        command=('/files_next' if files else '/search_next') if next_page else (
+            '/files' + (' ' + str(state['chat']) if state.get('chat') is not None else '') if files else '/search '+query)
         search.command(state['owner'],command)
         session=self.store.get(*search.session_key(state['owner']))
         # Search sessions contain IDs/query only and share the same bounded TTL as command search.
@@ -378,6 +419,12 @@ class JournalUI:
                 if not priority:
                     self.store.say(owner,'Приоритет: высокий, обычный или низкий. /cancel');return True
                 item['priority']=priority;memory.update_task(item,notify=False)
+            elif text.casefold().startswith('исполнитель:'):
+                assignee={'я':'owner','мы':'joint','собеседник':'peer'}.get(text.split(':',1)[1].strip().casefold())
+                if not assignee:
+                    self.store.say(owner,'Исполнитель: я, мы или собеседник. /cancel');return True
+                item.update(assignee=assignee,feedback='assignee_corrected_by_user')
+                memory.update_task(item,notify=False)
             elif text.lower().startswith('категория:'):
                 category=text.split(':',1)[1].strip()
                 if not 1<=len(category)<=60:

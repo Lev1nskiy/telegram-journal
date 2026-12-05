@@ -42,10 +42,13 @@ DONE = re.compile(
     r"\b(?:готово|сделано|выполнено|уже (?:отправил|оплатил|забрали|сделал|купил)|задача выполнена)\b",
     re.I,
 )
-MOVE = re.compile(r"\b(?:перенос|перенеси|переносим|лучше|хотя нет|вместо)\b", re.I)
+MOVE = re.compile(r"\b(?:перенос|перенеси(?:те)?|переносим|перенесем|лучше|хотя нет|вместо)\b", re.I)
 CONFIRM = re.compile(
     r"^(?:да(?:,? (?:давай|договорились))?|хорошо|ок(?:ей)?|ладно|соглас(?:ен|на)|подтверждаю|договорились|подходит|сделаю)(?:[.! ]|$)",
     re.I,
+)
+INDIRECT_REQUEST = re.compile(
+    r"\b(?:мне (?:нужно|надо|важно)|я (?:прошу|поручаю))\s*,?\s+чтобы\s+(?:ты|вы)\s+(.+)"
 )
 NUMBERS = {
     "один": 1,
@@ -195,6 +198,19 @@ def morphology(word):
         )
 
 
+@lru_cache(maxsize=4096)
+def nominal_cases(word, number=None, minimum=0.15):
+    """Bounded grammatical readings of an argument next to a predicate."""
+    with MORPH_LOCK:
+        return frozenset(
+            p.tag.case
+            for p in warmup().parse(word)[:12]
+            if p.tag.POS in ("NOUN", "NPRO")
+            and (number is None or p.tag.number in (number, None))
+            and p.score >= minimum
+        )
+
+
 def contextual_analysis(word, previous=None):
     """Resolve a noun/verb ambiguity only at a plausible predicate position."""
     variants=morphology(word)
@@ -236,6 +252,8 @@ def _temporal(text, stamp, zone="Europe/Moscow"):
     t = normalize(text)
     now = datetime.fromtimestamp(stamp, ZoneInfo(zone))
     hits = []
+    period_days = 0
+    next_week = "на следующей неделе" in t
     number = r"(?:\d{1,3}|" + "|".join(sorted(NUMBERS, key=len, reverse=True)) + ")"
     relative = re.search(
         r"через\s+(полчаса|неделю|час|минуту|несколько дней|"
@@ -286,7 +304,9 @@ def _temporal(text, stamp, zone="Europe/Moscow"):
     weekday = re.search(r"\b(?:" + "|".join(WEEKDAYS) + r")\b", t)
     if weekday:
         days = (WEEKDAYS[weekday[0]] - now.weekday()) % 7
-        if "следующ" in t:
+        if next_week:
+            days = 7 - now.weekday() + WEEKDAYS[weekday[0]]
+        elif "следующ" in t:
             days = days or 7
         target = now.date() + timedelta(days=days)
         hits.append(weekday[0])
@@ -303,11 +323,13 @@ def _temporal(text, stamp, zone="Europe/Moscow"):
             hits.append((date or named)[0])
     except ValueError:
         return Temporal(precision="invalid", label="Некорректная дата")
-    if "выходных" in t:
+    if "на выходных" in t and not hits:
         target = now.date() + timedelta(days=(5 - now.weekday()) % 7)
+        period_days = 1
         hits.append("на выходных")
-    if "на следующей неделе" in t:
+    if next_week and not hits:
         target = now.date() + timedelta(days=7 - now.weekday())
+        period_days = 6
         hits.append("на следующей неделе")
     if "до конца месяца" in t:
         target = now.date().replace(day=calendar.monthrange(now.year, now.month)[1])
@@ -320,13 +342,16 @@ def _temporal(text, stamp, zone="Europe/Moscow"):
     if re.search(r"\b\d{1,2}:\d{2}\b", t) and not clocks:
         return Temporal(precision="invalid", label="Некорректное время")
     words = re.search(
-        r"\b(?:к|до|в|после|перед|около)\s+("
+        r"\b(?:к|до|в|после|перед|около|не раньше)\s+("
         + number
         + r")(?:\s+час(?:а|ов)?)?(?:\s*(утра|дня|вечера|ночи))?\b",
         t,
     )
     if words and named and words.start() <= named.start() < words.end():
         words = None
+    if period_days and (clocks or words or len(hits) != 1):
+        return Temporal(precision="unknown", expression=" ".join(hits),
+                        label="Уточни день для указанного времени")
     hour = minute = None
     precision = "exact"
     endhour = None
@@ -392,8 +417,8 @@ def _temporal(text, stamp, zone="Europe/Moscow"):
         return Temporal(precision="invalid", label="Некорректное время")
     if re.search(r"\b(?:до|к|не позднее)\b", t) and precision == "exact":
         precision = "deadline"
-    if (clocks and re.search(r"\bпосле\s+" + re.escape(clocks[0][0]), t)
-            or words and words[0].startswith('после ')):
+    if (clocks and re.search(r"\b(?:после|не раньше)\s+" + re.escape(clocks[0][0]), t)
+            or words and words[0].startswith(("после ", "не раньше "))):
         precision = "interval"
         endhour = 23
     local = datetime.combine(target, datetime.min.time(), now.tzinfo).replace(
@@ -420,7 +445,11 @@ def _temporal(text, stamp, zone="Europe/Moscow"):
             label="Часы переводятся: уточни первое или второе время",
         )
     expression = " ".join(dict.fromkeys(hits))
-    end = int(local.replace(hour=endhour).timestamp()) if endhour else None
+    end_local = local.replace(hour=endhour) + timedelta(days=period_days) if endhour else None
+    end = int(end_local.timestamp()) if end_local is not None else None
+    if period_days and end is not None:
+        label = local.strftime("%d.%m.%Y %H:%M") + " – " + end_local.strftime("%d.%m.%Y %H:%M")
+        return Temporal(int(local.timestamp()), end, precision, expression, label + " (период)")
     label = local.strftime("%d.%m.%Y %H:%M") + (
         "–" + str(endhour) + ":00 (примерно; напомню в начале)"
         if endhour and endhour != hour
@@ -594,7 +623,7 @@ def classify_rules(text, role, confirmed=False):
         _,_,verbs,_,_=evidence(re.sub(r'^напомни(?:\s+мне)?[,: ]*','',t))
         if verbs:return Decision('explicit_reminder','owner',text.strip(),.99,'create','EXPLICIT_NEGATED_REMINDER')
     # Косвенная просьба с явным адресатом, а не любое придаточное «чтобы».
-    indirect=re.search(r'\b(?:мне (?:нужно|надо|важно)|я (?:прошу|поручаю))\s*[,]?\s*чтобы\s+(?:ты|вы)\s+(.+)',t)
+    indirect=INDIRECT_REQUEST.search(t)
     if indirect and not re.search(r'\b(?:не|если|бы)\b',indirect[1]):
         from memory_eligibility import evidence,SOCIAL,STATE
         _,tokens,verbs,nouns,_=evidence(indirect[1])
@@ -609,9 +638,11 @@ def classify_rules(text, role, confirmed=False):
         return Decision("cancel", confidence=0.95, decision="context")
     if DONE.search(t):
         return Decision("complete", confidence=0.9, decision="context")
-    if MOVE.search(t):
+    move = MOVE.search(t)
+    affirmative_move = bool(move and not re.search(r"\bне\s*$", t[:move.start()]))
+    if affirmative_move or re.search(r"\bне раньше\b", t):
         from memory_eligibility import time_fragment
-        if time_fragment(t) or re.search(r"\b(?:срок|встреч[ау]|созвон|дедлайн|напоминание)\b",t):
+        if time_fragment(t) or (affirmative_move and re.search(r"\b(?:срок|встреч[ау]|созвон|дедлайн|напоминание)\b",t)):
             return Decision("reschedule", confidence=0.85, decision="context")
     if re.fullmatch(r"(?:я )?(?:беру|возьму) (?:это )?на себя[.! ]*|(?:я )?займусь этим[.! ]*|это на мне[.! ]*",t):
         return Decision("confirmation", "owner" if role == "owner" else "peer", confidence=0.95, decision="context")

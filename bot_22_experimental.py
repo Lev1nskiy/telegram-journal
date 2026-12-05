@@ -20,7 +20,7 @@ from cryptography.fernet import Fernet
 
 from archive_media import fetch_file, multipart
 from archive_search import ArchiveSearch
-from dialog_archive import DialogArchive
+from dialog_archive import DialogArchive, is_ephemeral
 from event_inspector import EventInspector as Diagnostics
 from journal_accounts import Account, Accounts
 from journal_memory import JournalMemory
@@ -30,7 +30,7 @@ UPDATES = ["message", "business_connection", "business_message",
            "edited_business_message", "deleted_business_messages"]
 CACHE_SECONDS = 30 * 86400
 MAX_SEND_ATTEMPTS = 5
-VERSION = "2.5.1.1 RC"
+VERSION = "2.5.2 RC"
 DELIVERY_SLICE_SECONDS = 2.0
 MOSCOW = timezone(timedelta(hours=3))
 MESSAGE_CHARS = 1950  # Conservative limit for Telegram's UTF-16 length.
@@ -281,6 +281,7 @@ class Store:
                 source=self.search.index.read_source(version)
                 if not source or source['digest']!=digest:return
             payload = {k:v for k,v in payload.items() if k != "_journal_ui"}
+        payload = {k:v for k,v in payload.items() if k != "_journal_icon"}
         override = None
         try:
             override, upload = self.archive.outgoing(job_id, payload) if self.archive else (None, None)
@@ -333,14 +334,18 @@ def notification(store, owner, title, author, mid, *, details=(), quotes=()):
 
 def snapshot(msg):
     if (msg.get("has_protected_content") or (msg.get("chat") or {}).get("has_protected_content")
-            or "paid_media" in msg):
+            or is_ephemeral(msg) or "paid_media" in msg):
         return {"body": "[Защищённое содержимое]"}
     text = msg.get("text") or msg.get("caption") or ""
     for field, (method, label) in MEDIA.items():
         if field not in msg:
             continue
         media = msg[field]
+        if isinstance(media, dict) and is_ephemeral(media):
+            return {"body": "[Защищённое содержимое]"}
         if field == "photo":
+            if isinstance(media, list) and any(is_ephemeral(p) for p in media if isinstance(p, dict)):
+                return {"body": "[Защищённое содержимое]"}
             media = max((p for p in media if p.get("file_id")),
                         key=lambda p: p.get("width", 0) * p.get("height", 0), default={})
         if not media.get("file_id"):
@@ -516,7 +521,7 @@ def handle_legacy(store: Store, owner: int, kind: str, msg: dict, observed: floa
                                       int(observed) + CACHE_SECONDS)
         return
     mid = msg["message_id"]
-    if not mid:
+    if not mid or is_ephemeral(msg):
         return
     old = store.get(*prefix, mid)
     if old and old.get("deleted"):

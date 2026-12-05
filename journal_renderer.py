@@ -4,8 +4,10 @@ from html import escape
 from datetime import datetime
 from zoneinfo import ZoneInfo
 from journal_diff import atoms, compare, markup, paginate, units
+from journal_icons import heading
 
 MODES = ('detailed', 'inline', 'compact')
+ASSIGNEE_LABELS = {'owner':'владелец профиля','joint':'вместе','peer':'собеседник','counterpart':'собеседник'}
 
 
 @dataclass(frozen=True)
@@ -49,7 +51,7 @@ def edit_card(old, new, *, mode='detailed', page=0, zone='Europe/Moscow', conten
     left, right = atoms(before, oe), atoms(after, ne)
     author = escape(new.get('sender_name') or 'Автор неизвестен')
     if new.get('sender_username'): author += ' · @' + escape(new['sender_username'])
-    head = '<b>✏️ Сообщение изменено</b>\n' + author
+    head = heading('edit','Сообщение изменено') + '\n' + author
     a, b = paginate(left), paginate(right); pages = max(len(a), len(b))
     page = max(0, min(page, pages - 1))
     first = markup(a[page]) if page < len(a) else '[Эта часть закончилась]'
@@ -67,7 +69,7 @@ def deletion_card(data, observed, *, page=0, zone='Europe/Moscow', content=None)
     if data and data.get('sender_username'): author += ' · @' + data['sender_username']
     body = content(data) if content else (data or {}).get('message_text') or 'Копии нет: сообщение не поступило в архив.'
     chunks = paginate(atoms(body), 2400); page = max(0, min(page, len(chunks)-1))
-    text = '<b>🗑 Удалённое сообщение</b>\n' + escape(author) + '\n\n' + quote(markup(chunks[page]))
+    text = heading('delete','Удалённое сообщение') + '\n' + escape(author) + '\n\n' + quote(markup(chunks[page]))
     text += '\nОтправлено: ' + clock((data or {}).get('sent_at'), zone)
     text += '\nУдаление зарегистрировано: ' + clock(observed, zone)
     if len(chunks) > 1: text += f' · часть {page+1}/{len(chunks)}'
@@ -80,7 +82,8 @@ def task_notification(item, prefix, labels):
     title,*details=prefix.splitlines()
     when=(item.get('temporal') or {}).get('label', 'не указан')
     deadline='\n'.join(details) if details else 'Срок: '+when
-    return title+'\n'+item['body']+'\n'+deadline+'\nИсточник: '+source
+    assignee = ASSIGNEE_LABELS.get(item.get('assignee'), 'уточняется')
+    return title+'\n'+item['body']+'\n'+deadline+'\nИсполнитель: '+assignee+'\nИсточник: '+source
 
 
 def task_manager(items, *, view='all', page=0, selected=None, zone='Europe/Moscow', now=0, callback=lambda a: a):
@@ -107,11 +110,14 @@ def task_manager(items, *, view='all', page=0, selected=None, zone='Europe/Mosco
             keys.append([button(('Свернуть' if selected == item['id'] else 'Действия') + f' · {index}', callback('select.' + item['id']))])
             if selected == item['id']:
                 lines += [quote(escape(item['body']))]
-                lines += ['Часовой пояс: '+escape(item.get('timezone',zone)),
+                lines += ['Исполнитель: '+ASSIGNEE_LABELS.get(item.get('assignee'), 'уточняется'),
+                          'Часовой пояс: '+escape(item.get('timezone',zone)),
                           'Источник: '+escape(item.get('source_type','text'))]
                 rev = str(item['revision']); ident = item['id']
                 actions = [('done', '✓ Выполнить'), ('snooze', 'Отложить'), ('edit', 'Изменить'), ('cancel', 'Отменить')]
                 if item['status'] == 'NEEDS_CONFIRMATION': actions.insert(0, ('confirm', 'Подтвердить'))
+                else:actions.append(('correct','Верно'))
+                actions.append(('false_positive','Это не задача'))
                 for start in range(0, len(actions), 2):
                     keys.append([button(label, callback(action + '.' + ident + '.' + rev)) for action, label in actions[start:start+2]])
         if not filtered: lines.append('\nПока нет задач.')

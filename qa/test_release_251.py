@@ -18,7 +18,7 @@ class ReleaseTest(unittest.TestCase):
     def test_main_install_never_installs_llm_or_announces_release(self):
         shell=(ROOT/'ops/install_candidate.sh').read_text()
         self.assertNotIn('install_intelligence_251.py',shell);self.assertNotIn('announcement=()',shell)
-        self.assertIn('announcement=(--no-announcement)',shell);self.assertIn('baseline_2_5_1.sha256',shell)
+        self.assertIn('announcement=(--no-announcement)',shell);self.assertIn('baseline_2_5_1_1.sha256',shell)
     def test_sidecar_has_no_archive_or_network_access(self):
         unit=(ROOT/'ops/telegram-journal-llm.service').read_text()
         for line in ('User=journal-llm','RestrictAddressFamilies=AF_UNIX','ProtectHome=yes','ProtectSystem=strict','MemoryMax=1536M','MemorySwapMax=0','CPUQuota=100%','InaccessiblePaths=-/opt/telegram-journal'):

@@ -6,6 +6,7 @@ All mutations run in the caller's existing profile transaction/worker.
 import hashlib
 import re
 from dataclasses import asdict,replace
+from dialogue_state import deadline_fragments
 from journal_nlp import normalize,morphology,temporal,Temporal,classify
 from memory_eligibility import exclusion,time_fragment
 
@@ -160,6 +161,7 @@ class CrossMessageContext:
 
  def handle(self,replay=False):
   if not self.valid():return False
+  if self.multiple_deadlines(replay):return True
   intention=self.intent(self.msg['text'])
   if not intention:return False
   fingerprint=hashlib.sha256((str(self.msg['message_id'])+'|'+self.msg['text']).encode()).hexdigest()
@@ -209,6 +211,41 @@ class CrossMessageContext:
   suffix=('\nБыло: '+old_label+'\nСтало: '+when.label if when else '')
   self.m.notify_task(item,prefix+suffix)
   self.state['applied'].append(fingerprint);self.record('refinement');self.save();self.reason=intention
+  return True
+
+ def multiple_deadlines(self,replay):
+  fragments=deadline_fragments(self.msg['text'])
+  if not fragments:return False
+  parsed=[]
+  for text in fragments:
+   part=CrossMessageContext(self.m,self.owner,{**self.msg,'text':text},self.policy,self.now)
+   if not nouns(text) or part.intent(text)!='SET_DEADLINE':return False
+   parsed.append(part)
+  changes=[]
+  for part in parsed:
+   targets=part.targets('SET_DEADLINE')
+   if not targets:break
+   item=targets[0];when=part.parsed_time(item)
+   if when.precision in ('invalid','unknown','ambiguous') or not when.due or not self.now<when.due<item['deadline']:
+    break
+   changes.append((item,when))
+  if len(changes)!=len(parsed) or len({item['id'] for item,_ in changes})!=len(parsed):
+   self.reason='CLARIFY'
+   if not replay:self.record('refinement',pending=True);self.save()
+   return True
+  fingerprint=hashlib.sha256((str(self.msg['message_id'])+'|'+self.msg['text']).encode()).hexdigest()
+  if fingerprint in self.state['applied']:
+   self.reason='DUPLICATE_REFINEMENT';return True
+  for item,when in changes:
+   if item.get('due')==when.due:continue
+   old_label=(item.get('temporal') or {}).get('label','не указан')
+   item.update(context_last_at=self.msg['date'],context_last_mid=self.msg['message_id'],
+               refinement_source_type=self.msg.get('source_type','text'))
+   status='SCHEDULED' if item['assignee'] in ('owner','joint') else None
+   self.m.update_task(item,status=status,when=when,mid=self.msg['message_id'],now=self.now,notify=False)
+   self.m.notify_task(item,'🕒 Срок задачи обновлён\nБыло: '+old_label+'\nСтало: '+when.label)
+  self.state['applied'].append(fingerprint);self.record('refinement');self.save()
+  self.reason='SET_MULTIPLE_DEADLINES'
   return True
 
  def after(self):

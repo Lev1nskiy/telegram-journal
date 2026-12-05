@@ -10,7 +10,7 @@ trap 'result=$?; echo "Installer failed: phase=$phase line=$LINENO exit=$result"
 app=/opt/telegram-journal/app
 unit=telegram-journal.service
 stage=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
-runtime=/opt/journal-runtime-2.5.1.1
+runtime=/opt/journal-runtime-2.5.2
 controller=$stage/ops/release_files.py
 
 # Fail before invoking ANY release Python or application interpreter. Check all
@@ -39,7 +39,7 @@ trusted_tree() {
     fi
     while IFS= read -r -d '' link; do trusted_path "$link" || return 1; done < <(find "$1" -type l -print0)
 }
-trusted_tree "$stage" || { echo 'Release and every parent must be root-owned and not group/world writable. Use /opt/telegram-journal-releases/2.5.1.1.' >&2; exit 1; }
+trusted_tree "$stage" || { echo 'Release and every parent must be root-owned and not group/world writable. Use /opt/telegram-journal-releases/2.5.2.' >&2; exit 1; }
 trusted_path /usr/bin/python3 || exit 1
 if [[ ${3:-} == --local-evidence ]]; then
     [[ $# == 4 && ${2:-} =~ ^[0-9a-f]{40}$ ]]
@@ -52,12 +52,12 @@ if [[ ${JOURNAL_INSTALL_CHILD:-0} != 1 ]]; then
 fi
 verify_baseline() {
     local target=$1
-    if ( cd "$target"; /usr/bin/sha256sum --quiet -c "$stage/ops/baseline_2_5_1.sha256" ) >/dev/null 2>&1; then
-        previous_version='2.5.1 RC'
-        echo 'Verified baseline: 8e2b0a05ad1534a458f28e1da5236ced8a5c69fd'
+    if ( cd "$target"; /usr/bin/sha256sum --strict --quiet -c "$stage/ops/baseline_2_5_1_1.sha256" ) >/dev/null 2>&1; then
+        previous_version='2.5.1.1 RC'
+        echo 'Verified baseline: d657f9832db406037db7f5b0130f4a9e967584d2'
         return 0
     fi
-    echo 'Требуется точный опубликованный baseline 2.5.1; обновление остановлено.' >&2
+    echo 'Требуется точный опубликованный baseline 2.5.1.1; обновление остановлено.' >&2
     return 1
 }
 mkdir -p -m 700 /var/backups/telegram-journal-code
@@ -89,7 +89,7 @@ if [[ ${1:-} == --rollback ]]; then
     previous=${2:?Supply the exact code rollback directory}
     [[ $previous == /var/backups/telegram-journal-code/*/code && -f $previous/rollback.json ]]
     trusted_tree "$(dirname -- "$previous")" || exit 1
-    # The exact 2.5.1 baseline shares the durable inbox protocol.
+    # The exact 2.5.1.1 baseline shares the durable inbox protocol.
     verify_baseline "$previous"
     trusted_tree "$runtime" || exit 1
     systemctl stop "$unit"
@@ -235,20 +235,20 @@ TimeoutStopSec=30
 EOF
 cat > /etc/systemd/system/telegram-journal.service.d/zz-journal-description.conf <<EOF
 [Unit]
-Description=Telegram Journal 2.5.1.1 RC
+Description=Telegram Journal 2.5.2 RC
 EOF
 systemctl daemon-reload
 # Fail if a lexicographically later drop-in overrides the runtime we just selected.
 selected=$(systemctl show "$unit" -p ExecStart --value)
 [[ $selected == *"path=$runtime/bin/python ;"* ]]
 [[ $selected == *"$app/bot_22_experimental.py"* ]]
-[[ $(systemctl show "$unit" -p Description --value) == 'Telegram Journal 2.5.1.1 RC' ]]
+[[ $(systemctl show "$unit" -p Description --value) == 'Telegram Journal 2.5.2 RC' ]]
 phase=start; printf 'JOURNAL_PHASE:%s\n' "$phase"
 since=$(date --iso-8601=seconds)
 systemctl start "$unit"
 ready=0
 for (( attempt=0; attempt<90; attempt++ )); do
-    if systemctl is-active --quiet "$unit" && journalctl -u "$unit" --since "$since" -o cat --no-pager | grep -F 'Журнал 2.5.1.1 RC. Бот запущен.' >/dev/null; then
+    if systemctl is-active --quiet "$unit" && journalctl -u "$unit" --since "$since" -o cat --no-pager | grep -F 'Журнал 2.5.2 RC. Бот запущен.' >/dev/null; then
         ready=1
         break
     fi
@@ -269,11 +269,11 @@ trap - ERR INT TERM
 # a failed receipt leaves the healthy candidate installed but sends no announcement.
 phase=deployment-event; printf 'JOURNAL_PHASE:%s\n' "$phase"
 if ! /usr/bin/python3 -I -c 'import json,sys;sys.exit(json.load(open(sys.argv[1])).get("state")!="HEALTHY")' "$rollback_root/recovery.json"; then
-    echo "AVAILABLE_DEGRADED: service kept running; no receipt/announcement. Inspect $rollback_root/recovery.json and follow docs/DEPLOYMENT_2_5_1_1.md."
+    echo "AVAILABLE_DEGRADED: service kept running; no receipt/announcement. Inspect $rollback_root/recovery.json and follow docs/DEPLOYMENT_2_5_2.md."
     exit 0
 fi
 announcement=(--no-announcement)
-# Автоматическое объявление запрещено для 2.5.1.1 RC.
+# Автоматическое объявление запрещено для 2.5.2 RC.
 "$runtime/bin/python" -I "$stage/ops/deployment_receipt_2511.py" --app "$app" --backup "$backup_file" --commit "$release_commit" --previous-version "$previous_version" --environment "${JOURNAL_DEPLOYMENT_ENVIRONMENT:-production}" "${announcement[@]}"
-echo '2.5.1.1 RC запущен; LLM BASELINE по умолчанию. Live Telegram/iPhone: NOT VERIFIED.'
+echo '2.5.2 RC запущен; Unicode, стабильный Voice ASR и LLM BASELINE.'
 echo "Code rollback directory: $previous"

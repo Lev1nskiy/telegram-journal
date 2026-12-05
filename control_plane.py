@@ -94,7 +94,9 @@ class ControlPlane:
         try:
             async with asyncio.timeout(min(2.5, max(.001, expires-time.time()))):
                 call = getattr(self.r.api, 'control_call', self.r.api.call)
-                await call('sendMessage', **self.r.central.unpack(raw))
+                params = self.r.central.unpack(raw)
+                params.pop('_journal_icon', None)
+                await call('sendMessage', **params)
         except asyncio.CancelledError:
             with self.r.db:
                 self.r.db.execute("UPDATE jr_control SET state='UNKNOWN' WHERE id=?", (ident,))

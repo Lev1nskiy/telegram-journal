@@ -1,27 +1,37 @@
 """Отбор кандидатов до финального лимита; RRF не является доказательством релевантности."""
 from search_model import ModelUnavailable
 
-def context_text(index,source,now):
-    """Только явная reply-связь, тот же разрешённый диалог, прошлое ≤5 минут."""
+def reply_chain(index,source,now,depth=2):
+    """До двух подтверждённых reply-источников в одном разрешённом диалоге."""
     data=source['data']
     # Старый производный envelope намеренно содержал лишь поля фильтров,
     # без CID/message_id/reply_to_message_id. Восстанавливаем их из текущего
     # HMAC-проверенного источника только для bounded rerank pool, без rebuild.
     if 'business_connection_id' not in data or 'message_id' not in data:
         live=index.read_source(source['version'],now)
-        if not live or live['scope']!=source['scope'] or live['digest']!=source.get('digest'):return source['semantic_text'][:2048],False
+        if not live or live['scope']!=source['scope'] or live['digest']!=source.get('digest'):return []
         data=live['data']
-    parent=data.get('reply_to_message_id')
-    if type(parent) is not int or parent<=0:return source['semantic_text'][:2048],False
-    identity=index.store.index(('ja_message',source['owner'],data['business_connection_id'],source['chat'],parent))
-    row=index.db.execute('SELECT latest FROM ja_messages WHERE identity=?',(identity,)).fetchone()
-    previous=index.read_source(row[0],now) if row else None
-    if (not previous or previous['scope']!=source['scope']
-            or previous['version']==source['version']
-            or not previous.get('semantic_text','').strip()
-            or not 0<=data['sent_at']-previous['data']['sent_at']<=300
-            or (previous['data'].get('edited_at') or previous['data']['sent_at'])>data['sent_at']):return source['semantic_text'][:2048],False
-    return (previous['semantic_text'][:1024]+'\n'+source['semantic_text'][:1024]),True
+    anchor=data['sent_at'];visited={source['version']};chain=[]
+    for _ in range(min(depth,2)):
+        parent=data.get('reply_to_message_id')
+        if type(parent) is not int or parent<=0:break
+        identity=index.store.index(('ja_message',source['owner'],data['business_connection_id'],source['chat'],parent))
+        row=index.db.execute('SELECT latest FROM ja_messages WHERE identity=?',(identity,)).fetchone()
+        previous=index.read_source(row[0],now) if row else None
+        if (not previous or previous['scope']!=source['scope'] or previous['version'] in visited
+                or not previous.get('semantic_text','').strip()
+                or not 0<=anchor-previous['data']['sent_at']<=300
+                or (previous['data'].get('edited_at') or previous['data']['sent_at'])>data['sent_at']):
+            break
+        chain.append(previous);visited.add(previous['version']);data=previous['data']
+    return list(reversed(chain))
+
+
+def context_text(index,source,now):
+    chain=reply_chain(index,source,now)
+    if not chain:return source['semantic_text'][:2048],False
+    budget=2048//(len(chain)+1)
+    return '\n'.join(item['semantic_text'][:budget] for item in [*chain,source]),True
 
 def select(index,query,values,*,topic=None):
     if topic is not None:

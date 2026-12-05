@@ -10,7 +10,9 @@ from zoneinfo import ZoneInfo
 from cryptography.fernet import InvalidToken
 
 from archive_search import ArchiveSearch,SESSION_SECONDS,PAGE_SIZE,excerpt
+from contact_directory import CONTACT_PREFIX
 from journal_renderer import Card,button,clock,quote
+from journal_icons import heading,service_label
 from search_contracts import SearchQuery,SearchFilters,parse_query
 from search_index import SearchIndexManager
 from search_model import default_encoder
@@ -35,8 +37,11 @@ class DeepSearch(ArchiveSearch):
                           query='',mode=self.store.get('ds_mode',owner) or 'hybrid',filters=asdict(SearchFilters()),
                           results=[],page=0,view='home',message=None,status={})
 
-    def open(self,owner,*,message=None,await_query=False):
+    def open(self,owner,*,message=None,await_query=False,chat=None):
         token,state=self.new(owner)
+        if chat is not None:
+            if not self.archive.access.directory.choose(owner,chat):return None
+            state['filters']['chat']=chat
         state['message']=message
         state['input_hint']=await_query
         self.store.forget('ui_input',owner)
@@ -44,6 +49,36 @@ class DeepSearch(ArchiveSearch):
             self.store.put({'token':token,'field':'query'},'ds_input',owner,expires_at=state['expires'])
         self.send(token,state)
         return token
+
+    def open_picker(self,owner,*,target='search',message=None):
+        if self.store.get('owner')!=owner:return None
+        token,state=self.new(owner)
+        state.update(view='chats',contact_target=target,message=message)
+        self.store.forget('ds_input',owner)
+        self.store.forget('ui_input',owner)
+        self.send(token,state)
+        return token
+
+    def open_source(self,owner,version,*,chat,message=None,context=False):
+        if not self.archive.access.allowed(owner,chat):return False
+        source=self.index.read_source(version)
+        if not source or source['chat']!=chat:return False
+        token,state=self.new(owner)
+        reference=dict(version=version,digest=source['digest'],reason='Архивный источник')
+        state['filters'].update(chat=chat,versions='all')
+        state.update(message=message,status={'state':'READY'},view='detail',results=[reference],
+                     selected=reference,detail_mode='context' if context else 'source')
+        self.send(token,state)
+        return True
+
+    def contact_query(self,state,text):
+        combined=CONTACT_PREFIX.fullmatch(text)
+        if not combined:return False
+        person,query=combined.groups()
+        if len(query)>400:raise ValueError('QUERY_TOO_LONG')
+        state.update(view='chats',contact_query=person,contact_mode='all',contact_page=0,
+                     contact_pending_query=query)
+        return True
 
     def save(self,token,state):
         self.store.put(state,'ds_session',state['owner'],token,expires_at=state['expires'])
@@ -110,15 +145,15 @@ class DeepSearch(ArchiveSearch):
         cb=lambda action:self.callback_data(token,state,action)
         b=lambda label,action:button(label,cb(action))
         view=state['view'];filters=state['filters']
-        common=[[b('🔎 Гибридный','mode.hybrid'),b('🧠 По смыслу','mode.semantic')],
-                [b('🎯 Точный','mode.exact')],
-                [b('📅 Период','period'),b('💬 Чат','chats')],
-                [b('📎 Тип и фильтры','filters'),b('Ввести запрос','input')],
+        common=[[b(service_label('deep_search','Гибридный'),'mode.hybrid'),b(service_label('memory','По смыслу'),'mode.semantic')],
+                [b(service_label('exact','Точный'),'mode.exact')],
+                [b(service_label('calendar','Период'),'period'),b(service_label('contacts','Диалог'),'chats')],
+                [b(service_label('filter','Тип и фильтры'),'filters'),b('Ввести запрос','input')],
                 [b('Задачи','nav.tasks'),b('Настройки','nav.settings')],
                 [b('Файлы','nav.files')]]
         if view=='home':
             info=self.index.diagnostics(owner)
-            text='<b>🔍 Deep Search</b>\nНайди сообщение, файл или голосовое.\nРежим: '+MODES[state['mode']]
+            text=heading('search','Deep Search')+'\nНайди сообщение, файл или голосовое.\nРежим: '+MODES[state['mode']]
             if state.get('input_hint'):text+='\nОтправьте поисковую фразу до 200 символов. /cancel — отмена.'
             if info['state']!='READY':text+='\nСмысловой индекс: '+info['state']+'. Поиск по словам доступен.'
             return Card(text,common+[[b('Состояние индекса','status'),b('Завершить','stop')]]),refs
@@ -138,20 +173,36 @@ class DeepSearch(ArchiveSearch):
                  [b('Указать даты','period.input'),b('Без периода','period.clear')],
                  [b('Назад','results')]]),refs
         if view=='chats':
-            keys=[];choices=[]
-            for data in self.archive.access.dialogs(limit=200):
-                chat=data['chat']
-                if not self.archive.access.allowed(owner,chat):continue
-                row=self.store.db.execute('SELECT latest FROM ja_messages WHERE scope=? ORDER BY sent_sort DESC LIMIT 1',
-                                           (self.archive.scope(owner,chat),)).fetchone()
-                source=self.index.read_source(row[0]) if row else None
-                label=source['data'].get('sender_name') if source and source['data'].get('sender_id')==chat else 'Доступный диалог'
-                choices.append(chat)
-                keys.append([b(('✓ ' if filters['chat']==chat else '')+(label or 'Доступный диалог')[:45],'chat.'+str(len(choices)-1))])
-                if len(choices)>=24:break
-            state['chat_choices']=choices
-            return Card('<b>Доступные диалоги</b>\nПоказаны до 24 недавно обнаруженных. Для другого доступного диалога: /search ID_чата запрос.',
-                        keys+[[b('Все доступные','chat.all'),b('Назад','results')]]),refs
+            query=state.get('contact_query','');mode=state.get('contact_mode','recent')
+            choices=self.archive.access.directory.find(owner,query,mode=mode)
+            limit=12;last=max(0,(len(choices)-1)//limit)
+            page=min(last,max(0,state.get('contact_page',0)));state['contact_page']=page
+            scoped=choices[page*limit:(page+1)*limit]
+            state['chat_choices']=[entry.chat for entry in scoped]
+            keys=[]
+            for offset,entry in enumerate(scoped):
+                label=entry.label(query)
+                if sum(other.label(query)==label for other in scoped)>1:
+                    label+=f' · {page*limit+offset+1}'
+                keys.append([b(('✓ ' if filters['chat']==entry.chat else '')+label,'chat.'+str(offset))])
+            nav=[]
+            if page:nav.append(b('← Назад','directory.prev'))
+            if page<last:nav.append(b('Далее →','directory.next'))
+            if nav:keys.append(nav)
+            keys.extend([[b('Найти по имени или @тегу','directory.input')],
+                         [b('Недавние','directory.recent'),b('Избранные','directory.favorite')],
+                         [b('Последний','directory.last'),b('Весь список','directory.all')]])
+            target=state.get('contact_target','search')
+            if filters['chat'] in state['chat_choices'] and target=='search':
+                keys.append([b('Избранное ★','directory.star'),b('Псевдоним','directory.alias')])
+            if target not in ('archive_export','archive_export_csv'):
+                keys.append([b('Все диалоги','chat.all'),b('Назад','results')])
+            else:keys.append([b('Закрыть','stop')])
+            text=heading('contacts','Выбрать диалог')
+            if query:text+='\nПоиск контакта: '+escape(query)
+            if not choices:text+='\nПодходящих доступных диалогов нет.'
+            if last:text+=f'\nСтраница {page+1}/{last+1}'
+            return Card(text,keys),refs
         if view=='status':
             info=self.index.diagnostics(owner)
             text=f"<b>🧠 Deep Search V2</b>\nСостояние: {info['state']}\nМодель: {escape(info.get('model','—'))}\nЛексический поиск: доступен\nОбработано версий: {info.get('indexed',0)}\nВ очереди: {info.get('pending',0)}\nОшибки: {info.get('failed',0)}\nВерсия индекса: {info.get('version',1)}"
@@ -257,6 +308,9 @@ class DeepSearch(ArchiveSearch):
 
     def command(self,owner,text):
         parts=text.strip().split(maxsplit=1)
+        if parts and len(parts)==1 and parts[0] in ('/files_chat','/archive_export','/archive_export_csv'):
+            self.open_picker(owner,target='files' if parts[0]=='/files_chat' else parts[0][1:])
+            return True
         if not parts or parts[0] not in ('/search','/search_status','/search_next','/search_stop'):
             if self.input(owner,text):return True
             return super().command(owner,text)
@@ -284,9 +338,10 @@ class DeepSearch(ArchiveSearch):
                 self.store.put(True,'ds_legacy_exact',owner,expires_at=state['expires'])
                 return super().command(owner,text)
             try:
-                query=parse_query(owner,parts[1],now=time.time(),zone=self.zone(owner))
-                state.update(query=query.query,mode=query.search_mode,filters=asdict(query.filters),notices=query.notices)
-                self.run_query(state)
+                if not self.contact_query(state,parts[1]):
+                    query=parse_query(owner,parts[1],now=time.time(),zone=self.zone(owner))
+                    state.update(query=query.query,mode=query.search_mode,filters=asdict(query.filters),notices=query.notices)
+                    self.run_query(state)
             except (ValueError,sqlite3.Error):
                 self.say(owner,'Не удалось выполнить запрос. Проверьте фильтры: /search --from ГГГГ-ММ-ДД --to ГГГГ-ММ-ДД --type voice запрос.');return True
         self.store.forget('ds_legacy_exact',owner)
@@ -299,7 +354,13 @@ class DeepSearch(ArchiveSearch):
         state=self.valid(owner,pending['token'])
         if not state:self.store.forget('ds_input',owner);return True
         try:
-            if text=='/cancel':state['view']='home'
+            if text=='/cancel':state['view']='chats' if pending['field'] in ('contact','alias') else 'home'
+            elif pending['field']=='contact':
+                state.update(view='chats',contact_query=text.strip()[:160],contact_page=0,contact_mode='all')
+            elif pending['field']=='alias':
+                chat=state['filters']['chat']
+                self.archive.access.directory.set_preferences(owner,chat,alias='' if text.strip()=='-' else text)
+                state['view']='chats'
             elif pending['field']=='period':
                 values=text.strip().split()
                 if len(values)!=2:raise ValueError('DATE_RANGE')
@@ -308,9 +369,10 @@ class DeepSearch(ArchiveSearch):
                 if state['query']:self.run_query(state)
                 else:state['view']='home'
             else:
-                query=parse_query(owner,text.strip(),now=time.time(),zone=self.zone(owner),filters=state['filters'],mode=state['mode'])
-                state.update(query=query.query,mode=query.search_mode,filters=asdict(query.filters),notices=query.notices)
-                self.run_query(state)
+                if not self.contact_query(state,text.strip()):
+                    query=parse_query(owner,text.strip(),now=time.time(),zone=self.zone(owner),filters=state['filters'],mode=state['mode'])
+                    state.update(query=query.query,mode=query.search_mode,filters=asdict(query.filters),notices=query.notices)
+                    self.run_query(state)
         except (ValueError,sqlite3.Error):
             self.say(owner,'Проверьте ввод: запрос до 200 символов; даты в формате ГГГГ-ММ-ДД ГГГГ-ММ-ДД. /cancel — отмена.');return True
         self.store.forget('ds_input',owner);state['revision']+=1;self.send(pending['token'],state);return True
@@ -336,9 +398,10 @@ class DeepSearch(ArchiveSearch):
             if ui:
                 self.store.forget('ds_input',owner)
                 target=action[4:]
-                new_token,new_state=ui.new(owner,'results' if target=='files' else target,view='all')
+                new_token,new_state=ui.new(owner,target,view='all')
                 new_state['message']=state['message']
-                if target=='files':ui.load_results(new_token,new_state,files=True)
+                if target=='files':
+                    ui.load_results(new_token,new_state,files=True)
                 ui.save(new_token,new_state)
                 ui.send(owner,ui.render(new_token,new_state),message=state['message'],state=new_state)
             acknowledge('Готово.');return True
@@ -359,12 +422,61 @@ class DeepSearch(ArchiveSearch):
         elif action.startswith('attachment.') and action[11:] in ('stored','unavailable'):
             value=action[11:];state['filters']['attachment']=None if state['filters']['attachment']==value else value;requery=True
         elif action=='versions':state['filters']['versions']='latest' if state['filters']['versions']=='all' else 'all';requery=True
+        elif action.startswith('directory.') and state['view']=='chats':
+            operation=action[10:]
+            if operation in ('recent','favorite','last','all'):
+                state.update(contact_mode=operation,contact_query='',contact_page=0)
+            elif operation in ('next','prev'):
+                state['contact_page']=max(0,state.get('contact_page',0)+(1 if operation=='next' else -1))
+            elif operation in ('input','alias'):
+                if operation=='alias' and not self.archive.access.allowed(owner,state['filters']['chat']):
+                    acknowledge('Диалог недоступен.');return True
+                self.store.put({'token':token,'field':'contact' if operation=='input' else 'alias'},
+                               'ds_input',owner,expires_at=state['expires'])
+                self.say(owner,'Введите имя, @тег или ссылку t.me. /cancel — отмена.' if operation=='input'
+                         else 'Введите псевдоним или «-», чтобы убрать его.')
+            elif operation=='star':
+                chat=state['filters']['chat'];directory=self.archive.access.directory
+                entry=next((v for v in directory.rows(owner,time.time()) if v.chat==chat),None)
+                if not entry or not directory.set_preferences(owner,chat,favorite=not entry.favorite):
+                    acknowledge('Диалог недоступен для изменения.');return True
+            else:acknowledge('Действие недоступно.');return True
         elif action.startswith('chat.'):
             choice=action[5:]
-            if choice=='all':state['filters']['chat']=None;requery=True
+            chat=None
+            if choice=='all' and state.get('contact_target') not in ('archive_export','archive_export_csv'):pass
             elif choice.isdigit() and int(choice)<len(state.get('chat_choices',[])):
                 chat=state['chat_choices'][int(choice)]
-                if self.archive.access.allowed(owner,chat):state['filters']['chat']=chat;requery=True
+                if not self.archive.access.directory.choose(owner,chat):
+                    acknowledge('Диалог больше недоступен.');return True
+            else:acknowledge('Диалог недоступен.');return True
+            target=state.get('contact_target','search')
+            if target in ('archive_export','archive_export_csv'):
+                self.archive.command(owner,f'/{target} {chat}')
+                self.command(owner,'/search_stop')
+                acknowledge('Экспорт запрошен.');return True
+            if target=='files':
+                ui=getattr(self.store,'ui',None)
+                if ui:
+                    new_token,new_state=ui.new(owner,'results',chat=chat)
+                    new_state['message']=state['message'];ui.load_results(new_token,new_state,files=True)
+                    ui.save(new_token,new_state)
+                    ui.send(owner,ui.render(new_token,new_state),message=state['message'],state=new_state)
+                acknowledge('Файлы открыты.');return True
+            state['filters']['chat']=chat;requery=True
+            pending_query=state.pop('contact_pending_query',None)
+            if pending_query:
+                try:
+                    parsed=parse_query(owner,pending_query,now=time.time(),zone=self.zone(owner),
+                                       filters=state['filters'],mode=state['mode'])
+                except ValueError:
+                    acknowledge('Проверьте запрос и фильтры.');return True
+                if parsed.filters.chat!=chat:
+                    acknowledge('В запросе уже выбран другой диалог.');return True
+                state.update(query=parsed.query,mode=parsed.search_mode,filters=asdict(parsed.filters),notices=parsed.notices)
+            elif not state['query']:
+                self.store.put({'token':token,'field':'query'},'ds_input',owner,expires_at=state['expires'])
+                state['input_hint']=True
         elif action.startswith('period.'):
             current=datetime.now(ZoneInfo(self.zone(owner)));midnight=current.replace(hour=0,minute=0,second=0,microsecond=0)
             periods={'today':(midnight,midnight+timedelta(days=1)),'yesterday':(midnight-timedelta(days=1),midnight),

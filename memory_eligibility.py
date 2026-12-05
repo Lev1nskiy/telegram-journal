@@ -120,6 +120,111 @@ def uncertain_intention(text):
     return None
 
 
+_CLAUSE = re.compile(r"[;.!?]+|[,—](?!\s*(?:что|чтобы|как)\b)\s*")
+_SUBORDINATE = re.compile(r"\b(?:что|чтобы|как|когда)\b")
+_EXPLICIT_NECESSITY = re.compile(r"\b(?:нужно|надо|необходимо|должен|должна)\b")
+_SOURCE_FRAME = re.compile(r"\b(?:из|с|со|от)\s+[а-яa-z]{2,}\b")
+_CONFIRMATION_TEXT = re.compile(
+    r"(?:да(?:,? (?:давай|договорились))?|хорошо|ок(?:ей)?|ладно|согласен|согласна|подтверждаю|договорились|подходит|сделаю)(?:\s+по\s+[а-я0-9 -]+)?[.! ]*"
+)
+
+
+def _past_or_imperative(words, index, variants):
+    """Use agreement and argument case when forms such as «пришли» collide."""
+    from journal_nlp import morphology, nominal_cases
+
+    past = next((p for p in variants if p[1] == "VERB" and p[5] == "past" and p[-1] >= .15), None)
+    if past is None:
+        return None
+    before, after = words[:index], words[index + 1:]
+    imperative = any(p[2] == "impr" and p[-1] >= .05 for p in variants)
+    if not imperative:
+        return past if past == variants[0] else None
+    nominative_before = any("nomn" in nominal_cases(word, past[4]) for word in before)
+    # An argument inside a prepositional phrase does not supply the
+    # imperative's direct object or the indicative's grammatical subject.
+    bare = []
+    for word in after[:3]:
+        forms = morphology(word)
+        if forms and forms[0][1] == "PREP":
+            break
+        bare.append(word)
+    heads = [
+        word for i, word in enumerate(bare)
+        if not (
+            i + 1 < len(bare)
+            and (forms := morphology(word)) and forms[0][1] == "ADJF"
+            and (next_forms := morphology(bare[i + 1])) and next_forms[0][1] in ("NOUN", "ADJF")
+        )
+    ]
+    after_case = [nominal_cases(word, minimum=.015) for word in heads]
+    postposed = [nominal_cases(word, past[4], .015) for word in heads]
+    clear_subject = any("nomn" in cases and "accs" not in all_cases for cases, all_cases in zip(postposed, after_case))
+    origin = _SOURCE_FRAME.search(" ".join(before)) or (
+        any("datv" in nominal_cases(word) for word in before)
+        and _SOURCE_FRAME.search(" ".join(after))
+    )
+    if nominative_before or clear_subject or origin and any("nomn" in cases for cases in postposed):
+        return past
+    if past == variants[0] and not any("accs" in cases for cases in after_case):
+        return past
+    return next(p for p in variants if p[2] == "impr" and p[-1] >= .05)
+
+
+def past_narration(text):
+    """Resolve conflicting readings at the clause level before scoring an intent."""
+    from journal_nlp import (
+        CANCEL, DONE, INDIRECT_REQUEST, contextual_analysis, joint_agreement, morphology, polite_conditional,
+    )
+
+    if CANCEL.search(text) or DONE.search(text) or _CONFIRMATION_TEXT.fullmatch(text) or polite_conditional(text):
+        # The existing lifecycle rules still confirm a completion or cancellation
+        # against a matching task. This check only rejects automatic new actions.
+        return False
+    past_seen = independent_action = False
+    for clause in _CLAUSE.split(text, maxsplit=24):
+        main = _SUBORDINATE.split(clause, maxsplit=1)[0]
+        words = re.findall(r"[а-яa-z0-9]+", main)[:120]
+        past = action = ambiguous_action = infinitive = False
+        for index, word in enumerate(words):
+            variants = morphology(word)
+            if not variants:
+                continue
+            previous = words[index - 1] if index else None
+            primary = variants[0]
+            reading = _past_or_imperative(words, index, variants) or contextual_analysis(word, previous)
+            if reading[1] == "INFN":
+                infinitive = True
+            if reading[1] != "VERB":
+                continue
+            if reading[5] == "past":
+                past = True
+            elif reading[2] == "impr" or reading[5] == "futr" and reading[3] in ("1per", "2per"):
+                # After a past predicate a nominal homonym cannot start a new
+                # action without an independent clause, even after «и».
+                if primary[1] == "VERB" and (not past or previous in ("и", "а", "но", "потом", "затем")):
+                    action = True
+                elif not past:
+                    ambiguous_action = True
+        indirect = not past and INDIRECT_REQUEST.search(clause)
+        independent_action |= bool(
+            indirect or action or not past and (ambiguous_action or infinitive and _EXPLICIT_NECESSITY.search(main))
+        )
+        past_seen |= past
+        if not past and not indirect and main != clause:
+            # A stand-alone quoted/subordinate action is not a request. Its
+            # past form still contributes evidence of a report.
+            tail = clause[len(main):]
+            past_seen |= any(
+                bool(forms and forms[0][1] == "VERB" and forms[0][5] == "past")
+                for w in re.findall(r"[а-яa-z]+", tail)[:120]
+                if (forms := morphology(w))
+            )
+    # An explicit agreement refers to a committed next action even though
+    # the act of agreeing is grammatically in the past.
+    return past_seen and not independent_action and not joint_agreement(text)
+
+
 def exclusion(text):
     from journal_nlp import CONVERSATIONAL
 
@@ -132,6 +237,8 @@ def exclusion(text):
                     and p[1]=='VERB' and p[2]!='impr' for _,p in verbs)
     if reporting and (':' in t or re.search(r'[«»"“”]',t)):
         return 'REPORTED_SPEECH_NOT_NEW_TASK'
+    if past_narration(t):
+        return "PAST_NARRATION_NO_INDEPENDENT_ACTION"
     if (any(w in ('я','мы') for w in tokens)
             and verbs and all(p[1]=='VERB' and p[5] in ('past','pres') and p[2]!='impr' for _,p in verbs)
             and not re.search(r'\b(?:напомни|прошу|обещаю|обязуюсь)\b',t)):
@@ -164,6 +271,16 @@ def exclusion(text):
     ):
         return "THIRD_PARTY_OBLIGATION"
     from journal_nlp import morphology
+    named_obligation = re.match(r"^\s*([^,.;:!?]{1,96})\s+(?:должен|должна|должны|обязан|обязана|обязаны)\b", t)
+    if named_obligation and not any(p[2]=="impr" for _,p in verbs):
+        subject = re.findall(r"[а-яa-z]+", named_obligation[1])
+        temporal_subjects = {"утро","вечер","ночь","день","понедельник","вторник","среда","четверг",
+                             "пятница","суббота","воскресенье","неделя","месяц","год","час","минута","срок"}
+        if not {"я","мы","ты","вы","мне","нам","вам","тебе"}.intersection(subject) and any(
+            (analyses:=morphology(word)) and analyses[0][1]=="NOUN" and analyses[0][0] not in temporal_subjects
+            for word in subject
+        ):
+            return "THIRD_PARTY_OBLIGATION"
     habitual_quantifier = any((v:=morphology(word)) and v[0][0]=="каждый" for word in tokens)
     recurring_period = bool(nouns & {"день","утро","вечер","ночь","неделя","месяц","год"})
     explicit_action = re.search(r"\b(?:напомни|не забудь|прошу|пожалуйста)\b",t)
@@ -349,6 +466,7 @@ def time_fragment(text):
             "не",
             "позднее",
             "ранее",
+            "раньше",
             "завтра",
             "сегодня",
             "послезавтра",
@@ -389,6 +507,8 @@ def time_fragment(text):
             "нет",
             "хотя",
             "перенеси",
+            "перенесите",
+            "перенесем",
             "перенос",
             "переносим",
             "срок",
@@ -409,12 +529,7 @@ def context_admissible(text, intent):
     if intent == "confirmation":
         if re.fullmatch(r"(?:я )?(?:беру|возьму) (?:это )?на себя[.! ]*|(?:я )?займусь этим[.! ]*|это на мне[.! ]*",t):
             return True
-        return bool(
-            re.fullmatch(
-                r"(?:да(?:,? (?:давай|договорились))?|хорошо|ок(?:ей)?|ладно|согласен|согласна|подтверждаю|договорились|подходит|сделаю)(?:\s+по\s+[а-я0-9 -]+)?[.! ]*",
-                t,
-            )
-        )
+        return bool(_CONFIRMATION_TEXT.fullmatch(t))
     if intent in ("cancel", "complete"):
         return "?" not in t and not re.search(
             r"\b(?:вчера|раньше|было|были|бы|обычно|каждый|он|она|они)\b", t

@@ -11,7 +11,7 @@ NUM = '|'.join(sorted(CARDINALS,key=len,reverse=True))
 CLOCK = re.compile(r'\b(?:(?:пол\s*|половин[ауы]\s+)('+ORD+r')|четверть\s+('+ORD+r')|'
                    r'без\s+(десяти|пятнадцати|четверти|пяти|двадцати|\d{1,2})\s+('+NUM+r'|\d{1,2}))'
                    r'(?:\s+(утра|дня|вечера|ночи))?\b', re.I)
-VAGUE = re.compile(r'\b(?:в начале (?:'+ORD+r')|к обеду|после обеда|под вечер|ближе к ночи)\b', re.I)
+VAGUE = re.compile(r'\b(?:в начале (?:'+ORD+r')|к обеду|после обеда|под вечер|ближе к (?:вечеру|ночи)|к выходным)\b', re.I)
 RELATIVE = re.compile(r'\bчерез\s+(полтора\s+часа|четверть\s+часа|пару\s+(?:часов|минут|дней))\b', re.I)
 
 
@@ -45,12 +45,13 @@ def rewrite(text):
         if period in ('дня','вечера'):hour+=12
         before=text[:match.start()]
         # «после полтретьего» -> «после 14:30», а не «после в14:30».
-        prefix='' if re.search(r'\b(?:в|к|до|после|перед|около)\s+$',before,re.I) else 'в '
+        prefix='' if re.search(r'\b(?:в|к|до|после|перед|около|не раньше)\s+$',before,re.I) else 'в '
         return Rewrite(before+prefix+f'{hour:02d}:{minute:02d}'+text[match.end():],(match[0],))
     relative=RELATIVE.search(text)
     if relative:
-        minutes={'полтора часа':90,'четверть часа':15,'пару часов':120,'пару минут':2,'пару дней':2880}[relative[1]]
-        return Rewrite(text[:relative.start()]+f'через {minutes} минут'+text[relative.end():],(relative[0],),approximate='пару' in relative[1])
+        offset={'полтора часа':'90 минут','четверть часа':'15 минут','пару часов':'120 минут',
+                'пару минут':'2 минуты','пару дней':'2 дня'}[relative[1]]
+        return Rewrite(text[:relative.start()]+f'через {offset}'+text[relative.end():],(relative[0],),approximate='пару' in relative[1])
     vague=VAGUE.search(text)
     if vague:return Rewrite(text,(vague[0],),'unknown')
     return Rewrite(text)
