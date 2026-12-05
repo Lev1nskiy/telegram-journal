@@ -56,6 +56,7 @@ done
 id=$(tr -d - </proc/sys/kernel/random/uuid)
 lifecycle=telegram-journal-qa-lifecycle-$id.service
 resource=telegram-journal-qa-resources-$id.service
+cpu_control=telegram-journal-qa-cpu-control-$id.service
 sandbox=(--collect --wait --pipe --property=ProtectSystem=strict --property=ProtectHome=yes
   --property=PrivateTmp=yes --property=PrivateNetwork=yes --property=PrivateDevices=yes --property=ProtectProc=invisible
   --property=ProtectKernelTunables=yes --property=ProtectKernelModules=yes --property=ProtectControlGroups=yes
@@ -96,10 +97,17 @@ unzip -q "$work/qa-git.zip" -d "$src"
 git --no-pager -C "$src" reset --mixed --quiet HEAD
 git --no-pager -C "$src" diff --quiet HEAD --
 (( $(available) >= 1800 * 1024 ))
+systemd-run --unit="$cpu_control" "${sandbox[@]}" --working-directory="$src" \
+  --property=CPUQuota=100% --property=MemoryMax=384M --property=CPUWeight=20 \
+  --property=TasksMax=24 --property=RuntimeMaxSec=30 \
+  "$python" "$src/qa/cgroup_probe_2511.py" "$work/resources/cpu-positive-control.json" --positive-control "$sha" \
+  2>&1 | tee "$work/cpu-control-unit.log"
+[[ $(read_production) == "$production_before" ]]
 systemd-run --unit="$resource" "${sandbox[@]}" --working-directory="$src" \
   --property=CPUQuota=200% --property=MemoryMax=3800M --property=MemoryHigh=1700M \
   --property=CPUWeight=20 --property=TasksMax=128 --property=RuntimeMaxSec=3300 \
   "$python" "$src/qa/run_resource_profile_2511.py" --work "$work/assets" --output "$work/resources" \
+  --cpu-control "$work/resources/cpu-positive-control.json" \
   > "$work/resource-unit.log" 2>&1 &
 runner=$!
 group=/sys/fs/cgroup/system.slice/$resource

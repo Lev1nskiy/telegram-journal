@@ -136,6 +136,20 @@ def quality_gates(reports,commit,archive_sha256=None):
     limits=resource.get('limits',{})
     quota=re.fullmatch(r'([0-9]+) ([1-9][0-9]*)',limits.get('cpu.max',''))
     probe=resource.get('enforcement_probe',{})
+    reference=load('cpu-positive-control.json')
+    reference_limits=reference.get('limits',{})
+    reference_quota=re.fullmatch(r'([0-9]+) ([1-9][0-9]*)',reference_limits.get('cpu.max',''))
+    cpu_observed=(probe.get('throttled_periods',0)>0 or
+                  (probe.get('method')=='two_vcpu_capacity_and_positive_control'
+                   and probe.get('host_cpus')==probe.get('effective_cpus')==2
+                   and 1.5<=probe.get('observed_cpu_cores',0)<=2.25
+                   and reference.get('result')=='PASS' and reference.get('source_commit')==commit
+                   and bool(probe.get('boot_id')) and reference.get('boot_id')==probe['boot_id']
+                   and reference.get('cgroup')==resource.get('cgroup','').replace('qa-resources-','qa-cpu-control-')
+                   and reference.get('effective_cpus')==2 and reference_quota is not None
+                   and reference_quota[1]==reference_quota[2] and reference_limits.get('memory.max')=='402653184'
+                   and reference_limits.get('memory.swap.max')=='0' and reference.get('throttled_periods',0)>0
+                   and 0<reference.get('observed_cpu_cores',0)<=1.15))
     memory=resource.get('memory_events',{})
     stages=resource.get('stages',[])
     rows=profiles.get('profiles',[])
@@ -145,7 +159,7 @@ def quality_gates(reports,commit,archive_sha256=None):
                  and limits.get('memory.max')=='3984588800' and limits.get('memory.swap.max')=='0'
                  and bool(re.fullmatch(r'/system\.slice/telegram-journal-qa-resources-[a-f0-9]+\.service',resource.get('cgroup','')))
                  and probe.get('result')=='PASS' and probe.get('cgroup')==resource['cgroup'] and probe.get('limits')==limits
-                 and probe.get('throttled_periods',0)>0 and probe.get('memory_swap_current_bytes')==0
+                 and cpu_observed and probe.get('memory_swap_current_bytes')==0
                  and 0<probe.get('observed_cpu_cores',0)<=2.25 and 0<resource.get('memory_peak_bytes',0)<=3984588800
                  and all(memory.get(name)==0 for name in ('oom','oom_kill','high'))
                  and resource.get('memory_swap_peak_bytes') in (None,0)
@@ -219,6 +233,9 @@ def verify(policy,envelope,stage,archive,reports,commit,now=None):
         if item.is_file() and '__pycache__' not in item.parts and item.relative_to(stage).as_posix() not in entries:raise Rejected('UNLISTED_STAGE_FILE')
     inventory=value.get('reports',{})
     mandatory={'regression.json','baseline.json'}|QUALITY_REPORTS|NATIVE_REPORTS
+    resource=json.loads((Path(reports)/'resource-profile.json').read_bytes())
+    if resource.get('enforcement_probe',{}).get('method')=='two_vcpu_capacity_and_positive_control':
+        mandatory.add('cpu-positive-control.json')
     if not mandatory<=set(inventory):raise Rejected('REPORTS_MISSING')
     for name,checksum in inventory.items():
         path=Path(reports)/safe_name(name)

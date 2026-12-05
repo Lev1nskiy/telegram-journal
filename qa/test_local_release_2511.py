@@ -100,6 +100,19 @@ class LocalReleaseTest(unittest.TestCase):
         self.update_report('linux-rehearsal-252.json',lambda d:d['checks'].pop('reinstall_runtime'));self.rejects()
     def test_host_memory_throttling_cannot_be_approved(self):
         self.update_report('resource-profile.json',lambda d:d['memory_events'].update(high=1));self.rejects()
+    def test_two_vcpu_profile_requires_matching_throttled_control(self):
+        self.update_report('resource-profile.json',lambda d:d['enforcement_probe'].update(
+            throttled_periods=0,method='two_vcpu_capacity_and_positive_control',boot_id='synthetic-boot',
+            host_cpus=2,effective_cpus=2))
+        self.rejects()
+        control=dict(result='PASS',source_commit=self.sha,boot_id='synthetic-boot',effective_cpus=2,
+                     cgroup='/system.slice/telegram-journal-qa-cpu-control-ab.service',
+                     limits={'cpu.max':'100000 100000','memory.max':'402653184','memory.swap.max':'0'},
+                     throttled_periods=10,observed_cpu_cores=1.01)
+        name='cpu-positive-control.json'
+        (self.reports/name).write_text(json.dumps(control),encoding='utf-8');self.approve()
+        self.assertEqual(self.check()['mode'],'LOCAL_VERIFIED')
+        self.update_report(name,lambda d:d.update(boot_id='other-boot'));self.rejects()
     def test_windows_or_short_soak_cannot_be_approved(self):
         self.update_report('soak.json',lambda d:d.update(platform='win32',actual_seconds=120));self.rejects()
     def test_deferred_telegram_check_cannot_be_claimed_pass(self):

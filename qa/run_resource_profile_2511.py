@@ -5,7 +5,7 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from qa.cgroup_probe_2511 import probe,counters
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--output',type=Path,required=True);p.add_argument('--work',type=Path,default=Path('/tmp/search-runtime'));a=p.parse_args();a.output.mkdir(parents=True,exist_ok=True)
+    p=argparse.ArgumentParser();p.add_argument('--output',type=Path,required=True);p.add_argument('--work',type=Path,default=Path('/tmp/search-runtime'));p.add_argument('--cpu-control',type=Path);a=p.parse_args();a.output.mkdir(parents=True,exist_ok=True)
     relative=next(v.split('::',1)[1] for v in Path('/proc/self/cgroup').read_text().splitlines() if v.startswith('0::'))
     group=Path('/sys/fs/cgroup')/relative.lstrip('/')
     limits={name:(group/name).read_text().strip() for name in ('cpu.max','memory.max','memory.swap.max')}
@@ -14,7 +14,7 @@ def main():
     report=dict(format=1,result='RUNNING',source_commit=subprocess.check_output(['git','-C',str(ROOT),'rev-parse','HEAD'],text=True).strip(),limits=limits,cgroup=relative,stages=[])
     commands=[['qa/benchmark_search_runtime_250.py','--work',str(a.work),'--output',str(a.output/'concurrency.json')],['qa/profile_matrix_2511.py','--work',str(a.work),'--output',str(a.output/'profiles.json')],['qa/soak_incident_2503.py','--seconds','1800','--work',str(a.work/'soak'),'--output',str(a.output/'soak.json')]]
     try:
-        report['enforcement_probe']=probe(a.output/'cgroup-enforcement.json')
+        report['enforcement_probe']=probe(a.output/'cgroup-enforcement.json',control=a.cpu_control,commit=report['source_commit'])
         for command in commands:
             start=time.monotonic();print('RESOURCE_STAGE '+command[0],flush=True)
             result=subprocess.run([sys.executable,*command],cwd=ROOT)

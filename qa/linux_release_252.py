@@ -66,7 +66,8 @@ from pathlib import Path
 import sys
 sys.path.insert(0, str(Path.cwd()))
 from qa.verify_systemd_2511 import HOOK
-exec(HOOK.replace("if method=='getMyCommands':return []", "if method=='getChatMenuButton':return {'type':'commands'}\\n if method=='getMyCommands':return []"))
+transport = HOOK.split('from journal_runtime import Runtime', 1)[0]
+exec(transport.replace("if method=='getMyCommands':return []", "if method=='getChatMenuButton':return {'type':'commands'}\\n if method=='getMyCommands':return []"))
 import bot_22_experimental
 bot_22_experimental.run()
 """
