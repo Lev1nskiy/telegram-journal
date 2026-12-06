@@ -5,7 +5,7 @@ import time
 from html import escape, unescape
 from journal_diff import atoms, markup, paginate, units
 from journal_renderer import content_entities, Card, MODES, button, edit_card, deletion_card, task_manager, clock, quote
-from journal_icons import heading
+from journal_icons import CARD_ICONS,heading
 
 TTL = 86400
 
@@ -62,6 +62,7 @@ class JournalUI:
         payload = dict(chat_id=owner, text=card.text, parse_mode='HTML',
                        link_preview_options={'is_disabled': True}, reply_markup={'inline_keyboard': card.keyboard})
         if state:
+            payload['_journal_icon']='files' if state.get('files') else CARD_ICONS.get(state['kind'],'info')
             sources = []
             if state.get('chat') is not None:
                 sources = [(state['chat'], state['expires'])]
