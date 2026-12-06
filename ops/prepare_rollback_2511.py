@@ -6,7 +6,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from ops.migrate_2452 import databases
 
 def prepare(app,previous_version):
-    if previous_version not in ('2.5.1 RC','2.5.1.1 RC'):raise ValueError('Unsupported rollback baseline')
+    if previous_version not in ('2.5.1 RC','2.5.1.1 RC','2.5.2 RC'):raise ValueError('Unsupported rollback baseline')
     for path,_ in databases(Path(app)):
         with closing(sqlite3.connect(path.resolve().as_uri()+'?mode=ro',uri=True)) as db:
             tables={v[0] for v in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
