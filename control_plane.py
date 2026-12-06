@@ -45,7 +45,9 @@ class ControlPlane:
         owner = Accounts.private_sender(update['message'])
         if not owner or not command(update):
             raise ValueError('CONTROL_AUTH_FAILED')
-        payload = self.r.central.pack({'chat_id': owner, 'text': self.render(command(update))})
+        action=command(update)
+        payload = self.r.central.pack({'chat_id': owner, 'text': self.render(action),
+                                      '_journal_icon':'journal' if action=='/version' else 'info'})
         count,size=self.r.db.execute("SELECT count(*),COALESCE(sum(length(data)),0) FROM jr_control WHERE state IN ('PENDING','SENDING','UNKNOWN')").fetchone()
         if count>=256 or size+len(payload)>2*1024*1024:
             with self.r.db:self.r.db.execute('UPDATE jr_inbox SET due=? WHERE id=?',(time.time()+1,row[0]))
@@ -94,9 +96,10 @@ class ControlPlane:
         try:
             async with asyncio.timeout(min(2.5, max(.001, expires-time.time()))):
                 call = getattr(self.r.api, 'control_call', self.r.api.call)
-                params = self.r.central.unpack(raw)
-                params.pop('_journal_icon', None)
-                await call('sendMessage', **params)
+                params=self.r.central.unpack(raw);semantic=params.pop('_journal_icon',None)
+                async def valid():
+                    return time.time()<expires
+                await self.r.icons.send(call,self.r.bot.ApiError,'sendMessage',params,None,valid,semantic=semantic)
         except asyncio.CancelledError:
             with self.r.db:
                 self.r.db.execute("UPDATE jr_control SET state='UNKNOWN' WHERE id=?", (ident,))

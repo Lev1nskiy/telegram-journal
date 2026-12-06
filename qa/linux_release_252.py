@@ -20,6 +20,7 @@ from pathlib import Path, PurePosixPath
 ROOT = Path(__file__).resolve().parents[1]
 QA_ROOT = Path('/var/lib/telegram-journal-qa')
 BASELINE = 'd657f9832db406037db7f5b0130f4a9e967584d2'
+BASELINE_252 = 'caf1f9ab6859fe0d9cbf0b2523a84d47a669118f'
 FIXTURE = """
 import sys, time
 from pathlib import Path
@@ -134,9 +135,12 @@ def unpack(archive, commit, destination):
         source.extractall(destination)
 
 
-def run(work, candidate, commit, archive_hash):
+def run(work, candidate, commit, archive_hash, *, rehearsal_2521=False):
     cgroup = guard(work)
-    report = dict(format=2, result='FAIL', source_commit=commit, baseline=BASELINE, archive_sha256=archive_hash,
+    baseline = BASELINE_252 if rehearsal_2521 else BASELINE
+    old_version = '2.5.2 RC' if rehearsal_2521 else '2.5.1.1 RC'
+    new_version = '2.5.2.1 RC' if rehearsal_2521 else '2.5.2 RC'
+    report = dict(format=2, result='FAIL', source_commit=commit, baseline=baseline, archive_sha256=archive_hash,
                   scope='ISOLATED_LINUX_INSTALL_ROLLBACK', synthetic_only=True, cgroup=cgroup, checks={})
     stage = work / 'candidate'
     app = work / 'app'
@@ -149,7 +153,7 @@ def run(work, candidate, commit, archive_hash):
     restore.mkdir(mode=0o700)
     env = dict(PATH='/usr/sbin:/usr/bin:/sbin:/bin', HOME=str(home), TMPDIR=str(work),
                LANG='C.UTF-8', PYTHONUTF8='1', VOICE_ENABLED='0', OPENBLAS_NUM_THREADS='1',
-               JOURNAL_SEARCH_MODEL_DIR='/opt/journal-search-models')
+               JOURNAL_SEARCH_MODEL_DIR=str(work / 'models') if rehearsal_2521 else '/opt/journal-search-models')
 
     def step(name, command, *, cwd=app, expected_error=None):
         result = subprocess.run([str(value) for value in command], cwd=cwd, env=env,
@@ -204,13 +208,15 @@ def run(work, candidate, commit, archive_hash):
     try:
         require(digest(candidate) == archive_hash, 'SHA-256 исходного архива кандидата не совпал')
         unpack(candidate, commit, stage)
-        unpack(work / 'baseline.zip', BASELINE, app)
+        unpack(work / 'baseline.zip', baseline, app)
         sys.path.insert(0, str(stage))
         from ops.verify_local_release import protected_tree
         protected_tree(stage)
         report['checks']['protected_stage'] = 'PASS'
         controller = stage / 'ops/release_files.py'
-        baseline_manifest = stage / 'ops/baseline_2_5_1_1.sha256'
+        baseline_manifest = work / 'baseline.sha256' if rehearsal_2521 else stage / 'ops/baseline_2_5_1_1.sha256'
+        if rehearsal_2521:
+            protected(baseline_manifest)
         python = sys.executable
         step('baseline_bytes', ['sha256sum', '--strict', '--quiet', '-c', baseline_manifest])
         step('candidate_manifest', [python, '-I', controller, 'validate', '--source', stage])
@@ -221,12 +227,12 @@ def run(work, candidate, commit, archive_hash):
                  expected_error='Release and every parent must be root-owned')
         finally:
             stage.chmod(0o700)
-        step('baseline_fixture', [python, '-I', '-c', FIXTURE, 'seed', '2.5.1.1 RC'])
+        step('baseline_fixture', [python, '-I', '-c', FIXTURE, 'seed', old_version])
         (app / '.bot-token').write_text('99:SYNTHETIC-NOT-A-TELEGRAM-TOKEN\n', encoding='ascii')
         key_dir = home / '.telegram-journal-keys'
         key = key_dir / '99.key'
         original_key = digest(key)
-        ready('baseline_runtime', '2.5.1.1 RC')
+        ready('baseline_runtime', old_version)
         step('synthetic_recipient', ['age-keygen', '-o', identity])
         recipient = step('recipient_public_key', ['age-keygen', '-y', identity])
         step('backup', [python, '-I', '-c', BACKUP, stage, '--app', app,
@@ -248,16 +254,16 @@ def run(work, candidate, commit, archive_hash):
         with closing(sqlite3.connect(restore / 'journal-99.sqlite3')) as restored:
             require(restored.execute('PRAGMA integrity_check').fetchone() == ('ok',), 'SQLite копии повреждён')
         restore_script = FIXTURE.replace('str(Path.cwd())', repr(str(app)))
-        step('restored_profile', [python, '-I', '-c', restore_script, 'probe', '2.5.1.1 RC', restore / '99.key'], cwd=restore)
+        step('restored_profile', [python, '-I', '-c', restore_script, 'probe', old_version, restore / '99.key'], cwd=restore)
         report['checks']['backup_restore'] = 'PASS'
         step('install', [python, '-I', controller, 'install', '--source', stage, '--app', app, '--previous', previous])
         step('installed_bytes', [python, '-I', controller, 'validate', '--source', app])
         step('migration', [python, '-I', stage / 'ops/migrate_251.py', '--app', app])
-        step('candidate_fixture', [python, '-I', '-c', FIXTURE, 'probe', '2.5.2 RC'])
-        ready('candidate_runtime', '2.5.2 RC')
-        ready('candidate_restart', '2.5.2 RC')
+        step('candidate_fixture', [python, '-I', '-c', FIXTURE, 'probe', new_version])
+        ready('candidate_runtime', new_version)
+        ready('candidate_restart', new_version)
         rollback_guard = [python, '-I', stage / 'ops/prepare_rollback_2511.py', '--app', app,
-                          '--previous-version', '2.5.1.1 RC']
+                          '--previous-version', old_version]
         with closing(sqlite3.connect(app / 'journal-99.sqlite3')) as db, db:
             db.execute('CREATE TABLE IF NOT EXISTS jr_sends(id INTEGER PRIMARY KEY,state TEXT NOT NULL,run TEXT NOT NULL,updated REAL NOT NULL)')
             db.execute("INSERT INTO jr_sends VALUES (-1,'UNKNOWN','qa-rehearsal',?)", (time.time(),))
@@ -267,12 +273,12 @@ def run(work, candidate, commit, archive_hash):
         step('rollback_guard', rollback_guard)
         step('rollback', [python, '-I', controller, 'rollback', '--app', app, '--previous', previous])
         step('rollback_bytes', ['sha256sum', '--strict', '--quiet', '-c', baseline_manifest])
-        step('rollback_fixture', [python, '-I', '-c', FIXTURE, 'probe', '2.5.1.1 RC'])
-        ready('rollback_runtime', '2.5.1.1 RC')
+        step('rollback_fixture', [python, '-I', '-c', FIXTURE, 'probe', old_version])
+        ready('rollback_runtime', old_version)
         step('reinstall', [python, '-I', controller, 'install', '--source', stage, '--app', app,
                            '--previous', work / 'reinstall-rollback' / 'code'])
         step('reinstall_migration', [python, '-I', stage / 'ops/migrate_251.py', '--app', app])
-        ready('reinstall_runtime', '2.5.2 RC')
+        ready('reinstall_runtime', new_version)
         require(digest(key) == original_key, 'Ключ профиля изменился')
         report['checks']['original_key'] = 'PASS'
         report['result'] = 'PASS'
@@ -290,8 +296,10 @@ if __name__ == '__main__':
     parser.add_argument('--work', type=Path, required=True)
     parser.add_argument('--commit', required=True)
     parser.add_argument('--archive-sha256', required=True)
+    parser.add_argument('--rehearsal-2521', action='store_true')
     args = parser.parse_args()
     require(re.fullmatch('[a-f0-9]{40}',args.commit) and re.fullmatch('[a-f0-9]{64}',args.archive_sha256),
             'Требуется точный SHA коммита и SHA-256 архива')
     os.umask(0o077)
-    run(args.work, args.work / 'source.zip', args.commit, args.archive_sha256)
+    run(args.work, args.work / 'source.zip', args.commit, args.archive_sha256,
+        rehearsal_2521=args.rehearsal_2521)
