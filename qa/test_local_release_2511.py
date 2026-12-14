@@ -1,16 +1,23 @@
 """Offline trust: пакет, SHA и QA не могут одобрить сами себя."""
 import copy,hashlib,json,tempfile,time,unittest,zipfile
+import subprocess
 from pathlib import Path
 from ops.verify_local_release import (verify,Rejected,BASELINE,HISTORICAL_MEMORY_BASELINE,REPOSITORY,PRODUCT_GATES,
                                       MEMORY_ACCEPTANCE_SHA,NARRATION_BASELINE,NARRATION_CORPORA,SEARCH_RANKED_SHA,
                                       STABLE_VOICE,DEFERRED_GATES,LINUX_CHECKS,stable_scope)
 class LocalReleaseTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        root=Path(__file__).resolve().parents[1]
+        stable_release='caf1f9ab6859fe0d9cbf0b2523a84d47a669118f'
+        cls.stable_files={name:subprocess.check_output(['git','--no-pager','-C',str(root),'show',stable_release+':'+name])
+                          for name in (*STABLE_VOICE,'journal_icons.py')}
+
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory();self.addCleanup(self.tmp.cleanup);self.root=Path(self.tmp.name);self.stage=self.root/'stage';self.stage.mkdir();self.reports=self.root/'reports';self.reports.mkdir();self.sha='b'*40;self.now=time.time()
         (self.stage/'app.py').write_bytes(b'print(1)\n')
-        root=Path(__file__).resolve().parents[1]
-        for name in (*STABLE_VOICE,'journal_icons.py'):
-            (self.stage/name).write_bytes((root/name).read_bytes())
+        for name,data in self.stable_files.items():
+            (self.stage/name).write_bytes(data)
         manifest=''.join(self.digest(path)+'  '+path.name+'\n' for path in sorted(self.stage.iterdir()))
         (self.stage/'SHA256SUMS').write_text(manifest,encoding='utf-8',newline='\n')
         self.archive=self.root/'source.zip'

@@ -1,4 +1,4 @@
-name: Telegram Journal 2.5.2 hosted CI
+name: Telegram Journal Next hosted CI
 
 on:
   pull_request:
@@ -51,7 +51,7 @@ jobs:
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
-          ref: ${{ matrix.suite == 'baseline' && 'b53562b9764bf614b2a81b062d68b6fde3c39942' || github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ matrix.suite == 'baseline' && github.event.pull_request.base.sha || matrix.suite == 'baseline' && 'b53562b9764bf614b2a81b062d68b6fde3c39942' || github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
@@ -61,8 +61,15 @@ jobs:
       - run: python qa/local_qa_2511.py --output "$RUNNER_TEMP/journal-qa/regression.json"
       - if: matrix.suite == 'candidate'
         run: |
-          python qa/local_benchmark_2511.py --task memory --output "$RUNNER_TEMP/journal-qa/memory.json"
+          python qa/local_benchmark_2511.py --task memory --output "$RUNNER_TEMP/journal-qa/memory-candidate.json"
+          python qa/audit_memory_v5.py --output "$RUNNER_TEMP/journal-qa/memory-v5.json"
+          python qa/local_benchmark_2511.py --task nlp-audit --output "$RUNNER_TEMP/journal-qa/nlp-quality.json"
+          python qa/benchmark_context_252.py --output "$RUNNER_TEMP/journal-qa/context-252.json"
+          git worktree add --detach "$RUNNER_TEMP/journal-historical" 8e2b0a05ad1534a458f28e1da5236ced8a5c69fd
+          python qa/local_benchmark_2511.py --task memory --source "$RUNNER_TEMP/journal-historical" --output "$RUNNER_TEMP/journal-qa/memory-baseline.json"
           python qa/local_benchmark_2511.py --task memory-acceptance --output "$RUNNER_TEMP/journal-qa/memory-acceptance.json"
+          python -m pip install -r requirements-research.lock
+          python qa/local_benchmark_2511.py --task search-ranked --work "$RUNNER_TEMP/ranked" --output "$RUNNER_TEMP/journal-qa/deep-search.json"
           python qa/benchmark_context_windows_252.py --output "$RUNNER_TEMP/journal-qa/context-windows.json"
           git worktree add --detach "$RUNNER_TEMP/journal-narration-baseline" 16127773c3aaf953443ca4529362e6743de92894
           for split in development audit; do
@@ -109,6 +116,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements.lock -r requirements-nlp.lock
       - run: |
+          python -m pip install -r requirements-research.lock
           python qa/local_benchmark_2511.py --task search-ranked --work "$RUNNER_TEMP/models" --output "$RUNNER_TEMP/research/deep-search.json"
           python qa/local_benchmark_2511.py --task relevance --work "$RUNNER_TEMP/models" --output "$RUNNER_TEMP/research/reranking.json"
       - if: always()
@@ -119,20 +127,26 @@ jobs:
           retention-days: 7
 
   resources:
-    if: github.event.repository.private == false && github.event_name == 'workflow_dispatch' && inputs.scope == 'resources'
+    if: >-
+      github.event.repository.private == false && (
+        (github.event_name == 'workflow_dispatch' && inputs.scope == 'resources') ||
+        (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'release/next')
+      )
     needs: smoke
     runs-on: ubuntu-24.04
     timeout-minutes: 70
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
         with:
           python-version: '3.12'
       - run: python -m pip install -r requirements.lock -r requirements-nlp.lock
       - run: |
-          sudo systemd-run --property=CPUQuota=200% --property=MemoryMax=3800M --property=MemorySwapMax=0 \
+          sudo systemd-run --unit="telegram-journal-qa-resources-${GITHUB_RUN_ID}${GITHUB_RUN_ATTEMPT}.service" \
+            --property=CPUQuota=200% --property=MemoryMax=3800M --property=MemorySwapMax=0 \
             --uid="$(id -u)" --working-directory="$GITHUB_WORKSPACE" --collect --wait --pipe \
             "$(command -v python)" qa/run_resource_profile_2511.py --work "$RUNNER_TEMP/models" --output "$RUNNER_TEMP/resources"
       - if: always()
@@ -141,3 +155,72 @@ jobs:
           name: synthetic-resource-check
           path: ${{ runner.temp }}/resources/*.json
           retention-days: 7
+
+  isolated-linux:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'release/next'
+    needs: smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Репетиция установки, восстановления и отката
+        env:
+          EXPECTED_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash qa/run_hosted_release_2521.sh "$EXPECTED_SHA" "$RUNNER_TEMP/isolated-linux"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: isolated-linux-2521
+          path: ${{ runner.temp }}/isolated-linux/
+          retention-days: 7
+
+  evidence:
+    if: github.event_name == 'pull_request' && github.head_ref == 'release/next'
+    needs: [regression, dependency-review, resources, isolated-linux]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          path: ${{ runner.temp }}/inputs
+      - name: Сверка архива и исходных отчётов
+        run: |
+          inputs="$RUNNER_TEMP/inputs"
+          reports="$RUNNER_TEMP/reports"
+          mkdir "$reports"
+          cp "$inputs/journal-functional-candidate/"*.json "$reports/"
+          cp "$inputs/journal-functional-baseline/regression.json" "$reports/baseline.json"
+          cp "$inputs/synthetic-resource-check/"*.json "$reports/"
+          cp "$inputs/isolated-linux-2521/linux-rehearsal-252.json" "$reports/"
+          python3 tools/local_release_2511.py --reports "$reports" --output "$RUNNER_TEMP/review" --archive "$inputs/isolated-linux-2521/source.zip"
+          cd "$RUNNER_TEMP/review"
+          sha256sum source.zip evidence.json review.json reports/*.json > SHA256SUMS
+          sha256sum --strict -c SHA256SUMS
+          python3 - <<'PY'
+          import json, os
+          with open('review.json') as file:
+              review = json.load(file)
+          with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
+              print('## Допуск', review['readiness'], file=summary)
+              for gate, result in review['gates'].items():
+                  print('-', gate, result, file=summary)
+          external = {'real_asr', 'telegram_live', 'production_backup_restore', 'report_inventory'}
+          if any(result != 'PASS' for key, result in review['gates'].items() if key not in external):
+              raise SystemExit('Не пройдены автоматические проверки')
+          PY
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: journal-next-review
+          path: ${{ runner.temp }}/review/
+          retention-days: 14
+          if-no-files-found: error

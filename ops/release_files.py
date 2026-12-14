@@ -44,7 +44,8 @@ def manifest(root):
     if not required.issubset(files):
         raise ValueError("Incomplete release manifest")
     version_source=(root/'bot_22_experimental.py').read_text(encoding='utf-8')
-    candidate_252='VERSION = "2.5.2 RC"' in version_source
+    candidate_next='VERSION = "2.5.3 RC"' in version_source
+    candidate_252=candidate_next or 'VERSION = "2.5.2 RC"' in version_source
     if candidate_252 or any('VERSION = "'+v+' RC"' in version_source for v in ('2.5.0','2.5.0.1','2.5.0.2','2.5.0.3','2.5.1','2.5.1.1')):
         search_required={'deep_search.py','search_index.py','search_model.py','search_models.json',
                          'search_runtime.py','search_contracts.py','search_providers.py','intelligence_core.py',
@@ -69,6 +70,8 @@ def manifest(root):
     if candidate_252 and not {'contact_directory.py','dialogue_state.py','journal_icons.py',
                               'ops/verify_local_release.py','ops/baseline_2_5_1_1.sha256'}.issubset(files):
         raise ValueError('Неполный релиз 2.5.2')
+    if candidate_next and not {'voice_normalize.py','ops/baseline_2_5_2.sha256','memory_v5.py','tools/story_insights.py'}<=files.keys():
+        raise ValueError('В манифесте 2.5.3 отсутствует нормализация ASR или контрольный baseline')
     files["SHA256SUMS"] = digest(root / "SHA256SUMS")
     return files
 

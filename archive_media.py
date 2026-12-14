@@ -21,6 +21,12 @@ class MediaUnavailable(Exception):
         super().__init__(reason)
 
 
+def size_reason(size, limit):
+    if size > MAX_FILE:
+        return "telegram_size_limit"
+    return "quota" if limit < MAX_FILE else "file_too_large"
+
+
 def fetch_file(call, token, file_id, limit):
     info = call("getFile", file_id=file_id)
     path = info.get("file_path") if isinstance(info, dict) else None
@@ -31,12 +37,12 @@ def fetch_file(call, token, file_id, limit):
         raise MediaUnavailable("file_unavailable")
     expected = info.get("file_size")
     if isinstance(expected, int) and expected > limit:
-        raise MediaUnavailable("file_too_large")
+        raise MediaUnavailable(size_reason(expected, limit))
     address = FILE_ROUTE + token + "/" + quote(path, safe="/")
     with build_opener(NoRedirect()).open(address, timeout=12) as response:
         data = response.read(limit + 1)
     if len(data) > limit:
-        raise MediaUnavailable("file_too_large")
+        raise MediaUnavailable(size_reason(len(data), limit))
     if not data or (isinstance(expected, int) and len(data) != expected):
         raise OSError("Incomplete Telegram file")
     return data, path.rsplit("/", 1)[-1].rsplit(".", 1)[-1][:10]
@@ -63,6 +69,8 @@ def multipart(params, attachment):
 def failure(error):
     if isinstance(error, MediaUnavailable):
         return error.reason, False, 0
+    if getattr(error, "category", None) == "telegram_size_limit":
+        return "telegram_size_limit", False, 0
     code = getattr(error, "code", None)
     if code == 429:
         return "telegram_rate_limit", True, getattr(error, "retry", 5)

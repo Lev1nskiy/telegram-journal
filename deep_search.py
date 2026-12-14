@@ -241,6 +241,8 @@ class DeepSearch(ArchiveSearch):
             keys=[[b('Контекст','detail.context'),b('История','detail.history')]]
             if source['transcript']:keys.append([b('Расшифровка','detail.transcript')])
             if source['availability']=='stored' and data.get('media_type'):keys.append([b('Открыть вложение','download')])
+            elif data.get('media_type') and source['availability'] != 'restricted':
+                lines.append(escape(self.archive.content(dict(data, message_text='', content_availability=source['availability']))))
             keys.append([b('К результатам','results')])
             return Card('\n'.join(lines),keys),refs
         visible=self.visible(state)
@@ -295,7 +297,8 @@ class DeepSearch(ArchiveSearch):
         info=dict(expires=state['expires'],sources=[(v['chat'],v['expires']) for v in refs],
                   references=[(v['version'],v['digest']) for v in refs])
         payload=dict(chat_id=state['owner'],text=card.text,parse_mode='HTML',link_preview_options={'is_disabled':True},
-                     reply_markup={'inline_keyboard':card.keyboard},_journal_ui=info)
+                     reply_markup={'inline_keyboard':card.keyboard},_journal_ui=info,
+                     _journal_icon='contacts' if state['view']=='chats' else 'search')
         payload['_deep_search']=dict(token=token,revision=state['revision'])
         if state.get('message'):payload['message_id']=state['message']
         self.store.send('editMessageText' if state.get('message') else 'sendMessage',**payload)

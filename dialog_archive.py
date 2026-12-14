@@ -24,6 +24,16 @@ MAX_EXPORT = 16 * 1024 * 1024
 PAGE = 50
 
 
+MEDIA_STATUS = {"file_unavailable": "Telegram не предоставил доступный файл.",
+    "file_too_large": "Файл превышает лимит архивирования.",
+    "telegram_size_limit": "Облачный Telegram Bot API не скачивает файлы больше 20 МБ. Копии нет.",
+    "quota": "Недостаточно места в квоте архива или на диске для зашифрованной копии.",
+    "global_quota": "Недостаточно общей квоты или свободного места для загрузки.",
+    "download_failed": "Файл не удалось загрузить после повторных попыток.",
+    "telegram_rate_limit": "Telegram ограничил частоту запросов.",
+    "pending": "Архивная копия вложения ещё не подтверждена."}
+
+
 def is_ephemeral(message):
     return bool(message.get("ephemeral_message_id") or message.get("ttl_seconds")
                 or message.get("is_ephemeral") or message.get("self_destruct_type"))
@@ -158,11 +168,21 @@ class DialogArchive:
             self.revoke(owner, chat)
         elif cmd == "/archive_status":
             state = self.policy(owner, chat)
+            media_status = ""
+            if self.store.get("owner") == owner and self.access.allowed(owner, chat):
+                counts = self.db.execute("""SELECT v.availability, COUNT(*) FROM ja_messages m
+                    JOIN ja_versions v ON v.id=m.latest WHERE m.scope=? AND m.retain_until>?
+                    AND v.availability NOT IN ('text_only','restricted') GROUP BY v.availability""",
+                    (self.scope(owner, chat), int(time.time())))
+                for reason, count in counts:
+                    description = "Копия сохранена." if reason == "stored" else MEDIA_STATUS.get(reason)
+                    if description:
+                        media_status += f"\n{description} Количество — {count}."
             self.store.say(owner, f"Архив чата {chat}: " + (
                 f"активен, срок {state['days']} дн." if state.get("mode") == "active"
                 else "выключен.") + (' Подключение Telegram недоступно.' if state.get('mode') == 'active'
                                      and not self.access.connected(state.get('cid')) else '')
-                + (" Ожидается прежнее подтверждение." if self.store.get("ja_offer", owner, chat) else ""))
+                + (" Ожидается прежнее подтверждение." if self.store.get("ja_offer", owner, chat) else "") + media_status)
         elif cmd == "/archive_file":
             stamp, version, scope = int(time.time()), int(parts[2]), self.scope(owner, chat)
             row = self.db.execute("""SELECT m.retain_until FROM ja_versions v JOIN ja_messages m ON m.id=v.msg
@@ -320,6 +340,22 @@ class DialogArchive:
         # cannot create a duplicate version solely because the schema gained metadata.
         revision_data={k:v for k,v in data.items() if k!='text_entities' or v}
         revision = self.store.index(("ja_version", json.dumps(revision_data, sort_keys=True)))
+        # Старые версии не содержали размера и MIME. Повтор старого события
+        # оставляем без изменений, новые поля включаем в проверяемую подпись.
+        if row and medium != "text" and self.db.execute(
+            "SELECT 1 FROM ja_versions WHERE msg=? AND revision=?", (row[0], revision)
+        ).fetchone():
+            return
+        size = media.get("file_size")
+        if not protected and type(size) is int and 0 <= size < 2**53:
+            data["file_size"] = size
+            if size > MAX_FILE and file_id:
+                classification = "telegram_size_limit"
+        if not protected and isinstance(media.get("mime_type"), str):
+            data["mime_type"] = media["mime_type"][:128]
+        if "file_size" in data or "mime_type" in data:
+            revision_data = {k: v for k, v in data.items() if k != "text_entities" or v}
+            revision = self.store.index(("ja_version", json.dumps(revision_data, sort_keys=True)))
         if row is None and self.at_message_limit():
             return
         jo = self.store.pack({"created_at": int(now), "updated_at": int(now),
@@ -429,14 +465,10 @@ class DialogArchive:
         if status == "restricted" or data["message_text"] is None:
             return "Содержимое недоступно: защищённое или одноразовое сообщение."
         lines = [part for part in (label, text) if part]
-        reasons = {"file_unavailable": "Telegram не предоставил доступный файл.",
-                   "file_too_large": "Файл превышает лимит архивирования.",
-                   "quota": "Достигнут лимит архива.",
-                   "download_failed": "Файл не удалось загрузить после повторных попыток.",
-                   "telegram_rate_limit": "Telegram ограничил частоту запросов.",
-                   "pending": "Архивная копия вложения ещё не подтверждена."}
-        if status in reasons:
-            lines.append(reasons[status])
+        if field and "file_size" in data:
+            lines.append(f"Размер — {data['file_size']} байт")
+        if status in MEDIA_STATUS:
+            lines.append(MEDIA_STATUS[status])
         return "\n".join(lines) or "[Пустое сообщение]"
 
     def queue_media(self, owner, scope, deadline, version, data):
@@ -612,6 +644,13 @@ class DialogArchive:
             self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="journal-media")
         self.future = (version, self.worker.submit(fetch, data["file_id"], budget))
         return True
+
+    def defer_capacity(self, version):
+        # Временные резервы параллельных загрузок освобождаются. Не блокируем очередь.
+        with self.db:
+            self.db.execute("""UPDATE ja_versions SET attempts=attempts+1, due=?,
+                               availability=CASE WHEN attempts>=4 THEN 'global_quota' ELSE 'pending' END
+                               WHERE id=? AND availability='pending'""", (int(time.time()) + 30, version))
 
     def finish_fetch(self, version, task, now):
         row = self.db.execute("""SELECT v.attempts,v.data FROM ja_versions v JOIN ja_messages m ON m.id=v.msg

@@ -102,16 +102,17 @@ def create_receipt(app, backup, commit, previous, environment="production", enab
     versions = [node.value.value for node in source.body if isinstance(node, ast.Assign)
                 and any(isinstance(t, ast.Name) and t.id == "VERSION" for t in node.targets)
                 and isinstance(node.value, ast.Constant)]
-    if versions != ["2.5.2 RC"]:
-        raise ValueError("Установленная версия не равна ожидаемой 2.5.2 RC")
+    if versions not in (["2.5.2 RC"], ["2.5.3 RC"]):
+        raise ValueError("Установленная версия не поддерживается этим установщиком")
     if check(app / ".journal-health.json") != 0:
         raise ValueError("Health не подтверждён")
     unit = "telegram-journal.service"
-    expected_runtime = "/opt/journal-runtime-2.5.2/bin/python"
+    version = versions[0]
+    expected_runtime = f"/opt/journal-runtime-{version.removesuffix(' RC')}/bin/python"
     if (systemd(unit, "ActiveState") != "active" or systemd(unit, "User") != "journal"
             or systemd(unit, "WorkingDirectory") != str(app)
             or "path=" + expected_runtime + " ;" not in systemd(unit, "ExecStart")
-            or systemd(unit, "Description") != "Telegram Journal 2.5.2 RC"):
+            or systemd(unit, "Description") != f"Telegram Journal {version}"):
         raise ValueError("Systemd выбрал другую службу/версию/runtime")
     pid = int(systemd(unit, "MainPID"))
     args = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")

@@ -5,7 +5,7 @@ import time
 from html import escape, unescape
 from journal_diff import atoms, markup, paginate, units
 from journal_renderer import content_entities, Card, MODES, button, edit_card, deletion_card, task_manager, clock, quote
-from journal_icons import heading
+from journal_icons import CARD_ICONS,heading
 
 TTL = 86400
 
@@ -62,6 +62,7 @@ class JournalUI:
         payload = dict(chat_id=owner, text=card.text, parse_mode='HTML',
                        link_preview_options={'is_disabled': True}, reply_markup={'inline_keyboard': card.keyboard})
         if state:
+            payload['_journal_icon']='files' if state.get('files') else CARD_ICONS.get(state['kind'],'info')
             sources = []
             if state.get('chat') is not None:
                 sources = [(state['chat'], state['expires'])]
@@ -163,6 +164,8 @@ class JournalUI:
             lines=[heading('files','Файлы') if state.get('files') else heading('deep_search','Поиск')];keys=[]
             for version,data,deadline in self.result_rows(state):
                 lines += ['\n'+escape(self.archive.author(data))+' · '+clock(data.get('edited_at') or data['sent_at'],zone),quote(escape(excerpt(data.get('message_text') or '',[])))]
+                if data.get('media_type') and data.get('content_availability') not in ('stored', 'restricted'):
+                    lines.append(escape(self.archive.content(dict(data, message_text=''))))
                 if data.get('media_type') and data.get('content_availability')=='stored':
                     label=self.archive.media_types[data['media_type']][1]
                     row=[button('Скачать · '+label,callback('file.'+str(version)))]

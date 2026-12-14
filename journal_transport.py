@@ -77,7 +77,9 @@ class AsyncTelegram:
                     category=('bot_blocked' if 'blocked by the user' in description else
                               'private_chat_unavailable' if any(v in description for v in ('user is deactivated','initiate conversation','chat not found')) else 'platform_restricted')
                 elif code==400:
-                    category=('message_not_modified' if 'message is not modified' in description else
+                    category=('telegram_size_limit' if method == 'getFile' and 'file is too big' in description else
+                              'message_not_modified' if 'message is not modified' in description else
+                              'custom_emoji_rejected' if any(token in description for token in ('custom_emoji_invalid','premium_account_required','custom emoji is not allowed','invalid custom emoji identifier','button_icon_invalid')) else
                               'edit_unavailable' if method.startswith('editMessage') and any(v in description for v in ('message to edit not found',"message can't be edited",'message can not be edited')) else
                               'private_chat_unavailable' if 'chat not found' in description else
                               'invalid_attachment' if any(v in description for v in ('file identifier','file_id','file is too big','wrong file')) else 'message_invalid')
@@ -103,9 +105,10 @@ class AsyncTelegram:
         if not isinstance(path, str) or not all(re.fullmatch(r'[\w.-]+', p, re.ASCII)
                 and p not in ('.', '..') for p in path.split('/')):
             raise MediaUnavailable('file_unavailable')
+        from archive_media import size_reason
         size = info.get('file_size')
         if isinstance(size, int) and size > limit:
-            raise MediaUnavailable('file_too_large')
+            raise MediaUnavailable(size_reason(size, limit))
         async with self.media_gate:
             try:
                 chunks, total = [], 0
@@ -115,7 +118,7 @@ class AsyncTelegram:
                     async for part in response.aiter_bytes(64 * 1024):
                         total += len(part)
                         if total > limit:
-                            raise MediaUnavailable('file_too_large')
+                            raise MediaUnavailable(size_reason(total, limit))
                         chunks.append(part)
                 if not total or isinstance(size, int) and total != size:
                     raise self.error(503, category='incomplete_file')

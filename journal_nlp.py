@@ -857,6 +857,6 @@ def _classify_candidate(text, role, confirmed=False):
 def classify(text, role, confirmed=False, mode="balanced"):
     from memory_eligibility import eligibility
 
-    return eligibility(
-        text, role, _classify_candidate(text, role, confirmed), mode, confirmed
-    )
+    from memory_v5 import refine
+    decision = eligibility(text, role, _classify_candidate(text, role, confirmed), mode, confirmed)
+    return refine(text, role, decision, mode, confirmed)
