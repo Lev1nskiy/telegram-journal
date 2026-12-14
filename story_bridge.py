@@ -1,121 +1,143 @@
-"""Канал личных уведомлений. Секрет Telegram остаётся на устройстве."""
-import base64
+"""Управление серверными сессиями. Только личный профиль Journal."""
+import hmac
 import json
 import os
-import re
+import secrets
+import shutil
+from pathlib import Path
+import sqlite3
+import threading
 import time
-from datetime import datetime, timezone
-
-from cryptography.exceptions import InvalidTag
-from cryptography.hazmat.primitives import hashes
-from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey, X25519PublicKey
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
-from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-PREFIX = "/story_event "
-TTL = 86400
-STATE = "story_bridge_v1"
-
-
-def encode(b):
-    return base64.urlsafe_b64encode(b).decode()
-
-
-def decode(s):
-    return base64.b64decode(s, altchars=b"-_", validate=True)
+RESERVE = 512 * 1024**2
+CONSENT = ("Story Insights · мои истории\n"
+           "Journal создаст на сервере пользовательский сеанс Telegram с широкими правами. "
+           "Он будет проверять просмотры ваших активных историй и присылать уведомления "
+           "об исчезновении ранее видимых записей. Скрытые изначально просмотры недоступны. "
+           "Ключ сеанса и данные сравнения хранятся на сервере в зашифрованном виде. "
+           "Уведомления остаются в Telegram. Для отзыва — /stories_off и Настройки → Устройства.\n"
+           "Не отправляйте коды, пароли или ключи боту.")
+OFF = ("Наблюдение остановлено. Проверьте Настройки → Устройства в Telegram. "
+       "Если остался сеанс Journal Story Insights, завершите его там.")
 
 
-def cipher(key, public, owner):
-    shared = key.exchange(X25519PublicKey.from_public_bytes(public))
-    info = f"Journal/story/1/{owner}".encode()
-    return AESGCM(HKDF(algorithm=hashes.SHA256(), length=32, salt=None,
-                       info=info).derive(shared))
+class Vault:
+    """Отдельная БД вне копий приложения. Идентификатор профиля входит в AEAD."""
+    def __init__(self, path, key, bot_id):
+        if len(key) != 32:
+            raise ValueError("STORY_KEY")
+        self.key = key
+        self.root = Path(path).parent
+        self.bot = str(bot_id).encode()
+        self.lock = threading.RLock()
+        self.db = sqlite3.connect(path, timeout=1, check_same_thread=False)
+        self.db.execute("PRAGMA secure_delete=ON")
+        self.db.execute("CREATE TABLE IF NOT EXISTS profiles(k BLOB PRIMARY KEY, due INTEGER, data BLOB)")
 
+    def index(self, owner):
+        return hmac.digest(self.key, self.bot+b"/"+str(owner).encode(), "sha256")
 
-def seal(public, owner, event):
-    key = X25519PrivateKey.generate()
-    nonce = os.urandom(12)
-    data = json.dumps(event, ensure_ascii=False, separators=(",", ":")).encode()
-    body = cipher(key, decode(public), owner).encrypt(nonce, data, None)
-    return PREFIX + encode(key.public_key().public_bytes_raw() + nonce + body)
+    def decrypt(self, k, raw):
+        data = json.loads(AESGCM(self.key).decrypt(raw[:12], raw[12:], k))
+        if self.index(data['owner']) != k:
+            raise ValueError("STORY_PROFILE")
+        return data
 
+    def get(self, owner):
+        k = self.index(owner)
+        with self.lock:
+            row = self.db.execute("SELECT data FROM profiles WHERE k=?", (k,)).fetchone()
+            return self.decrypt(k, row[0]) if row else None
 
-def stamp(ts):
-    return datetime.fromtimestamp(ts, timezone.utc).strftime("%d.%m.%Y %H:%M UTC")
+    def put(self, data, delay=0):
+        k = self.index(data["owner"])
+        nonce = os.urandom(12)
+        plain = json.dumps(data, ensure_ascii=False, separators=(",", ":")).encode()
+        if len(plain) > 1024*1024:
+            raise ValueError("STORY_BUDGET")
+        blob = nonce + AESGCM(self.key).encrypt(nonce, plain, k)
+        with self.lock, self.db:
+            self.db.execute("REPLACE INTO profiles VALUES (?,?,?)", (k, int(time.time())+delay, blob))
 
+    def remove(self, owner):
+        with self.lock, self.db:
+            self.db.execute("DELETE FROM profiles WHERE k=?", (self.index(owner),))
 
-def valid(event, now):
-    if not isinstance(event, list) or len(event) != 7:
-        return False
-    story, uid, name, username, viewed, detected, expiry = event
-    return (all(type(v) is int for v in (story, uid, viewed, detected, expiry))
-            and 0 < story < 2**31 and 0 < uid < 2**52
-            and isinstance(name, str) and len(name) <= 100
-            and isinstance(username, str) and re.fullmatch(r"[a-zA-Z0-9_]{0,32}", username)
-            and now-600 <= detected <= now+30 and detected < expiry <= detected+172800
-            and now < expiry and (viewed == 0 or detected-172800 <= viewed <= detected))
+    def commit(self, data, delay=0, *, delete=False):
+        with self.lock:
+            current = self.get(data["owner"])
+            if not current or current["epoch"] != data["epoch"]:
+                return False
+            if delete:
+                self.remove(data["owner"])
+            else:
+                self.put(data, delay)
+            return True
 
+    def due(self, busy, capacity):
+        with self.lock:
+            rows = self.db.execute("SELECT k,data FROM profiles WHERE due<=? ORDER BY due LIMIT ?",
+                                   (int(time.time()), capacity+len(busy))).fetchall()
+            result = []
+            for k, blob in rows:
+                if k in busy:
+                    continue
+                try:
+                    result.append(self.decrypt(k, blob))
+                except Exception:
+                    with self.db:
+                        self.db.execute("UPDATE profiles SET due=? WHERE k=?", (int(time.time())+300,k))
+                    continue
+                if len(result) >= capacity:
+                    break
+            return result
 
-def receive(store, owner, text, state, now):
-    if not state or len(text) > 1600:
-        return
-    try:
-        raw = decode(text[len(PREFIX):])
-        key = X25519PrivateKey.from_private_bytes(decode(state["key"]))
-        data = cipher(key, raw[:32], owner).decrypt(raw[32:44], raw[44:], None)
-        event = json.loads(data)
-    except (ValueError, InvalidTag, RecursionError):
-        return
-    if not valid(event, now):
-        return
-    story, uid, name, username, viewed, detected, expiry = event
-    marker = (STATE, owner, story, uid, viewed)
-    if store.get(*marker):
-        return
-    # Никогда не используем присланное имя как разметку или ссылку.
-    safe = re.sub(r"[^\w \-]", "", name).strip() or "Имя недоступно"
-    link = f"\nhttps://t.me/{username}" if username else ""
-    when = stamp(viewed) if viewed else "время недоступно"
-    body = (f"История №{story} · запись больше не видна\n{safe} · ID {uid}{link}\n"
-            f"Просмотр — {when}\nОбнаружено — {stamp(detected)}\n"
-            "Записи нет в двух полных списках подряд. Причина неизвестна.")
-    store.send("sendMessage", chat_id=owner, text=body, protect_content=True,
-               link_preview_options={"is_disabled": True})
-    store.put(True, *marker, expires_at=expiry)
-    state["last"] = detected
-    store.put(state, STATE, owner, expires_at=state["end"])
+    def authorize(self, owner, revoke=False):
+        with self.lock:
+            state = self.get(owner)
+            if revoke:
+                if state and state.get("session"):
+                    self.put(dict(owner=owner, epoch=secrets.token_hex(16), mode="revoke",
+                                  session=state["session"]))
+                else:
+                    self.remove(owner)
+                return OFF
+            if state:
+                return "Уже есть запрос или сеанс. Состояние — /stories."
+            if shutil.disk_usage(self.root).free < RESERVE:
+                return "Временно недостаточно места на сервере. Повторите вход позже."
+            self.put(dict(owner=owner, epoch=secrets.token_hex(16), mode="qr", until=time.time()+100))
+            return "Запрошен QR. Сканируйте только свой код через Telegram → Устройства. Не пересылайте его."
 
 
 def handle(store, owner, msg):
     text = msg.get("text", "").strip()
-    if not (text in ("/stories", "/stories_on", "/stories_off") or text.startswith(PREFIX)):
+    if text.startswith("/story_event"):
+        return True
+    if text not in ("/stories", "/login", "/stories_off"):
         return False
     if (msg.get("forward_origin") or msg.get("forward_date") or msg.get("via_bot")
             or msg.get("sender_chat") or msg.get("from", {}).get("is_bot")):
         return True
-    now = int(time.time())
-    state = store.get(STATE, owner)
-    if text.startswith(PREFIX):
-        receive(store, owner, text, state, now)
-    elif text == "/stories_off":
-        store.forget(STATE, owner)
-        store.say(owner, "Story Insights отключён. Завершите клиент сочетанием Ctrl+C.")
-    elif text == "/stories_on":
-        key = X25519PrivateKey.generate()
-        end = now + TTL
-        store.put(dict(key=encode(key.private_bytes_raw()), end=end), STATE, owner, expires_at=end)
-        store.send("sendMessage", chat_id=owner, protect_content=True,
-                   text="Приём событий разрешён на 24 часа. Запустите клиент Story Insights "
-                        "и укажите @имя этого бота. Для отключения — /stories_off.\n"
-                        f"SI1 {owner} {end} {encode(key.public_key().public_bytes_raw())}")
+    vault = getattr(store, "stories", None)
+    if not vault:
+        store.say(owner, CONSENT + "\nСерверное подключение недоступно. Для отзыва завершите сеанс в Telegram.")
+        return True
+    if text == "/stories_off":
+        store.say(owner, vault.authorize(owner, revoke=True))
+    elif text == "/login":
+        store.say(owner, CONSENT + "\n" + vault.authorize(owner))
     else:
-        status = "Приём выключен." if not state else "Приём до " + stamp(state["end"]) + "."
-        if state and state.get("last"):
-            status += " Последнее событие — " + stamp(state["last"]) + "."
-        store.say(owner, "Story Insights · мои истории\n" + status +
-                  "\nДля подключения нажмите /stories_on и запустите клиент на своём компьютере. "
-                  "После двух полных проверок он сообщит об исчезновении ранее видимой записи. "
-                  "Причина неизвестна. Коды входа и пароли боту не отправляйте.\n"
-                  "Отключить — /stories_off\n"
-                  "https://github.com/Lev1nskiy/telegram-journal/blob/feature/story-insights-253/docs/STORY_INSIGHTS.md")
+        state = vault.get(owner)
+        if state:
+            mode = {"qr":"Ожидается подтверждение QR.", "revoke":"Идёт отзыв сеанса.",
+                    "watch":"Наблюдение включено."}[state["mode"]]
+            if state.get("last"):
+                mode += " Последняя полная проверка — " + time.strftime("%d.%m %H:%M UTC", time.gmtime(state["last"]))
+            if state.get("pause"):
+                mode += " Проверка приостановлена, повтор автоматический."
+        else:
+            mode = "Функция включена по умолчанию. Нет сеанса. Войти через Telegram — /login. Для QR нужен второй экран."
+        store.say(owner, CONSENT + "\n" + mode)
     return True

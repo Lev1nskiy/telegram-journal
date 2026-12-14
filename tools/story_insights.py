@@ -1,9 +1,6 @@
-"""Локальное наблюдение только за собственной активной историей. Состояние в памяти."""
-import argparse
-import asyncio
+"""Сопоставление полных списков собственных активных историй."""
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from getpass import getpass
 import re
 import unicodedata
 
@@ -81,66 +78,3 @@ async def snapshot(fetch):
         if not page.views:
             raise Incomplete
     raise Incomplete
-
-
-async def watch(story):
-    from telethon import TelegramClient, functions, types, errors
-    from telethon.sessions import MemorySession
-
-    api_id = int(input("Личный Telegram api_id — "))
-    client = TelegramClient(MemorySession(), api_id, getpass("Личный api_hash — "),
-                            receive_updates=False, flood_sleep_threshold=0)
-    try:
-        await client.start(phone=lambda: getpass("Телефон владельца — "),
-                           code_callback=lambda: getpass("Код Telegram — "),
-                           password=lambda: getpass("Пароль 2FA — "))
-        me = await client.get_me()
-        if not me or me.bot:
-            raise ValueError("Требуется пользовательский аккаунт")
-        peer = types.InputPeerSelf()
-        monitor = Monitor(me.id, story)
-
-        async def fetch(offset):
-            return await client(functions.stories.GetStoryViewsListRequest(
-                peer=peer, id=story, offset=offset, limit=100))
-
-        while True:
-            result = await client(functions.stories.GetStoriesByIDRequest(peer=peer, id=[story]))
-            if len(result.stories) != 1 or not isinstance(result.stories[0], types.StoryItem):
-                break
-            item = result.stories[0]
-            if item.id != story or not item.out or item.expire_date <= datetime.now(timezone.utc):
-                break
-            try:
-                current = await snapshot(fetch)
-            except Incomplete:
-                current = None
-                print("Неполный список. Сравнение сброшено.")
-            now = datetime.now(timezone.utc)
-            if now >= item.expire_date:
-                break
-            for notice in monitor.observe(me.id, story, current, now):
-                print(notice, flush=True)
-            await asyncio.sleep(90)
-    except errors.FloodWaitError:
-        print("Telegram временно ограничил запросы. Наблюдение остановлено.")
-    finally:
-        try:
-            if client.is_connected() and await client.is_user_authorized():
-                await client.log_out()
-        finally:
-            await client.disconnect()
-
-
-if __name__ == "__main__":
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("story", type=int)
-    args = parser.parse_args()
-    if not 0 < args.story < 2**31:
-        parser.error("Нужен положительный ID истории")
-    try:
-        asyncio.run(watch(args.story))
-    except KeyboardInterrupt:
-        pass
-    except Exception as error:
-        raise SystemExit("Наблюдение остановлено. " + type(error).__name__) from None

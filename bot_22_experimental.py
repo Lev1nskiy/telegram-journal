@@ -434,7 +434,7 @@ def handle(store, upd, pair, call, diagnostics=None, received_at=None):
             from journal_commands import onboarding
             store.say(chat["id"], onboarding("Привязка выполнена."))
         elif chat["id"] == owner:
-            if text.strip().startswith(("/stories", "/story_event")):
+            if text.strip().startswith(("/stories", "/story_event", "/login")):
                 from story_bridge import handle as story_command
                 if story_command(store, owner, direct):
                     return

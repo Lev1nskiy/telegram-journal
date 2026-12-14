@@ -13,6 +13,9 @@ receipt=/var/lib/telegram-journal-deployments/installed.json
 baseline=60dd3033153e805517ef7a683a35b2e5337f8613
 original=26a0668f2ad4396be28a1969f30670a3145098e21b1ebec30b48ec7c933fdf5e
 controller=$stage/ops/release_files.py
+drop=/etc/systemd/system/telegram-journal.service.d/zz-story-253.conf
+config=/etc/telegram-journal/story.json
+deps=/opt/journal-story-deps-253
 [[ $EUID == 0 && $(realpath "$0") == "$stage/ops/story_update.sh" && $# == 2 ]]
 trusted() {
     local p=$1
@@ -54,6 +57,11 @@ restore() {
         /usr/bin/python3 -IB "$controller" rollback --app "$app" --previous "$work/code"
     fi
     validate "$app" "$original"
+    if [[ -f $drop ]]; then
+        cmp "$work/story.conf" "$drop"
+        unlink "$drop"
+        systemctl daemon-reload
+    fi
     install -m 644 "$work/installed.json" "$receipt.story-tmp"
     mv -T "$receipt.story-tmp" "$receipt"
     health restored
@@ -69,6 +77,10 @@ if [[ $1 == rollback ]]; then
     restore
     exit 0
 fi
+if [[ $1 == probe ]]; then
+    [[ $2 =~ ^[0-9a-f]{64}$ ]]
+    manifest=$2
+else
 [[ $1 == install && $2 =~ ^age1[a-z0-9]{58}$ ]]
 policy=/etc/telegram-journal/story-approval.json
 trusted "$policy"
@@ -79,9 +91,26 @@ if not (p["baseline"]==sys.argv[2] and p["status"]=="READY_TO_DEPLOY" and p["liv
         and p["linux_qa"]=="PASS" and time.time()<p["expires_at"] and re.fullmatch("[0-9a-f]{40}",p["commit"])
         and re.fullmatch("[0-9a-f]{64}",p["manifest_sha256"])):sys.exit(1)
 print(p["commit"],p["manifest_sha256"])' "$policy" "$baseline")
+fi
 identity "$baseline" "$original"
 validate "$stage" "$manifest"
 validate "$app" "$original"
+trusted "$config"
+[[ $(stat -c %a "$config") == 600 && -f $config && ! -e $drop && ! -L $drop ]]
+trusted "$(dirname "$drop")"
+if [[ ! -e $deps ]]; then
+    build=$(mktemp -d /opt/journal-story-build-XXXXXXXX)
+    ( umask 022; env -i PATH="$PATH" HOME=/root "$py" -IB -m pip install --disable-pip-version-check --no-deps --require-hashes --no-compile --target "$build" -r "$stage/requirements-story.lock" )
+    chmod 755 "$build"
+    cp "$stage/requirements-story.lock" "$build/requirements-story.lock"
+    mv -T "$build" "$deps"
+fi
+tree "$deps"
+cmp "$stage/requirements-story.lock" "$deps/requirements-story.lock"
+runuser -u journal -- "$py" -IB -c 'import sys;sys.path.append("/opt/journal-story-deps-253");import telethon,segno'
+if [[ $1 == probe ]]; then
+    exec systemd-run --quiet --pty --wait --collect -p User=journal -p PrivateTmp=yes -p ProtectSystem=strict -p NoNewPrivileges=yes -p "LoadCredential=journal-story:$config" "$py" -IB "$stage/ops/story_probe.py"
+fi
 systemctl is-active --quiet "$unit"
 /usr/bin/python3 -IB "$stage/ops/preflight_2451.py" --app "$app" --stage "$stage" --backup "$root"
 work=$(mktemp -d "$root/story-XXXXXXXX")
@@ -100,7 +129,16 @@ systemctl stop "$unit"
 validate "$app" "$original"
 /usr/bin/python3 -IB "$controller" install --source "$stage" --app "$app" --previous "$work/code"
 validate "$app" "$manifest"
+cat > "$work/story.conf" <<'EOF'
+[Service]
+LoadCredential=journal-story:/etc/telegram-journal/story.json
+StateDirectory=telegram-journal-stories
+StateDirectoryMode=0700
+EOF
+install -m 644 "$work/story.conf" "$drop"
+systemctl daemon-reload
 health candidate
+/usr/bin/python3 -I -c 'import json,sys;d=json.load(open(sys.argv[1]))["story_insights"];sys.exit(not (d["enabled"] and d["running"]))' "$app/.journal-health.json"
 "$py" -IB "$stage/ops/deployment_receipt_2511.py" --app "$app" --backup "$backup" --commit "$commit" --previous-version '2.5.3 RC' --environment production --no-announcement
 identity "$commit" "$manifest"
 trap - ERR INT TERM

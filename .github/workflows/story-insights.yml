@@ -22,9 +22,10 @@ jobs:
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           bash -n ops/story_update.sh
           python tools/release_manifest.py verify --archive
-          python -m pip install -r requirements.lock Telethon==1.46.0
-          python -c "import story_client"
-          python -m unittest -v qa.test_story_bridge qa.test_next_release qa.test_native_access qa.test_public_accounts
+          python -m pip install -r requirements.lock
+          python -m pip install --no-deps --require-hashes -r requirements-story.lock
+          python -c "import story_service, telethon, segno"
+          python -m unittest -v qa.test_story_bridge qa.test_next_release qa.test_native_access qa.test_public_accounts qa.test_intelligent_memory.MenuTest
       - name: Установка и возврат файлов в одноразовом каталоге
         run: |
           set -euo pipefail
