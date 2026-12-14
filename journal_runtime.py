@@ -437,6 +437,20 @@ class Runtime:
                             if not done and Accounts.private_sender(update.get('message') or {})==owner:
                                 from broadcast_audience import observe_private
                                 await self.work(owner,observe_private,owner,received)
+                        if (not done and Accounts.private_sender(update.get('message') or {}) == owner
+                                and (update['message'].get('text') or '').strip() == '/connect'):
+                            def active_connection(account):
+                                store = account.store
+                                return next((cid for cid in reversed(store.get('jn_connections') or [])
+                                             if store.get('conn', cid) is True), None)
+                            async with self.owner_locks[owner]:
+                                cid = await self.work(owner, active_connection)
+                            if cid:
+                                try:
+                                    await self.refresh_access(owner, cid, force=True)
+                                except self.bot.ApiError:
+                                    # Сводка явно указывает, что показывает последние полученные данные.
+                                    self.metrics.count('connection_check_unavailable')
                         # Administrative audience/network work must never run
                         # under a profile lock, especially another owner's.
                         context=admin_event.set({'id':ident,'expires':expires,'reply':0})
@@ -846,7 +860,7 @@ class Runtime:
         used = account.store.db.execute('SELECT COALESCE(sum(length(media)),0) FROM ja_versions').fetchone()[0]
         free = shutil.disk_usage(self.path.parent).free
         budget = min(MAX_FILE, max(0, (min(MAX_MEDIA-used, free-64*1024**2)-1024)*3//4))
-        if budget <= 0:
+        if budget <= 0 or data.get("file_size", 0) > budget:
             with account.store.db:
                 account.store.db.execute("UPDATE ja_versions SET availability='quota' WHERE id=?", (version,))
             return None
@@ -858,10 +872,20 @@ class Runtime:
         if not candidate:
             return
         version, file_id, budget = candidate
-        budget,charge = self.media_budget.claim(budget)
+        requested = budget
+        budget,charge = self.media_budget.claim(requested)
         if not budget:
-            self.metrics.count('media_global_budget');return
+            self.metrics.count('media_global_budget')
+            async with self.owner_locks[owner]:
+                await self.work(owner, lambda account: account.store.archive.defer_capacity(version))
+            return
         try:
+            if budget < requested:
+                size = await self.work(owner, lambda account: (account.store.archive.version(version) or {}).get("file_size"))
+                if size and size > budget:
+                    async with self.owner_locks[owner]:
+                        await self.work(owner, lambda account: account.store.archive.defer_capacity(version))
+                    return
             await self.download_claimed(owner,version,file_id,budget)
         finally:
             self.media_budget.release(charge)

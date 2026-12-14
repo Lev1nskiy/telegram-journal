@@ -139,7 +139,7 @@ def run(work, candidate, commit, archive_hash, *, rehearsal_2521=False):
     cgroup = guard(work)
     baseline = BASELINE_252 if rehearsal_2521 else BASELINE
     old_version = '2.5.2 RC' if rehearsal_2521 else '2.5.1.1 RC'
-    new_version = '2.5.2.1 RC' if rehearsal_2521 else '2.5.2 RC'
+    new_version = '2.5.3 RC' if rehearsal_2521 else '2.5.2 RC'
     report = dict(format=2, result='FAIL', source_commit=commit, baseline=baseline, archive_sha256=archive_hash,
                   scope='ISOLATED_LINUX_INSTALL_ROLLBACK', synthetic_only=True, cgroup=cgroup, checks={})
     stage = work / 'candidate'

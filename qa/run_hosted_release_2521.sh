@@ -22,6 +22,7 @@ collect() {
 }
 trap collect EXIT
 git archive --format=zip "$sha" | sudo tee "$work/source.zip" >/dev/null
+sudo install -o "$(id -u)" -g "$(id -g)" -m 600 "$work/source.zip" "$reports/source.zip"
 git archive --format=zip "$baseline" | sudo tee "$work/baseline.zip" >/dev/null
 git show "$baseline:SHA256SUMS" > "$reports/baseline.sha256"
 manifest_hash=$(sha256sum "$reports/baseline.sha256" | cut -d ' ' -f1)
@@ -31,6 +32,7 @@ sudo install -m 600 qa/linux_release_252.py "$work/rehearse.py"
 sudo /usr/bin/python3 -m venv "$work/venv"
 sudo "$work/venv/bin/python" -m pip install --disable-pip-version-check -r requirements.lock
 source_hash=$(sudo sha256sum "$work/source.zip" | cut -d ' ' -f1)
+(cd "$reports"; printf '%s  source.zip\n' "$source_hash" > SHA256SUMS; sha256sum --strict -c SHA256SUMS)
 sudo install -d -m 755 "$work/models"
 sudo "$work/venv/bin/python" -I ops/search_model_assets.py --registry search_models.json --root "$work/models"
 id=$(tr -d - </proc/sys/kernel/random/uuid)

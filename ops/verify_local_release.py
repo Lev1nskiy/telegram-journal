@@ -6,6 +6,10 @@ import argparse,hashlib,json,math,os,re,stat,time,zipfile
 from pathlib import Path,PurePosixPath
 REPOSITORY='Lev1nskiy/telegram-journal'
 BASELINE='d657f9832db406037db7f5b0130f4a9e967584d2'
+BASELINE_252='caf1f9ab6859fe0d9cbf0b2523a84d47a669118f'
+VERSION_NEXT='2.5.3 RC'
+LIVE_REPORTS={'real_asr':'real-asr.json','telegram_live':'telegram-live.json',
+              'production_backup_restore':'production-backup-restore.json'}
 HISTORICAL_MEMORY_BASELINE='8e2b0a05ad1534a458f28e1da5236ced8a5c69fd'
 PRODUCT_GATES={'regression','baseline_regression','manifest','memory_compatibility','memory_acceptance','memory_narration','nlp_quality',
                'deep_search_quality','cross_message_quality','stable_scope','linux_release','resource_profile'}
@@ -74,7 +78,7 @@ def stable_scope(entries, icons):
             and not any(marker in icons for marker in (b'tg-emoji',b'icon_custom_emoji_id',b'JOURNAL_ICON_CATALOG')))
 
 
-def quality_gates(reports,commit,archive_sha256=None):
+def quality_gates(reports,commit,archive_sha256=None,*,next_release=False):
     def load(name):
         path=Path(reports)/name
         return json.loads(path.read_bytes()) if path.is_file() else {}
@@ -121,11 +125,13 @@ def quality_gates(reports,commit,archive_sha256=None):
     context=load('context-252.json')
     resolved=context.get('cross_message_resolution')
     context_ok=(context.get('source_commit')==commit and context.get('working_tree_dirty') is False and rate(resolved)
-                and resolved>=.90 and context.get('duplicates')==0 and context.get('expected_tasks',0)>0)
+                and resolved>=(.95 if next_release else .90) and context.get('duplicates')==0 and context.get('expected_tasks',0)>0)
+    if next_release:
+        context_ok = context_ok and context.get('false_positives') == 0
     linux=load('linux-rehearsal-252.json')
     linux_ok=(linux.get('format')==2 and linux.get('result')=='PASS' and linux.get('source_commit')==commit
               and archive_sha256 is not None and linux.get('archive_sha256')==archive_sha256
-              and linux.get('baseline')==BASELINE and linux.get('scope')=='ISOLATED_LINUX_INSTALL_ROLLBACK'
+              and linux.get('baseline')==(BASELINE_252 if next_release else BASELINE) and linux.get('scope')=='ISOLATED_LINUX_INSTALL_ROLLBACK'
               and linux.get('synthetic_only') is True
               and bool(re.fullmatch(r'0::/system\.slice/telegram-journal-qa-lifecycle-[a-f0-9]+\.service',linux.get('cgroup','')))
               and all(linux.get('checks',{}).get(check)=='PASS' for check in LINUX_CHECKS))
@@ -173,7 +179,7 @@ def quality_gates(reports,commit,archive_sha256=None):
                  and soak.get('restart_count')==2 and soak.get('api_429_injected',0)>0 and soak.get('sqlite_integrity')=='PASS'
                  and soak.get('final_readiness')=='READY' and soak.get('final_inbox')==0 and soak.get('final_scheduler_liveness') is True
                  and bool(samples) and all(row.get('scheduler_liveness') is True for row in samples))
-    return {
+    gates = {
         'memory_compatibility':status(candidate and baseline,compatible),
         'nlp_quality':status(nlp,exact(nlp) and nlp.get('quality_gate')=='PASS'
                              and thresholds(nlp.get('metrics',{}),.95,.90,.01,'false_positive_rate')),
@@ -191,6 +197,45 @@ def quality_gates(reports,commit,archive_sha256=None):
         'linux_release':status(linux,linux_ok),
         'resource_profile':status(resource,resource_ok),
     }
+    if next_release:
+        audit = load("memory-v5.json")
+        checks = audit.get("checks", [])
+        valid = (audit.get("source_commit") == commit and audit.get("working_tree_dirty") is False
+                 and audit.get("corpus_sha256") == "4b4531f4fb169b40800dee040e72df83ad98a1b67c77a65c38b2cadd686c4c6f"
+                 and len(checks) == 110 and [row.get("id") for row in checks] == list(range(110))
+                 and all(type(row.get(k)) is bool for row in checks for k in ("expected", "action"))
+                 and sum(row["expected"] for row in checks) == 50
+                 and all(row.get("assignee") == "owner" for row in checks if row["expected"] and row["action"]))
+        if valid:
+            tp = sum(row["action"] and row["expected"] for row in checks)
+            fp = sum(row["action"] and not row["expected"] for row in checks)
+            valid = tp >= 45 and fp / 60 <= .01 and tp / (tp + fp) >= .95
+        gates["memory_v5"] = status(audit, valid and audit.get("quality_gate") == "PASS")
+        asr=load(LIVE_REPORTS['real_asr'])
+        metrics=asr.get('metrics',{})
+        def accepted(report, scope):
+            return (archive_sha256 is not None and report.get('source_commit')==commit and report.get('archive_sha256')==archive_sha256
+                    and report.get('scope')==scope and report.get('result')=='PASS'
+                    and report.get('execution')=='LIVE')
+        asr_ok=(accepted(asr,'REAL_ASR_PROVIDER') and type(asr.get('cases')) is int and asr['cases']>0
+                and thresholds(metrics,.95,.90,.01,'false_positive_rate')
+                and all(rate(metrics.get(key)) and metrics[key]>=.95 for key in
+                        ('deadline_accuracy','assignee_accuracy','cross_message_accuracy'))
+                and all(type(metrics.get(key)) in (float,int) and math.isfinite(metrics[key]) and metrics[key]>=0
+                        for key in ('wer','cer','baseline_wer','baseline_cer'))
+                and metrics['wer']<=metrics['baseline_wer'] and metrics['cer']<=metrics['baseline_cer'])
+        live=load(LIVE_REPORTS['telegram_live'])
+        live_ok=(accepted(live,'LIVE_TELEGRAM_IPHONE') and all(live.get('checks',{}).get(key)=='PASS'
+                 for key in ('catalog_ids','custom_message','custom_buttons','unicode_fallback','ios_light_dark',
+                             'business_updates','account_isolation')))
+        backup=load(LIVE_REPORTS['production_backup_restore'])
+        backup_ok=(accepted(backup,'PRODUCTION_SNAPSHOT_RESTORE') and backup.get('baseline')==BASELINE_252
+                   and bool(re.fullmatch('[a-f0-9]{64}',backup.get('snapshot_sha256','')))
+                   and all(backup.get('checks',{}).get(key)=='PASS'
+                           for key in ('decrypt','restore','sqlite_integrity','key_validation','isolation')))
+        gates.update(real_asr=status(asr,asr_ok),telegram_live=status(live,live_ok),
+                     production_backup_restore=status(backup,backup_ok))
+    return gates
 
 
 def verify(policy,envelope,stage,archive,reports,commit,now=None):
@@ -198,11 +243,18 @@ def verify(policy,envelope,stage,archive,reports,commit,now=None):
     if hashlib.sha256(raw).hexdigest()!=policy.get('approved_evidence_sha256'):raise Rejected('EXTERNAL_OWNER_APPROVAL_REQUIRED')
     current=time.time() if now is None else now
     if not re.fullmatch('[0-9a-f]{40}',commit) or commit not in policy['approved_commits'] or value.get('commit')!=commit:raise Rejected('EXACT_SHA_NOT_APPROVED')
-    if policy.get('repository')!=REPOSITORY or value.get('repository')!=REPOSITORY or value.get('baseline')!=BASELINE:raise Rejected('SOURCE_BINDING_INVALID')
-    if value.get('deferred')!=DEFERRED_GATES:raise Rejected('RELEASE_SCOPE_INVALID')
+    version=policy.get('release_version','2.5.2 RC')
+    if version not in ('2.5.2 RC',VERSION_NEXT) or value.get('release_version','2.5.2 RC')!=version:
+        raise Rejected('RELEASE_VERSION_NOT_APPROVED')
+    next_release=version==VERSION_NEXT
+    production_baseline=BASELINE_252 if next_release else BASELINE
+    if policy.get('repository')!=REPOSITORY or value.get('repository')!=REPOSITORY or value.get('baseline')!=production_baseline:raise Rejected('SOURCE_BINDING_INVALID')
+    if value.get('deferred')!=({} if next_release else DEFERRED_GATES):raise Rejected('RELEASE_SCOPE_INVALID')
     if not 0<=current-value['created_at']<=policy.get('max_age_seconds',7*86400) or current>=value['expires_at'] or value['expires_at']>value['created_at']+14*86400:raise Rejected('RELEASE_EVIDENCE_EXPIRED')
-    required=PRODUCT_GATES|set(policy.get('required_gates',[]))
-    if any(value.get('gates',{}).get(n)!='PASS' for n in required) or value.get('readiness')!='GO':raise Rejected('PRODUCT_GATES_NOT_PASSED')
+    required=(PRODUCT_GATES-{'stable_scope'}|{'scope_next','memory_v5'}|LIVE_REPORTS.keys()) if next_release else PRODUCT_GATES
+    required=required|set(policy.get('required_gates',[]))
+    readiness='READY_TO_DEPLOY' if next_release else 'GO'
+    if any(value.get('gates',{}).get(n)!='PASS' for n in required) or value.get('readiness')!=readiness:raise Rejected('PRODUCT_GATES_NOT_PASSED')
     if digest(archive)!=value['archive_sha256']:raise Rejected('ARCHIVE_DIGEST_MISMATCH')
     stage=Path(stage);entries={}
     with zipfile.ZipFile(archive) as z:
@@ -214,7 +266,11 @@ def verify(policy,envelope,stage,archive,reports,commit,now=None):
             total+=member.file_size
             if name in entries or total>256*1024**2 or stat.S_ISLNK(member.external_attr>>16):raise Rejected('ARCHIVE_MEMBERS_INVALID')
             entries[name]=hashlib.sha256(z.read(member)).hexdigest()
-        if not stable_scope(entries,z.read('journal_icons.py') if 'journal_icons.py' in entries else b''):
+        if next_release:
+            required_files={'voice_normalize.py','tools/fetch_ios_icons_252.py','journal_icons.py','bot_22_experimental.py','memory_v5.py','tools/story_insights.py'}
+            if not required_files<=entries.keys() or b'VERSION = "2.5.3 RC"' not in z.read('bot_22_experimental.py'):
+                raise Rejected('NEXT_RELEASE_SCOPE_REQUIRED')
+        elif not stable_scope(entries,z.read('journal_icons.py') if 'journal_icons.py' in entries else b''):
             raise Rejected('STABLE_VOICE_UNICODE_SCOPE_REQUIRED')
     if entries.get('SHA256SUMS')!=value['manifest_sha256'] or digest(stage/'SHA256SUMS')!=value['manifest_sha256']:raise Rejected('MANIFEST_DIGEST_MISMATCH')
     # Сверяем все файлы git archive, включая workflow; пакет не исполняется.
@@ -233,6 +289,8 @@ def verify(policy,envelope,stage,archive,reports,commit,now=None):
         if item.is_file() and '__pycache__' not in item.parts and item.relative_to(stage).as_posix() not in entries:raise Rejected('UNLISTED_STAGE_FILE')
     inventory=value.get('reports',{})
     mandatory={'regression.json','baseline.json'}|QUALITY_REPORTS|NATIVE_REPORTS
+    if next_release:
+        mandatory=mandatory|set(LIVE_REPORTS.values())|{"memory-v5.json"}
     resource=json.loads((Path(reports)/'resource-profile.json').read_bytes())
     if resource.get('enforcement_probe',{}).get('method')=='two_vcpu_capacity_and_positive_control':
         mandatory.add('cpu-positive-control.json')
@@ -243,8 +301,8 @@ def verify(policy,envelope,stage,archive,reports,commit,now=None):
     regression=json.loads((Path(reports)/'regression.json').read_bytes())
     if regression.get('source_commit')!=commit or regression.get('working_tree_dirty') or regression.get('result')!='PASS' or regression.get('tests_run',0)<policy.get('minimum_tests',500) or len(regression.get('outcomes',[]))!=regression['tests_run'] or any(v.get('status')!='PASS' for v in regression['outcomes']):raise Rejected('REGRESSION_REPORT_INVALID')
     baseline=json.loads((Path(reports)/'baseline.json').read_bytes())
-    if baseline.get('source_commit')!=BASELINE or baseline.get('result')!='PASS' or baseline.get('tests_run',0)<=0 or len(baseline.get('outcomes',[]))!=baseline['tests_run'] or any(v.get('status')!='PASS' for v in baseline['outcomes']):raise Rejected('BASELINE_REPORT_INVALID')
-    for gate,result in quality_gates(reports,commit,value['archive_sha256']).items():
+    if baseline.get('source_commit')!=production_baseline or baseline.get('result')!='PASS' or baseline.get('tests_run',0)<=0 or len(baseline.get('outcomes',[]))!=baseline['tests_run'] or any(v.get('status')!='PASS' for v in baseline['outcomes']):raise Rejected('BASELINE_REPORT_INVALID')
+    for gate,result in quality_gates(reports,commit,value['archive_sha256'],next_release=next_release).items():
         if result!='PASS':raise Rejected('QUALITY_GATE_NOT_PASSED:'+gate)
     return dict(result='PASS',mode='LOCAL_VERIFIED',commit=commit,manifest_sha256=value['manifest_sha256'],archive_sha256=value['archive_sha256'],scope=regression.get('scope'),github_actions_required=False)
 def main():

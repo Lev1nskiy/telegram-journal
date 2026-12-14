@@ -1072,6 +1072,8 @@ class TaskMemoryMixin:
             >= 20
         ):
             return
+        from memory_v5 import feedback_signal
+        signal = feedback_signal(self.rows(owner, chat), owner, chat, cid, decision.intent, now)
         ident = secrets.token_hex(6)
         status = (
             "NEEDS_CONFIRMATION"
@@ -1088,6 +1090,7 @@ class TaskMemoryMixin:
             "mid": mid,
             "source_mid": mid,
             "part": part,
+            "feedback_shadow": signal,
             "action_key":message.get("_journal_action_key"),
             "temporal_binding":message.get("_journal_temporal_binding","local"),
             "source_type": message.get("source_type", "text"),

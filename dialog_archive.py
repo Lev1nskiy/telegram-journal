@@ -320,6 +320,14 @@ class DialogArchive:
         # cannot create a duplicate version solely because the schema gained metadata.
         revision_data={k:v for k,v in data.items() if k!='text_entities' or v}
         revision = self.store.index(("ja_version", json.dumps(revision_data, sort_keys=True)))
+        # Добавочные метаданные не меняют идентичность старых ревизий при повторной доставке.
+        size = media.get("file_size")
+        if not protected and type(size) is int and 0 <= size < 2**53:
+            data["file_size"] = size
+            if size > MAX_FILE and file_id:
+                classification = "telegram_size_limit"
+        if not protected and isinstance(media.get("mime_type"), str):
+            data["mime_type"] = media["mime_type"][:128]
         if row is None and self.at_message_limit():
             return
         jo = self.store.pack({"created_at": int(now), "updated_at": int(now),
@@ -431,10 +439,14 @@ class DialogArchive:
         lines = [part for part in (label, text) if part]
         reasons = {"file_unavailable": "Telegram не предоставил доступный файл.",
                    "file_too_large": "Файл превышает лимит архивирования.",
-                   "quota": "Достигнут лимит архива.",
+                   "telegram_size_limit": "Облачный Telegram Bot API не скачивает файлы больше 20 МБ. Копии нет.",
+                   "quota": "Недостаточно места в квоте архива или на диске для зашифрованной копии.",
+                   "global_quota": "Недостаточно общей квоты или свободного места для загрузки.",
                    "download_failed": "Файл не удалось загрузить после повторных попыток.",
                    "telegram_rate_limit": "Telegram ограничил частоту запросов.",
                    "pending": "Архивная копия вложения ещё не подтверждена."}
+        if field and "file_size" in data:
+            lines.append(f"Размер — {data['file_size']} байт")
         if status in reasons:
             lines.append(reasons[status])
         return "\n".join(lines) or "[Пустое сообщение]"
@@ -612,6 +624,13 @@ class DialogArchive:
             self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="journal-media")
         self.future = (version, self.worker.submit(fetch, data["file_id"], budget))
         return True
+
+    def defer_capacity(self, version):
+        # Временные резервы параллельных загрузок освобождаются. Не блокируем очередь.
+        with self.db:
+            self.db.execute("""UPDATE ja_versions SET attempts=attempts+1, due=?,
+                               availability=CASE WHEN attempts>=4 THEN 'global_quota' ELSE 'pending' END
+                               WHERE id=? AND availability='pending'""", (int(time.time()) + 30, version))
 
     def finish_fetch(self, version, task, now):
         row = self.db.execute("""SELECT v.attempts,v.data FROM ja_versions v JOIN ja_messages m ON m.id=v.msg

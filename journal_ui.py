@@ -164,6 +164,8 @@ class JournalUI:
             lines=[heading('files','Файлы') if state.get('files') else heading('deep_search','Поиск')];keys=[]
             for version,data,deadline in self.result_rows(state):
                 lines += ['\n'+escape(self.archive.author(data))+' · '+clock(data.get('edited_at') or data['sent_at'],zone),quote(escape(excerpt(data.get('message_text') or '',[])))]
+                if data.get('media_type') and data.get('content_availability') not in ('stored', 'restricted'):
+                    lines.append(escape(self.archive.content(dict(data, message_text=''))))
                 if data.get('media_type') and data.get('content_availability')=='stored':
                     label=self.archive.media_types[data['media_type']][1]
                     row=[button('Скачать · '+label,callback('file.'+str(version)))]

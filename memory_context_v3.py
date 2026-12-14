@@ -68,6 +68,10 @@ class CrossMessageContext:
  def intent(self,text):
   t=normalize(text);d=classify(text,'owner' if self.msg['from']['id']==self.owner else 'peer',mode=self.m.mode(self.owner,self.chat))
   if self.msg['from']['id']==self.owner and re.fullmatch(r'(?:я\s+)?не смогу\s+(?:сегодня|завтра|послезавтра)(?:[.! ]*)',t):return 'AVAILABILITY_CONSTRAINT'
+  from memory_v5 import lifecycle
+  change = lifecycle(text, self.msg['from']['id'] == self.owner)
+  if change:
+   return change
   if exclusion(text):return None
   if d.intent in ('uncertain','negation','quote_or_hypothetical','third_party','question'):return None
   if re.fullmatch(r'(?:только|именно|лучше)\s+(?:в\s+)?(?:pdf|docx?|xlsx?|csv|txt|zip)(?:[.! ]*)',t):return 'UPDATE_CONTENT'
@@ -124,6 +128,9 @@ class CrossMessageContext:
    rows=[t for t in rows if not any(e['kind']=='other'
       and (t.get('context_last_at',t.get('source_message_time',t['created_at'])),t.get('context_last_mid',t.get('source_mid',t['mid'])))<(e['date'],e['mid'])<order
       for e in self.state['events'])]
+  if intent=='MATCH_COMPLETION':
+   from memory_v5 import matching_action
+   rows=[t for t in rows if topic and matching_action(self.msg['text'],t['body'])]
   if intent=='AVAILABILITY_CONSTRAINT':
    from datetime import datetime
    from zoneinfo import ZoneInfo
@@ -178,6 +185,7 @@ class CrossMessageContext:
    self.reason='CLARIFY'
    if not replay:self.record('refinement',pending=True);self.save()
    return True
+  if intention=='MATCH_COMPLETION':intention='COMPLETE_TASK'
   item=targets[0];old_due=item.get('due');old_assignee=item.get('assignee');old_status=item['status'];old_label=(item.get('temporal') or {}).get('label','не указан');when=None;status=None
   if intention=='AVAILABILITY_CONSTRAINT':
    when=Temporal(precision='unknown',expression=self.msg['text'],label='Срок требует согласования');status='NEEDS_CONFIRMATION'

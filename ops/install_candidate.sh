@@ -11,6 +11,10 @@ app=/opt/telegram-journal/app
 unit=telegram-journal.service
 stage=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd -P)
 runtime=/opt/journal-runtime-2.5.2
+version='2.5.2 RC'
+baseline_manifest=ops/baseline_2_5_1_1.sha256
+baseline_sha=d657f9832db406037db7f5b0130f4a9e967584d2
+baseline_version='2.5.1.1 RC'
 controller=$stage/ops/release_files.py
 
 # Fail before invoking ANY release Python or application interpreter. Check all
@@ -39,8 +43,17 @@ trusted_tree() {
     fi
     while IFS= read -r -d '' link; do trusted_path "$link" || return 1; done < <(find "$1" -type l -print0)
 }
-trusted_tree "$stage" || { echo 'Release and every parent must be root-owned and not group/world writable. Use /opt/telegram-journal-releases/2.5.2.' >&2; exit 1; }
+trusted_tree "$stage" || { echo 'Release and every parent must be root-owned and not group/world writable. Use /opt/telegram-journal-releases/2.5.3.' >&2; exit 1; }
 trusted_path /usr/bin/python3 || exit 1
+if grep -Fxq 'VERSION = "2.5.3 RC"' "$stage/bot_22_experimental.py"; then
+    version='2.5.3 RC'
+    runtime=/opt/journal-runtime-2.5.3
+    baseline_manifest=ops/baseline_2_5_2.sha256
+    baseline_sha=caf1f9ab6859fe0d9cbf0b2523a84d47a669118f
+    baseline_version='2.5.2 RC'
+    [[ $stage == /opt/telegram-journal-releases/2.5.3 ]]
+    [[ ${1:-} == --rollback || ${3:-} == --local-evidence ]]
+fi
 if [[ ${3:-} == --local-evidence ]]; then
     [[ $# == 4 && ${2:-} =~ ^[0-9a-f]{40}$ ]]
     local_verifier=/usr/local/lib/telegram-journal/verify_local_release.py
@@ -52,12 +65,12 @@ if [[ ${JOURNAL_INSTALL_CHILD:-0} != 1 ]]; then
 fi
 verify_baseline() {
     local target=$1
-    if ( cd "$target"; /usr/bin/sha256sum --strict --quiet -c "$stage/ops/baseline_2_5_1_1.sha256" ) >/dev/null 2>&1; then
-        previous_version='2.5.1.1 RC'
-        echo 'Verified baseline: d657f9832db406037db7f5b0130f4a9e967584d2'
+    if ( cd "$target"; /usr/bin/sha256sum --strict --quiet -c "$stage/$baseline_manifest" ) >/dev/null 2>&1; then
+        previous_version=$baseline_version
+        echo "Verified baseline $baseline_sha"
         return 0
     fi
-    echo 'Требуется точный опубликованный baseline 2.5.1.1; обновление остановлено.' >&2
+    echo "Требуется точный опубликованный baseline $baseline_version. Обновление остановлено." >&2
     return 1
 }
 mkdir -p -m 700 /var/backups/telegram-journal-code
@@ -235,20 +248,20 @@ TimeoutStopSec=30
 EOF
 cat > /etc/systemd/system/telegram-journal.service.d/zz-journal-description.conf <<EOF
 [Unit]
-Description=Telegram Journal 2.5.2 RC
+Description=Telegram Journal $version
 EOF
 systemctl daemon-reload
 # Fail if a lexicographically later drop-in overrides the runtime we just selected.
 selected=$(systemctl show "$unit" -p ExecStart --value)
 [[ $selected == *"path=$runtime/bin/python ;"* ]]
 [[ $selected == *"$app/bot_22_experimental.py"* ]]
-[[ $(systemctl show "$unit" -p Description --value) == 'Telegram Journal 2.5.2 RC' ]]
+[[ $(systemctl show "$unit" -p Description --value) == "Telegram Journal $version" ]]
 phase=start; printf 'JOURNAL_PHASE:%s\n' "$phase"
 since=$(date --iso-8601=seconds)
 systemctl start "$unit"
 ready=0
 for (( attempt=0; attempt<90; attempt++ )); do
-    if systemctl is-active --quiet "$unit" && journalctl -u "$unit" --since "$since" -o cat --no-pager | grep -F 'Журнал 2.5.2 RC. Бот запущен.' >/dev/null; then
+    if systemctl is-active --quiet "$unit" && journalctl -u "$unit" --since "$since" -o cat --no-pager | grep -F "Журнал $version. Бот запущен." >/dev/null; then
         ready=1
         break
     fi
@@ -275,5 +288,5 @@ fi
 announcement=(--no-announcement)
 # Автоматическое объявление запрещено для 2.5.2 RC.
 "$runtime/bin/python" -I "$stage/ops/deployment_receipt_2511.py" --app "$app" --backup "$backup_file" --commit "$release_commit" --previous-version "$previous_version" --environment "${JOURNAL_DEPLOYMENT_ENVIRONMENT:-production}" "${announcement[@]}"
-echo '2.5.2 RC запущен; Unicode, стабильный Voice ASR и LLM BASELINE.'
+echo "$version запущен."
 echo "Code rollback directory: $previous"
