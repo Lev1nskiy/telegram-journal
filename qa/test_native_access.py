@@ -1,5 +1,6 @@
 """2.4.3 product access tests. No Telegram account/network or live data."""
 import asyncio
+from contextlib import closing
 import io
 import json
 from pathlib import Path
@@ -207,7 +208,7 @@ class NativeRuntimeTest(unittest.IsolatedAsyncioTestCase):
             root=Path(folder);keys={};api=FakeAPI()
             with patch.object(bot,'key_for',side_effect=lambda k,p:keys.setdefault(k,Fernet.generate_key())):
                 key=Fernet.generate_key()
-                with sqlite3.connect(root/'journal-99.sqlite3') as db:
+                with closing(sqlite3.connect(root/'journal-99.sqlite3')) as db:
                     initial=bot.Store(db,key)
                     with db:initial.put(11,'owner')
                 r=Runtime(bot,root/'journal-99.sqlite3',key,99,api)
