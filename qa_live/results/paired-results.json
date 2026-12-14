@@ -1,0 +1,88 @@
+{
+  "reference": {
+    "current": {
+      "tp": 17,
+      "fp": 9,
+      "fn": 7,
+      "precision": 0.6538461538461539,
+      "recall": 0.7083333333333334,
+      "fpr": 0.1,
+      "failed_rows": [
+        0,
+        2,
+        4,
+        7,
+        17,
+        18,
+        24,
+        26
+      ]
+    },
+    "experiment": {
+      "tp": 24,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "fpr": 0.0,
+      "failed_rows": []
+    },
+    "no_merge": {
+      "tp": 20,
+      "fp": 8,
+      "fn": 4,
+      "precision": 0.7142857142857143,
+      "recall": 0.8333333333333334,
+      "fpr": 0.0,
+      "failed_rows": [
+        0,
+        2,
+        4,
+        7
+      ]
+    }
+  },
+  "rnnt": {
+    "current": {
+      "tp": 17,
+      "fp": 9,
+      "fn": 7,
+      "precision": 0.6538461538461539,
+      "recall": 0.7083333333333334,
+      "fpr": 0.1,
+      "failed_rows": [
+        0,
+        2,
+        4,
+        7,
+        17,
+        18,
+        24,
+        26
+      ]
+    },
+    "experiment": {
+      "tp": 24,
+      "fp": 0,
+      "fn": 0,
+      "precision": 1.0,
+      "recall": 1.0,
+      "fpr": 0.0,
+      "failed_rows": []
+    },
+    "no_merge": {
+      "tp": 20,
+      "fp": 8,
+      "fn": 4,
+      "precision": 0.7142857142857143,
+      "recall": 0.8333333333333334,
+      "fpr": 0.0,
+      "failed_rows": [
+        0,
+        2,
+        4,
+        7
+      ]
+    }
+  }
+}
