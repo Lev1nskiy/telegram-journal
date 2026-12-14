@@ -37,17 +37,20 @@ class Monitor:
         self.previous = {}
         self.missing = {}
 
-    def observe(self, owner, story, snapshot, now):
+    def changes(self, owner, story, snapshot):
         if (owner, story) != self.scope:
             raise ValueError("Другой владелец или история")
         if snapshot is None:
             self.previous = {}
             self.missing = {}
             return []
-        notices = [v.notice(story, now) for uid, v in self.missing.items() if uid not in snapshot]
+        notices = [v for uid, v in self.missing.items() if uid not in snapshot]
         self.missing = {uid: v for uid, v in self.previous.items() if uid not in snapshot}
         self.previous = snapshot.copy()
         return notices
+
+    def observe(self, owner, story, snapshot, now):
+        return [v.notice(story, now) for v in self.changes(owner, story, snapshot)]
 
 
 async def snapshot(fetch):
@@ -60,7 +63,7 @@ async def snapshot(fetch):
         page = await fetch(offset)
         if count is None:
             count = page.count
-        if count != page.count or not 0 <= count <= 10000:
+        if type(page.count) is not int or count != page.count or not 0 <= count <= 10000:
             raise Incomplete
         users = {u.id: u for u in page.users}
         for entry in page.views:
@@ -68,7 +71,7 @@ async def snapshot(fetch):
             user = users.get(uid)
             if type(uid) is not int or uid <= 0 or uid in rows or not user or getattr(user, "deleted", False):
                 raise Incomplete
-            name = " ".join(filter(None, (user.first_name, user.last_name)))
+            name = " ".join(filter(None, (getattr(user, "first_name", ""), getattr(user, "last_name", ""))))
             rows[uid] = Viewer(uid, name, user.username or "", entry.date)
         offset = page.next_offset
         if not offset:
