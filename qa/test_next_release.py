@@ -55,6 +55,15 @@ class Profile(unittest.TestCase):
         self.send(3, "Смета больше не актуальна")
         self.assertEqual(self.tasks()[0]["status"], "CANCELLED")
 
+    def test_negative_lifecycle_and_adjective_agreement(self):
+        self.send(1, "Подпиши акт")
+        for mid, text in enumerate(("Не отменяем", "Это не готово", "Видимо больше не актуально",
+                                    "Не надо отменять", "Наверное, готово", "Если готово, напиши"), 2):
+            self.send(mid, text, 11)
+            self.assertEqual(self.tasks()[0]["status"], "PENDING", text)
+        self.send(8, "Акт больше не актуален")
+        self.assertEqual(self.tasks()[0]["status"], "CANCELLED")
+
     def test_relevance(self):
         self.send(1, "Передай соль")
         self.assertFalse(self.tasks())

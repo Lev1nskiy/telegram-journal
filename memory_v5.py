@@ -26,6 +26,8 @@ def refine(text, role, decision, mode, confirmed):
     if confirmed or not isinstance(text, str) or not text or len(text) > 1200:
         return decision
     t = normalize(text).strip(" .!")
+    if decision.intent in ("complete", "cancel", "reschedule") and uncertain_change(t):
+        return Decision(reason="NEGATED_OR_UNCERTAIN_CHANGE")
     if decision.decision in ("create", "suggest"):
         if role == "peer" and decision.intent in ("instruction", "request"):
             _, words, verbs, nouns, dated = evidence(text)
@@ -60,13 +62,27 @@ def refine(text, role, decision, mode, confirmed):
     return decision
 
 
+def uncertain_change(t):
+    return bool(re.search(
+        r'[?«»"“”]|\b(?:если|бы|наверное|вероятно|кажется|видимо|может|возможно|вроде|говорит|говорил)\b'
+        r'|\bне\s+(?:(?:все|совсем|полностью|было|будет|нужно|надо|хочу|стоит)\s+)?'
+        r'(?:готов\w*|сдела\w*|выполн\w*|отмен\w*|отбой|перен\w*|забей)\b'
+        r'|\b(?:отбой|отмен\w*)\s+не\b', t))
+
+
 def lifecycle(text, owner):
     """Только утвердительные реплики. Связь с задачей проверяет CrossMessageContext."""
     t = normalize(text).strip(" .!")
     if re.search(r'[?«»"\n,;]|\b(?:если|бы|наверное|может|вчера|раньше|он|она|они|кажется|говорит|говорил)\b', t):
         return None
-    if re.fullmatch(r"(?:(?:это|[а-яa-z-]+) )?(?:больше не актуальн(?:о|а|ы)?|уже не требуется|больше не требуется|отменяем)", t):
-        return "CANCEL_TASK"
+    if uncertain_change(t):
+        return None
+    cancellation = re.fullmatch(
+        r"(?:(?P<topic>[а-яa-z-]+) )?(?:(?:больше|уже) не ?(?:актуал(?:ен|ьн[оаы])|требуется|нуж(?:ен|н[аыо]))|отменяем)", t)
+    if cancellation:
+        topic = cancellation["topic"]
+        if not topic or topic == "это" or any(p[1] == "NOUN" for p in morphology(topic)):
+            return "CANCEL_TASK"
     if owner and re.fullmatch(r"(?:я )?(?:уже )?(?:все )?(?:сделал[аи]?|закончил[аи]?|выполнил[аи]?|готово)", t):
         return "COMPLETE_TASK"
     if owner and re.fullmatch(r"я (?:уже )?[а-я]+л[а]? [а-яa-z-]+", t):
