@@ -113,6 +113,8 @@ def render(search,token,state):
         if source.get('transcript'):extras.append(b('Расшифровка','detail.transcript'))
         keys.append(extras)
         if source['availability']=='stored' and data.get('media_type'):keys.append([b('Открыть вложение','download')])
+        elif data.get('media_type') and source['availability'] != 'restricted':
+            lines.append(escape(search.archive.content(dict(data, message_text='', content_availability=source['availability']))))
     nav=[]
     if position:nav.append(b('← Предыдущий','detail.prev'))
     if position+1<len(visible):nav.append(b('Следующий →','detail.next'))

@@ -13,11 +13,13 @@ IMMEDIATE = {
     "открыть": {"окно", "дверь", "форточка"},
     "закрыть": {"окно", "дверь", "форточка"},
     "включить": {"свет", "лампа", "чайник"},
+    "погасить": {"свет", "лампа"},
+    "принести": {"вода", "стакан", "ложка", "салфетка", "пульт"},
     "выключить": {"свет", "лампа", "чайник"},
 }
 DEFER = re.compile(r"\b(?:потом|позже|как (?:сможешь|освободишься)|когда (?:сможешь|освободишься)|на днях|после|перед|к вечеру|обязательно|важно|не забудь|напомни|с утра|когда вернешься)\b")
-COMMIT = re.compile(r"^(?:мне (?:еще )?предстоит|мне (?:еще )?(?:надо|нужно) будет|мне (?:важно|необходимо)|не забыть|надо не забыть|я (?:обещаю|обязуюсь))\s+(.+)$")
-REQUEST = re.compile(r"^(?:(?:как|когда) (?:сможешь|освободишься|вернешься)|на днях|чуть позже)[, ]+\s*(.+)$")
+COMMIT = re.compile(r"^(?:мне бы не забыть|мне (?:еще )?предстоит|мне (?:еще )?(?:надо|нужно) будет|мне (?:важно|необходимо)|не забыть|надо не забыть|я (?:обещаю|обязуюсь))\s+(.+)$")
+REQUEST = re.compile(r"^(?:(?:как|когда) (?:сможешь|освободишься|вернешься|выйдешь|будет (?:время|минутка))|на днях|чуть позже)[, ]+\s*(.+)$")
 
 
 def refine(text, role, decision, mode, confirmed):
@@ -27,22 +29,28 @@ def refine(text, role, decision, mode, confirmed):
     if decision.decision in ("create", "suggest"):
         if role == "peer" and decision.intent in ("instruction", "request"):
             _, words, verbs, nouns, dated = evidence(text)
-            if (not dated and not DEFER.search(t) and len(words) <= 7 and len(verbs) == 1
-                    and verbs[0][1][2] == "impr" and nouns
-                    and nouns <= IMMEDIATE.get(verbs[0][1][0], set())
-                    and not re.search(r"\d|[,;]\s*\w+\s+\w+|(?:^| )(?:до|через|на|для|затем) ", t)):
+            direct = len(verbs) == 1 and verbs[0][1][2] == "impr"
+            modal = (len(verbs) == 2 and verbs[0][1][0] == "мочь" and verbs[0][1][3] == "2per"
+                     and verbs[0][1][5] == "pres" and verbs[1][1][1] == "INFN")
+            objects = nouns - {"минутка"} if "на минутку" in t else nouns
+            if (not dated and not DEFER.search(t) and len(words) <= 7 and (direct or modal)
+                    and objects and objects <= IMMEDIATE.get(verbs[-1][1][0], set())
+                    and not re.search(r"\d|[,;]\s*\w+\s+\w+|(?:^| )(?:до|через|на|для|затем) ", t.replace("на минутку", ""))):
                 return Decision(reason="IMMEDIATE_LOCAL_REQUEST")
         return decision
     if role not in ("owner", "peer") or mode not in ("strict", "balanced", "extended") or decision.decision != "ignore":
         return decision
     match = (COMMIT if role == "owner" else REQUEST).fullmatch(t)
-    if not match or re.search(r'[?«»"“”\n;]|\b(?:если|может|вроде|бы|вчера|уже|никогда)\b', t):
+    if not match:
+        return decision
+    if re.search(r'[?«»"“”\n;]|\b(?:если|может|вроде|бы|вчера|уже|никогда)\b', t.removeprefix("мне бы ")):
         return decision
     body = match[1]
     if re.search(r"\bне\b", body) or exclusion(text) or exclusion(body):
         return decision
-    _, _, verbs, nouns, _ = evidence(body)
-    if not nouns or not verbs or verbs[0][0] > 1 or any(v[0] in SOCIAL | STATE or v[5] == "past" for _, v in verbs):
+    _, words, verbs, nouns, _ = evidence(body)
+    recipient = role == "peer" and {"мне", "нам"}.intersection(words)
+    if not (nouns or recipient) or not verbs or verbs[0][0] > 1 or any(v[0] in SOCIAL | STATE or v[5] == "past" for _, v in verbs):
         return decision
     predicate = verbs[0][1]
     if role == "owner" and predicate[1] == "INFN":

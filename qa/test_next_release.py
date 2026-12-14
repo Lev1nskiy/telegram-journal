@@ -76,11 +76,38 @@ class Profile(unittest.TestCase):
         self.assertEqual(data["file_size"], media["file_size"])
         self.assertIn("20 МБ", archive.content(data))
         self.assertFalse(archive.step(lambda *_: self.fail()))
+        self.f.command("/archive_status 9011")
+        self.assertIn("20 МБ", self.f.texts())
         self.f.message(mid=2, document=media, has_protected_content=True)
         restricted = archive.version(2)
         self.assertEqual(restricted["content_availability"], "restricted")
         for key in ("file_name", "file_id", "mime_type", "file_size"):
             self.assertFalse(restricted.get(key))
+
+    def test_polite_immediate_and_deferred_requests(self):
+        for mid, text in enumerate(("Можешь сейчас передать соль?", "Погаси свет", "Принеси мне воды, пожалуйста"), 1):
+            self.send(mid, text)
+        self.assertFalse(self.tasks())
+        self.send(4, "Как будет время, проверь договор")
+        self.send(5, "Мне бы не забыть оплатить счёт", 11)
+        self.assertEqual(len(self.tasks()), 2)
+
+    def test_media_replay_and_transcript_integrity(self):
+        from qa.search_fixture_250 import profile, message
+        store, index = profile()
+        self.addCleanup(store.db.close)
+        voice = {"file_id": "sample", "duration": 3}
+        message(store, text=None, voice=voice, now=self.f.now)
+        enriched = dict(voice, file_size=3456, mime_type="audio/ogg")
+        message(store, text=None, voice=enriched, now=self.f.now)
+        self.assertEqual(store.db.execute("SELECT COUNT(*) FROM ja_versions").fetchone()[0], 1)
+        event = message(store, mid=2, text=None, voice=enriched, now=self.f.now)
+        self.assertTrue(index.record_transcript(11, event, "Проверь билеты", "GOOD", self.f.now))
+        self.assertEqual(index.read_source(2)["transcript"], "Проверь билеты")
+        blob = store.db.execute("SELECT data FROM ja_versions WHERE id=2").fetchone()[0]
+        changed = store.unpack(blob) | {"file_size": 0}
+        store.db.execute("UPDATE ja_versions SET data=? WHERE id=2", (store.pack(changed),))
+        self.assertIsNone(index.read_source(2))
 
     def test_transport_refusal(self):
         error = native.bot.ApiError(400, category="telegram_size_limit")

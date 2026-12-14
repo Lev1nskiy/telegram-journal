@@ -241,6 +241,8 @@ class DeepSearch(ArchiveSearch):
             keys=[[b('Контекст','detail.context'),b('История','detail.history')]]
             if source['transcript']:keys.append([b('Расшифровка','detail.transcript')])
             if source['availability']=='stored' and data.get('media_type'):keys.append([b('Открыть вложение','download')])
+            elif data.get('media_type') and source['availability'] != 'restricted':
+                lines.append(escape(self.archive.content(dict(data, message_text='', content_availability=source['availability']))))
             keys.append([b('К результатам','results')])
             return Card('\n'.join(lines),keys),refs
         visible=self.visible(state)

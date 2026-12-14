@@ -68,6 +68,7 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/journal-historical" 8e2b0a05ad1534a458f28e1da5236ced8a5c69fd
           python qa/local_benchmark_2511.py --task memory --source "$RUNNER_TEMP/journal-historical" --output "$RUNNER_TEMP/journal-qa/memory-baseline.json"
           python qa/local_benchmark_2511.py --task memory-acceptance --output "$RUNNER_TEMP/journal-qa/memory-acceptance.json"
+          python -m pip install -r requirements-research.lock
           python qa/local_benchmark_2511.py --task search-ranked --work "$RUNNER_TEMP/ranked" --output "$RUNNER_TEMP/journal-qa/deep-search.json"
           python qa/benchmark_context_windows_252.py --output "$RUNNER_TEMP/journal-qa/context-windows.json"
           git worktree add --detach "$RUNNER_TEMP/journal-narration-baseline" 16127773c3aaf953443ca4529362e6743de92894
@@ -115,6 +116,7 @@ jobs:
           python-version: '3.12'
       - run: python -m pip install -r requirements.lock -r requirements-nlp.lock
       - run: |
+          python -m pip install -r requirements-research.lock
           python qa/local_benchmark_2511.py --task search-ranked --work "$RUNNER_TEMP/models" --output "$RUNNER_TEMP/research/deep-search.json"
           python qa/local_benchmark_2511.py --task relevance --work "$RUNNER_TEMP/models" --output "$RUNNER_TEMP/research/reranking.json"
       - if: always()
