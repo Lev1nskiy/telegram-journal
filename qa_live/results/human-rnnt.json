@@ -1,0 +1,52 @@
+{
+  "all": {
+    "n": 64,
+    "words": 356,
+    "errors": 24,
+    "wer": 0.06741573033707865,
+    "cer": 0.019712306872669155,
+    "lost_ne": 2,
+    "inserted_ne": 0,
+    "action_changed": 0
+  },
+  "control": {
+    "n": 16,
+    "words": 64,
+    "errors": 7,
+    "wer": 0.109375,
+    "cer": 0.015957446808510637,
+    "lost_ne": 0,
+    "inserted_ne": 0,
+    "action_changed": 0
+  },
+  "negative": {
+    "n": 24,
+    "words": 152,
+    "errors": 8,
+    "wer": 0.05263157894736842,
+    "cer": 0.017366136034732273,
+    "lost_ne": 2,
+    "inserted_ne": 0,
+    "action_changed": 0
+  },
+  "request": {
+    "n": 12,
+    "words": 58,
+    "errors": 1,
+    "wer": 0.017241379310344827,
+    "cer": 0.011204481792717087,
+    "lost_ne": 0,
+    "inserted_ne": 0,
+    "action_changed": 0
+  },
+  "time": {
+    "n": 12,
+    "words": 82,
+    "errors": 8,
+    "wer": 0.0975609756097561,
+    "cer": 0.033112582781456956,
+    "lost_ne": 0,
+    "inserted_ne": 0,
+    "action_changed": 0
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "human": {
+    "n": 64,
+    "abstained": 0,
+    "source_ne": 24,
+    "original_lost": 2,
+    "unflagged_loss": 2,
+    "unflagged_insert": 0,
+    "decision_changed": 0
+  },
+  "holdout": {
+    "n": 28,
+    "abstained": 1,
+    "source_ne": 14,
+    "original_lost": 1,
+    "unflagged_loss": 1,
+    "unflagged_insert": 0,
+    "decision_changed": 0
+  },
+  "synth": {
+    "n": 18,
+    "abstained": 5,
+    "source_ne": 2,
+    "original_lost": 1,
+    "unflagged_loss": 1,
+    "unflagged_insert": 0,
+    "decision_changed": 3
+  }
+}

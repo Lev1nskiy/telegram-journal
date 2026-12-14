@@ -1,0 +1,31 @@
+{
+  "all": {
+    "n": 18,
+    "words": 88,
+    "errors": 78,
+    "wer": 0.8863636363636364,
+    "cer": 0.5912698412698413,
+    "lost_ne": 0,
+    "inserted_ne": 0,
+    "action_changed": 7
+  },
+  "synthetic": {
+    "n": 18,
+    "words": 88,
+    "errors": 78,
+    "wer": 0.8863636363636364,
+    "cer": 0.5912698412698413,
+    "lost_ne": 0,
+    "inserted_ne": 0,
+    "action_changed": 7
+  },
+  "actions": {
+    "tp": 2,
+    "fp": 1,
+    "fn": 10,
+    "precision": 0.6666666666666666,
+    "recall": 0.16666666666666666,
+    "fpr": 0.0,
+    "correct_assignees": 2
+  }
+}

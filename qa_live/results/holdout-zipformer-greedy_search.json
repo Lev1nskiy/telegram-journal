@@ -1,0 +1,22 @@
+{
+  "all": {
+    "n": 28,
+    "words": 205,
+    "errors": 16,
+    "wer": 0.07804878048780488,
+    "cer": 0.03035878564857406,
+    "lost_ne": 2,
+    "inserted_ne": 0,
+    "action_changed": 0
+  },
+  "holdout": {
+    "n": 28,
+    "words": 205,
+    "errors": 16,
+    "wer": 0.07804878048780488,
+    "cer": 0.03035878564857406,
+    "lost_ne": 2,
+    "inserted_ne": 0,
+    "action_changed": 0
+  }
+}

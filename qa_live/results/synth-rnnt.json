@@ -1,0 +1,22 @@
+{
+  "all": {
+    "n": 18,
+    "words": 88,
+    "errors": 47,
+    "wer": 0.5340909090909091,
+    "cer": 0.501984126984127,
+    "lost_ne": 1,
+    "inserted_ne": 0,
+    "action_changed": 4
+  },
+  "synthetic": {
+    "n": 18,
+    "words": 88,
+    "errors": 47,
+    "wer": 0.5340909090909091,
+    "cer": 0.501984126984127,
+    "lost_ne": 1,
+    "inserted_ne": 0,
+    "action_changed": 4
+  }
+}
