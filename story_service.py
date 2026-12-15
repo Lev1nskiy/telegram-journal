@@ -57,12 +57,13 @@ def compare(old, rows, now, expiry, *, max_age=360):
     return dict(seen=current, missing=missing, at=now, expiry=expiry), absent
 
 
-async def read_views(fetch, valid):
+async def read_views(fetch, valid, metadata=None):
     """Проверяем количество всех элементов. Сравниваем только обычные просмотры."""
     from telethon import types, utils
     from tools.story_insights import Viewer
     offset = ""
     offsets, public, rows = set(), set(), {}
+    unavailable = set()
     count = None
     while valid() and offset not in offsets and len(offsets) < 100:
         offsets.add(offset)
@@ -70,15 +71,18 @@ async def read_views(fetch, valid):
         if count is None:
             count = page.count
         if type(page.count) is not int or count != page.count or not 0 <= count <= MAX_ROWS:
-            raise Incomplete
+            raise Incomplete("count_changed_or_large")
         users = {u.id: u for u in page.users}
         for entry in page.views:
             if isinstance(entry, types.StoryView):
                 uid = entry.user_id
                 user = users.get(uid)
-                if (type(uid) is not int or uid <= 0 or uid in rows or
-                        not isinstance(user, types.User) or user.deleted):
-                    raise Incomplete
+                if type(uid) is not int or uid <= 0 or uid in rows or uid in unavailable:
+                    raise Incomplete("duplicate_or_invalid")
+                if not isinstance(user, types.User) or user.deleted:
+                    # Есть элемент ответа, но нет действующей карточки. Не сохранять личность.
+                    unavailable.add(uid)
+                    continue
                 name = " ".join(filter(None, (user.first_name, user.last_name)))
                 rows[uid] = Viewer(uid, clean(name), user.username or "", entry.date)
                 continue
@@ -87,20 +91,22 @@ async def read_views(fetch, valid):
             elif isinstance(entry, types.StoryViewPublicRepost):
                 item = ("repost", utils.get_peer_id(entry.peer_id), entry.story.id)
             else:
-                raise Incomplete
+                raise Incomplete("unknown_entry")
             if item in public or not item[1] or not item[2]:
-                raise Incomplete
+                raise Incomplete("public_duplicate")
             public.add(item)
         offset = page.next_offset
         if offset is not None and not isinstance(offset, str):
-            raise Incomplete
+            raise Incomplete("bad_offset")
         if not offset:
-            if len(rows) + len(public) != count or not valid():
-                raise Incomplete
+            if len(rows) + len(public) + len(unavailable) != count or not valid():
+                raise Incomplete("count_mismatch")
+            if metadata is not None:
+                metadata["unavailable"] = len(unavailable)
             return rows
-        if not page.views or len(rows) + len(public) >= count:
-            raise Incomplete
-    raise Incomplete
+        if not page.views or len(rows) + len(public) + len(unavailable) > count:
+            raise Incomplete("empty_or_overrun")
+    raise Incomplete("offset_cycle_or_limit")
 
 
 async def inspect_stories(client, data, allowed):
@@ -128,6 +134,8 @@ async def inspect_stories(client, data, allowed):
         ordered=sorted(refresh)
     pages = 0
     failed = 0
+    issues = {}
+    unavailable = 0
     data["resume"] = []
     deferred=False
     deadline = time.monotonic() + 30
@@ -164,17 +172,25 @@ async def inspect_stories(client, data, allowed):
             return await client(functions.stories.GetStoryViewsListRequest(
                 peer=peer, id=index, offset=offset, limit=100))
         try:
-            rows = await read_views(fetch, allowed)
+            meta = {}
+            rows = await read_views(fetch, allowed, meta)
+            if meta["unavailable"]:
+                unavailable += meta["unavailable"]
+                # Нельзя делать выводы об исчезновении при неполных карточках.
+                old = None
             # Если исчезла запись, исключаем сдвиг страниц при изменении списка.
             if old and any(v[0] not in rows for v in old["seen"] + old["missing"]):
-                if rows != await read_views(fetch, allowed):
-                    raise Incomplete
-        except Incomplete:
+                again = {}
+                if rows != await read_views(fetch, allowed, again) or again["unavailable"]:
+                    raise Incomplete("unstable")
+        except Incomplete as exc:
             if deferred and pos and index not in refresh:
                 visited.discard(index)
                 data["resume"] = [i for i in ordered[pos:] if i not in visited]
                 data.update(cursors)
                 break
+            reason = str(exc) if exc.args else "deadline_or_cancel"
+            issues[reason] = issues.get(reason,0)+1
             failed += 1
             continue
         stamp = int(time.time())
@@ -213,7 +229,7 @@ async def inspect_stories(client, data, allowed):
     same = kept.keys() == previous.keys() and all(
         v["seen"] == previous[k]["seen"] and not v["missing"] for k,v in kept.items())
     data["quiet"] = min(3, data.get("quiet",0)+1) if same and not failed and not notices else 0
-    data.update(snapshots=kept, pending=pending, pause=bool(failed), partial=failed, pages=pages)
+    data.update(issues=issues,unavailable=unavailable,snapshots=kept, pending=pending, pause=bool(failed), partial=failed, pages=pages)
     if not pending and not data["cycle_partial"]:
         data["last"] = now
     return [n for n in notices if n[0] in kept]
@@ -400,6 +416,7 @@ class Service:
                         data["event"]=True
                 if hasattr(client,"add_event_handler") and not asyncio.iscoroutinefunction(client.add_event_handler):
                     client.add_event_handler(changed,events.Raw((types.UpdateStory,types.UpdateNewStoryReaction)))
+                began=time.monotonic()
                 await self.pacer.acquire()
                 me = await client.get_me()
                 if not me or me.id != owner or me.bot:
@@ -415,6 +432,7 @@ class Service:
                 notices = await inspect_stories(request, data, lambda:self.valid(data))
                 with self.vault.lock:
                     n,q=self.vault.db.execute("SELECT COUNT(*),COUNT(CASE WHEN due<=? THEN 1 END) FROM profiles",(time.time(),)).fetchone()
+                data["spent"]=time.monotonic()-began
                 delay=interval(data,n,max(0,q-2),getattr(os,'getloadavg',lambda:(0,))()[0])
                 if self.valid(data):
                     data["session"] = client.session.save()

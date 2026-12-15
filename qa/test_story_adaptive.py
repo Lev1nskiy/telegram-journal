@@ -29,6 +29,15 @@ class Pages(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(list(await read_views(rpc, lambda: True)), [1])
         self.assertEqual([x.args[0] for x in rpc.await_args_list], ["","second"])
 
+    async def test_deleted_card_does_not_discard_other_users(self):
+        stamp = datetime.now(timezone.utc)
+        meta = {}
+        page=N(count=3, users=[t.User(1),t.User(2,deleted=True)],
+               views=[t.StoryView(i,stamp) for i in (1,2,3)],next_offset=None)
+        rows=await read_views(AsyncMock(return_value=page),lambda:True,meta)
+        self.assertEqual(list(rows),[1])
+        self.assertEqual(meta,{"unavailable":2})
+
     async def test_incomplete(self):
         stamp = datetime.now(timezone.utc)
         def page(count, uid, offset):

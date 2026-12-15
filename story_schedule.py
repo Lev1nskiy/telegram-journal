@@ -18,13 +18,19 @@ class Pacer:
 def interval(data, profiles, backlog, load):
     # Локальный бюджет, не обещание лимита со стороны Telegram.
     profiles=max(1,profiles)
-    fair=math.ceil(max(1,data.get("calls",1))*profiles)
+    # Ограничитель уже распределил затраты текущего обхода между исполнителями.
+    # Не добавляем второй раз ожидание очереди и стоимость завершённых RPC.
+    cost=max(1,data.get("calls",1))
+    fair=math.ceil(cost*profiles/1.6-data.get("spent",0))
     active=data.get("active",0)
     quiet=min(3,data.get("quiet",0))
     base=(8 if data.get("event") or data.get("pending") else
           12+min(18,2*active) if active else 45)
     if data.get("pending") or data.get("event"):
         quiet=0
+    if data.get("pending"):
+        # Продолжение начатого обхода не запускает новый массовый опрос.
+        fair=min(fair,8+math.ceil(math.sqrt(profiles)))
     pressure=max(1,load/2,1+backlog/profiles)
     return math.ceil(max(fair,base*2**quiet)*min(4,pressure))
 
