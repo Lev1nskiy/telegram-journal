@@ -1,0 +1,122 @@
+"""Регрессия расписания, доступа, смешанных страниц и допуска."""
+import time
+import unittest
+from pathlib import Path
+from unittest.mock import AsyncMock
+from datetime import datetime, timezone
+from types import SimpleNamespace as N
+from story_bridge import Vault
+from story_schedule import interval, retry
+from story_service import read_views
+from tools.story_insights import Incomplete
+try:
+    from telethon import types as t
+    from ops.story_login import activate
+except ImportError:
+    t = None
+
+
+@unittest.skipUnless(t, "Нужны зависимости Story")
+class Pages(unittest.IsolatedAsyncioTestCase):
+    async def test_mixed(self):
+        stamp = datetime.now(timezone.utc)
+        page = N(count=3, users=[t.User(1)], views=[
+            t.StoryView(1, stamp), t.StoryViewPublicForward(N(peer_id=t.PeerChannel(2), id=4))],
+            next_offset="second")
+        last = N(count=3, users=[], views=[
+            t.StoryViewPublicRepost(t.PeerUser(3), N(id=5))], next_offset=None)
+        rpc = AsyncMock(side_effect=[page, last])
+        self.assertEqual(list(await read_views(rpc, lambda: True)), [1])
+        self.assertEqual([x.args[0] for x in rpc.await_args_list], ["","second"])
+
+    async def test_incomplete(self):
+        stamp = datetime.now(timezone.utc)
+        def page(count, uid, offset):
+            return N(count=count, users=[t.User(uid)], views=[t.StoryView(uid, stamp)], next_offset=offset)
+        for pages in ([page(2,1,None)], [page(2,1,"a"), page(2,1,None)],
+                      [page(3,1,"a"), page(3,2,"a")], [page(2,1,"a"), page(3,2,None)]):
+            with self.assertRaises(Incomplete):
+                await read_views(AsyncMock(side_effect=pages),lambda:True)
+
+    async def test_private_activation(self):
+        v=Vault(":memory:",b"a"*32,22)
+        self.addCleanup(v.db.close)
+        v.authorize(77,personal=True)
+        with self.assertRaises(PermissionError):activate(v,78,"test")
+        activate(v,77,"test")
+        self.assertEqual(v.get(77)["mode"],"watch")
+        with self.assertRaises(PermissionError):activate(v,77,"test")
+        v.authorize(77,revoke=True)
+        with self.assertRaises(PermissionError):activate(v,77,"test")
+        v.put(dict(owner=78,mode="personal",until=time.time()-1))
+        with self.assertRaises(PermissionError):activate(v,78,"test")
+
+
+    async def test_time_budget_no_starvation(self):
+        from datetime import timedelta
+        from unittest.mock import patch
+        from story_service import inspect_stories
+        from telethon import functions
+        at=datetime.now(timezone.utc)
+        now=[0]
+        seen=[]
+        state=dict(owner=31,premium=True)
+        async def rpc(req):
+            if isinstance(req,functions.stories.GetPeerStoriesRequest):
+                return N(stories=N(peer=t.PeerUser(31),stories=[]))
+            if isinstance(req,functions.stories.GetStoryViewsListRequest):
+                now[0]+=10
+                seen.append(req.id)
+                return N(count=0,users=[],views=[],next_offset=None)
+            ids=[i for i in range(25,0,-1) if not req.offset_id or i<req.offset_id][:9]
+            return N(count=25,stories=[t.StoryItem(i,at,at+timedelta(days=1),None,out=True,
+                        views=N(has_viewers=True)) for i in ids],pinned_to_top=[])
+        with patch("story_service.time",N(time=time.time,monotonic=lambda:now[0])):
+            for _ in range(20):
+                self.assertEqual(await inspect_stories(rpc,state,lambda:True),[])
+                if not state["pending"]:break
+        self.assertFalse(state["pending"])
+        self.assertEqual(sorted(seen),list(range(1,26)))
+        self.assertFalse(state["pause"])
+
+    async def test_partial_cannot_confirm_disappearance(self):
+        from datetime import timedelta
+        from story_service import inspect_stories
+        from telethon import functions
+        state=dict(owner=31)
+        at=datetime.now(timezone.utc)
+        async def rpc(req):
+            if isinstance(req,functions.stories.GetPeerStoriesRequest):
+                return N(stories=N(peer=t.PeerUser(31),stories=[
+                    t.StoryItem(1,at,at+timedelta(days=1),None,out=True)]))
+            return N(count=int(mode!="empty"),users=[t.User(1)],next_offset=None,
+                     views=[t.StoryView(1,at)] if mode=="full" else [])
+        for mode in ["full","empty","broken","empty","empty","full","empty"]:
+            self.assertFalse(await inspect_stories(rpc,state,lambda:True))
+        self.assertEqual(len(await inspect_stories(rpc,state,lambda:True)),1)
+        self.assertFalse(await inspect_stories(rpc,state,lambda:True))
+
+
+class Schedule(unittest.TestCase):
+    def test_cost(self):
+        d=dict(active=1,calls=5)
+        self.assertLess(interval(d,1,0,0),180)
+        self.assertLess(interval(dict(d,event=True),1,0,0),interval(d,1,0,0))
+        self.assertGreater(interval(d,50,0,0),interval(d,1,0,0))
+        self.assertGreater(retry(1,540),540)
+        self.assertGreater(retry(4),retry(1))
+
+    def test_policy(self):
+        src=(Path(__file__).resolve().parents[1]/"ops/install_255.sh").read_text()
+        block=src[src.index("mandatory="):src.index("source=base/")]
+        optional=["digest_quality","emoji_clients","voice_quality"]
+        def validate(override, approval):
+            checks=dict.fromkeys(["regression","memory","manifest","lifecycle","story_live"],"PASS")
+            checks.update(dict.fromkeys(optional,"NOT_VERIFIED"))
+            checks.update(override)
+            exec(block,dict(e=dict(checks=checks,deferred_noncritical=optional),
+                            p=dict(deferred_noncritical=approval),sys=__import__("sys")))
+        validate({},optional)
+        for changes, decision in [({},[]),({"story_live":"PARTIAL"},optional),
+                                  ({"voice_quality":"FAIL"},optional),({"security":"FAIL"},optional)]:
+            with self.assertRaises(SystemExit):validate(changes,decision)

@@ -2,7 +2,7 @@
 
 [Изменения и установка](docs/RELEASE_255.md) · [Нагрузка Story Insights](docs/STORY_RATE_255.md) · [PR №26](https://github.com/Lev1nskiy/telegram-journal/pull/26)
 
-Кандидат проходит проверку. Допуск закрыт до Live QA и проверки оформления на устройствах. На рабочем VPS остаётся 2.5.4 RC.
+Кандидат проходит проверку. Допуск закрыт до завершения Live QA Story Insights и обязательных проверок. На рабочем VPS остаётся 2.5.4 RC.
 
 [Установленная версия 2.5.4 RC](docs/RELEASE_254.md) · [Подключение](docs/START_254.md) · [Статус Story Insights](docs/STORY_INSIGHTS.md)
 

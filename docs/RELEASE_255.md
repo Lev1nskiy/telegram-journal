@@ -36,7 +36,7 @@ python qa/load_story_255.py
 
 ## Установка и возврат
 
-До допуска не запускать. Нужны реальные проверки [Story Insights](STORY_OPERATIONS.md), клиентов с иконками, сводок и библиотеки пожеланий. В evidence.json должны быть фактические regression, memory, lifecycle, manifest, story_live, emoji_clients, voice_quality и digest_quality. Нельзя исправлять статусы вручную без соответствующих результатов.
+До допуска не запускать. Обязательны PASS по regression, memory, lifecycle, manifest и story_live на точном коммите. Состав выпуска сохраняется. Владелец перенёс некритические улучшения Voice Intelligence V2, Custom Emoji и Smart Digest. Для emoji_clients, voice_quality и digest_quality допустим фактический NOT_VERIFIED только при совпадении списка deferred_noncritical в evidence.json и внешнем одобрении владельца. Значение для данного переноса — ["digest_quality", "emoji_clients", "voice_quality"]. Отсутствие результата, FAIL, расхождение списков, незавершённый Live QA или провал дополнительных проверок блокируют установку. Подпись решения предыдущего выпуска недействительна.
 
 После допуска администратор проверяет внешний SHA-256, создаёт в /opt/telegram-journal-releases каталоги 2.5.5-review для source.zip и evidence.json и 2.5.5 для точной распаковки архива. Владелец всех каталогов и родителей root, группа и остальные без записи. Файлы кода доступны для чтения службе journal. Политика /etc/telegram-journal/release-255-approval.json принадлежит root с режимом 0600. Она связывает baseline, commit, manifest_sha256, evidence_sha256 и expires_at с решением владельца, linux_qa, memory_gate и story_enabled. Решение прежней версии не подходит.
 

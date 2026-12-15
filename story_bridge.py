@@ -93,7 +93,7 @@ class Vault:
                     break
             return result
 
-    def authorize(self, owner, revoke=False):
+    def authorize(self, owner, revoke=False, personal=False):
         with self.lock:
             state = self.get(owner)
             if revoke:
@@ -103,10 +103,16 @@ class Vault:
                 else:
                     self.remove(owner)
                 return OFF
+            if state and state.get("mode")=="personal" and state["until"]<=time.time():
+                self.remove(owner)
+                state=None
             if state:
                 return "Уже есть запрос или сеанс. Состояние — /stories."
             if shutil.disk_usage(self.root).free < RESERVE:
                 return "Временно недостаточно места на сервере. Повторите вход позже."
+            if personal:
+                self.put(dict(owner=owner,epoch=secrets.token_hex(16),mode="personal",until=time.time()+300),301)
+                return "Запрос на 5 минут. Завершите вход в личном защищённом терминале проекта. Пароль вводите лично и только там. Если такого доступа нет, отмените через /stories_off."
             self.put(dict(owner=owner, epoch=secrets.token_hex(16), mode="qr", until=time.time()+100))
             return "Запрошен QR. Сканируйте только свой код через Telegram → Устройства. Не пересылайте его."
 
@@ -115,7 +121,7 @@ def handle(store, owner, msg):
     text = msg.get("text", "").strip()
     if text.startswith("/story_event"):
         return True
-    if text not in ("/stories", "/login", "/stories_off"):
+    if text not in ("/stories", "/login", "/login_2fa", "/stories_off"):
         return False
     if (msg.get("forward_origin") or msg.get("forward_date") or msg.get("via_bot")
             or msg.get("sender_chat") or msg.get("from", {}).get("is_bot")):
@@ -128,17 +134,21 @@ def handle(store, owner, msg):
         return True
     if text == "/stories_off":
         store.say(owner, vault.authorize(owner, revoke=True))
-    elif text == "/login":
-        store.say(owner, CONSENT + "\n" + vault.authorize(owner))
+    elif text in ("/login","/login_2fa"):
+        store.say(owner, CONSENT + "\n" + vault.authorize(owner,personal=text=="/login_2fa"))
     else:
         state = vault.get(owner)
         if state:
-            mode = {"qr":"Ожидается подтверждение QR.", "revoke":"Идёт отзыв сеанса.",
+            mode = {"personal":"Ожидается личный вход с 2FA.", "qr":"Ожидается подтверждение QR.", "revoke":"Идёт отзыв сеанса.",
                     "watch":"Наблюдение включено."}[state["mode"]]
             if state.get("last"):
                 mode += " Последняя полная проверка — " + time.strftime("%d.%m %H:%M UTC", time.gmtime(state["last"]))
+            if state.get("pending"):
+                mode += " Обход продолжается. Обработано историй — " + str(state.get("processed",0)) + "."
+            if state.get("planned"):
+                mode += " Пауза до следующего опроса — " + str(state["planned"]) + " с."
             if state.get("pause"):
-                mode += " Проверка приостановлена, повтор автоматический."
+                mode += " Часть списков неполная. Повтор автоматический."
         else:
             mode = "Функция включена по умолчанию. Нет сеанса. Войти через Telegram — /login. Для QR нужен второй экран."
         store.say(owner, CONSENT + "\n" + mode)

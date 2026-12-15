@@ -16,14 +16,21 @@ class Pacer:
 
 
 def interval(data, profiles, backlog, load):
-    # Половина бюджета RPC оставлена под авторизацию, повторные страницы и пики.
-    cost=max(1,data.get('calls',1))
-    fair=math.ceil(cost*max(1,profiles))
-    quiet=min(3,data.get('quiet',0))
-    base=90 if data.get("active") else 180
-    if data.get("snapshots"):quiet=min(quiet,1 if base==90 else 0)
-    pressure=max(1,load/2,1+backlog/max(1,profiles))
+    # Локальный бюджет, не обещание лимита со стороны Telegram.
+    profiles=max(1,profiles)
+    fair=math.ceil(max(1,data.get("calls",1))*profiles)
+    active=data.get("active",0)
+    quiet=min(3,data.get("quiet",0))
+    base=(8 if data.get("event") or data.get("pending") else
+          12+min(18,2*active) if active else 45)
+    if data.get("pending") or data.get("event"):
+        quiet=0
+    pressure=max(1,load/2,1+backlog/profiles)
     return math.ceil(max(fair,base*2**quiet)*min(4,pressure))
+
+
+def retry(failures,wait=0):
+    return max(15*2**min(6,max(0,failures-1)),math.ceil(wait)+2)
 
 
 async def catalog(client, data, allowed, now):
@@ -46,17 +53,30 @@ async def catalog(client, data, allowed, now):
         items.setdefault(s.id,(s,kind))
     for s in response.stories.stories:add(s,'active')
     data['active']=len(items)
+    data['more_catalog']=False
     # Старые записи допускаются только после проверки типа аккаунта через get_me.
     if 'premium' in data:
         for kind,method in [('profile',functions.stories.GetPinnedStoriesRequest),
                             ('archive',functions.stories.GetStoriesArchiveRequest)]:
             if not allowed():raise Incomplete
+            if data.get(kind+'_done'):
+                continue
             cursor=data.get(kind+'_cursor',0)
             page=await client(method(peer=peer,offset_id=cursor,limit=50))
             if type(page.count)!=int or page.count<len(page.stories):raise Incomplete
             for s in page.stories:
                 add(s,'pinned' if s.id in (getattr(page,'pinned_to_top',None) or []) else kind)
             ids=[s.id for s in page.stories if type(s.id)==int and s.id>0]
-            nxt=min(ids) if len(ids)==50 else 0
-            data[kind+'_cursor']=nxt if not cursor or nxt<cursor else 0
+            if len(ids)!=len(page.stories) or len(set(ids))!=len(ids):
+                raise Incomplete
+            # Telegram вправе вернуть короткую страницу до конца списка.
+            total=data.get(kind+'_total',0)+len(ids)
+            if not ids and total<page.count:
+                raise Incomplete
+            nxt=min(ids) if ids and total<page.count else 0
+            data[kind+'_total']=total
+            data[kind+'_done']=not nxt
+            if nxt and cursor and nxt>=cursor:raise Incomplete
+            data[kind+'_cursor']=nxt
+            data['more_catalog'] |= bool(nxt)
     return items

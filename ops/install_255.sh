@@ -94,7 +94,14 @@ raw=(base/"evidence.json").read_bytes()
 if hashlib.sha256(raw).hexdigest()!=p["evidence_sha256"]:sys.exit(1)
 e=json.loads(raw)
 if e["commit"]!=p["commit"] or e["manifest_sha256"]!=p["manifest_sha256"] or e["baseline"]!=sys.argv[2]:sys.exit(1)
-if any(e["checks"].get(k)!="PASS" for k in ("regression","memory","lifecycle","manifest","story_live","emoji_clients","voice_quality","digest_quality")):sys.exit(1)
+mandatory={"regression","memory","lifecycle","manifest","story_live"}
+optional={"emoji_clients","voice_quality","digest_quality"}
+checks=e["checks"]
+if not mandatory|optional <= checks.keys():sys.exit(1)
+if any(checks[k]!="PASS" for k in checks.keys()-optional):sys.exit(1)
+deferred=sorted(k for k in optional if checks[k]!="PASS")
+if any(checks[k]!="NOT_VERIFIED" for k in deferred):sys.exit(1)
+if any(sorted(x.get("deferred_noncritical",[]))!=deferred for x in (p,e)):sys.exit(1)
 source=base/"source.zip"
 if hashlib.sha256(source.read_bytes()).hexdigest()!=e["source_sha256"]:sys.exit(1)
 with zipfile.ZipFile(source) as z:

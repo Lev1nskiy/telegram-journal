@@ -11,10 +11,10 @@ import time
 from datetime import datetime, timezone
 
 from story_bridge import Vault
-from tools.story_insights import snapshot, Incomplete, clean
+from tools.story_insights import Incomplete, clean
 
 REVOKE = "Откройте Telegram → Настройки → Устройства. Завершите сеанс Journal Story Insights, если он ещё виден."
-MAX_ROWS = 1200
+MAX_ROWS = 10000
 
 
 def configure(runtime):
@@ -57,77 +57,166 @@ def compare(old, rows, now, expiry, *, max_age=360):
     return dict(seen=current, missing=missing, at=now, expiry=expiry), absent
 
 
+async def read_views(fetch, valid):
+    """Проверяем количество всех элементов. Сравниваем только обычные просмотры."""
+    from telethon import types, utils
+    from tools.story_insights import Viewer
+    offset = ""
+    offsets, public, rows = set(), set(), {}
+    count = None
+    while valid() and offset not in offsets and len(offsets) < 100:
+        offsets.add(offset)
+        page = await fetch(offset)
+        if count is None:
+            count = page.count
+        if type(page.count) is not int or count != page.count or not 0 <= count <= MAX_ROWS:
+            raise Incomplete
+        users = {u.id: u for u in page.users}
+        for entry in page.views:
+            if isinstance(entry, types.StoryView):
+                uid = entry.user_id
+                user = users.get(uid)
+                if (type(uid) is not int or uid <= 0 or uid in rows or
+                        not isinstance(user, types.User) or user.deleted):
+                    raise Incomplete
+                name = " ".join(filter(None, (user.first_name, user.last_name)))
+                rows[uid] = Viewer(uid, clean(name), user.username or "", entry.date)
+                continue
+            if isinstance(entry, types.StoryViewPublicForward):
+                item = ("forward", utils.get_peer_id(entry.message.peer_id), entry.message.id)
+            elif isinstance(entry, types.StoryViewPublicRepost):
+                item = ("repost", utils.get_peer_id(entry.peer_id), entry.story.id)
+            else:
+                raise Incomplete
+            if item in public or not item[1] or not item[2]:
+                raise Incomplete
+            public.add(item)
+        offset = page.next_offset
+        if offset is not None and not isinstance(offset, str):
+            raise Incomplete
+        if not offset:
+            if len(rows) + len(public) != count or not valid():
+                raise Incomplete
+            return rows
+        if not page.views or len(rows) + len(public) >= count:
+            raise Incomplete
+    raise Incomplete
+
+
 async def inspect_stories(client, data, allowed):
     from telethon import functions, types
-    peer = types.InputPeerSelf()
     from story_schedule import catalog
-    found = await catalog(client,data,allowed,time.time())
-    stories = [item for item,kind in found.values()]
+    peer = types.InputPeerSelf()
+    keys = [kind+"_"+field for kind in ("archive","profile") for field in ("cursor","total","done")]
+    cursors = {k: data.get(k, 0) for k in keys}
+    found = await catalog(client, data, allowed, time.time())
     now = int(time.time())
-    cache, notices = {}, []
-    max_age=min(3600,max(360,data.get("planned",0)+60))
-    budget = MAX_ROWS
-    incomplete = False
-    # Циклическое распределение длинных списков историй между проверками.
-    stories.sort(key=lambda s:s.id)
-    pos = data.get("cursor",0) % max(len(stories),1)
-    ordered = stories[pos:] + stories[:pos]
-    scanned = 0
-    for item in ordered[:8]:
+    previous = data.get("snapshots", {})
+    cache = {k: v for k, v in previous.items()
+             if v["expiry"] > now and 0 <= now-v["at"] <= 360}
+    notices = []
+    remaining = set(data.get("resume", []))
+    visited = set(data.get("visited", []))
+    # При длинном архиве активные истории получают отдельный срок повторного чтения.
+    refresh = {i for i,(_,kind) in found.items() if kind=="active" and
+               i in visited and now-cache.get(str(i),{}).get("at",now)>=30}
+    ordered = sorted(found.keys()-visited, key=lambda i: (i not in remaining, found[i][1] != "active", -i))
+    # Продвижение старой очереди обязательно даже при постоянном потоке новых публикаций.
+    if ordered:
+        ordered[1:1]=sorted(refresh)
+    else:
+        ordered=sorted(refresh)
+    pages = 0
+    failed = 0
+    data["resume"] = []
+    deferred=False
+    deadline = time.monotonic() + 30
+    # Бюджет времени, а не количества историй. Между проходами храним прогресс.
+    for pos, index in enumerate(ordered):
         if not allowed():
             raise Incomplete
-        scanned += 1
-        sid = str(item.id)
-        published_expiry = int(item.expire_date.timestamp())
-        category=found[item.id][1]
-        expiry=published_expiry if published_expiry>now else now+360
-        boundary=[published_expiry,category,data.get("premium"),published_expiry>now]
+        if pos and time.monotonic() >= deadline-3 and index not in refresh:
+            data["resume"] = ordered[pos:]
+            data.update(cursors)
+            break
+        if index in refresh and time.monotonic() >= deadline-3:
+            continue
+        deferred=False
+        visited.add(index)
+        item, category = found[index]
+        sid = str(index)
+        old = cache.pop(sid, None)
+        published = int(item.expire_date.timestamp())
+        active = published > now
+        boundary = [published, category, data.get("premium"), active]
+        if not old or old.get("boundary") != boundary or data.get("pause"):
+            old = None
 
         async def fetch(offset):
+            nonlocal pages
+            nonlocal deferred
+            if time.monotonic() >= deadline:
+                deferred=True
+                raise Incomplete
             if not allowed():
                 raise Incomplete
-            page = await client(functions.stories.GetStoryViewsListRequest(
-                peer=peer, id=item.id, offset=offset, limit=100))
-            if (not hasattr(page,"next_offset") or type(page.count)!=int or
-                    (page.next_offset is not None and not isinstance(page.next_offset,str))):
-                raise Incomplete
-            if page.count > budget or any(not isinstance(v, types.StoryView) for v in page.views):
-                raise Incomplete
-            return page
+            pages += 1
+            return await client(functions.stories.GetStoryViewsListRequest(
+                peer=peer, id=index, offset=offset, limit=100))
         try:
-            rows = await snapshot(fetch)
+            rows = await read_views(fetch, allowed)
+            # Если исчезла запись, исключаем сдвиг страниц при изменении списка.
+            if old and any(v[0] not in rows for v in old["seen"] + old["missing"]):
+                if rows != await read_views(fetch, allowed):
+                    raise Incomplete
         except Incomplete:
-            incomplete = True
+            if deferred and pos and index not in refresh:
+                visited.discard(index)
+                data["resume"] = [i for i in ordered[pos:] if i not in visited]
+                data.update(cursors)
+                break
+            failed += 1
             continue
-        if time.time() >= expiry:
+        stamp = int(time.time())
+        if active and stamp >= published:
+            failed += 1
             continue
-        budget -= len(rows)
-        old = data.get("snapshots",{}).get(sid)
-        if not old or old.get("boundary")!=boundary:
-            old=None
-        if old:old["expiry"]=expiry
-        cache[sid], absent = compare(old, rows, now, expiry,max_age=max_age)
-        cache[sid]["boundary"]=boundary
-        # Отдельный срок жизни оповещения. Перед выдачей сервер повторно проверяет эпоху.
+        expiry = published if active else stamp + 360
+        if old:
+            old = dict(old, expiry=expiry)
+        current, absent = compare(old, rows, stamp, expiry)
+        current["boundary"] = boundary
+        cache[sid] = current
         for row in absent:
-            notices.append((sid, row, min(expiry,now+360), now))
-        if not budget:
-            break
-    if scanned < len(stories):
-        incomplete = True
-        for item in ordered[scanned:]:
-            old = data.get("snapshots",{}).get(str(item.id))
-            if old and old["expiry"] > now and now-old["at"] <= 360:
-                cache[str(item.id)] = old
-    if sum(len(s["seen"])+len(s["missing"]) for s in cache.values()) > MAX_ROWS*2:
-        raise Incomplete
-    same=cache.keys()==data.get("snapshots",{}).keys() and all(
-        v["seen"]==data["snapshots"][k]["seen"] and not v["missing"] for k,v in cache.items())
-    data["quiet"]=min(3,data.get("quiet",0)+1) if same and not incomplete and not notices else 0
-    data.update(snapshots=cache, cursor=pos+scanned, pause=incomplete)
-    if not incomplete:
+            notices.append((sid, row, min(expiry, stamp+360), stamp))
+    # Не сохраняем вырезанные фрагменты снимка при нехватке места.
+    used = 0
+    kept = {}
+    for sid, state in sorted(cache.items(), key=lambda pair: -pair[1]["at"]):
+        size = len(json.dumps(state, ensure_ascii=False).encode()) + 32
+        if used+size <= 880000:
+            kept[sid] = state
+            used += size
+        else:
+            failed += 1
+    pending = bool(data["resume"] or data.get("more_catalog"))
+    data["visited"] = sorted(visited) if pending else []
+    data["cycle_failed"] = data.get("cycle_failed",0)+failed
+    data["processed"] = len(visited)
+    if not pending:
+        # После конца каталога удаляем устаревшие данные недоступных историй.
+        kept={sid:v for sid,v in kept.items() if int(sid) in visited}
+        for key in keys:
+            data.pop(key,None)
+        data["cycle_size"] = len(visited)
+        data["cycle_partial"] = data.pop("cycle_failed")
+    same = kept.keys() == previous.keys() and all(
+        v["seen"] == previous[k]["seen"] and not v["missing"] for k,v in kept.items())
+    data["quiet"] = min(3, data.get("quiet",0)+1) if same and not failed and not notices else 0
+    data.update(snapshots=kept, pending=pending, pause=bool(failed), partial=failed, pages=pages)
+    if not pending and not data["cycle_partial"]:
         data["last"] = now
-    return notices
+    return [n for n in notices if n[0] in kept]
 
 
 def queue(account, vault, data, notices, message):
@@ -161,6 +250,7 @@ class Service:
         self.completed = 0
         from story_schedule import Pacer
         self.pacer=Pacer()
+        self.running_profiles=set()
 
     def health(self):
         return dict(enabled=True, busy=len(self.tasks), errors=self.errors,
@@ -175,7 +265,7 @@ class Service:
         from telethon import TelegramClient
         from telethon.sessions import StringSession
         return TelegramClient(StringSession(data.get("session")), self.api_id, self.api_hash,
-                              device_model="Journal Story Insights", receive_updates=data["mode"]=="qr",
+                              device_model="Journal Story Insights", receive_updates=data["mode"] in ("qr","watch"),
                               catch_up=False, flood_sleep_threshold=0, request_retries=1,
                               connection_retries=1, timeout=8, auto_reconnect=False)
 
@@ -235,7 +325,7 @@ class Service:
                             pass
                         message = None
         except errors.SessionPasswordNeededError:
-            failure = "Telegram требует пароль 2FA. Этот способ входа недоступен. Не отправляйте пароль и не отключайте защиту."
+            failure = "Telegram требует пароль 2FA. Для личного терминала используйте /login_2fa. Не отправляйте пароль и не отключайте защиту."
         finally:
             if not keep:
                 try:
@@ -251,11 +341,25 @@ class Service:
                                 self.vault.commit(data, delete=True)
 
     async def process(self, data):
+        key=self.vault.index(data["owner"])
+        if key in self.running_profiles or not self.valid(data):
+            return
+        self.running_profiles.add(key)
+        try:
+            await self._process(data)
+        finally:
+            self.running_profiles.discard(key)
+
+    async def _process(self, data):
         from telethon import errors
         owner = data["owner"]
         client = None
-        delay = 120
+        wait = 0
         try:
+            if data["mode"]=="personal":
+                if data["until"]<=time.time():
+                    self.vault.commit(data,delete=True)
+                return
             if data["mode"]=="qr" and not data.get("session") and time.time() >= data["until"]:
                 if self.valid(data):
                     self.vault.commit(data, delete=True)
@@ -286,6 +390,16 @@ class Service:
                         raise OSError("STORY_LOGOUT")
                     await self.finish(data, "Доступ отозван. Серверный сеанс удалён.")
                     return
+                from telethon import events, types
+                data["event"]=False
+                async def changed(update):
+                    if isinstance(update,types.UpdateNewStoryReaction) and str(update.story_id) in data.get("snapshots",{}):
+                        data["event"]=True
+                    if (isinstance(update,types.UpdateStory) and
+                        isinstance(update.peer,types.PeerUser) and update.peer.user_id==owner):
+                        data["event"]=True
+                if hasattr(client,"add_event_handler") and not asyncio.iscoroutinefunction(client.add_event_handler):
+                    client.add_event_handler(changed,events.Raw((types.UpdateStory,types.UpdateNewStoryReaction)))
                 await self.pacer.acquire()
                 me = await client.get_me()
                 if not me or me.id != owner or me.bot:
@@ -315,7 +429,7 @@ class Service:
             await self.finish(data, "Сеанс завершён. Для нового входа — /login.")
             return
         except (errors.FloodWaitError,errors.FloodPremiumWaitError) as exc:
-            delay = max(delay, exc.seconds+2)
+            wait = exc.seconds
         except Exception:
             self.errors += 1
         finally:
@@ -326,8 +440,13 @@ class Service:
                 except Exception:
                     self.errors += 1
         if self.valid(data):
-            data["failures"]=min(5,data.get("failures",0)+1)
-            delay=max(delay,120*2**(data["failures"]-1))
+            data["failures"]=min(7,data.get("failures",0)+1)
+            from story_schedule import retry
+            delay=retry(data["failures"],wait)
+            # Не пропускаем целую страницу после обрыва RPC.
+            for field in ("profile_cursor","archive_cursor","profile_total","archive_total",
+                          "profile_done","archive_done","resume","visited","cycle_failed"):
+                data.pop(field,None)
             data.update(pause=True, snapshots={},planned=0)
             self.vault.commit(data, delay)
 
