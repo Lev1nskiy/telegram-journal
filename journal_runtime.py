@@ -792,10 +792,13 @@ class Runtime:
                     self.send_after[owner] = time.time()+1
                     try:
                         raw=item[5]
-                        if any(k in raw for k in ('_journal_icon','_journal_ui','_morning_briefing')) and method in ('sendMessage','editMessageText'):
+                        if method in ('sendMessage','editMessageText'):
                             async def still_valid():
                                 return await self.work(owner,self.valid,item)
                             semantic='morning' if '_morning_briefing' in raw else raw.get('_journal_icon')
+                            if not semantic:
+                                from journal_icons import payload_icon
+                                semantic=payload_icon(params,raw)
                             result=await self.icons.send(self.api.call,self.bot.ApiError,method,params,upload,still_valid,semantic=semantic)
                         else:
                             result=await self.api.call(method, _upload=upload, **params)

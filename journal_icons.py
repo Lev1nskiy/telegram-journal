@@ -24,6 +24,7 @@ FALLBACK = MappingProxyType(dict(
 ))
 DIGITS = re.compile(r"[1-9][0-9]{0,19}", re.ASCII)
 SERVICE_HEADINGS = {
+    "Story Insights":"statistics", "Голосовое":"audio", "Память":"memory", "Ошибка":"error",
     "Deep Search": "search",
     "Результаты поиска": "search",
     "Выбрать диалог": "contacts",
@@ -40,6 +41,7 @@ SERVICE_HEADINGS = {
     "Настройки": "settings",
 }
 BUTTON_ACTIONS = {
+    "pick":"search","open":"source","stop":"warning","preview":"info","digest":"morning","voice":"audio","detail.transcript":"audio","detail.message":"audio","view":"tasks","brief":"morning","nav.search":"search","detail.prev":"back","detail.next":"forward","context":"contacts",
     "chats": "contacts", "directory.input": "search", "directory.favorite": "favorite",
     "directory.recent": "recent", "period": "calendar", "filters": "filter",
     "mode.hybrid": "deep_search", "mode.semantic": "memory", "mode.exact": "exact",
@@ -54,7 +56,7 @@ BUTTON_ACTIONS = {
 }
 CALLBACK = re.compile(r"(?:ds|ju|jb):[0-9a-f]{12}:[0-9]{1,8}:([a-z0-9_.-]{1,39})")
 PLATFORM_BUTTONS = {"Мои чаты":"contacts", "Выбрать диалог":"contacts", "Родные настройки Telegram":"settings"}
-CARD_ICONS = {"home":"home","edit":"edit","deleted":"delete","task":"tasks","tasks":"tasks",
+CARD_ICONS = {"digest":"morning","home":"home","edit":"edit","deleted":"delete","task":"tasks","tasks":"tasks",
               "settings":"settings","results":"search","briefing":"morning","prompt":"info"}
 PLAIN_ICONS = (
     (("ошибка", "не удалось", "Telegram отклонил"),"error"),
@@ -63,7 +65,8 @@ PLAIN_ICONS = (
     (("готово", "сохранено"),"success"),
     (("архив","обнаруженные диалоги"),"archive"),
     (("файлы",), "files"),
-    (("voice",), "audio"),
+    (("voice","голосовое"), "audio"),
+    (("Story Insights",),"statistics"), (("обновление",),"update"), (("напоминание",),"reminders"), (("задача",),"tasks"),
     (("журнал","journal"),"journal"),
 )
 
@@ -147,7 +150,7 @@ class IconDispatch:
     @classmethod
     def configured(cls):
         mode = os.environ.get("JOURNAL_ICON_MODE", "AUTO").upper()
-        path = os.environ.get("JOURNAL_ICON_CATALOG")
+        path = os.environ.get("JOURNAL_ICON_CATALOG",Path(__file__).with_name("ios_icons.json"))
         if not path:
             return cls(mode=mode)
         try:
@@ -162,6 +165,8 @@ class IconDispatch:
         return f'<tg-emoji emoji-id="{icon.custom_id}">{escape(icon.sticker_emoji)}</tg-emoji>'
 
     def compose(self, params, semantic=None):
+        if len(str(params.get("text","")).encode("utf-16-le"))>8100:return params
+        if params.get("business_connection_id"):return params
         if not self.available or self.mode == "STANDARD" or self.disabled_until > self.now():
             return params
         output = params
@@ -178,6 +183,11 @@ class IconDispatch:
             icon = self.registry.custom(semantic)
             mode = params.get("parse_mode")
             if icon and mode in (None, "HTML"):
+                if text.startswith('⏰ Напоминание') and self.registry.custom('reminders'):
+                    icon=self.registry.custom('reminders')
+                    text=text[2:]
+                elif text.startswith('📌 ') and semantic=='tasks':
+                    text=text[2:]
                 prefix = icon.fallback + " "
                 text = text[len(prefix):] if text.startswith(prefix) else text
                 if text.startswith("<b>"+prefix) and mode=="HTML":
@@ -193,6 +203,7 @@ class IconDispatch:
             converted = None
             for i, row in enumerate(markup[keyboard_type]):
                 for j, button in enumerate(row):
+                    if not isinstance(button,dict):continue
                     data = button.get("callback_data")
                     match = CALLBACK.fullmatch(data) if isinstance(data, str) else None
                     action = match[1] if match else ""
@@ -202,12 +213,16 @@ class IconDispatch:
                     icon = self.registry.custom(key)
                     if not icon:
                         continue
+                    if keyboard_type=="keyboard" and not button.get("request_chat"):
+                        continue
                     if converted is None:
                         converted = deepcopy(markup)
                     new = converted[keyboard_type][i][j]
                     label = new["text"]
                     prefix = icon.fallback + " "
-                    new["text"] = label[len(prefix):] if label.startswith(prefix) else label
+                    if keyboard_type=="inline_keyboard":
+                        clean=re.sub(r'^(?:📋|📌|🔴|⚙️|🔗|💬|⬆️|⬇️|→|←|🔎|🔍|📁|🧠|⏰|🔔) +','',label)
+                        new["text"] = (label[len(prefix):] if label.startswith(prefix) else clean) or label
                     new["icon_custom_emoji_id"] = icon.custom_id
             if converted is not None:
                 output = dict(output, reply_markup=converted)
@@ -225,3 +240,16 @@ class IconDispatch:
             if not await still_valid():
                 raise
             return await call(method, **attachment, **params)
+
+
+def payload_icon(params,raw):
+    if '_story_epoch' in raw:return 'statistics'
+    if params.get('entities') or params.get('business_connection_id'):return None
+    line=str(params.get('text','')).removeprefix('<b>').split('\n',1)[0].lower()
+    for prefix,key in (('добро пожаловать','home'),('telegram journal','journal'),('голосовое','audio'),
+                       ('задач','tasks'),('поручение','tasks'),('не удалось','error'),('ошибка','error'),
+                       ('готово','success'),('сохранено','success'),('напоминание','reminders'),
+                       ('обновление','update'),('рассылка','broadcast'),('story insights','statistics'),
+                       ('настройки','settings'),('файлы','files'),('память','memory'),('архив','archive')):
+        if line.startswith(prefix):return key
+    return None

@@ -107,10 +107,10 @@ class MorningBriefing:
 
     def items(self,owner,now):
         memory=self.store.memory
-        # Ограничиваем дополнительную работу; частичный результат маркируется.
-        rows=self.store.db.execute('SELECT data FROM jm_tasks WHERE active=1 AND deadline>? ORDER BY deadline,identity LIMIT 2001',(now,)).fetchall()
-        partial=len(rows)>2000;items=[]
-        for (blob,) in rows[:2000]:
+        # Расшифровываем потоково, доступ проверяется при каждом открытии.
+        rows=self.store.db.execute('SELECT data FROM jm_tasks WHERE active=1 AND deadline>? ORDER BY deadline,identity',(now,))
+        partial=False;items=[]
+        for (blob,) in rows:
             item=self.store.unpack(blob)
             if (item.get('owner')==owner and item.get('status') in ('PENDING','SCHEDULED','ACTIVE','CONFIRMED','RESCHEDULED','WAITING')
                 and item.get('deadline',0)>now and memory.active(owner,item) and self.store.archive.access.allowed(owner,item['chat'])):items.append(item)
@@ -130,13 +130,14 @@ class MorningBriefing:
                 [button('📌 На сегодня',ui.cb(cache['tasks'],tasks,'view.today')),button('🔴 Просроченные',ui.cb(cache['tasks'],tasks,'view.overdue'))],
                 [button('⚙️ Настройки сводки',ui.cb(cache['settings'],settings,'brief.open'))]]
 
-    def render(self,owner,now=None,preview=False):
+    def render(self,owner,now=None,preview=False,*,page=0,nav=None,consume=False):
         from journal_renderer import Card
         now=time.time() if now is None else now;settings=self.settings(owner);local,_,_=self.slot(now,settings)
         items,partial=self.items(owner,now);name=self.store.get('briefing_name',owner) or ''
         name=''.join(v for v in str(name) if v.isprintable())[:50]
-        offset=int.from_bytes(self.store.index(('morning_greeting',owner))[:4],'big')
-        greeting=WISHES[(local.date().toordinal()+offset)%len(WISHES)]
+        from morning_wishes import choose,wish
+        if not items and not settings['send_empty'] and not preview:return None
+        greeting=wish(choose(self.store,owner,local.date().isoformat(),consume))
         lines=['<b>☀️ Доброе утро'+(', '+escape(name) if name else '')+'!</b>',escape(greeting),
                f'\n📅 {WEEKDAYS[local.weekday()]}, {local.day} {MONTHS[local.month-1]}']
         if preview:lines.insert(0,'<i>Предпросмотр — расписание не изменено.</i>')
@@ -152,22 +153,41 @@ class MorningBriefing:
                 key=('WAITING' if item.get('assignee') in ('peer','counterpart') or item['status']=='WAITING' else
                      'OVERDUE' if due is not None and due<now else 'TODAY' if day==local.date() else 'UPCOMING' if due is not None else 'NO_DEADLINE')
                 groups[key].append(item)
+            page=min(max(0,page),(len(items)-1)//12)
+            offset=page*12
             shown=0
+            skipped=0
             for key,title in [('OVERDUE','🔴 Просроченные'),('TODAY','📌 На сегодня'),('UPCOMING','📆 Предстоящие'),('NO_DEADLINE','📝 Без срока'),('WAITING','⌛ Ожидаем от собеседников')]:
                 values=groups[key]
                 if not values:continue
+                if skipped+len(values)<=offset:
+                    skipped+=len(values)
+                    continue
                 lines.append(f'\n<b>{title} — {len(values)}</b>')
                 for item in sorted(values,key=lambda i:(effective_due(i) or float('inf'),i.get('created_at',0),i['id'])):
+                    if skipped<offset:
+                        skipped+=1
+                        continue
                     if shown>=12:break
                     due=effective_due(item);prefix=''
                     if due is not None:
                         stamp=datetime.fromtimestamp(due,local.tzinfo);prefix=stamp.strftime('%H:%M') if stamp.date()==local.date() else f'{stamp.day} {MONTHS[stamp.month-1]} · '+stamp.strftime('%H:%M')
-                    text=str(item['body']);text=text[:118]+'…' if len(text)>118 else text
+                    text=('🔔 ' if item.get('due') else '')+str(item['body']);text=text[:118]+'…' if len(text)>118 else text
                     lines.append('• '+safe_text((prefix+' — ' if prefix else '')+text));shown+=1
                 if shown>=12:break
-            if len(items)>shown:lines.append(f'\nИ ещё {len(items)-shown} открытых задач. Полный список — по кнопке ниже.')
-            if partial:lines.append('Сводка ограничена первыми 2000 записями. Полный список доступен в Task Manager.')
-        return Card('\n'.join(lines),self.links(owner,local.date().isoformat(),preview))
+            if len(items)>offset+shown:lines.append(f'\nИ ещё {len(items)-offset-shown} открытых задач. Полный список — по кнопке ниже.')
+        keys=self.links(owner,local.date().isoformat(),preview)
+        if len(items)>12:
+            from journal_renderer import button
+            if nav is None:
+                token,state=self.store.ui.new(owner,'digest')
+                nav=lambda action:self.store.ui.cb(token,state,action)
+            row=[]
+            if page:row.append(button('← Ранее',nav('digest.'+str(page-1))))
+            if len(items)>offset+shown:row.append(button('Дальше →',nav('digest.'+str(page+1))))
+            keys.insert(0,row)
+            lines.append(f'Страница {page+1} из {(len(items)+11)//12}')
+        return Card('\n'.join(lines),keys)
 
     def schedule(self,owner,now=None):
         if os.environ.get('JOURNAL_MORNING_BRIEFING','1')=='0':return
@@ -200,7 +220,7 @@ class MorningBriefing:
 
     def build(self,owner,marker):
         if not self.valid(owner,marker):return None
-        card=self.render(owner)
+        card=self.render(owner,consume=True)
         if not card:return None
         return 'sendMessage',dict(chat_id=owner,text=card.text,parse_mode='HTML',reply_markup={'inline_keyboard':card.keyboard},link_preview_options={'is_disabled':True}),None
 

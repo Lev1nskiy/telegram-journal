@@ -158,7 +158,10 @@ class BroadcastManager:
         import json
         campaign['audience_digest']=sha256(json.dumps(sorted(audience['addresses'].items())).encode()).hexdigest()
         campaign.update(previewed=campaign['revision'],recipient_count=audience['eligible'],audience_summary={k:v for k,v in audience.items() if k not in ('recipients','addresses')});self.save(campaign)
-        await self.enqueue(owner,campaign['method'],campaign['payload'])
+        preview=dict(campaign['payload'])
+        if campaign['method']=='sendMessage' and not preview.get('entities'):
+            preview['_journal_icon']='update' if campaign['category']=='release' else 'broadcast'
+        await self.enqueue(owner,campaign['method'],preview)
         reasons={'PROFILE_INCOMPLETE':'Неполные профили','NO_ACTIVE_CONNECTION':'Без активного подключения','NOTIFICATION_DISABLED':'Отключили категорию','BOT_BLOCKED':'Заблокировали бота','PRIVATE_CHAT_UNAVAILABLE':'Личный чат недоступен','PLATFORM_RESTRICTED':'Ограничены платформой','DELIVERY_UNKNOWN':'Нужна проверка доставки'}
         exclusions='\n'.join(f'{reasons[k]}: {v}' for k,v in audience['excluded'].items() if v)
         from broadcast_admin import campaign_keyboard
@@ -378,7 +381,17 @@ class BroadcastManager:
                     self.db.execute('INSERT INTO jb_recipient_rate VALUES (?,?) ON CONFLICT(recipient) DO UPDATE SET next_at=excluded.next_at',(recipient,now+1))
                     campaign.update(state='RUNNING',started=campaign.get('started',now));self.save(campaign)
                 claimed=True
-                await self.runtime.api.call(campaign['method'],chat_id=facts['private_chat_id'],**campaign['payload'])
+                params=dict(campaign['payload'],chat_id=facts['private_chat_id'])
+                icons=getattr(self.runtime,'icons',None)
+                if icons and icons.available and campaign['method']=='sendMessage' and not params.get('entities'):
+                    async def valid():
+                        fresh=await self.audience.resolve(recipient,campaign['category'],refresh=True)
+                        row=self.db.execute('SELECT state FROM jb_campaigns WHERE id=?',(ident,)).fetchone()
+                        return bool(row and row[0]=='RUNNING' and fresh['eligible'] and fresh['private_chat_id']==facts['private_chat_id'])
+                    await icons.send(self.runtime.api.call,self.runtime.bot.ApiError,campaign['method'],params,None,valid,
+                                     semantic='update' if campaign['category']=='release' else 'broadcast')
+                else:
+                    await self.runtime.api.call(campaign['method'],**params)
                 status='API_ACCEPTED'
             else:error_category=facts['reason']
         except asyncio.CancelledError:

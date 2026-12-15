@@ -27,7 +27,11 @@ class BroadcastRuntimeTest(unittest.IsolatedAsyncioTestCase):
         self.submit(con.direct(108,12,'/version'));await self.processed()
         await self.until(lambda:self.runtime.db.execute("SELECT count(*) FROM jb_deliveries WHERE status='API_ACCEPTED'").fetchone()[0]==2)
         self.assertTrue(any(p.get('chat_id')==12 and 'Journal' not in p.get('text','') and 'Журнал' in p.get('text','') for _,method,p in self.api.sent))
-        sent=[p for _,method,p in self.api.sent if p.get('text')=='Синтетическая новость']
+        expected='Синтетическая новость'
+        if self.runtime.icons.mode!='STANDARD':
+            icon=self.runtime.icons.registry.custom('broadcast')
+            expected=f'<tg-emoji emoji-id="{icon.custom_id}">{icon.sticker_emoji}</tg-emoji> '+expected
+        sent=[p for _,method,p in self.api.sent if p.get('text')==expected]
         # One preview to the admin plus one accepted request per eligible profile.
         self.assertEqual(sorted(p['chat_id'] for p in sent),[11,11,12])
         self.assertTrue(all('business_connection_id' not in p for p in sent))

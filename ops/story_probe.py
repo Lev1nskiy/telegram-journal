@@ -6,7 +6,6 @@ from pathlib import Path
 import sys
 import time
 
-sys.path.append("/opt/journal-story-deps-253")
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 
 
@@ -33,7 +32,7 @@ async def run():
             print("\033[2J\033[H",end="")
         if me.bot:
             raise ValueError
-        data = {"owner":me.id}
+        data = {"owner":me.id,"premium":bool(me.premium)}
         await inspect_stories(client,data,lambda:True)
         readable = any(v["seen"] and v["expiry"]>time.time() for v in data["snapshots"].values())
         return "LIVE_READ_OK" if readable else "LIVE_INCOMPLETE" if data["pause"] else "LIVE_EMPTY"

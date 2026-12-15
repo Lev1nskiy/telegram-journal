@@ -1,0 +1,387 @@
+{
+  "format": 1,
+  "source": "tgiosicons",
+  "stickers": [
+    {
+      "custom_emoji_id": "6032742198179532882",
+      "emoji": "⚙",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "5776424837786374634",
+      "emoji": "🎛",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "5893236738372932548",
+      "emoji": "📰",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "5893057118545646106",
+      "emoji": "📰",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "5766994197705921104",
+      "emoji": "🗂",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "5960671702059848143",
+      "emoji": "⬅️",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6030657343744644592",
+      "emoji": "🔁",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6039779802741739617",
+      "emoji": "✏️",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6032850693348399258",
+      "emoji": "🔎",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "5888620056551625531",
+      "emoji": "🏷",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6037622221625626773",
+      "emoji": "➡️",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6028171274939797252",
+      "emoji": "🔗",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6028435952299413210",
+      "emoji": "ℹ",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6030563507299160824",
+      "emoji": "❗️",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "5774077015388852135",
+      "emoji": "❌",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "5774022692642492953",
+      "emoji": "✅",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6037249452824072506",
+      "emoji": "🔒",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6030466823290360017",
+      "emoji": "🖼",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6037475557082403885",
+      "emoji": "📁",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6039522349517115015",
+      "emoji": "🗑",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6039802767931871481",
+      "emoji": "⬇️",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "5963103826075456248",
+      "emoji": "⬆️",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6039391666547201160",
+      "emoji": "⬆️",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6030445631921721471",
+      "emoji": "🛡",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6039630677182254664",
+      "emoji": "📂",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6041730074376410123",
+      "emoji": "📥",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6039381989985882045",
+      "emoji": "📢",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6039486778597970865",
+      "emoji": "🔔",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "5944753741512052670",
+      "emoji": "📷",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6039519841256214245",
+      "emoji": "⬅️",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "5775896410780079073",
+      "emoji": "🕓",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "5983150113483134607",
+      "emoji": "⏰️",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6030722571412967168",
+      "emoji": "🎤",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6035084557378654059",
+      "emoji": "👤",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6032609071373226027",
+      "emoji": "👥",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6032949275732742941",
+      "emoji": "🎯",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6034923938486684992",
+      "emoji": "⭐️",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "5938537205847822613",
+      "emoji": "🏡",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "5884332803016891855",
+      "emoji": "⚪️",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "5767288287001580715",
+      "emoji": "💡",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "5938525265838739643",
+      "emoji": "☀️",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "6050643982646513651",
+      "emoji": "📄",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "5936143551854285132",
+      "emoji": "📊",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "5890937706803894250",
+      "emoji": "📅",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "5891211339170326418",
+      "emoji": "⌛️",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "5805550320985578625",
+      "emoji": "📁",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    },
+    {
+      "custom_emoji_id": "5938252440926163756",
+      "emoji": "✅",
+      "type": "custom_emoji",
+      "needs_repainting": true
+    }
+  ],
+  "verified_ids": [
+    "5766994197705921104",
+    "5767288287001580715",
+    "5774022692642492953",
+    "5774077015388852135",
+    "5775896410780079073",
+    "5776424837786374634",
+    "5805550320985578625",
+    "5884332803016891855",
+    "5888620056551625531",
+    "5890937706803894250",
+    "5891211339170326418",
+    "5893057118545646106",
+    "5893236738372932548",
+    "5936143551854285132",
+    "5938252440926163756",
+    "5938525265838739643",
+    "5938537205847822613",
+    "5944753741512052670",
+    "5960671702059848143",
+    "5963103826075456248",
+    "5983150113483134607",
+    "6028171274939797252",
+    "6028435952299413210",
+    "6030445631921721471",
+    "6030466823290360017",
+    "6030563507299160824",
+    "6030657343744644592",
+    "6030722571412967168",
+    "6032609071373226027",
+    "6032742198179532882",
+    "6032850693348399258",
+    "6032949275732742941",
+    "6034923938486684992",
+    "6035084557378654059",
+    "6037249452824072506",
+    "6037475557082403885",
+    "6037622221625626773",
+    "6039381989985882045",
+    "6039391666547201160",
+    "6039486778597970865",
+    "6039519841256214245",
+    "6039522349517115015",
+    "6039630677182254664",
+    "6039779802741739617",
+    "6039802767931871481",
+    "6041730074376410123",
+    "6050643982646513651"
+  ],
+  "assignments": {
+    "HOME": "5938537205847822613",
+    "JOURNAL": "6050643982646513651",
+    "SEARCH": "6032850693348399258",
+    "DEEP_SEARCH": "5888620056551625531",
+    "MEMORY": "5767288287001580715",
+    "TASKS": "5766994197705921104",
+    "REMINDERS": "5775896410780079073",
+    "CLOCK": "5983150113483134607",
+    "CALENDAR": "5890937706803894250",
+    "USER": "6035084557378654059",
+    "CONTACTS": "6032609071373226027",
+    "FAVORITE": "6034923938486684992",
+    "RECENT": "6039519841256214245",
+    "FILE": "6039630677182254664",
+    "PHOTO": "6030466823290360017",
+    "VIDEO": "5944753741512052670",
+    "AUDIO": "6030722571412967168",
+    "DOCUMENT": "6037475557082403885",
+    "DOWNLOAD": "6039802767931871481",
+    "EXPORT": "5963103826075456248",
+    "SETTINGS": "6032742198179532882",
+    "NOTIFICATIONS": "6039486778597970865",
+    "BROADCAST": "6039381989985882045",
+    "SHIELD": "6030445631921721471",
+    "PRIVACY": "6037249452824072506",
+    "EDIT": "6039779802741739617",
+    "DELETE": "6039522349517115015",
+    "HISTORY": "6039519841256214245",
+    "REFRESH": "6030657343744644592",
+    "BACK": "5960671702059848143",
+    "FORWARD": "6037622221625626773",
+    "EXPAND": "5893057118545646106",
+    "COLLAPSE": "5893236738372932548",
+    "FILTER": "5776424837786374634",
+    "CHECK": "5774022692642492953",
+    "WARNING": "6030563507299160824",
+    "ERROR": "5774077015388852135",
+    "INFO": "6028435952299413210",
+    "LOADING": "5891211339170326418",
+    "EMPTY": "5884332803016891855",
+    "STATISTICS": "5936143551854285132",
+    "UPDATE": "6039391666547201160",
+    "SOURCE": "6028171274939797252",
+    "EXACT": "6032949275732742941",
+    "MORNING": "5938525265838739643",
+    "ARCHIVE": "6041730074376410123",
+    "FILES": "5805550320985578625",
+    "SUCCESS": "5938252440926163756"
+  }
+}

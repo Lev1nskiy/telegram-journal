@@ -52,6 +52,10 @@ class BroadcastRuntimeTest(unittest.IsolatedAsyncioTestCase):
         await self.processed()
         self.api.waits[11].set()
         await self.until(lambda:manager.stats(11,campaign['id'])['counts'].get('API_ACCEPTED')==2,timeout=15)
-        sent=[p for _,_,p in self.api.sent if p.get('text')=='SYNTHETIC BROADCAST']
+        expected='SYNTHETIC BROADCAST'
+        if self.runtime.icons.mode!='STANDARD':
+            icon=self.runtime.icons.registry.custom('broadcast')
+            expected=f'<tg-emoji emoji-id="{icon.custom_id}">{icon.sticker_emoji}</tg-emoji> '+expected
+        sent=[p for _,_,p in self.api.sent if p.get('text')==expected]
         self.assertEqual(sorted(p['chat_id'] for p in sent),[11,11,33])
         self.assertTrue(all('business_connection_id' not in p for p in sent))
