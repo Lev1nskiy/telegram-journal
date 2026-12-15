@@ -1,9 +1,11 @@
 # Telegram Journal 2.5.5 RC — фактические доказательства
 
-Статус: **READY_TO_DEPLOY (технические gates закрыты)**.
-Production не изменялся и остаётся на 2.5.4 RC. Для установки требуется
-независимое решение владельца: root-owned
-`/etc/telegram-journal/release-255-approval.json` с будущим `expires_at`.
+Статус: **DEPLOYMENT_VERIFIED (production)**.
+2026-12-15 production обновлён с 2.5.4 RC до 2.5.5 RC. Установка
+подтверждена подписанным событием `DEPLOYMENT_VERIFIED`
+`67261b6b-a338-456e-8abb-603fa2be7d70`; Health/Recovery —
+`HEALTHY/READY`, `reasons=[]`. Остаются ограничения: фактическая доставка
+Story-уведомления и live-команды Telegram не проверялись.
 Правила допуска: [RELEASE_255.md](RELEASE_255.md).
 
 ## Идентификаторы
@@ -44,7 +46,7 @@ GitHub runner собрал собственный ZIP из того же ком�
 Harness `dual.py`: SHA-256
 `7e99eab3d1e656c34b507b2ae714cccf7335ba8093c61b9241532aba247d50ca`.
 Использован ровно `source.zip` `605be748...`, коммит `3266e29`.
-Production 2.5.4 оставался запущен, Story Insights был выключен.
+На момент Live QA production 2.5.4 оставался запущен, Story Insights был выключен.
 
 | Профиль | Доступно | Опрошено | Unqueried | Снимки | Строк в последнем скане |
 |---|---:|---:|---:|---:|---:|
@@ -82,25 +84,57 @@ gates — `PASS`.
 `INSTALL.md`, `ROLLBACK.md`, `SHA256SUMS`, `verify_kit.py`.
 Проверка: `python verify_kit.py` → `KIT_VERIFIED: PASS`.
 
-`review.json` фиксирует `readiness=READY_TO_DEPLOY` и
-`owner_approval=PENDING`. Шаблон политики:
-`release-255-approval.example.json`; он не является подписью владельца.
+`review.json` фиксирует состояние комплекта до установки:
+`readiness=READY_TO_DEPLOY`, `owner_approval=PENDING`. Шаблон политики:
+`release-255-approval.example.json`. Фактическая установка подтверждена
+отдельным подписанным событием ниже; `review.json` не заменяет её.
 
-## Production
+## Production deployment
 
-Служба `telegram-journal.service` — `active/running`,
-`Description=Telegram Journal 2.5.4 RC`, `MainPID=156043`, `NRestarts=0`.
-Baseline: `597e323...`, manifest `09ce215f...`. Story Insights выключен.
-Production-файлы, базы, ключи, systemd и release-каталоги не изменялись.
-Деплой не выполнялся.
+| Параметр | Значение |
+|---|---|
+| Deployment ID | `67261b6b-a338-456e-8abb-603fa2be7d70` |
+| Время установки | 2026-12-15T20:57:58Z |
+| Предыдущая версия | 2.5.4 RC |
+| `installed.json` | `release_version=2.5.5 RC`, commit `3266e29...`, manifest `e18a8a67...` |
+| Служба | `active/running`, `MainPID=168809`, `NRestarts=0`, `User=journal` |
+| Install log | `/var/log/telegram-journal-2.5.5-install-20261215T205605Z.log` (root 0600) |
+| Postcheck report | `/var/log/telegram-journal-2.5.5-postcheck-20261215T210511Z.txt` (root 0600) |
+| Rollback dir | `/var/backups/telegram-journal-code/rc255-5r0X3VIK` |
+| Backup | `/var/backups/telegram-journal/application-20261215T205640.968234Z.tar.gz.age` |
+| Backup SHA-256 | `19134b3aed9b5c0785a911ac1a7bdd5f7e60857a23ba77cbc2b9a0aa8f1b929f` |
+| Автоматический откат | не потребовался |
+| Объявление | не отправлялось (`announcement_enabled=false`) |
 
-## Что осталось
+После установки: `HEALTHY/READY`, `reasons=[]`, `healthy=true`,
+`safe_operational=true`, `external_api_status=AVAILABLE`,
+Story Insights `enabled=true`, `running=true`, `errors=0`.
+Установщик зафиксировал Recovery Gate: `PASS`, `fully_recovered=true`,
+`stable_seconds=15.736`.
 
-1. Владелец независимо проверяет `dist/2.5.5/` и создаёт root-owned
-   `release-255-approval.json` с будущим `expires_at`.
-2. Уполномоченный администратор выполняет установку по
-   `dist/2.5.5/INSTALL.md` и сохраняет `RC255_ROLLBACK_DIR`.
-3. После установки проверяются health/recovery и фактическое поведение
-   `/stories`; при отклонении используется `dist/2.5.5/ROLLBACK.md`.
+Пост-проверка: `SYSTEMD_OK`, `RECEIPT_OK`, `DEPLOYMENT_EVENT_OK`,
+`HEALTH_OK`, `DROPIN_OK`, `SMOKE_OK` 36/36, `ICONS_OK` 6/6,
+`STORY_ADAPTIVE_OK` 8/8. В журнале текущего запуска нет фактических
+error-записей: `journalctl -o json -p err` не вернул ни одной строки;
+17-байтовый файл `telegram-journal-2.5.5-errors.log` содержит только
+служебную строку `-- No entries --`, которая не является ошибкой.
 
-До выполнения этих шагов production остаётся на 2.5.4 RC.
+Ключевые поля установленного receipt:
+
+~~~json
+{"environment":"production","manifest_sha256":"e18a8a67598ec30bd92a40215e22e0621e9b97d308d975323fa59792fcfc92c3","release_commit":"3266e29099a6873053cc36ed3e444fcc79c2ecc9","release_version":"2.5.5 RC"}
+~~~
+
+## Ограничения после установки
+
+1. `STORY_DELIVERY=NOT_VERIFIED`: Live QA прошёл на 78 историях, но
+   `delivered=0`; для проверки пути уведомлений нужен новый контролируемый
+   просмотр истории разрешённым тестовым аккаунтом.
+2. Live-команды `/version`, `/runtime_status`, `/tasks`, `/stories` не
+   выполнялись в Telegram. Функциональные направления проверены
+   синтетическим smoke-набором 36/36, иконки — 6/6, Story adaptive — 8/8.
+3. `emoji_clients`, `voice_quality`, `digest_quality` остаются
+   `NOT_VERIFIED` согласно `deferred_noncritical`.
+4. Откат доступен штатно через сохранённый
+   `RC255_ROLLBACK_DIR=/var/backups/telegram-journal-code/rc255-5r0X3VIK`;
+   перед плановым откатом нужно отозвать сеансы Story Insights.

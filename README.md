@@ -2,9 +2,9 @@
 
 [Изменения и установка](docs/RELEASE_255.md) · [Нагрузка Story Insights](docs/STORY_RATE_255.md) · [PR №26](https://github.com/Lev1nskiy/telegram-journal/pull/26)
 
-Кандидат проверен на коммите `3266e29099a6873053cc36ed3e444fcc79c2ecc9`: обязательные gates закрыты, Live QA Story Insights — 78 историй на двух профилях. Комплект готов к независимому решению владельца; на рабочем VPS остаётся 2.5.4 RC. [Доказательства](docs/RELEASE_255_EVIDENCE.md).
+Кандидат проверен на коммите `3266e29099a6873053cc36ed3e444fcc79c2ecc9`: обязательные gates закрыты, Live QA Story Insights — 78 историй на двух профилях. 2026-12-15 production обновлён до 2.5.5 RC; Health/Recovery — `HEALTHY/READY`, установка подтверждена подписанным событием `DEPLOYMENT_VERIFIED`. Фактическая доставка Story-уведомления и live-команды Telegram остаются `NOT_VERIFIED`. [Доказательства и ограничения](docs/RELEASE_255_EVIDENCE.md).
 
-[Установленная версия 2.5.4 RC](docs/RELEASE_254.md) · [Подключение](docs/START_254.md) · [Статус Story Insights](docs/STORY_INSIGHTS.md)
+[Установленная версия 2.5.5 RC](docs/RELEASE_255.md) · [Подключение](docs/START_254.md) · [Статус Story Insights](docs/STORY_INSIGHTS.md)
 
 ## Предыдущая версия 2.5.2 RC
 

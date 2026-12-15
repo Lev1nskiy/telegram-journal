@@ -1,6 +1,6 @@
 # Telegram Journal 2.5.5 RC
 
-Ветка release/servercheap-2.5.5 и [PR №26](https://github.com/Lev1nskiy/telegram-journal/pull/26) основаны на установленной 2.5.4 RC, 597e32397071356cf407a097a7d24a36da617b64. Технические gates на коммите `3266e29099a6873053cc36ed3e444fcc79c2ecc9` закрыты, Live QA Story Insights пройден на 78 историях двух профилей. Комплект готов к независимому решению владельца; новая версия на сервер не устанавливалась. [Фактические доказательства](RELEASE_255_EVIDENCE.md).
+Ветка release/servercheap-2.5.5 и [PR №26](https://github.com/Lev1nskiy/telegram-journal/pull/26) основаны на установленной 2.5.4 RC, 597e32397071356cf407a097a7d24a36da617b64. Технические gates на коммите `3266e29099a6873053cc36ed3e444fcc79c2ecc9` закрыты, Live QA Story Insights пройден на 78 историях двух профилей. 2026-12-15 production обновлён до 2.5.5 RC; установка подтверждена подписанным событием `DEPLOYMENT_VERIFIED` `67261b6b-a338-456e-8abb-603fa2be7d70`, Health/Recovery — `HEALTHY/READY`. [Фактические доказательства и ограничения](RELEASE_255_EVIDENCE.md).
 
 ## Что увидит пользователь после выпуска
 
@@ -36,9 +36,9 @@ python qa/load_story_255.py
 
 ## Установка и возврат
 
-До допуска не запускать. Обязательны PASS по regression, memory, lifecycle, manifest и story_live на точном коммите. Состав выпуска сохраняется. Владелец перенёс некритические улучшения Voice Intelligence V2, Custom Emoji и Smart Digest. Для emoji_clients, voice_quality и digest_quality допустим фактический NOT_VERIFIED только при совпадении списка deferred_noncritical в evidence.json и внешнем одобрении владельца. Значение для данного переноса — ["digest_quality", "emoji_clients", "voice_quality"]. Отсутствие результата, FAIL, расхождение списков, незавершённый Live QA или провал дополнительных проверок блокируют установку. Подпись решения предыдущего выпуска недействительна.
+Установка выполнена 2026-12-15 после допуска владельца; команды ниже сохранены для воспроизведения. Обязательны PASS по regression, memory, lifecycle, manifest и story_live на точном коммите. Состав выпуска сохраняется. Владелец перенёс некритические улучшения Voice Intelligence V2, Custom Emoji и Smart Digest. Для emoji_clients, voice_quality и digest_quality допустим фактический NOT_VERIFIED только при совпадении списка deferred_noncritical в evidence.json и внешнем одобрении владельца. Значение для данного переноса — ["digest_quality", "emoji_clients", "voice_quality"]. Отсутствие результата, FAIL, расхождение списков, незавершённый Live QA или провал дополнительных проверок блокируют установку. Подпись решения предыдущего выпуска недействительна.
 
-После допуска администратор проверяет внешний SHA-256, создаёт в /opt/telegram-journal-releases каталоги 2.5.5-review для source.zip и evidence.json и 2.5.5 для точной распаковки архива. Владелец всех каталогов и родителей root, группа и остальные без записи. Файлы кода доступны для чтения службе journal. Политика /etc/telegram-journal/release-255-approval.json принадлежит root с режимом 0600. Она связывает baseline, commit, manifest_sha256, evidence_sha256 и expires_at с решением владельца, linux_qa, memory_gate и story_enabled. Решение прежней версии не подходит.
+При установке администратор проверил внешний SHA-256, создал в /opt/telegram-journal-releases каталоги 2.5.5-review для source.zip и evidence.json и 2.5.5 для точной распаковки архива. Владелец всех каталогов и родителей root, группа и остальные без записи. Файлы кода доступны для чтения службе journal. Политика /etc/telegram-journal/release-255-approval.json принадлежит root с режимом 0600. Она связывает baseline, commit, manifest_sha256, evidence_sha256 и expires_at с решением владельца, linux_qa, memory_gate и story_enabled. Решение прежней версии не подходит.
 
 ~~~bash
 stage=/opt/telegram-journal-releases/2.5.5
@@ -48,6 +48,8 @@ cat /var/lib/telegram-journal-deployments/installed.json
 ~~~
 
 Стандартная миграция ops/migrate_251.py совместима со старой схемой. Установщик проверяет зашифрованную резервную копию, затем останавливает службу и включает защищённый возврат. Здоровье и резервная копия отмечены в подписанном событии event-*.json. В installed.json находятся версия и манифест. Сохраните путь RC255_ROLLBACK_DIR. Отдельное хранилище сессий исключено из обычного архива. Перед плановым откатом отзовите сеансы. При аварии завершите их в Telegram через «Устройства». Откат не должен перетирать новые данные старым снимком или повторять неоднозначные доставки.
+
+Фактическая установка 2026-12-15: deployment_id `67261b6b-a338-456e-8abb-603fa2be7d70`, backup SHA-256 `19134b3aed9b5c0785a911ac1a7bdd5f7e60857a23ba77cbc2b9a0aa8f1b929f`, `RC255_ROLLBACK_DIR=/var/backups/telegram-journal-code/rc255-5r0X3VIK`, автоматический откат не потребовался. Health/Recovery — `HEALTHY/READY`, `reasons=[]`; пост-проверка — 36/36 smoke, 6/6 иконок, 8/8 Story adaptive. Ограничения: фактическая доставка Story-уведомления и live-команды Telegram не проверялись; `delivered=0` в Live QA. Подробности — в [фактических доказательствах](RELEASE_255_EVIDENCE.md).
 
 ~~~bash
 sudo /bin/bash /opt/telegram-journal-releases/2.5.5/ops/install_255.sh rollback "${RC255_ROLLBACK_DIR:?каталог этой установки}"
