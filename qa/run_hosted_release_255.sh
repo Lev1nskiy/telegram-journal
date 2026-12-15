@@ -12,6 +12,9 @@ mode=--rehearsal-2521
 if [[ ${3:-} == 255 ]]; then
   baseline=597e32397071356cf407a097a7d24a36da617b64
   mode=--rehearsal-255
+elif [[ ${3:-} == 2551 ]]; then
+  baseline=3266e29099a6873053cc36ed3e444fcc79c2ecc9
+  mode=--rehearsal-2551
 fi
 mkdir -p "$reports"
 sudo apt-get update -qq
@@ -33,6 +36,8 @@ git show "$baseline:SHA256SUMS" > "$reports/baseline.sha256"
 manifest_hash=$(sha256sum "$reports/baseline.sha256" | cut -d ' ' -f1)
 if [[ $mode == --rehearsal-255 ]]; then
   [[ $manifest_hash == 09ce215f683429c7c5279c09e6d05fd37c72fbe48f87a7890fed1423ee607aca ]]
+elif [[ $mode == --rehearsal-2551 ]]; then
+  [[ $manifest_hash == e18a8a67598ec30bd92a40215e22e0621e9b97d308d975323fa59792fcfc92c3 ]]
 fi
 printf '%s  SHA256SUMS\n' "$manifest_hash" >> "$reports/baseline.sha256"
 sudo install -m 600 "$reports/baseline.sha256" "$work/baseline.sha256"

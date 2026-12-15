@@ -135,7 +135,7 @@ def unpack(archive, commit, destination):
         source.extractall(destination)
 
 
-def run(work, candidate, commit, archive_hash, *, rehearsal_2521=False, rehearsal_255=False):
+def run(work, candidate, commit, archive_hash, *, rehearsal_2521=False, rehearsal_255=False, rehearsal_2551=False):
     cgroup = guard(work)
     baseline = BASELINE_252 if rehearsal_2521 else BASELINE
     old_version = '2.5.2 RC' if rehearsal_2521 else '2.5.1.1 RC'
@@ -144,6 +144,10 @@ def run(work, candidate, commit, archive_hash, *, rehearsal_2521=False, rehearsa
         rehearsal_2521 = True  # Отдельный эталон манифеста и локальная модель.
         baseline = '597e32397071356cf407a097a7d24a36da617b64'
         old_version, new_version = '2.5.4 RC', '2.5.5 RC'
+    if rehearsal_2551:
+        rehearsal_2521 = True
+        baseline = '3266e29099a6873053cc36ed3e444fcc79c2ecc9'
+        old_version, new_version = '2.5.5 RC', '2.5.5.1 RC'
     report = dict(format=2, result='FAIL', source_commit=commit, baseline=baseline, archive_sha256=archive_hash,
                   scope='ISOLATED_LINUX_INSTALL_ROLLBACK', synthetic_only=True, cgroup=cgroup, checks={})
     stage = work / 'candidate'
@@ -276,7 +280,8 @@ def run(work, candidate, commit, archive_hash, *, rehearsal_2521=False, rehearsa
             db.execute("DELETE FROM jr_sends WHERE id=-1 AND run='qa-rehearsal'")
         step('rollback_guard', rollback_guard)
         # Исполняем тот же обработчик ERR с реальным возвратом кода в изолированном профиле.
-        trap_line=next(line for line in (stage/'ops/install_255.sh').read_text(encoding='utf8').splitlines()
+        installer = stage / ('ops/install_2551.sh' if rehearsal_2551 else 'ops/install_255.sh')
+        trap_line=next(line for line in installer.read_text(encoding='utf8').splitlines()
                        if line.startswith("trap 'restore;"))
         require(trap_line=="trap 'restore; exit 1' ERR INT TERM","Изменена защита автоматического возврата")
         fault='''set -Eeuo pipefail
@@ -318,9 +323,11 @@ if __name__ == '__main__':
     parser.add_argument('--archive-sha256', required=True)
     parser.add_argument('--rehearsal-2521', action='store_true')
     parser.add_argument('--rehearsal-255', action='store_true')
+    parser.add_argument('--rehearsal-2551', action='store_true')
     args = parser.parse_args()
     require(re.fullmatch('[a-f0-9]{40}',args.commit) and re.fullmatch('[a-f0-9]{64}',args.archive_sha256),
             'Требуется точный SHA коммита и SHA-256 архива')
     os.umask(0o077)
     run(args.work, args.work / 'source.zip', args.commit, args.archive_sha256,
-        rehearsal_2521=args.rehearsal_2521, rehearsal_255=args.rehearsal_255)
+        rehearsal_2521=args.rehearsal_2521, rehearsal_255=args.rehearsal_255,
+        rehearsal_2551=args.rehearsal_2551)

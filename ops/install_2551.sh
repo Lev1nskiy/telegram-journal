@@ -120,21 +120,10 @@ trusted /opt
 config=/etc/telegram-journal/story.json
 trusted "$config"
 [[ $(stat -c %a "$config") == 600 ]]
-/usr/bin/python3 -I - "$config" "$stage" <<'PY'
-import sys,json,re,base64,os
+/usr/bin/python3 -I - "$config" <<'PY'
+import sys,json,re,base64
 cfg=json.load(open(sys.argv[1]))
 if not (type(cfg['api_id']) is int and cfg['api_id']>0 and re.fullmatch('[a-f0-9]{32}',cfg['api_hash']) and len(base64.b64decode(cfg['key'],validate=True))==32):sys.exit(1)
-sys.path.insert(0,sys.argv[2])
-from story_auth import validate_origin, parse_listen
-origin=cfg.get('auth_origin')
-if not origin:sys.exit(1)
-validate_origin(origin)
-listen=cfg.get('auth_listen') or '127.0.0.1:8787'
-_,_,loopback=parse_listen(listen)
-cert,key=cfg.get('auth_cert'),cfg.get('auth_key')
-if bool(cert)!=bool(key):sys.exit(1)
-if cert and not (os.path.isfile(cert) and os.path.isfile(key)):sys.exit(1)
-if not loopback and not cert:sys.exit(1)
 PY
 if [[ ! -e $runtime ]]; then
     ( umask 022; /usr/bin/python3 -I -m venv "$runtime" )
@@ -180,7 +169,7 @@ EOF
 install -m 644 "$work/release2551.conf" "$drop"
 systemctl daemon-reload
 health candidate
-/usr/bin/python3 -I -c 'import json,sys;d=json.load(open(sys.argv[1]))["story_insights"];sys.exit(d["enabled"] is not True or d["running"] is not True or d.get("auth_server") is not True)' "$app/.journal-health.json"
+/usr/bin/python3 -I -c 'import json,sys;d=json.load(open(sys.argv[1]))["story_insights"];sys.exit(d["enabled"] is not True or d["running"] is not True)' "$app/.journal-health.json"
 "$py" -IB "$stage/ops/deployment_receipt_2511.py" --app "$app" --backup "$backup" --commit "$commit" --previous-version '2.5.5 RC' --environment production --no-announcement
 identity "$commit" "$manifest"
 trap - ERR INT TERM

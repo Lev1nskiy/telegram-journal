@@ -2,7 +2,6 @@
 import hmac
 import json
 import os
-import re
 import secrets
 import shutil
 from pathlib import Path
@@ -18,12 +17,10 @@ CONSENT = ("Story Insights · мои истории\n"
            "об исчезновении ранее видимых записей. Скрытые изначально просмотры недоступны. "
            "Ключ сеанса и данные сравнения хранятся на сервере в зашифрованном виде. "
            "Уведомления остаются в Telegram. Для отзыва — /stories_off и Настройки → Устройства.\n"
-           "Если включена двухэтапная проверка, подтверждение откроется на защищённой странице Journal: "
-           "пароль вводится только в вашем браузере и не отправляется боту. "
-           "Не отправляйте коды, пароли или ключи в чат.")
+           "Для аккаунтов с двухэтапной проверкой автоматическое серверное подключение недоступно: "
+           "не отключайте защиту и не отправляйте пароль в чат. Не отправляйте коды, пароли или ключи боту.")
 OFF = ("Наблюдение остановлено. Проверьте Настройки → Устройства в Telegram. "
        "Если остался сеанс Journal Story Insights, завершите его там.")
-TOKEN_RE = re.compile(r"[A-Za-z0-9_-]{43}")
 
 
 class Vault:
@@ -68,25 +65,6 @@ class Vault:
         with self.lock, self.db:
             self.db.execute("DELETE FROM profiles WHERE k=?", (self.index(owner),))
 
-    def token_hash(self, token):
-        if not isinstance(token, str) or not TOKEN_RE.fullmatch(token):
-            raise ValueError("STORY_TOKEN")
-        return hmac.new(self.key, b"story-auth-2fa\0" + token.encode("ascii"), "sha256").hexdigest()
-
-    def find_token(self, token_hash):
-        if not isinstance(token_hash, str) or not re.fullmatch("[0-9a-f]{64}", token_hash):
-            return None
-        with self.lock:
-            rows = self.db.execute("SELECT k,data FROM profiles").fetchall()
-            for k, blob in rows:
-                try:
-                    data = self.decrypt(k, blob)
-                except Exception:
-                    continue
-                if data.get("mode") == "2fa" and hmac.compare_digest(str(data.get("token_hash", "")), token_hash):
-                    return data
-        return None
-
     def commit(self, data, delay=0, *, delete=False):
         with self.lock:
             current = self.get(data["owner"])
@@ -97,15 +75,6 @@ class Vault:
             else:
                 self.put(data, delay)
             return True
-
-    def commit_new_epoch(self, data, delay=0):
-        with self.lock:
-            current = self.get(data["owner"])
-            if not current or current["epoch"] != data["epoch"]:
-                return None
-            updated = dict(data, epoch=secrets.token_hex(16))
-            self.put(updated, delay)
-            return updated
 
     def due(self, busy, capacity):
         with self.lock:
@@ -131,7 +100,7 @@ class Vault:
             if revoke:
                 if state and state.get("session"):
                     self.put(dict(owner=owner, epoch=secrets.token_hex(16), mode="revoke",
-                                  session=state["session"], auth_msg=state.get("auth_msg")))
+                                  session=state["session"]))
                 else:
                     self.remove(owner)
                 return OFF
@@ -141,7 +110,7 @@ class Vault:
             if state:
                 return "Уже есть запрос или сеанс. Состояние — /stories."
             if shutil.disk_usage(self.root).free < RESERVE:
-                return "Временно недоступно: недостаточно места на сервере. Повторите позже."
+                return "Временно недостаточно места на сервере. Повторите вход позже."
             if personal:
                 self.put(dict(owner=owner,epoch=secrets.token_hex(16),mode="personal",until=time.time()+300),301)
                 return "Ожидается подтверждение входа."
@@ -167,18 +136,15 @@ def handle(store, owner, msg):
     if text == "/stories_off":
         store.say(owner, vault.authorize(owner, revoke=True))
     elif text == "/login_2fa":
-        store.say(owner, "Команда больше не нужна. Используйте /login: вход с двухэтапной проверкой "
-                         "подтверждается в защищённом окне, пароль в чат не отправляйте.")
+        store.say(owner, "Команда отключена. Ввод пароля Telegram в стороннем интерфейсе или на сервере не поддерживается. "
+                         "Не отправляйте пароль в чат и не отключайте двухэтапную защиту.")
     elif text == "/login":
         store.say(owner, CONSENT + "\n" + vault.authorize(owner))
     else:
         state = vault.get(owner)
         if state:
-            mode = {"personal":"Ожидается подтверждение входа.", "qr":"Ожидается подтверждение QR.",
-                    "2fa":"Ожидается подтверждение 2FA на защищённой странице.",
-                    "revoke":"Идёт отзыв сеанса.", "watch":"Наблюдение включено."}.get(state["mode"], "Состояние обновляется.")
-            if state.get("mode") == "2fa" and state.get("until", 0) > time.time():
-                mode += " Ссылка действует ещё " + str(max(1, int((state["until"] - time.time()) // 60) + 1)) + " мин."
+            mode = {"personal":"Ожидается подтверждение входа.", "qr":"Ожидается подтверждение QR.", "revoke":"Идёт отзыв сеанса.",
+                    "watch":"Наблюдение включено."}.get(state["mode"], "Состояние обновляется.")
             if state.get("last"):
                 mode += " Последняя полная проверка — " + time.strftime("%d.%m %H:%M UTC", time.gmtime(state["last"]))
             if state.get("pending"):
