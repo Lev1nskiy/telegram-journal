@@ -147,9 +147,11 @@ class NativeAccess:
         if not known:
             known = list({row['cid'] for row in self.dialogs()})
         if not known:
-            return 'Сведения о подключении ещё не получены.'
+            return 'Сведения о подключении ещё не получены. После сохранения настроек открой /connect.'
         active = sum(self.connected(cid) for cid in known)
-        return f'По полученным данным подключений активно: {active}. /dialogs — обнаруженные диалоги.'
+        next_step = ('/dialogs — обнаруженные диалоги.' if active else
+                     'Проверь, включён ли бот в Telegram Business, затем открой /connect.')
+        return f'По полученным данным подключений активно: {active}. ' + next_step
 
     def dialogs(self, limit=31):
         result = {}

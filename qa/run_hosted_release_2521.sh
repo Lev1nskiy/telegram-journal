@@ -8,6 +8,11 @@ reports=${2:?Требуется каталог результатов}
 test ! -e /opt/telegram-journal
 test ! -e /etc/telegram-journal
 baseline=caf1f9ab6859fe0d9cbf0b2523a84d47a669118f
+mode=--rehearsal-2521
+if [[ ${3:-} == 254 ]]; then
+  baseline=60dd3033153e805517ef7a683a35b2e5337f8613
+  mode=--rehearsal-254
+fi
 mkdir -p "$reports"
 sudo apt-get update -qq
 sudo apt-get install -y -qq age python3-venv
@@ -26,6 +31,9 @@ sudo install -o "$(id -u)" -g "$(id -g)" -m 600 "$work/source.zip" "$reports/sou
 git archive --format=zip "$baseline" | sudo tee "$work/baseline.zip" >/dev/null
 git show "$baseline:SHA256SUMS" > "$reports/baseline.sha256"
 manifest_hash=$(sha256sum "$reports/baseline.sha256" | cut -d ' ' -f1)
+if [[ $mode == --rehearsal-254 ]]; then
+  [[ $manifest_hash == 26a0668f2ad4396be28a1969f30670a3145098e21b1ebec30b48ec7c933fdf5e ]]
+fi
 printf '%s  SHA256SUMS\n' "$manifest_hash" >> "$reports/baseline.sha256"
 sudo install -m 600 "$reports/baseline.sha256" "$work/baseline.sha256"
 sudo install -m 600 qa/linux_release_252.py "$work/rehearse.py"
@@ -43,5 +51,5 @@ sudo systemd-run --unit="telegram-journal-qa-lifecycle-$id.service" --collect --
   --property=RestrictAddressFamilies=AF_UNIX --property=MemorySwapMax=0 --property=MemoryMax=768M \
   --property="ReadWritePaths=$work" --property=RuntimeMaxSec=600 \
   --property='InaccessiblePaths=-/run/systemd/private -/run/dbus/system_bus_socket -/run/user' \
-  "$work/venv/bin/python" -I "$work/rehearse.py" --work "$work" --commit "$sha" --archive-sha256 "$source_hash" --rehearsal-2521 \
+  "$work/venv/bin/python" -I "$work/rehearse.py" --work "$work" --commit "$sha" --archive-sha256 "$source_hash" "$mode" \
   2>&1 | tee "$reports/lifecycle-unit.log"

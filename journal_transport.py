@@ -111,18 +111,26 @@ class AsyncTelegram:
             raise MediaUnavailable(size_reason(size, limit))
         async with self.media_gate:
             try:
-                chunks, total = [], 0
+                from io import BytesIO
+                stream, total = BytesIO(), 0
                 async with self.clients['files'].stream('GET', f'https://api.telegram.org/file/bot{self.token}/{path}') as response:
                     if response.status_code != 200:
                         raise self.error(response.status_code)
+                    declared = response.headers.get("content-length")
+                    if declared and declared.isdecimal() and not response.headers.get("content-encoding"):
+                        if len(declared)>19 or int(declared)>limit:
+                            raise MediaUnavailable(size_reason(int(declared) if len(declared)<=19 else 2**63, limit))
+                        if size is not None and size != int(declared):
+                            raise self.error(503,category="incomplete_file")
+                        size = int(declared)
                     async for part in response.aiter_bytes(64 * 1024):
                         total += len(part)
                         if total > limit:
                             raise MediaUnavailable(size_reason(total, limit))
-                        chunks.append(part)
+                        stream.write(part)
                 if not total or isinstance(size, int) and total != size:
                     raise self.error(503, category='incomplete_file')
-                return b''.join(chunks), path.rsplit('.', 1)[-1][:10]
+                return stream.getvalue(), path.rsplit('.', 1)[-1][:10]
             except httpx.TimeoutException:
                 raise self.error(503, category='timeout') from None
             except httpx.HTTPError:

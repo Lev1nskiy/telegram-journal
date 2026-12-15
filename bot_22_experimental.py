@@ -30,7 +30,7 @@ UPDATES = ["message", "business_connection", "business_message",
            "edited_business_message", "deleted_business_messages"]
 CACHE_SECONDS = 30 * 86400
 MAX_SEND_ATTEMPTS = 5
-VERSION = "2.5.3 RC"
+VERSION = "2.5.4 RC"
 DELIVERY_SLICE_SECONDS = 2.0
 MOSCOW = timezone(timedelta(hours=3))
 MESSAGE_CHARS = 1950  # Conservative limit for Telegram's UTF-16 length.
@@ -402,19 +402,13 @@ def owner_command(store, owner, text):
         store.put(days * 86400, "manual_timer", chat_id)
         store.say(owner, f"Для новых сообщений чата {chat_id} учтён таймер {days} дн. Входящие сохраняются тихо."
                   if days else f"Для новых сообщений чата {chat_id} установлен обычный срок хранения.")
-    elif text.strip() == "/stories":
-        store.say(owner, "Story Insights · эксперимент\n"
-                  "Список зрителей доступен только в пользовательском приложении Telegram. "
-                  "Локальный инструмент Journal для своих активных историй сравнивает полные списки "
-                  "и показывает пропажу ранее видимой записи после двух проверок. Причина неизвестна. "
-                  "Инструкция — https://github.com/Lev1nskiy/telegram-journal/blob/release/next/docs/STORY_INSIGHTS.md\nНе отправляй боту коды входа или файлы сессий.")
     elif text.startswith("/start") or text.strip() == "/connect":
         from journal_commands import onboarding
         if text.startswith("/start"):
             store.put(True, 'broadcast_started', owner)
             store.forget('broadcast_blocked', owner)
         summary = store.archive.access.summary() if store.archive else ''
-        store.say(owner, onboarding(summary) + (f'\nУправление открыто из диалога {managed[1]}.' if managed else ''))
+        store.say(owner, onboarding(summary, stories=bool(getattr(store,"stories",None))) + (f'\nУправление открыто из диалога {managed[1]}.' if managed else ''))
 
 
 def handle(store, upd, pair, call, diagnostics=None, received_at=None):
@@ -440,6 +434,10 @@ def handle(store, upd, pair, call, diagnostics=None, received_at=None):
             from journal_commands import onboarding
             store.say(chat["id"], onboarding("Привязка выполнена."))
         elif chat["id"] == owner:
+            if text.strip().startswith(("/stories", "/story_event", "/login")):
+                from story_bridge import handle as story_command
+                if story_command(store, owner, direct):
+                    return
             ui = getattr(store, "ui", None)
             if ui and (ui.input(owner, text) or ui.command(owner, text)):
                 return

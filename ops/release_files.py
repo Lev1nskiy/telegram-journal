@@ -44,7 +44,10 @@ def manifest(root):
     if not required.issubset(files):
         raise ValueError("Incomplete release manifest")
     version_source=(root/'bot_22_experimental.py').read_text(encoding='utf-8')
-    candidate_next='VERSION = "2.5.3 RC"' in version_source
+    rc254='VERSION = "2.5.4 RC"' in version_source
+    candidate_next=rc254 or 'VERSION = "2.5.3 RC"' in version_source
+    if rc254 and not {'ops/install_254.sh','story_service.py','story_bridge.py','qa/audit_context_254.py','archive_media.py','memory_context_v3.py'}<=files.keys():
+        raise ValueError('Неполный релиз 2.5.4')
     candidate_252=candidate_next or 'VERSION = "2.5.2 RC"' in version_source
     if candidate_252 or any('VERSION = "'+v+' RC"' in version_source for v in ('2.5.0','2.5.0.1','2.5.0.2','2.5.0.3','2.5.1','2.5.1.1')):
         search_required={'deep_search.py','search_index.py','search_model.py','search_models.json',

@@ -1,0 +1,42 @@
+name: Story Insights
+on:
+  push:
+    branches: [feature/story-insights-253]
+permissions:
+  contents: read
+jobs:
+  story:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          bash -n ops/story_update.sh
+          python tools/release_manifest.py verify --archive
+          python -m pip install -r requirements.lock
+          python -m pip install --no-deps --require-hashes -r requirements-story.lock
+          python -c "import story_service, telethon, segno"
+          python -m unittest -v qa.test_story_bridge qa.test_next_release qa.test_native_access qa.test_public_accounts qa.test_intelligent_memory.MenuTest
+      - name: Установка и возврат файлов в одноразовом каталоге
+        run: |
+          set -euo pipefail
+          d=$(mktemp -d)
+          mkdir "$d/app"
+          git archive 60dd3033153e805517ef7a683a35b2e5337f8613 | tar -x -C "$d/app"
+          echo "26a0668f2ad4396be28a1969f30670a3145098e21b1ebec30b48ec7c933fdf5e  $d/app/SHA256SUMS" | sha256sum -c
+          python ops/release_files.py install --source . --app "$d/app" --previous "$d/code"
+          python ops/release_files.py validate --source "$d/app"
+          cmp SHA256SUMS "$d/app/SHA256SUMS"
+          python ops/release_files.py rollback --app "$d/app" --previous "$d/code"
+          python ops/release_files.py validate --source "$d/app"
+          echo "26a0668f2ad4396be28a1969f30670a3145098e21b1ebec30b48ec7c933fdf5e  $d/app/SHA256SUMS" | sha256sum -c
+          test ! -e "$d/app/story_bridge.py"

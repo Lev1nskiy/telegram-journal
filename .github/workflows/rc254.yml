@@ -1,0 +1,67 @@
+name: Journal 2.5.4 RC
+on:
+  push:
+    branches: [release/servercheap-2.5.4]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.event.repository.private == false
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [regression, memory, lifecycle]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir "$RUNNER_TEMP/results"
+          bash -n ops/install_254.sh
+          python tools/release_manifest.py verify --archive --root . --output "$RUNNER_TEMP/results/manifest.json"
+      - if: matrix.suite == 'lifecycle'
+        run: |
+          bash qa/run_hosted_release_2521.sh "$GITHUB_SHA" "$RUNNER_TEMP/results" 254
+          cat "$RUNNER_TEMP/results/linux-rehearsal-252.json"
+      - if: matrix.suite != 'lifecycle'
+        run: |
+          python -m pip install -r requirements.lock -r requirements-nlp.lock
+          python -m pip install --no-deps --require-hashes -r requirements-story.lock
+      - if: matrix.suite == 'regression'
+        run: |
+          set -euo pipefail
+          python qa/local_qa_2511.py --output "$RUNNER_TEMP/results/regression.json"
+          python -c "import json,sys;d=json.load(open(sys.argv[1]));print(d['pass_count'],d['tests_run']);assert d['tests_run']>=657 and d['skip']==0 and not d['working_tree_dirty']" "$RUNNER_TEMP/results/regression.json"
+      - if: matrix.suite == 'memory'
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/results"
+          python qa/audit_context_254.py "$d/pairs-254.json"
+          python qa/audit_memory_v5.py --output "$d/memory-v5.json"
+          python qa/benchmark_context_252.py --output "$d/context-252.json"
+          python qa/local_benchmark_2511.py --task memory --output "$d/memory-candidate.json"
+          python qa/local_benchmark_2511.py --task memory-acceptance --output "$d/memory-acceptance.json"
+          python qa/local_benchmark_2511.py --task nlp-audit --output "$d/nlp-quality.json"
+          git worktree add --detach "$RUNNER_TEMP/history" 8e2b0a05ad1534a458f28e1da5236ced8a5c69fd
+          python qa/local_benchmark_2511.py --task memory --source "$RUNNER_TEMP/history" --output "$d/memory-baseline.json"
+          git worktree add --detach "$RUNNER_TEMP/reference" 16127773c3aaf953443ca4529362e6743de92894
+          for split in development audit; do
+            ref="$d/memory-narration-baseline-$split.json"
+            python qa/benchmark_memory_narration_252.py --source "$RUNNER_TEMP/reference" --split "$split" --output "$ref"
+            python qa/benchmark_memory_narration_252.py --split "$split" --compare "$ref" --output "$d/memory-narration-$split.json"
+          done
+          python qa/gates_254.py "$d" "$GITHUB_SHA"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: rc254-${{ matrix.suite }}
+          path: ${{ runner.temp }}/results
+          retention-days: 10

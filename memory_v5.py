@@ -22,10 +22,60 @@ COMMIT = re.compile(r"^(?:мне бы не забыть|мне (?:еще )?пр�
 REQUEST = re.compile(r"^(?:(?:как|когда) (?:сможешь|освободишься|вернешься|выйдешь|будет (?:время|минутка))|на днях|чуть позже)[, ]+\s*(.+)$")
 
 
+HANDOFF = re.compile(
+    r"^(?:(?:я )?беру на себя|мне (?:по работе |по проекту |еще |теперь )?(?:поручили|нужно|надо|предстоит)"
+    r"|(?:это )?моя задача\s*[-—:]?|я обязуюсь)\s+(.+)$")
+COURTESY = re.compile(
+    r"^(?:(?:как|когда) (?:будет|появится|найдется) (?:свободное )?(?:окно|время|возможность|минутка)"
+    r"|если (?:тебе |вам )?(?:не ?сложно|не трудно|удобно)|при первой возможности)"
+    r"[\s,–—-]+(?:пожалуйста[, ]+)?(.+)$")
+UNCLEAR = re.compile(
+    r'[?«»"“”\n;]|\b(?:бы|но|вчера|раньше|когда-то|возможно|кажется|если|вряд|вроде|отказался|не|уже|ли)\b')
+IMMEDIATE_SPEECH = re.compile(
+    r"^(?:пожалуйста[, ]+)?(?:(?:взгляни|глянь|смотри|посмотри|подойди|иди|повернись) (?:сюда|туда)"
+    r"|(?:открой|закрой) (?:глаза|рот)|дай пять|скажи привет|обернись|подвинься)(?:,? пожалуйста)?$")
+
+
+def responsibility(t, role):
+    """Исполнитель определяется рамкой фразы, действие — отдельной частью."""
+    own = HANDOFF.fullmatch(t)
+    ask = COURTESY.fullmatch(t)
+    if not (own or ask):
+        return None
+    body = (own or ask)[1].strip()
+    if UNCLEAR.search(body) or exclusion(body):
+        return None
+    _, words, verbs, nouns, dated = evidence(body)
+    if not nouns or len(words) > 24 or len(verbs) > 1:
+        return None
+    if own and role == "peer" and verbs and verbs[0][1][1]=="INFN":
+        return Decision(reason="PEER_OWN_RESPONSIBILITY")
+    if own and role == "owner" and not verbs and "беру на себя" in t:
+        if len(nouns) >= 2 and any(n.endswith(("ние","ка","ция")) for n in nouns):
+            return Decision("obligation","owner",t,.93,"create","OWNED_DELIVERABLE")
+    if not verbs or verbs[0][0] > 1:
+        return None
+    form = verbs[0][1]
+    if form[0] in STATE | SOCIAL or form[5] == "past":
+        return None
+    if own and role == "owner" and form[1] == "INFN":
+        return Decision("obligation","owner",t,.94,"create","EXPLICIT_RESPONSIBILITY")
+    if ask and role == "peer" and form[2] == "impr":
+        if t.startswith("если") and not dated and (nouns <= IMMEDIATE.get(form[0], set()) or IMMEDIATE_SPEECH.fullmatch(body)):
+            return Decision(reason="IMMEDIATE_LOCAL_REQUEST")
+        return Decision("request","owner",t,.94,"create","COURTEOUS_ACTION")
+
+
 def refine(text, role, decision, mode, confirmed):
     if confirmed or not isinstance(text, str) or not text or len(text) > 1200:
         return decision
     t = normalize(text).strip(" .!")
+    if role == "peer" and IMMEDIATE_SPEECH.fullmatch(t):
+        return Decision(reason="IMMEDIATE_LOCAL_REQUEST")
+    if role in ("owner","peer") and decision.decision in ("ignore","create","suggest"):
+        scoped = responsibility(t, role)
+        if scoped and (scoped.decision == "ignore" or decision.decision == "ignore"):
+            return scoped
     if decision.intent in ("complete", "cancel", "reschedule") and uncertain_change(t):
         return Decision(reason="NEGATED_OR_UNCERTAIN_CHANGE")
     if decision.decision in ("create", "suggest"):
@@ -85,16 +135,41 @@ def lifecycle(text, owner):
             return "CANCEL_TASK"
     if owner and re.fullmatch(r"(?:я )?(?:уже )?(?:все )?(?:сделал[аи]?|закончил[аи]?|выполнил[аи]?|готово)", t):
         return "COMPLETE_TASK"
-    if owner and re.fullmatch(r"я (?:уже )?[а-я]+л[а]? [а-яa-z-]+", t):
-        forms = morphology(t.split()[-2])
-        if forms and forms[0][5] == "past" and forms[0][0] not in STATE | SOCIAL:
-            return "MATCH_COMPLETION"
+    if owner and completion_action(t):
+        return "MATCH_COMPLETION"
     return None
 
 
+def completion_action(text):
+    t = normalize(text).strip(" .!")
+    if not re.fullmatch(r"[а-яa-z -]+",t) or uncertain_change(t):
+        return None
+    _, words, verbs, nouns, dated = evidence(t)
+    # «Смету» может быть формой глагола «смести».
+    nouns = {forms[0][0] for word in words if (forms := morphology(word)) and forms[0][1] == "NOUN"}
+    verbs = [(i, f) for i, f in verbs if morphology(words[i])[0][1] != "NOUN"]
+    if dated or not nouns or len(verbs)!=1 or len(words)>7:
+        return None
+    _, verb = verbs[0]
+    if verb[5]!="past" or verb[4]!="sing" or verb[0] in STATE | SOCIAL:
+        return None
+    # Без подлежащего разрешаем только краткий отчёт с явным «уже».
+    if "я" not in words and ("уже" not in words or len(nouns) != 1):
+        return None
+    if set(words) & {"не","нет","едва","почти","якобы","только","бы","ли","он","она","они","ты","вы","мы"}:
+        return None
+    for word in words:
+        if word in ("я","уже"):
+            continue
+        forms=morphology(word)
+        if not forms or forms[0][1] not in ("NOUN","ADJF","VERB"):
+            return None
+    return verb[0]
+
+
 def matching_action(text, body):
-    verb = morphology(normalize(text).strip(" .!").split()[-2])[0][0]
-    return any(form[0] == verb for _, form in evidence(body)[2])
+    verb = completion_action(text)
+    return bool(verb and any(form[0] == verb for _, form in evidence(body)[2]))
 
 
 def feedback_signal(rows, owner, chat, cid, intent, now):

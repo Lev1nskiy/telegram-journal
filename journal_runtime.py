@@ -159,6 +159,8 @@ class WorkerProfiles:
     def invoke(self, owner, operation, *args, deadline=None):
         if deadline is not None and time.time()>=deadline:raise WorkTimeout('INGRESS_RETENTION_EXCEEDED')
         account=self.get(owner)
+        story = getattr(self.runtime, "story", None)
+        account.store.stories = story.vault if story else None
         account.store.voice.provider_state=self.runtime.voice.ready()
         if getattr(self.local,'in_operation',False):raise LockContractError('NESTED_PROFILE_WORK')
         self.local.in_operation=True;self.local.deadline=deadline
@@ -258,6 +260,8 @@ class Runtime:
         self.broadcast = BroadcastManager(self)
         from journal_storage import MediaBudget
         self.media_budget = MediaBudget(self.path.parent,self.bot_id)
+        from story_service import configure
+        self.story = configure(self)
         logging.getLogger('httpx').setLevel(logging.WARNING)
         logging.getLogger('httpcore').setLevel(logging.WARNING)
 
@@ -627,6 +631,13 @@ class Runtime:
         if '_journal_icon' in payload:payload={k:v for k,v in payload.items() if k!='_journal_icon'}
         started = time.monotonic()
         store = account.store
+        if '_story_epoch' in payload:
+            owner = store.get("owner")
+            state = self.story.vault.get(owner) if self.story else None
+            if (not state or state["mode"] != "watch" or state["epoch"] != payload["_story_epoch"]
+                    or payload["chat_id"] != owner or payload["_story_expiry"] <= time.time()):
+                return None
+            payload = {k:v for k,v in payload.items() if not k.startswith("_story_")}
         if method=='answerCallbackQuery':return method,{k:v for k,v in payload.items() if k!='_journal_owner'},None
         if '_morning_briefing' in payload:
             # Создание UI-сессий/кнопок пишет state. Завершить короткую
@@ -847,24 +858,7 @@ class Runtime:
             print('runtime: account_delivery_deferred', flush=True)
 
     def media_candidate(self, account):
-        archive = account.store.archive
-        now = time.time()
-        row = account.store.db.execute('''SELECT v.id,v.data FROM ja_versions v JOIN ja_messages m ON m.id=v.msg
-            WHERE availability='pending' AND due<=? AND retain_until>? ORDER BY due,v.id LIMIT 1''', (now, now)).fetchone()
-        if not row:
-            return None
-        version, blob = row
-        data = account.store.unpack(blob)
-        if not archive.access.allowed(account.store.get('owner'), data['chat_id']):
-            return None
-        used = account.store.db.execute('SELECT COALESCE(sum(length(media)),0) FROM ja_versions').fetchone()[0]
-        free = shutil.disk_usage(self.path.parent).free
-        budget = min(MAX_FILE, max(0, (min(MAX_MEDIA-used, free-64*1024**2)-1024)*3//4))
-        if budget <= 0 or data.get("file_size", 0) > budget:
-            with account.store.db:
-                account.store.db.execute("UPDATE ja_versions SET availability='quota' WHERE id=?", (version,))
-            return None
-        return version, data['file_id'], budget
+        return account.store.archive.candidate(self.path.parent)
 
     async def download(self, owner):
         async with self.owner_locks[owner]:
@@ -980,6 +974,7 @@ class Runtime:
         if not count:self.recovering=False
         report['voice']=self._final_voice if hasattr(self,'_final_voice') else self.voice.snapshot()
         report['search']=self.search.snapshot()
+        report['story_insights'] = self.story.health() if self.story else {"enabled":False}
         report['intelligence']=self.intelligence.snapshot()
         report['voice_status']=report['voice']
         report['search_index_status']=report['search']
@@ -1100,6 +1095,7 @@ class Runtime:
         finally:self.db.close()
 
     async def run(self):
+        story_task = asyncio.create_task(self.story.loop()) if self.story else None
         poller = asyncio.create_task(self.poll())
         scheduler = asyncio.create_task(self.schedule())
         try:
@@ -1115,7 +1111,13 @@ class Runtime:
             poller.cancel()
             scheduler.cancel()
             await asyncio.gather(poller, scheduler, return_exceptions=True)
+            if story_task:
+                story_task.cancel()
+                await asyncio.gather(story_task,return_exceptions=True)
+                await self.story.stop()
             await self.shutdown()
+            if self.story:
+                self.story.vault.db.close()
         if self.fatal:
             raise self.fatal
 
