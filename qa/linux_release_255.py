@@ -275,7 +275,23 @@ def run(work, candidate, commit, archive_hash, *, rehearsal_2521=False, rehearsa
         with closing(sqlite3.connect(app / 'journal-99.sqlite3')) as db, db:
             db.execute("DELETE FROM jr_sends WHERE id=-1 AND run='qa-rehearsal'")
         step('rollback_guard', rollback_guard)
-        step('rollback', [python, '-I', controller, 'rollback', '--app', app, '--previous', previous])
+        # Исполняем тот же обработчик ERR с реальным возвратом кода в изолированном профиле.
+        trap_line=next(line for line in (stage/'ops/install_255.sh').read_text(encoding='utf8').splitlines()
+                       if line.startswith("trap 'restore;"))
+        require(trap_line=="trap 'restore; exit 1' ERR INT TERM","Изменена защита автоматического возврата")
+        fault='''set -Eeuo pipefail
+args=("$@")
+restore() {
+    trap - ERR INT TERM
+    set -- "${args[@]}"
+    "$1" -I "$2" --app "$3" --previous-version "$4"
+    "$1" -I "$5" rollback --app "$3" --previous "$6"
+    echo QA_AUTOMATIC_ROLLBACK_COMPLETED >&2
+}
+'''+trap_line+'\nfalse\n'
+        step('rollback', ['/bin/bash','-c',fault,'qa',python,stage/'ops/prepare_rollback_2511.py',app,old_version,
+                          controller,previous],expected_error='QA_AUTOMATIC_ROLLBACK_COMPLETED')
+        report['checks']['automatic_rollback_on_error']='PASS'
         step('rollback_bytes', ['sha256sum', '--strict', '--quiet', '-c', baseline_manifest])
         step('rollback_fixture', [python, '-I', '-c', FIXTURE, 'probe', old_version])
         ready('rollback_runtime', old_version)
