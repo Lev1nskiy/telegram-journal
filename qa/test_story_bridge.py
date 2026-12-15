@@ -162,13 +162,13 @@ class Worker(unittest.IsolatedAsyncioTestCase):
         self.client.qr_login.return_value.wait.side_effect = errors.SessionPasswordNeededError(None)
         await self.worker.process(self.vault.get(11))
         self.assertIsNone(self.vault.get(11))
-        joined = " ".join(self.f.texts())
+        joined = self.f.texts()
         self.assertIn("двухэтапной проверкой", joined)
         self.assertIn("Не отправляйте пароль", joined)
         self.assertNotIn("терминал", joined.lower())
         self.assertNotIn("защищённую ссылку", joined.lower())
         self.f.command("/login_2fa")
-        self.assertIn("Команда отключена", " ".join(self.f.texts()))
+        self.assertIn("Команда отключена", self.f.texts())
         self.assertIsNone(self.vault.get(11))
 
     async def test_revoke(self):
