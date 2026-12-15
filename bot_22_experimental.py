@@ -30,7 +30,7 @@ UPDATES = ["message", "business_connection", "business_message",
            "edited_business_message", "deleted_business_messages"]
 CACHE_SECONDS = 30 * 86400
 MAX_SEND_ATTEMPTS = 5
-VERSION = "2.5.3 RC"
+VERSION = "2.5.4 RC"
 DELIVERY_SLICE_SECONDS = 2.0
 MOSCOW = timezone(timedelta(hours=3))
 MESSAGE_CHARS = 1950  # Conservative limit for Telegram's UTF-16 length.
@@ -408,7 +408,7 @@ def owner_command(store, owner, text):
             store.put(True, 'broadcast_started', owner)
             store.forget('broadcast_blocked', owner)
         summary = store.archive.access.summary() if store.archive else ''
-        store.say(owner, onboarding(summary) + (f'\nУправление открыто из диалога {managed[1]}.' if managed else ''))
+        store.say(owner, onboarding(summary, stories=bool(getattr(store,"stories",None))) + (f'\nУправление открыто из диалога {managed[1]}.' if managed else ''))
 
 
 def handle(store, upd, pair, call, diagnostics=None, received_at=None):

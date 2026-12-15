@@ -103,13 +103,14 @@ def menu():
     ]
 
 
-def onboarding(summary=""):
+def onboarding(summary="", *, stories=False):
     return (
         "Как подключить Telegram Journal\n"
-        "1. Открой настройки Telegram → Telegram Business → Автоматизация чатов (Чат-боты). "
+        + (summary + "\n\n" if summary else "\n")
+        + "1. Открой настройки Telegram → Telegram Business → Автоматизация чатов (Чат-боты). "
         "Если раздел недоступен, проверь доступ к Telegram Business и версию приложения.\n"
         "2. Добавь этого бота по его @имени. Выбери только нужные личные чаты и сохрани настройки.\n"
-        "3. Дождись сообщения о подключении. После нового сообщения в выбранном чате проверь /dialogs. "
+        "3. Дождись сообщения о подключении. Попроси прислать новое сообщение в выбранном чате и проверь /dialogs. "
         "Если чата нет, проверь исключения и подключение через /connect.\n\n"
         "Journal сохраняет доступные новые сообщения и версии. Обычный срок — 30 дней. "
         "Правки собеседника и удаления приходят сюда. Для обычных голосовых используется Groq. "
@@ -117,16 +118,17 @@ def onboarding(summary=""):
         "Поиск — /search, вложения — /files. Поручения и обещания попадают в /tasks. "
         "Там можно уточнить срок, завершить задачу или нажать «Это не задача». "
         "Справка — /help. Истории — /stories.\n"
-        "Story Insights входит в Journal по умолчанию. Доступ Business не даёт списка просмотров. "
+        "Например, «Когда появится время, проверь смету» и следом «Завтра в 15:00». Проверь срок в /tasks.\n"
+        + ("Story Insights входит в Journal по умолчанию. Доступ Business не даёт списка просмотров. "
         "Вход /login создаёт на VPS пользовательский сеанс Telegram с широкими правами. "
         "После подтверждения в Telegram проверка своих историй начнётся автоматически. "
-        "Отзыв — /stories_off. Пароли и коды в чат не отправляйте."
-        + ("\n\n" + summary if summary else "")
+        "Отзыв — /stories_off. Пароли и коды в чат не отправляйте." if stories else
+        "Серверный вход /login для историй пока недоступен. Для архива и задач он не нужен. Пароли и коды в чат не отправляйте.")
     )
 
 
-def help_text():
-    result = [onboarding(), "\nJournal · команды"]
+def help_text(*, stories=False):
+    result = [onboarding(stories=stories), "\nJournal · команды"]
     for category in dict.fromkeys(c.category for c in COMMANDS):
         result.append("\n" + category)
         result.extend(
@@ -152,7 +154,7 @@ def dispatch(store, owner, text, owner_handler):
     if store.get("owner") != owner:
         return True
     if command.name == "help":
-        store.say(owner, help_text())
+        store.say(owner, help_text(stories=bool(getattr(store,"stories",None))))
         return True
     if command.syntax and not command.syntax.startswith("[") and len(parts) == 1:
         store.say(

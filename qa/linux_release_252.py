@@ -135,11 +135,15 @@ def unpack(archive, commit, destination):
         source.extractall(destination)
 
 
-def run(work, candidate, commit, archive_hash, *, rehearsal_2521=False):
+def run(work, candidate, commit, archive_hash, *, rehearsal_2521=False, rehearsal_254=False):
     cgroup = guard(work)
     baseline = BASELINE_252 if rehearsal_2521 else BASELINE
     old_version = '2.5.2 RC' if rehearsal_2521 else '2.5.1.1 RC'
     new_version = '2.5.3 RC' if rehearsal_2521 else '2.5.2 RC'
+    if rehearsal_254:
+        rehearsal_2521 = True  # Отдельный эталон манифеста и локальная модель.
+        baseline = '60dd3033153e805517ef7a683a35b2e5337f8613'
+        old_version, new_version = '2.5.3 RC', '2.5.4 RC'
     report = dict(format=2, result='FAIL', source_commit=commit, baseline=baseline, archive_sha256=archive_hash,
                   scope='ISOLATED_LINUX_INSTALL_ROLLBACK', synthetic_only=True, cgroup=cgroup, checks={})
     stage = work / 'candidate'
@@ -297,9 +301,10 @@ if __name__ == '__main__':
     parser.add_argument('--commit', required=True)
     parser.add_argument('--archive-sha256', required=True)
     parser.add_argument('--rehearsal-2521', action='store_true')
+    parser.add_argument('--rehearsal-254', action='store_true')
     args = parser.parse_args()
     require(re.fullmatch('[a-f0-9]{40}',args.commit) and re.fullmatch('[a-f0-9]{64}',args.archive_sha256),
             'Требуется точный SHA коммита и SHA-256 архива')
     os.umask(0o077)
     run(args.work, args.work / 'source.zip', args.commit, args.archive_sha256,
-        rehearsal_2521=args.rehearsal_2521)
+        rehearsal_2521=args.rehearsal_2521, rehearsal_254=args.rehearsal_254)

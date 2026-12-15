@@ -752,7 +752,14 @@ class TaskMemoryMixin:
             )
         self.last_reason = decision.reason or decision.intent.upper()
         from memory_eligibility import exclusion as semantic_exclusion
-        if semantic_exclusion(text):
+        exclusion_reason = semantic_exclusion(text)
+        # Прошедшая форма «поручили» описывает получение обязательства.
+        # Вложенный инфинитив уже проверен отдельно.
+        owned = (sender == owner and decision.decision == "create"
+                 and decision.reason in {"EXPLICIT_RESPONSIBILITY", "OWNED_DELIVERABLE"}
+                 and exclusion_reason in {"PAST_NARRATION_NO_INDEPENDENT_ACTION",
+                                          "PRESENT_OR_PAST_REPORT", "NO_FUTURE_COMMITMENT"})
+        if exclusion_reason and not owned:
             return  # The same exclusion also blocks deadline/lifecycle/context mutation.
         items = [i for i in self.rows(owner, chat, active=True) if i["cid"] == cid]
         packed = self.store.db.execute(

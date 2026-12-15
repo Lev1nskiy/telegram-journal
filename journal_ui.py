@@ -166,6 +166,9 @@ class JournalUI:
                 lines += ['\n'+escape(self.archive.author(data))+' · '+clock(data.get('edited_at') or data['sent_at'],zone),quote(escape(excerpt(data.get('message_text') or '',[])))]
                 if data.get('media_type') and data.get('content_availability') not in ('stored', 'restricted'):
                     lines.append(escape(self.archive.content(dict(data, message_text=''))))
+                    if data.get('content_availability')=='telegram_size_limit' and data.get('file_id'):
+                        lines.append("Можно запросить оригинал, пока он доступен Telegram.")
+                        keys.append([button('Запросить в Telegram',callback('original.'+str(version)))])
                 if data.get('media_type') and data.get('content_availability')=='stored':
                     label=self.archive.media_types[data['media_type']][1]
                     row=[button('Скачать · '+label,callback('file.'+str(version)))]
@@ -313,6 +316,12 @@ class JournalUI:
             else:return True
         elif action=='results.next' and state['kind']=='results':
             self.load_results(token,state,files=state.get('files',False),next_page=True)
+        elif action.startswith('original.') and state['kind']=='results':
+            version=action[9:]
+            visible=any(str(row[0])==version for row in self.result_rows(state))
+            ok=visible and self.archive.request_original(owner,int(version))
+            self.ack(owner,query,'Запрос отправлен. Архивной копии нет.' if ok else 'Оригинал недоступен.')
+            return True
         elif action.startswith('file.') and state['kind']=='results':
             version=int(action[5:])
             if version in state.get('results',[]):self.store.search.download(owner,version)

@@ -858,24 +858,7 @@ class Runtime:
             print('runtime: account_delivery_deferred', flush=True)
 
     def media_candidate(self, account):
-        archive = account.store.archive
-        now = time.time()
-        row = account.store.db.execute('''SELECT v.id,v.data FROM ja_versions v JOIN ja_messages m ON m.id=v.msg
-            WHERE availability='pending' AND due<=? AND retain_until>? ORDER BY due,v.id LIMIT 1''', (now, now)).fetchone()
-        if not row:
-            return None
-        version, blob = row
-        data = account.store.unpack(blob)
-        if not archive.access.allowed(account.store.get('owner'), data['chat_id']):
-            return None
-        used = account.store.db.execute('SELECT COALESCE(sum(length(media)),0) FROM ja_versions').fetchone()[0]
-        free = shutil.disk_usage(self.path.parent).free
-        budget = min(MAX_FILE, max(0, (min(MAX_MEDIA-used, free-64*1024**2)-1024)*3//4))
-        if budget <= 0 or data.get("file_size", 0) > budget:
-            with account.store.db:
-                account.store.db.execute("UPDATE ja_versions SET availability='quota' WHERE id=?", (version,))
-            return None
-        return version, data['file_id'], budget
+        return account.store.archive.candidate(self.path.parent)
 
     async def download(self, owner):
         async with self.owner_locks[owner]:

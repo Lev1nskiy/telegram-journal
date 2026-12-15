@@ -123,14 +123,14 @@ class CrossMessageContext:
   if topic:
    rows=[t for t in rows if topic<=nouns(t['body'])
          and (reply or intent not in ('CANCEL_TASK','COMPLETE_TASK') or topic==nouns(t['body']))]
-  elif not reply and intent not in ('CANCEL_TASK','COMPLETE_TASK'):
+  elif not reply:
    # Last-created alone is insufficient; intervening ordinary speech blocks bare references.
    rows=[t for t in rows if not any(e['kind']=='other'
       and (t.get('context_last_at',t.get('source_message_time',t['created_at'])),t.get('context_last_mid',t.get('source_mid',t['mid'])))<(e['date'],e['mid'])<order
       for e in self.state['events'])]
   if intent=='MATCH_COMPLETION':
    from memory_v5 import matching_action
-   rows=[t for t in rows if topic and matching_action(self.msg['text'],t['body'])]
+   rows=[t for t in rows if topic and t.get('assignee')=='owner' and matching_action(self.msg['text'],t['body'])]
   if intent=='AVAILABILITY_CONSTRAINT':
    from datetime import datetime
    from zoneinfo import ZoneInfo

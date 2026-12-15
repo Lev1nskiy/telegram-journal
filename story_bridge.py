@@ -122,7 +122,9 @@ def handle(store, owner, msg):
         return True
     vault = getattr(store, "stories", None)
     if not vault:
-        store.say(owner, CONSENT + "\nСерверное подключение недоступно. Для отзыва завершите сеанс в Telegram.")
+        store.say(owner, "Story Insights · мои истории\nВход временно недоступен. Архив и задачи работают независимо. "
+                  "Для отзыва прежнего доступа завершите сеанс Journal Story Insights в Telegram → Устройства. "
+                  "Не отправляйте пароли и коды в чат.")
         return True
     if text == "/stories_off":
         store.say(owner, vault.authorize(owner, revoke=True))

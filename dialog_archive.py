@@ -27,7 +27,9 @@ PAGE = 50
 MEDIA_STATUS = {"file_unavailable": "Telegram не предоставил доступный файл.",
     "file_too_large": "Файл превышает лимит архивирования.",
     "telegram_size_limit": "Облачный Telegram Bot API не скачивает файлы больше 20 МБ. Копии нет.",
-    "quota": "Недостаточно места в квоте архива или на диске для зашифрованной копии.",
+    "quota": "Недостаточно места в квоте архива для зашифрованной копии.",
+    "disk_reserve": "Копия не создана, чтобы сохранить резерв свободного места на сервере.",
+    "incomplete_file": "Размер полученного файла не совпал с ожидаемым. Неполная копия не сохранена.",
     "global_quota": "Недостаточно общей квоты или свободного места для загрузки.",
     "download_failed": "Файл не удалось загрузить после повторных попыток.",
     "telegram_rate_limit": "Telegram ограничил частоту запросов.",
@@ -479,6 +481,24 @@ class DialogArchive:
         self.store.send(method, chat_id=owner, **{data["media_type"]: data["file_id"]})
         self.tag(boundary, scope, deadline, version=version)
 
+    def request_original(self, owner, version):
+        """Повторная выдача по file_id не означает сохранение копии."""
+        now = int(time.time())
+        row = self.db.execute("""SELECT v.data,m.scope,m.retain_until FROM ja_versions v
+            JOIN ja_messages m ON m.id=v.msg WHERE v.id=? AND m.retain_until>?
+            AND v.availability='telegram_size_limit'""",(version,now)).fetchone()
+        if not row or self.store.get("owner") != owner:
+            return False
+        data = self.store.unpack(row[0])
+        chat = data["chat_id"]
+        if (row[1]!=self.scope(owner,chat) or not self.access.allowed(owner,chat)
+                or data["business_connection_id"]!=self.policy(owner,chat).get("cid")
+                or not data.get("file_id") or data.get("is_ephemeral")
+                or data.get("media_type") not in self.media_types):
+            return False
+        self.queue_media(owner,row[1],min(row[2],now+120),version,data)
+        return True
+
     def cleanup(self, now):
         with self.db:
             self.db.execute("DELETE FROM queue WHERE id IN (SELECT id FROM ja_queue WHERE deadline<=?)", (now,))
@@ -614,6 +634,40 @@ class DialogArchive:
             archive.writestr("journal.json", json.dumps(result, ensure_ascii=False).encode())
         return output.getvalue()
 
+    def candidate(self, folder, limit=MAX_FILE):
+        """Проверка доступа до загрузки. Заблокированный чат не удерживает очередь."""
+        now = int(time.time())
+        rows = self.db.execute("""SELECT v.id,v.data FROM ja_versions v JOIN ja_messages m ON m.id=v.msg
+            WHERE v.availability='pending' AND due<=? AND m.retain_until>?
+            ORDER BY due,v.id LIMIT 16""", (now, now)).fetchall()
+        if not rows:
+            return None
+        used = self.db.execute("SELECT COALESCE(SUM(length(media)),0) FROM ja_versions").fetchone()[0]
+        free = shutil.disk_usage(folder).free if folder else MAX_MEDIA+64*1024**2
+        disk = free - 64*1024**2
+        quota = MAX_MEDIA - used
+        budget = min(limit, MAX_FILE, max(0,(min(disk,quota)-1024)*3//4))
+        owner = self.store.get("owner")
+        for version, blob in rows:
+            data = self.store.unpack(blob)
+            cid = data["business_connection_id"]
+            if not self.access.allowed(owner,data["chat_id"]) or not self.access.connected(cid):
+                with self.db:
+                    self.db.execute("UPDATE ja_versions SET due=? WHERE id=? AND availability='pending'",(now+60,version))
+                continue
+            size = data.get("file_size",0)
+            if not budget or size>budget:
+                reason = "disk_reserve" if disk<quota else "quota"
+                if size>MAX_FILE:
+                    reason = "telegram_size_limit"
+                elif size>limit:
+                    reason = "file_too_large"
+                with self.db:
+                    self.db.execute("UPDATE ja_versions SET availability=? WHERE id=? AND availability='pending'",(reason,version))
+                continue
+            return version,data["file_id"],size or budget
+        return None
+
     def step(self, fetch, limit=MAX_FILE):
         now = int(time.time())
         if self.future is not None:
@@ -622,27 +676,13 @@ class DialogArchive:
                 return True
             self.future = None
             self.finish_fetch(version, task, now)
-        row = self.db.execute("""SELECT v.id,v.data FROM ja_versions v JOIN ja_messages m ON m.id=v.msg
-                                 WHERE v.availability='pending' AND due<=? AND m.retain_until>?
-                                 ORDER BY due,v.id LIMIT 1""", (now, now)).fetchone()
+        row = self.candidate(self.disk_folder,limit)
         if row is None:
             return False
-        version, blob = row
-        data = self.store.unpack(blob)
-        if self.store.get("conn", data["business_connection_id"]) is not True:
-            with self.db:
-                self.db.execute("UPDATE ja_versions SET availability='file_unavailable' WHERE id=?", (version,))
-            return False
-        consumption = self.db.execute("SELECT COALESCE(SUM(length(media)),0) FROM ja_versions").fetchone()[0]
-        free = shutil.disk_usage(self.disk_folder).free if self.disk_folder else MAX_MEDIA
-        budget = min(limit, max(0, (min(MAX_MEDIA - consumption, free - 64 * 1024 * 1024) - 1024) * 3 // 4))
-        if budget <= 0:
-            with self.db:
-                self.db.execute("UPDATE ja_versions SET availability='quota' WHERE id=?", (version,))
-            return False
+        version, file_id, budget = row
         if self.worker is None:
             self.worker = ThreadPoolExecutor(max_workers=1, thread_name_prefix="journal-media")
-        self.future = (version, self.worker.submit(fetch, data["file_id"], budget))
+        self.future = (version, self.worker.submit(fetch, file_id, budget))
         return True
 
     def defer_capacity(self, version):
@@ -654,7 +694,7 @@ class DialogArchive:
 
     def finish_fetch(self, version, task, now):
         row = self.db.execute("""SELECT v.attempts,v.data FROM ja_versions v JOIN ja_messages m ON m.id=v.msg
-                                WHERE v.id=? AND m.retain_until>?""", (version, now)).fetchone()
+                                WHERE v.id=? AND v.availability='pending' AND m.retain_until>?""", (version, now)).fetchone()
         if not row:
             return
         context = self.store.unpack(row[1])
@@ -663,8 +703,12 @@ class DialogArchive:
             return
         try:
             data, suffix = task.result()
+            if not data or len(data)>MAX_FILE or (context.get("file_size") and len(data)!=context["file_size"]):
+                raise OSError("incomplete_file")
         except Exception as error:
             status, retry, delay = failure(error)
+            if getattr(error,"category",None)=="incomplete_file" or str(error)=="incomplete_file":
+                status, retry = "incomplete_file", True
             attempts = row[0] + 1
             if retry and attempts < 5:
                 status = "pending"

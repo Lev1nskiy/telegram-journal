@@ -1,6 +1,6 @@
 # Telegram Journal · 2.5.3 RC (рабочий номер)
 
-[Изменения, подключение и допуск](docs/NEXT_RELEASE.md) · [Story Insights](docs/STORY_INSIGHTS.md)
+[Кандидат 2.5.4 RC](docs/RELEASE_254.md) · [Подключение](docs/START_254.md) · [Статус Story Insights](docs/STORY_INSIGHTS.md)
 
 ## Предыдущая версия 2.5.2 RC
 
