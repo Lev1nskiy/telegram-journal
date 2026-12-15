@@ -41,7 +41,7 @@
 
 ## 3. Инфраструктурный аудит
 
-Read-only проверка production VPS: публично слушает только SSH; HTTP/HTTPS (80/443), reverse proxy (nginx/caddy/apache/traefik) и пользовательский веб-сервис отсутствуют; домен и TLS-сертификат для Journal не настроены. Дополнительные порты не открывались, production не изменялся.
+Read-only проверка production VPS: публично слушают только SSH (порт 22) и локальный системный DNS; TCP-порты 80/443 не открыты, активного reverse proxy (nginx/caddy/apache/traefik) и пользовательского веб-сервиса нет; домен и TLS-сертификат для Journal не настроены (каталог `/etc/apache2` может присутствовать в образе, но служба не запущена и не слушает порты). Дополнительные порты не открывались, production не изменялся.
 
 Для отклонённой веб-страницы 2FA потребовались бы домен, доверенный TLS, reverse proxy и защита целостности JS, но это не устраняет фундаментальный риск сбора постоянного пароля. Поэтому инфраструктура не создавалась. Если владелец отдельно выберет локальный доверенный клиент для 2FA, публичный HTTPS-сервис Journal для пароля не потребуется. Любое будущее веб-развёртывание требует отдельного согласования, домена, сертификата, firewall и запрета логирования тел запросов.
 
@@ -51,13 +51,13 @@ Read-only проверка production VPS: публично слушает то�
 
 ## 5. Проверки и статус готовности
 
-- Локальный переносимый прогон `qa/local_qa_2511.py`: PASS в области `PORTABLE_FUNCTIONAL` (Windows), 0 fail/errors/skip; отчёт привязан к точному коммиту. Windows-прогон не заменяет Linux gates.
-- Linux gates `regression`, `memory`, `lifecycle`, `manifest` выполняются/проверяются через GitHub Actions на Ubuntu 24.04 для точного SHA; результаты фиксируются в релизном комплекте.
-- Изоляция профилей, backup, migration, restore и автоматический откат проверяются изолированной Linux-репетицией `qa/run_hosted_release_2551.sh` с baseline 2.5.5 RC.
+- Локальный переносимый прогон `qa/local_qa_2511.py`: PASS в области `PORTABLE_FUNCTIONAL` (Windows), **684/684**, 0 fail/errors/skip, чистый checkout точного коммита. Windows-прогон не заменяет Linux gates.
+- GitHub Actions workflow **Journal 2.5.5.1 RC** (`.github/workflows/rc2551.yml`) на Ubuntu 24.04 выполнен на точном SHA ветки `opencode/2.5.5.1`: jobs `verify (regression)`, `verify (memory)`, `verify (lifecycle)` — `success`. В каждом job прошли `bash -n ops/install_2551.sh` и `tools/release_manifest.py verify --archive --root .`. Regression на Linux прошёл `qa/local_qa_2511.py` с проверкой `working_tree_dirty=false`, `skip=0`; memory gates прошли `qa/gates_254.py`; lifecycle прошёл `qa/run_hosted_release_255.sh ... 2551` с baseline 2.5.5 RC (изоляция профилей, backup, backup verification/restore, migration, candidate runtime/restart, ambiguous delivery guard, rollback, automatic rollback on error, reinstall, original key). Публичные check-runs и run/artifacts привязаны к точному SHA и сохранены в GitHub.
 - Real Live QA авторизации с 2FA **не проводится**: небезопасная архитектура отклонена и удалена. Безопасная альтернатива для 2FA требует отдельного решения и локального доверенного клиента; поэтому `story_live_2fa` имеет статус `NOT_VERIFIED`/`BLOCKED`, а исходная цель «серверная самостоятельная авторизация с 2FA» не достигнута.
 - Визуальная проверка Custom Emoji (`emoji_clients`) требует реального просмотра в Telegram; `voice_quality` и `digest_quality` остаются `NOT_VERIFIED` согласно согласованному `deferred_noncritical`.
+- Инфраструктурный аудит выполнен read-only; новых публичных сервисов, доменов, сертификатов и изменений production нет.
 
-**Итоговый статус:** **NO_GO** для `READY_TO_DEPLOY` по совокупности требований: P0-цель с 2FA не имеет безопасной официальной серверной реализации и не включена; Live QA 2FA и реальная визуальная проверка иконок не выполнены. Релизный комплект с P1-исправлением и Linux-отчётами можно использовать как основу для отдельного решения владельца, но подменять факты и объявлять `READY_TO_DEPLOY` запрещено. Политика допуска владельца — внешняя root-owned `/etc/telegram-journal/release-2551-approval.json` (0600), шаблон не является подписью.
+**Итоговый статус:** **NO_GO** для `READY_TO_DEPLOY` по совокупности требований: P0-цель с 2FA не имеет безопасной официальной серверной реализации и не включена; `story_live` и реальная визуальная проверка иконок не выполнены. Linux regression/memory/lifecycle/manifest и переносимые проверки закрыты на точном SHA; их отчёты и CI run сохранены в комплекте. Релизный комплект с P1-исправлением и Linux-отчётами можно использовать как основу для отдельного решения владельца, но подменять факты и объявлять `READY_TO_DEPLOY` запрещено. Политика допуска владельца — внешняя root-owned `/etc/telegram-journal/release-2551-approval.json` (0600), шаблон не является подписью.
 
 ## 6. Установка и возврат
 
