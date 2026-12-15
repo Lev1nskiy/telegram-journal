@@ -1,6 +1,6 @@
 # Telegram Journal 2.5.5 RC
 
-Ветка release/servercheap-2.5.5 и [PR №26](https://github.com/Lev1nskiy/telegram-journal/pull/26) основаны на установленной 2.5.4 RC, 597e32397071356cf407a097a7d24a36da617b64. Допуск закрыт. Новая версия на сервер не устанавливалась.
+Ветка release/servercheap-2.5.5 и [PR №26](https://github.com/Lev1nskiy/telegram-journal/pull/26) основаны на установленной 2.5.4 RC, 597e32397071356cf407a097a7d24a36da617b64. Технические gates на коммите `3266e29099a6873053cc36ed3e444fcc79c2ecc9` закрыты, Live QA Story Insights пройден на 78 историях двух профилей. Комплект готов к независимому решению владельца; новая версия на сервер не устанавливалась. [Фактические доказательства](RELEASE_255_EVIDENCE.md).
 
 ## Что увидит пользователь после выпуска
 
