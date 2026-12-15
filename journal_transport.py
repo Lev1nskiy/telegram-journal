@@ -79,7 +79,7 @@ class AsyncTelegram:
                 elif code==400:
                     category=('telegram_size_limit' if method == 'getFile' and 'file is too big' in description else
                               'message_not_modified' if 'message is not modified' in description else
-                              'custom_emoji_rejected' if any(token in description for token in ('custom_emoji_invalid','premium_account_required','custom emoji is not allowed','invalid custom emoji identifier','button_icon_invalid')) else
+                              'custom_emoji_rejected' if any(token in description for token in ('custom_emoji','custom emoji','premium_account_required','button_icon','button icon')) else
                               'edit_unavailable' if method.startswith('editMessage') and any(v in description for v in ('message to edit not found',"message can't be edited",'message can not be edited')) else
                               'private_chat_unavailable' if 'chat not found' in description else
                               'invalid_attachment' if any(v in description for v in ('file identifier','file_id','file is too big','wrong file')) else 'message_invalid')

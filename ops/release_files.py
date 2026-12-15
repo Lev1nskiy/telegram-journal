@@ -46,9 +46,12 @@ def manifest(root):
     version_source=(root/'bot_22_experimental.py').read_text(encoding='utf-8')
     rc254='VERSION = "2.5.4 RC"' in version_source
     rc255='VERSION = "2.5.5 RC"' in version_source
+    rc2551='VERSION = "2.5.5.1 RC"' in version_source
     if rc255 and not {'ops/install_255.sh','story_service.py','story_bridge.py','story_schedule.py','morning_wishes.py','morning_briefing.py','ios_icons.json','voice_intelligence.py','qa/audit_context_254.py','archive_media.py','memory_context_v3.py'}<=files.keys():
         raise ValueError('Неполный релиз 2.5.5')
-    candidate_next=rc255 or rc254 or 'VERSION = "2.5.3 RC"' in version_source
+    if rc2551 and not {'ops/install_2551.sh','story_auth.py','story_auth.html','story_auth.js','story_auth.css','story_service.py','story_bridge.py','journal_icons.py','journal_transport.py','qa/test_story_auth_2551.py','qa/test_icons_2551.py'}<=files.keys():
+        raise ValueError('Неполный релиз 2.5.5.1')
+    candidate_next=rc2551 or rc255 or rc254 or 'VERSION = "2.5.3 RC"' in version_source
     if rc254 and not {'ops/install_254.sh','story_service.py','story_bridge.py','qa/audit_context_254.py','archive_media.py','memory_context_v3.py'}<=files.keys():
         raise ValueError('Неполный релиз 2.5.4')
     candidate_252=candidate_next or 'VERSION = "2.5.2 RC"' in version_source

@@ -116,16 +116,18 @@ class Schedule(unittest.TestCase):
         self.assertGreater(retry(4),retry(1))
 
     def test_policy(self):
-        src=(Path(__file__).resolve().parents[1]/"ops/install_255.sh").read_text()
-        block=src[src.index("mandatory="):src.index("source=base/")]
+        root = Path(__file__).resolve().parents[1]
         optional=["digest_quality","emoji_clients","voice_quality"]
-        def validate(override, approval):
-            checks=dict.fromkeys(["regression","memory","manifest","lifecycle","story_live"],"PASS")
-            checks.update(dict.fromkeys(optional,"NOT_VERIFIED"))
-            checks.update(override)
-            exec(block,dict(e=dict(checks=checks,deferred_noncritical=optional),
-                            p=dict(deferred_noncritical=approval),sys=__import__("sys")))
-        validate({},optional)
-        for changes, decision in [({},[]),({"story_live":"PARTIAL"},optional),
-                                  ({"voice_quality":"FAIL"},optional),({"security":"FAIL"},optional)]:
-            with self.assertRaises(SystemExit):validate(changes,decision)
+        for name in ("ops/install_255.sh", "ops/install_2551.sh"):
+            src=(root/name).read_text()
+            block=src[src.index("mandatory="):src.index("source=base/")]
+            def validate(override, approval):
+                checks=dict.fromkeys(["regression","memory","manifest","lifecycle","story_live"],"PASS")
+                checks.update(dict.fromkeys(optional,"NOT_VERIFIED"))
+                checks.update(override)
+                exec(block,dict(e=dict(checks=checks,deferred_noncritical=optional),
+                                p=dict(deferred_noncritical=approval),sys=__import__("sys")))
+            validate({},optional)
+            for changes, decision in [({},[]),({"story_live":"PARTIAL"},optional),
+                                      ({"voice_quality":"FAIL"},optional),({"security":"FAIL"},optional)]:
+                with self.assertRaises(SystemExit):validate(changes,decision)

@@ -84,8 +84,16 @@ class Ledger:
 
 def send_one(client,token,chat,text):
     # Никогда не выводим исключение HTTP: URL содержит секрет.
+    payload={'chat_id':chat,'text':text,'protect_content':True}
     try:
-        response=client.post('https://api.telegram.org/bot'+token+'/sendMessage',json={'chat_id':chat,'text':text,'protect_content':True},timeout=15)
+        from journal_icons import IconDispatch
+        styled=IconDispatch.configured().compose({'chat_id':chat,'text':text})
+        if isinstance(styled,dict):
+            payload.update({k:v for k,v in styled.items() if k!='chat_id'})
+    except Exception:
+        pass
+    try:
+        response=client.post('https://api.telegram.org/bot'+token+'/sendMessage',json=payload,timeout=15)
         result=response.json()
     except Exception:return 'UNKNOWN_DELIVERY',None
     if response.status_code==200 and result.get('ok') is True:return 'API_ACCEPTED',200
