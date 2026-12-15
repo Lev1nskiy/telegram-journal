@@ -18,12 +18,20 @@ PATTERNS = [(name,re.compile(pattern,re.I)) for name,pattern in RULES]
 def summarize(text, quality='GOOD'):
     if quality != 'GOOD' or not isinstance(text,str) or not text.strip():
         return 'Речь распознана неуверенно. Сверься с записью.'
+    if re.fullmatch(r'\s*(?:продолжение следует|спасибо за просмотр|субтитры[^.!?]*)[.!?… ]*',text,re.I):
+        return 'Возможная заставка или шум. Сверься с записью.'
     unique = {}
+    # Смена намерения в непрерывной речи даже при отсутствии пунктуации ASR.
+    text=re.sub(r'\s+(?=(?:а ещё|и ещё|нет подожди|точнее|отбой|на самом деле)\b)','\n',text,flags=re.I)
     for part in re.split(r'(?<=[.!?;])\s+|\n+|,\s+(?=(?:точнее|отбой|ещё надо|вместо этого)\b)',text, flags=re.I):
         part = FILLER.sub('',part.strip())
+        part = re.sub(r'[, ]+(?:блин|бля(?:дь|ть)?|э+м*)[.!?… ]*$','',part,flags=re.I)
         key = ' '.join(re.findall(r'\w+',part.lower().replace('ё','е')))
         if not key or key in ('ага','спасибо','пока','ну','эм','вот','привет','блин'):continue
         label = next((name for name,rule in PATTERNS if rule.search(part)), 'Суть')
+        if re.search(r'\bнет,\s+',part,re.I):label='Поправка'
+        if re.search(r'\b(?:возможно|наверное|может быть|не уверен|если получится)\b',key) or '?' in part:
+            label='Вопрос или предположение'
         if re.search(r'\b(?:не|нет|нельзя|без)\b',key) and label in ('Договорённость','Просьба или план'):
             label='Уточнение'
         unique.setdefault(key,(label,part,{w[:6] for w in key.split() if len(w)>3}))
@@ -52,6 +60,8 @@ def summarize(text, quality='GOOD'):
             output.append('Длинная фраза без пауз. Открой расшифровку.')
             continue
         output.append(label+' — '+part)
+    if any(label=='Поправка' for label,_,_ in rows):
+        output.insert(0,'Есть поправка. Сверь исходную формулировку перед действием.')
     if len(chosen)<len(rows):output.append('Часть подробностей осталась в расшифровке.')
     return '\n'.join(output)
 

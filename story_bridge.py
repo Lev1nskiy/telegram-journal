@@ -77,7 +77,7 @@ class Vault:
 
     def due(self, busy, capacity):
         with self.lock:
-            rows = self.db.execute("SELECT k,data FROM profiles WHERE due<=? ORDER BY due LIMIT ?",
+            rows = self.db.execute("SELECT k,data FROM profiles WHERE due<=? ORDER BY due,k LIMIT ?",
                                    (int(time.time()), capacity+len(busy))).fetchall()
             result = []
             for k, blob in rows:

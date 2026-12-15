@@ -29,7 +29,6 @@ def configure(runtime):
     root = Path("/var/lib/telegram-journal-stories")
     if root.is_symlink() or root.stat().st_uid != os.getuid() or root.stat().st_mode & 0o077:
         raise PermissionError("STORY_STORAGE")
-    sys.path.append("/opt/journal-story-deps-253")
     import segno
     import telethon
     if (root/"profiles.sqlite").is_symlink():
@@ -49,8 +48,8 @@ def notice(story, row, now):
             f"Обнаружено — {stamp(now)}\nЗаписи нет в двух полных списках подряд. Причина неизвестна.")
 
 
-def compare(old, rows, now, expiry):
-    previous = old if old and 0 <= now-old["at"] <= 360 and old["expiry"] == expiry else {}
+def compare(old, rows, now, expiry, *, max_age=360):
+    previous = old if old and 0 <= now-old["at"] <= max_age and old["expiry"] == expiry else {}
     current = [[v.user_id, clean(v.name), v.username, int(v.viewed.timestamp()) if v.viewed else 0]
                for v in rows.values()]
     missing = [v for v in previous.get("seen", []) if v[0] not in rows]
@@ -66,6 +65,7 @@ async def inspect_stories(client, data, allowed):
     stories = [item for item,kind in found.values()]
     now = int(time.time())
     cache, notices = {}, []
+    max_age=min(3600,max(360,data.get("planned",0)+60))
     budget = MAX_ROWS
     incomplete = False
     # Циклическое распределение длинных списков историй между проверками.
@@ -88,6 +88,9 @@ async def inspect_stories(client, data, allowed):
                 raise Incomplete
             page = await client(functions.stories.GetStoryViewsListRequest(
                 peer=peer, id=item.id, offset=offset, limit=100))
+            if (not hasattr(page,"next_offset") or type(page.count)!=int or
+                    (page.next_offset is not None and not isinstance(page.next_offset,str))):
+                raise Incomplete
             if page.count > budget or any(not isinstance(v, types.StoryView) for v in page.views):
                 raise Incomplete
             return page
@@ -103,10 +106,11 @@ async def inspect_stories(client, data, allowed):
         if not old or old.get("boundary")!=boundary:
             old=None
         if old:old["expiry"]=expiry
-        cache[sid], absent = compare(old, rows, now, expiry)
+        cache[sid], absent = compare(old, rows, now, expiry,max_age=max_age)
         cache[sid]["boundary"]=boundary
+        # Отдельный срок жизни оповещения. Перед выдачей сервер повторно проверяет эпоху.
         for row in absent:
-            notices.append((sid, row, expiry, now))
+            notices.append((sid, row, min(expiry,now+360), now))
         if not budget:
             break
     if scanned < len(stories):
@@ -302,6 +306,7 @@ class Service:
                     data["session"] = client.session.save()
                     await self.runtime.profile_work(owner,queue,self.vault,data,notices,None)
                     if self.valid(data):
+                        data["planned"]=delay
                         data["failures"]=0
                         self.vault.commit(data,delay)
                         self.completed += 1
@@ -309,7 +314,7 @@ class Service:
         except (errors.UnauthorizedError, errors.AuthKeyDuplicatedError):
             await self.finish(data, "Сеанс завершён. Для нового входа — /login.")
             return
-        except errors.FloodWaitError as exc:
+        except (errors.FloodWaitError,errors.FloodPremiumWaitError) as exc:
             delay = max(delay, exc.seconds+2)
         except Exception:
             self.errors += 1
@@ -323,7 +328,7 @@ class Service:
         if self.valid(data):
             data["failures"]=min(5,data.get("failures",0)+1)
             delay=max(delay,120*2**(data["failures"]-1))
-            data.update(pause=True, snapshots={})
+            data.update(pause=True, snapshots={},planned=0)
             self.vault.commit(data, delay)
 
     async def finish(self, data, message):

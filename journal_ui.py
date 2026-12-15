@@ -66,7 +66,7 @@ class JournalUI:
             sources = []
             if state.get('chat') is not None:
                 sources = [(state['chat'], state['expires'])]
-            elif state['kind'] == 'tasks':
+            elif state['kind'] in ('tasks','digest'):
                 sources = [(i['chat'],i['deadline']) for i in self.store.memory.rows(owner)
                            if self.task_allowed(owner,i)]
             elif state['kind']=='results':
@@ -79,7 +79,7 @@ class JournalUI:
             job_id=self.archive.queue_boundary()
             for version,data,deadline in self.result_rows(state):
                 self.store.db.execute('INSERT OR IGNORE INTO ju_delivery VALUES (?,?,?)',(job_id,self.archive.scope(owner,data['chat_id']),self.store.index(('ui_version',version))))
-        if state and state['kind']=='tasks':
+        if state and state['kind'] in ('tasks','digest'):
             job_id=self.archive.queue_boundary()
             for item in self.store.memory.rows(owner):
                 if self.task_allowed(owner,item):

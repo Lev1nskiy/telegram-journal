@@ -110,6 +110,14 @@ validate "$app" "$original"
 trusted "$(dirname "$drop")"
 [[ ! -e $drop && ! -L $drop ]]
 trusted /opt
+config=/etc/telegram-journal/story.json
+trusted "$config"
+[[ $(stat -c %a "$config") == 600 ]]
+/usr/bin/python3 -I - "$config" <<'PY'
+import sys,json,re,base64
+cfg=json.load(open(sys.argv[1]))
+if not (type(cfg['api_id']) is int and cfg['api_id']>0 and re.fullmatch('[a-f0-9]{32}',cfg['api_hash']) and len(base64.b64decode(cfg['key'],validate=True))==32):sys.exit(1)
+PY
 if [[ ! -e $runtime ]]; then
     ( umask 022; /usr/bin/python3 -I -m venv "$runtime" )
 fi
@@ -117,6 +125,8 @@ trusted "$runtime"
 [[ -z $(find "$runtime" \( ! -user root -o \( ! -type l -a -perm /022 \) \) -print -quit) ]]
 while IFS= read -r -d '' link; do trusted "$(realpath "$link")"; done < <(find "$runtime" -type l -print0)
 ( umask 022; env -i PATH="$PATH" HOME=/root "$py" -IB -m pip install --disable-pip-version-check -r "$stage/requirements.lock" )
+( umask 022; env -i PATH="$PATH" HOME=/root "$py" -IB -m pip install --disable-pip-version-check --no-deps --require-hashes -r "$stage/requirements-story.lock" )
+runuser -u journal -- "$py" -IB -c 'import telethon,segno'
 "$py" -IB "$stage/ops/search_model_assets.py" --registry "$stage/search_models.json"
 runuser -u journal -- "$py" -IB "$stage/ops/check_search_model.py"
 runuser -u journal -- "$py" -IB "$stage/ops/deployment_smoke.py"
@@ -143,6 +153,9 @@ cat > "$work/release255.conf" <<'EOF'
 [Unit]
 Description=Telegram Journal 2.5.5 RC
 [Service]
+LoadCredential=journal-story:/etc/telegram-journal/story.json
+StateDirectory=telegram-journal-stories
+StateDirectoryMode=0700
 ExecStart=
 ExecStart=/opt/journal-runtime-2.5.5/bin/python /opt/telegram-journal/app/bot_22_experimental.py
 EOF

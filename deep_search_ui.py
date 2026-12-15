@@ -63,8 +63,8 @@ def render(search,token,state):
            'Чат: '+escaped_clip(data.get('chat_title') or 'Разрешённый личный диалог',120)]
     voice_nav=[]
     if variant=='transcript' and source.get('transcript'):
-        from voice_intelligence import pages
-        chunks=pages(source['transcript'])
+        from voice_intelligence import pages as transcript_pages
+        chunks=transcript_pages(source['transcript'])
         idx=max(0,min(state.get('voice_page',0),len(chunks)-1))
         lines.extend([f'<b>Расшифровка · {idx+1}/{len(chunks)}</b>',quote(chunks[idx])])
         if idx:voice_nav.append(b('← Текст',f'voice.{idx-1}'))
@@ -73,6 +73,7 @@ def render(search,token,state):
     elif variant=='message' and source.get('transcript'):
         from voice_intelligence import summarize,previous_voice
         lines.extend(['<b>Голосовое · кратко</b>',quote(escaped_clip(summarize(source['transcript'],source.get('asr_quality')),1550))])
+        lines.append('Речь распознана автоматически. Проверь отрицания и сроки по записи.')
         parent=previous_voice(search,source)
         if parent:
             refs.append(parent)

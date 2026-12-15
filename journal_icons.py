@@ -41,7 +41,7 @@ SERVICE_HEADINGS = {
     "Настройки": "settings",
 }
 BUTTON_ACTIONS = {
-    "voice":"audio","detail.transcript":"audio","detail.message":"audio","view":"tasks","brief":"morning","nav.search":"search","detail.prev":"back","detail.next":"forward","context":"contacts",
+    "pick":"search","open":"source","stop":"warning","preview":"info","digest":"morning","voice":"audio","detail.transcript":"audio","detail.message":"audio","view":"tasks","brief":"morning","nav.search":"search","detail.prev":"back","detail.next":"forward","context":"contacts",
     "chats": "contacts", "directory.input": "search", "directory.favorite": "favorite",
     "directory.recent": "recent", "period": "calendar", "filters": "filter",
     "mode.hybrid": "deep_search", "mode.semantic": "memory", "mode.exact": "exact",
@@ -56,7 +56,7 @@ BUTTON_ACTIONS = {
 }
 CALLBACK = re.compile(r"(?:ds|ju|jb):[0-9a-f]{12}:[0-9]{1,8}:([a-z0-9_.-]{1,39})")
 PLATFORM_BUTTONS = {"Мои чаты":"contacts", "Выбрать диалог":"contacts", "Родные настройки Telegram":"settings"}
-CARD_ICONS = {"home":"home","edit":"edit","deleted":"delete","task":"tasks","tasks":"tasks",
+CARD_ICONS = {"digest":"morning","home":"home","edit":"edit","deleted":"delete","task":"tasks","tasks":"tasks",
               "settings":"settings","results":"search","briefing":"morning","prompt":"info"}
 PLAIN_ICONS = (
     (("ошибка", "не удалось", "Telegram отклонил"),"error"),
@@ -166,6 +166,7 @@ class IconDispatch:
 
     def compose(self, params, semantic=None):
         if len(str(params.get("text","")).encode("utf-16-le"))>8100:return params
+        if params.get("business_connection_id"):return params
         if not self.available or self.mode == "STANDARD" or self.disabled_until > self.now():
             return params
         output = params
@@ -182,6 +183,11 @@ class IconDispatch:
             icon = self.registry.custom(semantic)
             mode = params.get("parse_mode")
             if icon and mode in (None, "HTML"):
+                if text.startswith('⏰ Напоминание') and self.registry.custom('reminders'):
+                    icon=self.registry.custom('reminders')
+                    text=text[2:]
+                elif text.startswith('📌 ') and semantic=='tasks':
+                    text=text[2:]
                 prefix = icon.fallback + " "
                 text = text[len(prefix):] if text.startswith(prefix) else text
                 if text.startswith("<b>"+prefix) and mode=="HTML":
@@ -207,12 +213,16 @@ class IconDispatch:
                     icon = self.registry.custom(key)
                     if not icon:
                         continue
+                    if keyboard_type=="keyboard" and not button.get("request_chat"):
+                        continue
                     if converted is None:
                         converted = deepcopy(markup)
                     new = converted[keyboard_type][i][j]
                     label = new["text"]
                     prefix = icon.fallback + " "
-                    new["text"] = label[len(prefix):] if label.startswith(prefix) else label
+                    if keyboard_type=="inline_keyboard":
+                        clean=re.sub(r'^(?:📋|📌|🔴|⚙️|🔗|💬|⬆️|⬇️|→|←|🔎|🔍|📁|🧠|⏰|🔔) +','',label)
+                        new["text"] = (label[len(prefix):] if label.startswith(prefix) else clean) or label
                     new["icon_custom_emoji_id"] = icon.custom_id
             if converted is not None:
                 output = dict(output, reply_markup=converted)

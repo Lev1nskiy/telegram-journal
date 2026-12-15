@@ -1,6 +1,10 @@
-# Telegram Journal · 2.5.3 RC (рабочий номер)
+# Telegram Journal · 2.5.5 RC
 
-[Кандидат 2.5.4 RC](docs/RELEASE_254.md) · [Подключение](docs/START_254.md) · [Статус Story Insights](docs/STORY_INSIGHTS.md)
+[Изменения и установка](docs/RELEASE_255.md) · [Нагрузка Story Insights](docs/STORY_RATE_255.md) · [PR №26](https://github.com/Lev1nskiy/telegram-journal/pull/26)
+
+Кандидат проходит проверку. Допуск закрыт до Live QA и проверки оформления на устройствах. На рабочем VPS остаётся 2.5.4 RC.
+
+[Установленная версия 2.5.4 RC](docs/RELEASE_254.md) · [Подключение](docs/START_254.md) · [Статус Story Insights](docs/STORY_INSIGHTS.md)
 
 ## Предыдущая версия 2.5.2 RC
 

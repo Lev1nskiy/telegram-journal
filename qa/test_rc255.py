@@ -27,6 +27,11 @@ class Quality(unittest.TestCase):
                 if ' — ' in row:self.assertIn(row.split(' — ',1)[1],text)
         self.assertNotIn('задача',summarize('задача','LOW'))
 
+    def test_noise_and_negation(self):
+        self.assertIn('шум',summarize(' Продолжение следует...'))
+        self.assertNotIn('блядь',summarize('Скинь документ, блядь!'))
+        self.assertIn('не отправляй',summarize('Только не отправляй это сейчас.'))
+
     def test_original(self):
         raw='🌍<>&'*3000
         self.assertEqual(html.unescape(''.join(pages(raw))),raw)
@@ -41,6 +46,20 @@ class Quality(unittest.TestCase):
         self.assertIn('tg-emoji',out['text'])
         self.assertIn('icon_custom_emoji_id',out['reply_markup']['inline_keyboard'][0][0])
         self.assertEqual(out['reply_markup']['inline_keyboard'][0][0]['callback_data'],'ju:0123456789ab:1:view.all')
+
+    def test_detail_and_full_text(self):
+        from deep_search_ui import render
+        ref=dict(version=1,reason="реплика")
+        data=dict(sent_at=time.time(),media_type='voice')
+        source=dict(data=data,availability='stored',transcript="Пришли письмо. "+'я'*3000,asr_quality='GOOD')
+        search=NS(visible=lambda s:[(ref,source)],zone=lambda owner:'UTC',
+                  callback_data=lambda token,state,action:action,archive=NS(author=lambda _: 'Тест'))
+        state=dict(view='detail',owner=11,selected=ref)
+        self.assertIn("кратко",render(search,'token',state)[0].text)
+        state.update(detail_mode='transcript',voice_page=1)
+        self.assertIn("2/2",render(search,'token',state)[0].text)
+        search.visible=lambda s:[]
+        self.assertNotIn("письмо",render(search,'token',state)[0].text)
 
     def test_book(self):
         self.assertGreaterEqual(len({wish(i) for i in range(len(DAWN)*len(DAY))}),10000)
@@ -81,3 +100,34 @@ class Story(unittest.IsolatedAsyncioTestCase):
             return NS(count=0,views=[],users=[],next_offset=None)
         self.assertEqual(await inspect_stories(rpc,data,lambda:True),[])
         self.assertEqual({v['boundary'][1] for v in data['snapshots'].values()},{'active','archive','profile','pinned'})
+        data['snapshots']['2']['missing']=[[91,'test','',1]]
+        data['premium']=False
+        self.assertEqual(await inspect_stories(rpc,data,lambda:True),[])
+        async def broken(req):
+            if isinstance(req,functions.stories.GetStoryViewsListRequest):
+                return NS(count=1,views=[],users=[],next_offset='bad')
+            return await rpc(req)
+        self.assertEqual(await inspect_stories(broken,data,lambda:True),[])
+        self.assertFalse(data['snapshots'])
+        self.assertTrue(data['pause'])
+
+
+from qa import test_broadcast_runtime_247 as news,test_broadcast_runtime_248 as slow,test_voice_intelligence as voice
+
+
+class UnicodeOnly:
+    async def asyncSetUp(self):
+        await super().asyncSetUp()
+        self.runtime.icons.mode='STANDARD'
+
+
+class NewsFallback(UnicodeOnly,news.BroadcastRuntimeTest):
+    pass
+
+
+class SlowFallback(UnicodeOnly,slow.BroadcastRuntimeTest):
+    pass
+
+
+class ReminderFallback(UnicodeOnly,voice.VoiceConcurrencyTest):
+    pass

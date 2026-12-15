@@ -158,7 +158,10 @@ class BroadcastManager:
         import json
         campaign['audience_digest']=sha256(json.dumps(sorted(audience['addresses'].items())).encode()).hexdigest()
         campaign.update(previewed=campaign['revision'],recipient_count=audience['eligible'],audience_summary={k:v for k,v in audience.items() if k not in ('recipients','addresses')});self.save(campaign)
-        await self.enqueue(owner,campaign['method'],campaign['payload'])
+        preview=dict(campaign['payload'])
+        if campaign['method']=='sendMessage' and not preview.get('entities'):
+            preview['_journal_icon']='update' if campaign['category']=='release' else 'broadcast'
+        await self.enqueue(owner,campaign['method'],preview)
         reasons={'PROFILE_INCOMPLETE':'Неполные профили','NO_ACTIVE_CONNECTION':'Без активного подключения','NOTIFICATION_DISABLED':'Отключили категорию','BOT_BLOCKED':'Заблокировали бота','PRIVATE_CHAT_UNAVAILABLE':'Личный чат недоступен','PLATFORM_RESTRICTED':'Ограничены платформой','DELIVERY_UNKNOWN':'Нужна проверка доставки'}
         exclusions='\n'.join(f'{reasons[k]}: {v}' for k,v in audience['excluded'].items() if v)
         from broadcast_admin import campaign_keyboard

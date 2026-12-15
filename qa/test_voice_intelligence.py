@@ -497,10 +497,14 @@ class VoiceConcurrencyTest(unittest.IsolatedAsyncioTestCase):
 
             await self.runtime.work(22, advance)
             self.runtime.maintenance_after[22] = 0
+            expected="⏰ Напоминание\n"
+            if self.runtime.icons.mode!='STANDARD':
+                icon=self.runtime.icons.registry.custom('reminders')
+                expected=f'<tg-emoji emoji-id="{icon.custom_id}">{icon.sticker_emoji}</tg-emoji> Напоминание\n'
             await self.until(
                 lambda: any(
                     p.get("chat_id") == 22
-                    and p.get("text", "").startswith("⏰ Напоминание\n")
+                    and p.get("text", "").startswith(expected)
                     for _, _, p in self.api.sent
                 )
             )
