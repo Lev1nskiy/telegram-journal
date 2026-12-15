@@ -122,6 +122,8 @@ class JournalUI:
         callback = lambda action: self.cb(token, state, action)
         owner = state['owner']; memory = self.store.memory
         zone = memory.zone(owner)
+        if state['kind']=='digest':
+            return self.store.briefing.render(owner,page=state['page'],nav=callback) or Card('Открытых задач нет.',[])
         if state['kind'] in ('edit', 'deleted'):
             rows = self.versions(state); lookup = dict(rows)
             latest = lookup.get(state['latest']); previous = lookup.get(state['previous'])
@@ -253,7 +255,9 @@ class JournalUI:
             self.ack(owner,query,'Карточка устарела или недоступна. /tasks'); return True
         state['message'] = message['message_id']
         response = 'Готово.'
-        if action.startswith('brief.') and state['kind'] in ('settings','briefing'):
+        if state['kind']=='digest' and re.fullmatch(r'digest[.]\d{1,8}',action):
+            state['page']=int(action.split('.')[1])
+        elif action.startswith('brief.') and state['kind'] in ('settings','briefing'):
             response=self.store.briefing.action(owner,action,state,token)
         elif action == 'toggle' and state['kind'] == 'edit':
             state.update(collapsed=not state.get('collapsed'),page=0,history=False)

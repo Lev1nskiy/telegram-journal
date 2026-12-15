@@ -124,7 +124,7 @@ class SearchIndexManager:
             fingerprint = hashlib.sha256(blob + (transcript or b'')).hexdigest()
             return dict(version=version,ident=ident,scope=scope.hex(),identity=identity.hex(),revision=revision.hex(),
                         digest=fingerprint,expires=deadline,owner=owner,chat=chat,latest=latest,deleted=bool(deleted),
-                        data=data,availability=availability,transcript=transcription,text=raw[:MAX_TEXT],
+                        data=data,availability=availability,asr_quality=value.get('quality') if transcript else None,transcript=transcription,text=raw[:MAX_TEXT],
                         semantic_text=semantic[:MAX_TEXT],
                         truncated=len(raw)>MAX_TEXT,folded=normalize(raw[:MAX_TEXT]))
         except (InvalidToken, ValueError, KeyError, TypeError, json.JSONDecodeError):

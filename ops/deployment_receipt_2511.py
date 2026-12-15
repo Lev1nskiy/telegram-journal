@@ -102,7 +102,7 @@ def create_receipt(app, backup, commit, previous, environment="production", enab
     versions = [node.value.value for node in source.body if isinstance(node, ast.Assign)
                 and any(isinstance(t, ast.Name) and t.id == "VERSION" for t in node.targets)
                 and isinstance(node.value, ast.Constant)]
-    if versions not in (["2.5.2 RC"], ["2.5.3 RC"], ["2.5.4 RC"]):
+    if versions not in (["2.5.2 RC"], ["2.5.3 RC"], ["2.5.4 RC"], ["2.5.5 RC"]):
         raise ValueError("Установленная версия не поддерживается этим установщиком")
     if check(app / ".journal-health.json") != 0:
         raise ValueError("Health не подтверждён")

@@ -378,7 +378,17 @@ class BroadcastManager:
                     self.db.execute('INSERT INTO jb_recipient_rate VALUES (?,?) ON CONFLICT(recipient) DO UPDATE SET next_at=excluded.next_at',(recipient,now+1))
                     campaign.update(state='RUNNING',started=campaign.get('started',now));self.save(campaign)
                 claimed=True
-                await self.runtime.api.call(campaign['method'],chat_id=facts['private_chat_id'],**campaign['payload'])
+                params=dict(campaign['payload'],chat_id=facts['private_chat_id'])
+                icons=getattr(self.runtime,'icons',None)
+                if icons and icons.available and campaign['method']=='sendMessage' and not params.get('entities'):
+                    async def valid():
+                        fresh=await self.audience.resolve(recipient,campaign['category'],refresh=True)
+                        row=self.db.execute('SELECT state FROM jb_campaigns WHERE id=?',(ident,)).fetchone()
+                        return bool(row and row[0]=='RUNNING' and fresh['eligible'] and fresh['private_chat_id']==facts['private_chat_id'])
+                    await icons.send(self.runtime.api.call,self.runtime.bot.ApiError,campaign['method'],params,None,valid,
+                                     semantic='update' if campaign['category']=='release' else 'broadcast')
+                else:
+                    await self.runtime.api.call(campaign['method'],**params)
                 status='API_ACCEPTED'
             else:error_category=facts['reason']
         except asyncio.CancelledError:

@@ -61,7 +61,23 @@ def render(search,token,state):
     position,reference,source=found;data=source['data'];variant=state.get('detail_mode','message');refs=[source]
     lines=[f'<b>🔎 Результат {position+1} из {len(visible)}</b>',escaped_clip(search.archive.author(data),120),clock(data['sent_at'],zone),
            'Чат: '+escaped_clip(data.get('chat_title') or 'Разрешённый личный диалог',120)]
-    if variant in ('history','transcript'):
+    voice_nav=[]
+    if variant=='transcript' and source.get('transcript'):
+        from voice_intelligence import pages
+        chunks=pages(source['transcript'])
+        idx=max(0,min(state.get('voice_page',0),len(chunks)-1))
+        lines.extend([f'<b>Расшифровка · {idx+1}/{len(chunks)}</b>',quote(chunks[idx])])
+        if idx:voice_nav.append(b('← Текст',f'voice.{idx-1}'))
+        if idx+1<len(chunks):voice_nav.append(b('Текст →',f'voice.{idx+1}'))
+        voice_nav.append(b('Кратко','detail.message'))
+    elif variant=='message' and source.get('transcript'):
+        from voice_intelligence import summarize,previous_voice
+        lines.extend(['<b>Голосовое · кратко</b>',quote(escaped_clip(summarize(source['transcript'],source.get('asr_quality')),1550))])
+        parent=previous_voice(search,source)
+        if parent:
+            refs.append(parent)
+            lines.extend(['<b>В ответ на голосовое</b>',quote(escaped_clip(summarize(parent['transcript']),460))])
+    elif variant in ('history','transcript'):
         old,refs=search.render_legacy(token,state);lines=[old.text]
     elif variant=='context':
         from dialogue_state import reply_or_topic_score
@@ -100,7 +116,7 @@ def render(search,token,state):
     else:
         lines.extend(['\n<b>Сообщение</b>',quote(escaped_clip(data.get('message_text') or source.get('transcript') or data.get('file_name') or 'Медиа без подписи')),
                       '\nТип совпадения: '+escape(reference['reason'])])
-    keys=[]
+    keys=[voice_nav] if voice_nav else []
     if variant=='context':
         nav=[]
         if state['context_start']>0:nav.append(b('⬆️ Ранее','context.prev'))
@@ -110,7 +126,7 @@ def render(search,token,state):
     else:
         keys.append([b('💬 Контекст','detail.context'),b('🔗 Источник','detail.source')])
         extras=[b('История','detail.history')]
-        if source.get('transcript'):extras.append(b('Расшифровка','detail.transcript'))
+        if source.get('transcript') and variant!='transcript':extras.append(b('Расшифровка','detail.transcript'))
         keys.append(extras)
         if source['availability']=='stored' and data.get('media_type'):keys.append([b('Открыть вложение','download')])
         elif data.get('media_type') and source['availability'] != 'restricted':

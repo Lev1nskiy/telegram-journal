@@ -61,12 +61,9 @@ def compare(old, rows, now, expiry):
 async def inspect_stories(client, data, allowed):
     from telethon import functions, types
     peer = types.InputPeerSelf()
-    result = await client(functions.stories.GetPeerStoriesRequest(peer=peer))
-    if (not isinstance(result.stories.peer, types.PeerUser)
-            or result.stories.peer.user_id != data["owner"]):
-        raise Incomplete
-    stories = [s for s in result.stories.stories if isinstance(s, types.StoryItem)
-               and s.out and s.expire_date and s.expire_date.timestamp() > time.time()]
+    from story_schedule import catalog
+    found = await catalog(client,data,allowed,time.time())
+    stories = [item for item,kind in found.values()]
     now = int(time.time())
     cache, notices = {}, []
     budget = MAX_ROWS
@@ -81,7 +78,11 @@ async def inspect_stories(client, data, allowed):
             raise Incomplete
         scanned += 1
         sid = str(item.id)
-        expiry = int(item.expire_date.timestamp())
+        published_expiry = int(item.expire_date.timestamp())
+        category=found[item.id][1]
+        expiry=published_expiry if published_expiry>now else now+360
+        boundary=[published_expiry,category,data.get("premium"),published_expiry>now]
+
         async def fetch(offset):
             if not allowed():
                 raise Incomplete
@@ -99,7 +100,11 @@ async def inspect_stories(client, data, allowed):
             continue
         budget -= len(rows)
         old = data.get("snapshots",{}).get(sid)
+        if not old or old.get("boundary")!=boundary:
+            old=None
+        if old:old["expiry"]=expiry
         cache[sid], absent = compare(old, rows, now, expiry)
+        cache[sid]["boundary"]=boundary
         for row in absent:
             notices.append((sid, row, expiry, now))
         if not budget:
@@ -112,6 +117,9 @@ async def inspect_stories(client, data, allowed):
                 cache[str(item.id)] = old
     if sum(len(s["seen"])+len(s["missing"]) for s in cache.values()) > MAX_ROWS*2:
         raise Incomplete
+    same=cache.keys()==data.get("snapshots",{}).keys() and all(
+        v["seen"]==data["snapshots"][k]["seen"] and not v["missing"] for k,v in cache.items())
+    data["quiet"]=min(3,data.get("quiet",0)+1) if same and not incomplete and not notices else 0
     data.update(snapshots=cache, cursor=pos+scanned, pause=incomplete)
     if not incomplete:
         data["last"] = now
@@ -147,6 +155,8 @@ class Service:
         self.heartbeat = 0
         self.errors = 0
         self.completed = 0
+        from story_schedule import Pacer
+        self.pacer=Pacer()
 
     def health(self):
         return dict(enabled=True, busy=len(self.tasks), errors=self.errors,
@@ -272,16 +282,28 @@ class Service:
                         raise OSError("STORY_LOGOUT")
                     await self.finish(data, "Доступ отозван. Серверный сеанс удалён.")
                     return
+                await self.pacer.acquire()
                 me = await client.get_me()
                 if not me or me.id != owner or me.bot:
                     await self.finish(data, "Сеанс недействителен. " + REVOKE + " Вход — /login.")
                     return
-                notices = await inspect_stories(client, data, lambda:self.valid(data))
+                from story_schedule import interval
+                data.update(premium=bool(getattr(me,"premium",False)),calls=1)
+                async def request(req):
+                    await self.pacer.acquire()
+                    if not self.valid(data):raise Incomplete
+                    data["calls"]+=1
+                    return await client(req)
+                notices = await inspect_stories(request, data, lambda:self.valid(data))
+                with self.vault.lock:
+                    n,q=self.vault.db.execute("SELECT COUNT(*),COUNT(CASE WHEN due<=? THEN 1 END) FROM profiles",(time.time(),)).fetchone()
+                delay=interval(data,n,max(0,q-2),getattr(os,'getloadavg',lambda:(0,))()[0])
                 if self.valid(data):
                     data["session"] = client.session.save()
                     await self.runtime.profile_work(owner,queue,self.vault,data,notices,None)
                     if self.valid(data):
-                        self.vault.commit(data,90)
+                        data["failures"]=0
+                        self.vault.commit(data,delay)
                         self.completed += 1
                     return
         except (errors.UnauthorizedError, errors.AuthKeyDuplicatedError):
@@ -299,6 +321,8 @@ class Service:
                 except Exception:
                     self.errors += 1
         if self.valid(data):
+            data["failures"]=min(5,data.get("failures",0)+1)
+            delay=max(delay,120*2**(data["failures"]-1))
             data.update(pause=True, snapshots={})
             self.vault.commit(data, delay)
 

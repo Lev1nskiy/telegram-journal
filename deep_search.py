@@ -500,12 +500,14 @@ class DeepSearch(ArchiveSearch):
             target=position+(1 if action=='detail.next' else -1) if position is not None else -1
             if not 0<=target<len(visible):acknowledge('Соседний результат недоступен.');return True
             state.update(selected=visible[target][0],page=target//PAGE_SIZE,view='detail',detail_mode='message',context_shift=0)
+        elif re.fullmatch(r'voice[.]\d{1,5}',action) and state.get('detail_mode')=='transcript':
+            state.update(voice_page=int(action[6:]))
         elif action in ('context.prev','context.next'):
             state.update(view='detail',detail_mode='context',context_shift=state.get('context_shift',0)+(5 if action=='context.next' else -5))
         elif action.startswith(('open.','source.')):
             number=action.split('.')[1];visible=self.visible(state)
             if number.isdigit() and int(number)<len(state['results']) and any(ref==state['results'][int(number)] for ref,source in visible):state.update(selected=state['results'][int(number)],view='detail',detail_mode='context' if action.startswith('open.') else 'source')
-        elif action.startswith('detail.') and action[7:] in ('source','context','history','transcript','message'):state.update(view='detail',detail_mode=action[7:])
+        elif action.startswith('detail.') and action[7:] in ('source','context','history','transcript','message'):state.update(view='detail',detail_mode=action[7:],voice_page=0)
         elif action=='download':
             selected=state.get('selected') or {};source=self.index.read_source(selected.get('version',0))
             if source and source['digest']==selected.get('digest'):self.download(owner,source['version'])
