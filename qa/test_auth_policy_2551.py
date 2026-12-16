@@ -136,7 +136,7 @@ class AuthPolicy2551(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 check(policy_changes=changes)
 
-    def test_rollback_accepts_controlled_pending_before_or_after_receipt(self):
+    def test_rollback_accepts_baseline_receipt_of_interrupted_install(self):
         install = (ROOT / "ops" / "install_2551.sh").read_text(encoding="utf-8")
         start = install.index("rollback_guard() {")
         end = install.index("\n}\n", start) + 3
@@ -156,22 +156,23 @@ baseline=base
 original=orig
 identity() { [[ "$1:$2" == "$RECEIPT" ]]; }
 run_case() {
-    local pending=$1 receipt=$2 expected=$3
-    controlled_pending() { [[ $pending == 1 ]]; }
+    local receipt=$1 expected=$2
     RECEIPT=$receipt
     if rollback_guard; then local result=pass; else local result=fail; fi
-    [[ $result == "$expected" ]] || { echo "FAIL $pending $receipt $result"; exit 1; }
+    [[ $result == "$expected" ]] || { echo "FAIL $receipt $result"; exit 1; }
 }
-run_case 1 base:orig pass
-run_case 1 new:sha pass
-run_case 1 other:sha fail
-run_case 0 new:sha pass
-run_case 0 base:orig fail
+run_case new:sha pass
+run_case base:orig pass
+run_case other:sha fail
 echo ROLLBACK_GUARD_PASS
 '''
         result = subprocess.run([bash, "-c", script], text=True, capture_output=True)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertIn("ROLLBACK_GUARD_PASS", result.stdout)
+        self.assertIn(
+            '    rollback_guard\n    validate "$app" "$(cat "$work/manifest")"\n    restore',
+            install,
+        )
 
     def test_login_2fa_does_not_create_auth_request(self):
         vault = Vault(":memory:", b"a" * 32, 99)

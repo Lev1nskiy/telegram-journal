@@ -43,20 +43,13 @@ validate() {
 identity() {
     /usr/bin/python3 -I -c 'import json,sys;d=json.load(open(sys.argv[1]));sys.exit((d["environment"],d["release_commit"],d["manifest_sha256"])!=("production",sys.argv[2],sys.argv[3]))' "$receipt" "$1" "$2"
 }
-controlled_pending() {
-    [[ -f $work/controlled.json ]] || return 1
-    /usr/bin/python3 -I -c 'import json,sys,pathlib;d=json.loads(pathlib.Path(sys.argv[1]).read_bytes());sys.exit((d["type"],d["release_commit"],d["manifest_sha256"],d["rollback_on_failure"])!=("CONTROLLED_INSTALL_PENDING_LIVE_QA",sys.argv[2],sys.argv[3],True))' \
-        "$work/controlled.json" "$(cat "$work/commit")" "$(cat "$work/manifest")"
-}
 rollback_guard() {
-    if controlled_pending; then
-        # До фиксации Live QA receipt ещё указывает на baseline, после — на новый SHA.
-        if ! identity "$baseline" "$original"; then
-            identity "$(cat "$work/commit")" "$(cat "$work/manifest")"
-        fi
-    else
-        identity "$(cat "$work/commit")" "$(cat "$work/manifest")"
+    if identity "$(cat "$work/commit")" "$(cat "$work/manifest")"; then
+        return 0
     fi
+    # Receipt остаётся baseline, если установка или фиксация прервалась.
+    # Байты приложения проверяет validate сразу после этого guard.
+    identity "$baseline" "$original"
 }
 health() {
     systemctl start "$unit"

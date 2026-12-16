@@ -282,10 +282,10 @@ systemctl show telegram-journal.service --no-pager \
 неоднозначной доставкой, не обходите защиту: зафиксируйте `BLOCKED` и
 разбирайтесь по `ROLLBACK.md`.
 
-Откат работает и до финального receipt, и после него: пока в каталоге есть
-`controlled.json`, установщик принимает `installed.json` как на baseline, так и
-на новый SHA. После успешного `restore` ожидающий маркер переименовывается в
-`controlled.rolled-back.json`.
+Откат работает и до финального receipt, и после него: установщик принимает
+`installed.json` как на baseline, так и на новый SHA, а затем обязательно
+сверяет байты приложения с manifest из каталога отката. После успешного
+`restore` ожидающий маркер переименовывается в `controlled.rolled-back.json`.
 
 ## 7. Завершение после успешного Live QA
 
