@@ -632,9 +632,17 @@ def _(t, root, now, accounts):
 def _(t, root, now, accounts):
     a, b = accounts
     snap_a = a.store.voice.config.availability("fixture-placeholder", now).as_dict()
-    t.assertNotIn("11", json.dumps(snap_a))
-    t.assertNotIn("22", json.dumps(snap_a))
-    t.assertNotIn("synthetic", json.dumps(snap_a))
+    t.assertEqual(set(snap_a), {
+        "state", "ready", "reason", "legacy_reason", "detail", "provider", "model",
+        "verified_at", "expires_at", "remaining_seconds", "attestation_fresh",
+        "degraded", "subsystem_status",
+    })
+    for key, value in snap_a.items():
+        if isinstance(value, (int, float)) and not isinstance(value, bool):
+            t.assertNotIn(value, (11, 22, 33, 99), key)
+        elif isinstance(value, str):
+            for forbidden in ("11", "22", "33", "synthetic", "fixture", "journal-"):
+                t.assertNotIn(forbidden, value.lower(), key)
 
 
 @iso_case("voice_cancel_in_a_releases_only_a_slot_when_keys_same_shape")
