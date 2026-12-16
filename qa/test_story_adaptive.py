@@ -117,17 +117,35 @@ class Schedule(unittest.TestCase):
 
     def test_policy(self):
         root = Path(__file__).resolve().parents[1]
-        optional=["digest_quality","emoji_clients","voice_quality"]
-        for name in ("ops/install_255.sh", "ops/install_2551.sh"):
-            src=(root/name).read_text()
-            block=src[src.index("mandatory="):src.index("source=base/")]
-            def validate(override, approval):
-                checks=dict.fromkeys(["regression","memory","manifest","lifecycle","story_live"],"PASS")
-                checks.update(dict.fromkeys(optional,"NOT_VERIFIED"))
+        cases = [
+            ("ops/install_255.sh",
+             ["regression", "memory", "manifest", "lifecycle", "story_live"],
+             ["digest_quality", "emoji_clients", "voice_quality"]),
+            ("ops/install_2551.sh",
+             ["regression", "memory", "manifest", "lifecycle", "security", "qr_login", "qr_login_2fa",
+              "account_isolation", "qr_expiration", "authorization_cancellation",
+              "authorization_revocation", "restart_recovery", "story_live", "story_delivery",
+              "emoji_clients", "backup", "restore", "migration", "rollback", "reinstall"],
+             ["digest_quality", "voice_quality"]),
+        ]
+        for name, mandatory, optional in cases:
+            src = (root / name).read_text()
+            block = src[src.index("mandatory="):src.index("source=base/")]
+
+            def validate(override, approval, mandatory=mandatory, optional=optional, block=block, name=name):
+                checks = dict.fromkeys(mandatory, "PASS")
+                checks.update(dict.fromkeys(optional, "NOT_VERIFIED"))
                 checks.update(override)
-                exec(block,dict(e=dict(checks=checks,deferred_noncritical=optional),
-                                p=dict(deferred_noncritical=approval),sys=__import__("sys")))
-            validate({},optional)
-            for changes, decision in [({},[]),({"story_live":"PARTIAL"},optional),
-                                      ({"voice_quality":"FAIL"},optional),({"security":"FAIL"},optional)]:
-                with self.assertRaises(SystemExit):validate(changes,decision)
+                exec(block, dict(e=dict(checks=checks, deferred_noncritical=optional),
+                                 p=dict(deferred_noncritical=approval, story_scope="qr_no_2fa_only"),
+                                 sys=__import__("sys")))
+            validate({}, optional)
+            failures = [({}, []), ({"story_live": "PARTIAL"}, optional),
+                        ({"voice_quality": "FAIL"}, optional), ({"security": "FAIL"}, optional)]
+            if name.endswith("2551.sh"):
+                failures += [({"qr_login_2fa": "NOT_VERIFIED"}, optional),
+                             ({"emoji_clients": "NOT_VERIFIED"}, optional),
+                             ({"story_delivery": "FAIL"}, optional)]
+            for changes, decision in failures:
+                with self.assertRaises(SystemExit):
+                    validate(changes, decision)

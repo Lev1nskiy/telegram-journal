@@ -1,10 +1,19 @@
 # Telegram Journal · 2.5.5.1 RC
 
-[Аудит безопасности, Custom Emoji и установка](docs/RELEASE_2551.md) · [Исследование 2FA и Mini App](docs/AUTH_ALTERNATIVES_2551.md) · [Нагрузка Story Insights](docs/STORY_RATE_255.md) · [PR №26](https://github.com/Lev1nskiy/telegram-journal/pull/26)
+[Финальный релиз, установка и откат](docs/RELEASE_2551.md) · [QA](docs/QA_2551.md) · [Live QA](docs/LIVE_QA_2551.md) · [Объявление](docs/STORY_ANNOUNCEMENT.md) · [Story Insights](docs/STORY_INSIGHTS.md) · [Эксплуатация Story Insights](docs/STORY_OPERATIONS.md) · [Исследование 2FA и Mini App](docs/AUTH_ALTERNATIVES_2551.md)
 
-Хотфикс к установленной 2.5.5 RC (`3266e29099a6873053cc36ed3e444fcc79c2ecc9`): единые Custom Emoji из `tgiosicons` без дублирования Unicode. Независимый аудит отклонил стороннюю веб-страницу ввода пароля 2FA как небезопасную; она удалена, серверный Story Insights с 2FA не включён. Дополнительное исследование официальных механизмов Telegram и Telegram Mini App подтвердило отсутствие безопасного делегирования 2FA/MTProto-сессии; воспроизводимое доказательство и перечень продуктовых изменений — в [AUTH_ALTERNATIVES](docs/AUTH_ALTERNATIVES_2551.md). Production не изменён. [Аудит безопасности, ограничения и порядок проверки](docs/RELEASE_2551.md) · [SECURITY_AUDIT](docs/SECURITY_AUDIT_2551.md).
+Хотфикс к установленной 2.5.5 RC (`3266e29099a6873053cc36ed3e444fcc79c2ecc9`):
+Story Insights подключается самостоятельно через официальный MTProto QR Login
+только для аккаунтов Telegram без включённой 2FA; перед QR показывается
+предупреждение с кнопками «Подключить аккаунт» и «Отмена», при 2FA выполняется
+безопасный отказ без сбора пароля. Сохранены единые Custom Emoji из `tgiosicons`
+без дублирования Unicode. Mini App на текущей инфраструктуре не развёрнут
+(отсутствуют домен/TLS/публичные порты; production не изменялся); интерфейс
+подключения и управления реализован в боте. Небезопасная веб-страница 2FA
+удалена; исследования и аудит сохранены. Production не изменён.
+[Релиз](docs/RELEASE_2551.md) · [QA](docs/QA_2551.md) · [Live QA](docs/LIVE_QA_2551.md) · [SECURITY_AUDIT](docs/SECURITY_AUDIT_2551.md) · [AUTH_ALTERNATIVES](docs/AUTH_ALTERNATIVES_2551.md).
 
-[Установленная версия 2.5.5 RC](docs/RELEASE_255.md) · [Подключение](docs/START_254.md) · [Статус Story Insights](docs/STORY_INSIGHTS.md)
+[Установленная версия 2.5.5 RC](docs/RELEASE_255.md) · [Подключение](docs/START_254.md) · [Нагрузка Story Insights](docs/STORY_RATE_255.md)
 
 ## Предыдущая версия 2.5.2 RC
 

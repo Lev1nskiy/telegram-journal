@@ -55,6 +55,17 @@ class AuthPolicy2551(unittest.TestCase):
             for token in forbidden:
                 self.assertNotIn(token, text, f"{name}: недопустимый обход 2FA: {token}")
 
+    def test_installer_requires_qr_no_2fa_scope_and_mandatory_gates(self):
+        install = (ROOT / "ops" / "install_2551.sh").read_text(encoding="utf-8")
+        self.assertIn('p["story_scope"]=="qr_no_2fa_only"', install)
+        for gate in ("qr_login", "qr_login_2fa", "account_isolation", "qr_expiration",
+                     "authorization_cancellation", "authorization_revocation",
+                     "restart_recovery", "story_delivery", "emoji_clients"):
+            self.assertIn('"' + gate + '"', install, gate)
+        optional = install[install.index("optional="):install.index("checks=e")]
+        self.assertIn('optional={"voice_quality","digest_quality"}', optional)
+        self.assertNotIn("emoji_clients", optional)
+
     def test_login_2fa_does_not_create_auth_request(self):
         vault = Vault(":memory:", b"a" * 32, 99)
         self.addCleanup(vault.db.close)

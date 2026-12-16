@@ -792,7 +792,7 @@ class Runtime:
                     self.send_after[owner] = time.time()+1
                     try:
                         raw=item[5]
-                        if method in ('sendMessage','editMessageText'):
+                        if method in ('sendMessage','editMessageText','editMessageCaption'):
                             async def still_valid():
                                 return await self.work(owner,self.valid,item)
                             semantic='morning' if '_morning_briefing' in raw else raw.get('_journal_icon')

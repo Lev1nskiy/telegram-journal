@@ -10,7 +10,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 from qa import test_native_access as native
 from qa.test_concurrency import direct
-from story_bridge import Vault
+from story_bridge import LOGIN_PROMPT, TWO_FA_MESSAGE, WARNING, Vault
 from story_service import Service, compare, inspect_stories, queue
 from tools.story_insights import Viewer, Incomplete
 
@@ -35,11 +35,32 @@ def prepare(test):
 
 
 def connected(vault, owner=11):
+    vault.remove(owner)
     vault.authorize(owner)
     data = vault.get(owner)
     data.update(mode="watch",session="synthetic-key",snapshots={})
     vault.commit(data)
     return data
+
+
+def pending_qr(vault, owner=11):
+    ok, token, _ = vault.offer_login(owner)
+    assert ok
+    assert vault.confirm_login(owner, token) == "started"
+    return vault.get(owner)
+
+
+def callback_update(owner, data, query_id="cb-1", message=None):
+    message = message or {
+        "message_id": 50, "chat": {"id": owner, "type": "private"},
+        "from": {"id": 99, "is_bot": True}, "text": "warning",
+    }
+    return {
+        "update_id": 500,
+        "callback_query": {
+            "id": query_id, "from": {"id": owner}, "message": message, "data": data,
+        },
+    }
 
 
 class Control(unittest.TestCase):
@@ -50,8 +71,88 @@ class Control(unittest.TestCase):
         self.f.command("/start")
         self.assertIn("/login",self.f.texts())
         self.f.command("/login")
-        self.assertIn("широкими правами", self.f.texts())
-        self.assertEqual(self.vault.get(11)["mode"],"qr")
+        payloads = self.f.jobs()
+        self.assertEqual(len(payloads), 1)
+        method, payload = payloads[0]
+        self.assertEqual(method, "sendMessage")
+        self.assertIn(WARNING, payload["text"])
+        self.assertIn("широкими правами", payload["text"])
+        buttons = payload["reply_markup"]["inline_keyboard"][0]
+        state = self.vault.get(11)
+        self.assertEqual(state["mode"], "confirm")
+        self.assertEqual(buttons[0]["callback_data"], f"sl:{state['offer']}:connect")
+        self.assertEqual(buttons[1]["callback_data"], f"sl:{state['offer']}:cancel")
+        self.assertEqual(buttons[0]["text"], "✓ Подключить аккаунт")
+        self.assertEqual(buttons[1]["text"], "← Отмена")
+        self.f.texts()
+
+    def test_warning_confirm_and_cancel_callbacks_are_owner_bound(self):
+        self.f.command("/login")
+        self.f.texts()
+        state = self.vault.get(11)
+        connect = f"sl:{state['offer']}:connect"
+        cancel = f"sl:{state['offer']}:cancel"
+        self.f.handle(callback_update(11, connect))
+        self.assertEqual(self.vault.get(11)["mode"], "qr")
+        jobs = self.f.jobs()
+        self.assertIn("answerCallbackQuery", [method for method, _ in jobs])
+        self.assertIn("editMessageText", [method for method, _ in jobs])
+        self.assertNotIn("sendPhoto", [method for method, _ in jobs])
+        # Replay cannot create a second auth request or change epoch.
+        qr_state = self.vault.get(11)
+        self.f.handle(callback_update(11, connect, query_id="cb-2"))
+        self.assertEqual(self.vault.get(11)["epoch"], qr_state["epoch"])
+        self.assertIn("answerCallbackQuery", [m for m, _ in self.f.jobs()])
+        # Forged/foreign callbacks do not touch state.
+        self.f.handle(callback_update(11, f"sl:{'0'*12}:cancel"))
+        self.assertEqual(self.vault.get(11)["epoch"], qr_state["epoch"])
+        self.f.handle(callback_update(33, cancel, query_id="cb-3"))
+        self.assertEqual(self.vault.get(11)["epoch"], qr_state["epoch"])
+        # Cancel from the QR message removes the pending request.
+        photo_message = {
+            "message_id": 51, "chat": {"id": 11, "type": "private"},
+            "from": {"id": 99, "is_bot": True}, "photo": [{"file_id": "qr"}],
+            "caption": "QR",
+        }
+        self.f.handle(callback_update(11, cancel, query_id="cb-4", message=photo_message))
+        self.assertIsNone(self.vault.get(11))
+        self.assertIn("Подключение отменено", self.f.texts())
+        self.assertIsNone(self.vault.get(11))
+
+    def test_cancel_before_confirm_and_retry_offer(self):
+        self.f.command("/login")
+        state = self.vault.get(11)
+        old = state["offer"]
+        self.f.handle(callback_update(11, f"sl:{old}:cancel", query_id="cb-1"))
+        self.assertIsNone(self.vault.get(11))
+        self.assertIn("Подключение отменено", self.f.texts())
+        self.f.command("/login")
+        state = self.vault.get(11)
+        self.assertEqual(state["mode"], "confirm")
+        # New /login replaces the offer; the old button is stale.
+        self.f.command("/login")
+        fresh = self.vault.get(11)
+        self.assertNotEqual(fresh["offer"], state["offer"])
+        self.f.handle(callback_update(11, f"sl:{state['offer']}:connect", query_id="cb-2"))
+        self.assertEqual(self.vault.get(11)["mode"], "confirm")
+        self.assertIn("устарел", self.f.texts())
+        self.f.handle(callback_update(11, f"sl:{fresh['offer']}:connect", query_id="cb-3"))
+        self.assertEqual(self.vault.get(11)["mode"], "qr")
+
+    def test_expired_offer_and_qr_are_cleaned(self):
+        self.f.command("/login")
+        state = self.vault.get(11)
+        state["until"] = time.time() - 1
+        self.vault.put(state)
+        self.f.handle(callback_update(11, f"sl:{state['offer']}:connect", query_id="cb-1"))
+        self.assertIsNone(self.vault.get(11))
+        self.assertIn("истёк", self.f.texts())
+        pending_qr(self.vault, 11)
+        data = self.vault.get(11)
+        data["until"] = time.time() - 1
+        self.vault.commit(data)
+        self.assertEqual(self.vault.cancel_login(11, data["offer"]), "expired")
+        self.assertIsNone(self.vault.get(11))
 
     def test_private(self):
         for extra in ({"forward_origin":{"type":"user"}},{"via_bot":{"id":8}},
@@ -72,6 +173,27 @@ class Control(unittest.TestCase):
         self.f.texts()
         queue(self.f.account,self.vault,data,[],"stale")
         self.assertFalse(self.f.jobs())
+
+    def test_stories_card_revoke_button_is_owner_bound(self):
+        data = connected(self.vault)
+        self.f.command("/stories")
+        [(_, card)] = self.f.jobs()
+        button = card["reply_markup"]["inline_keyboard"][0][0]
+        self.assertEqual(button["callback_data"], f"sl:{data['offer']}:revoke")
+        self.f.handle(callback_update(11, button["callback_data"], query_id="cb-r1"))
+        self.assertEqual(self.vault.get(11)["mode"], "revoke")
+        self.assertEqual(self.vault.get(11)["epoch"] != data["epoch"], True)
+        self.assertIn("Отзыв сеанса запущен", self.f.texts())
+        # Repeated/stale token cannot start a second revocation and never touches other owners.
+        state = self.vault.get(11)
+        self.f.handle(callback_update(11, button["callback_data"], query_id="cb-r2"))
+        self.assertEqual(self.vault.get(11)["epoch"], state["epoch"])
+        other = connected(self.vault, 33)
+        self.f.handle(callback_update(33, f"sl:{other['offer']}:revoke", query_id="cb-r3"))
+        self.assertEqual(self.vault.get(33)["mode"], "watch")
+        self.f.handle(callback_update(11, f"sl:{other['offer']}:cancel", query_id="cb-r4"))
+        self.assertEqual(self.vault.get(33)["mode"], "watch")
+        self.assertEqual(self.vault.get(11)["mode"], "revoke")
 
     def test_restart_authentication_and_isolation(self):
         data = connected(self.vault)
@@ -137,39 +259,101 @@ class Worker(unittest.IsolatedAsyncioTestCase):
         self.worker.client = lambda _:self.client
 
     async def test_login_immediately_watches(self):
-        self.f.command("/login")
+        pending_qr(self.vault, 11)
         await self.worker.process(self.vault.get(11))
         data = self.vault.get(11)
         self.assertEqual(data["mode"],"watch")
         self.assertEqual(self.vault.due(set(),1),[data])
         self.assertEqual([x.args[0] for x in self.api.await_args_list],["sendPhoto","deleteMessage"])
-        self.assertTrue(self.api.await_args_list[0].kwargs["protect_content"])
-        self.assertNotIn("synthetic-key",self.f.texts())
+        photo = self.api.await_args_list[0].kwargs
+        self.assertTrue(photo["protect_content"])
+        self.assertIn("официальный QR", photo["caption"])
+        cancel = photo["reply_markup"]["inline_keyboard"][0][0]
+        self.assertEqual(cancel["callback_data"], f"sl:{data['offer']}:cancel")
+        self.assertIn("tg-emoji", photo["caption"])
+        joined = self.f.texts()
+        self.assertNotIn("synthetic-key", joined)
+        self.assertIn("Вход подтверждён", joined)
         with patch("story_service.inspect_stories", AsyncMock(return_value=[])) as scan:
             await self.worker.process(data)
             scan.assert_awaited_once()
         self.client.qr_login.assert_awaited_once()
 
     async def test_wrong_owner(self):
-        self.f.command("/login")
+        pending_qr(self.vault, 11)
         self.me.id = 33
         await self.worker.process(self.vault.get(11))
         self.client.log_out.assert_awaited_once()
         self.assertIsNone(self.vault.get(11))
 
     async def test_2fa_no_collection(self):
-        self.f.command("/login")
+        pending_qr(self.vault, 11)
         self.client.qr_login.return_value.wait.side_effect = errors.SessionPasswordNeededError(None)
         await self.worker.process(self.vault.get(11))
         self.assertIsNone(self.vault.get(11))
         joined = self.f.texts()
-        self.assertIn("двухэтапной проверкой", joined)
-        self.assertIn("Не отправляйте пароль", joined)
+        self.assertIn(TWO_FA_MESSAGE, joined)
+        self.assertIn("двухфакторная аутентификация", joined)
+        self.assertIn("Ваши данные и настройки безопасности не были изменены", joined)
         self.assertNotIn("терминал", joined.lower())
         self.assertNotIn("защищённую ссылку", joined.lower())
+        self.assertNotIn("отключ", joined.lower())
+        self.assertNotIn("код", joined.lower().replace("подключение", ""))
+        self.client.log_out.assert_awaited()
         self.f.command("/login_2fa")
         self.assertIn("Команда отключена", self.f.texts())
         self.assertIsNone(self.vault.get(11))
+        # After a safe refusal the user can retry from the warning card.
+        self.f.command("/login")
+        self.assertEqual(self.vault.get(11)["mode"], "confirm")
+
+    async def test_qr_cancel_cleans_state_without_activation(self):
+        data = pending_qr(self.vault, 11)
+        self.assertEqual(self.vault.cancel_login(11, data["offer"]), "cancelled")
+        self.assertIsNone(self.vault.get(11))
+        await self.worker.process(data)
+        self.client.qr_login.assert_not_awaited()
+        self.assertIsNone(self.vault.get(11))
+        self.assertNotIn("watch", str(self.vault.due(set(), 2)))
+
+    async def test_qr_expiration_is_reported_and_cleaned(self):
+        data = pending_qr(self.vault, 11)
+        data["until"] = time.time() - 1
+        self.vault.commit(data)
+        await self.worker.process(data)
+        self.assertIsNone(self.vault.get(11))
+        self.assertIn("Срок входа истёк", self.f.texts())
+        self.client.qr_login.assert_not_awaited()
+
+    async def test_expired_qr_refreshes_once_and_can_still_succeed(self):
+        pending_qr(self.vault, 11)
+        self.client.qr_login.return_value.wait.side_effect = [asyncio.TimeoutError(), self.me]
+        await self.worker.process(self.vault.get(11))
+        self.assertEqual(self.vault.get(11)["mode"], "watch")
+        self.client.qr_login.assert_awaited()
+        self.assertEqual(self.client.qr_login.await_count, 2)
+        methods = [x.args[0] for x in self.api.await_args_list]
+        self.assertEqual(methods.count("sendPhoto"), 2)
+        self.assertEqual(methods.count("deleteMessage"), 2)
+
+    async def test_2fa_during_qr_refresh_is_still_refused(self):
+        pending_qr(self.vault, 11)
+        qr = self.client.qr_login.return_value
+        qr.wait.side_effect = errors.SessionPasswordNeededError(None)
+        await self.worker.process(self.vault.get(11))
+        self.assertIsNone(self.vault.get(11))
+        self.assertIsNone(self.vault.due(set(), 2) or None)
+        self.client.log_out.assert_awaited()
+
+    async def test_watch_revoked_session_stops_without_relogin(self):
+        data = connected(self.vault, 11)
+        self.client.get_me.side_effect = errors.AuthKeyDuplicatedError(None)
+        await self.worker.process(data)
+        self.assertIsNone(self.vault.get(11))
+        self.client.qr_login.assert_not_awaited()
+        joined = self.f.texts()
+        self.assertIn("Сеанс завершён", joined)
+        self.assertIn("/login", joined)
 
     async def test_revoke(self):
         connected(self.vault)
@@ -243,6 +427,31 @@ class Worker(unittest.IsolatedAsyncioTestCase):
 
 
 class RuntimePath(unittest.IsolatedAsyncioTestCase):
+    async def test_runtime_login_warning_card_uses_custom_emoji_buttons(self):
+        async def case(runtime, api, ingest):
+            vault = Vault(":memory:", b"k" * 32, 99)
+            self.addCleanup(vault.db.close)
+            runtime.story = Service(runtime, vault, 1, "fake")
+            await ingest([direct(101, 11, "/start"), direct(102, 11, "/login")])
+            warning = None
+            for _ in range(400):
+                warning = next((p for _, m, p in api.sent
+                                if m == "sendMessage" and "reply_markup" in p
+                                and "Story Insights" in p.get("text", "")), None)
+                if warning:
+                    break
+                await asyncio.sleep(.01)
+            self.assertIsNotNone(warning)
+            self.assertIn("<tg-emoji", warning["text"])
+            self.assertIn("Ограничение совместимости", warning["text"])
+            buttons = warning["reply_markup"]["inline_keyboard"][0]
+            self.assertEqual([b["text"] for b in buttons], ["Подключить аккаунт", "Отмена"])
+            self.assertTrue(all(b.get("icon_custom_emoji_id") for b in buttons))
+            self.assertTrue(all(b["callback_data"].startswith("sl:") for b in buttons))
+            self.assertEqual(vault.get(11)["mode"], "confirm")
+            self.assertEqual(runtime.metrics.counts["handler_errors"], 0)
+        await native.NativeRuntimeTest().run_case(case)
+
     async def test_real_queue_two_owners(self):
         async def case(runtime, api, ingest):
             vault = Vault(":memory:",b"k"*32,99)

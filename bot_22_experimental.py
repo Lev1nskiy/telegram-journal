@@ -414,6 +414,9 @@ def owner_command(store, owner, text):
 def handle(store, upd, pair, call, diagnostics=None, received_at=None):
     owner = store.get("owner")
     if 'callback_query' in upd:
+        from story_bridge import handle_callback as story_callback
+        if story_callback(store, owner, upd['callback_query']):
+            return
         if getattr(store.search,'deep',False) and store.search.callback(owner,upd['callback_query']):
             return
         ui = getattr(store, "ui", None)

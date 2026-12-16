@@ -1,3 +1,29 @@
+# Архитектура Story Insights 2.5.5.1 RC
+
+Story Insights подключён к Journal как фоновый `Service` в процессе runtime.
+Пользовательская заявка хранится в отдельном зашифрованном AES-GCM `Vault`
+(вне application backup), с HMAC-индексом владельца и привязкой AEAD к
+владельцу и ID бота. Состояния заявки: `confirm` (предупреждение и кнопки до
+QR, TTL 300 с), `qr` (ожидание сканирования, TTL 100 с), `watch` (активная
+сессия), `revoke` (отзыв), `personal` (совместимый внутренний активатор).
+
+`/login` не создаёт QR сразу: `story_bridge.handle` формирует карточку с
+обязательным предупреждением и одноразовым токеном `sl:<token>:connect|cancel`.
+`story_bridge.handle_callback` проверяет владельца, отправителя, приватный чат,
+бота-отправителя, `message_id` и токен, затем переводит заявку в `qr` или
+очищает её. Воркер `story_service.Service.authorize` создаёт официальный QR
+через Telethon `qr_login()`, отправляет защищённое фото с кнопкой отмены,
+повторяет одну попытку при истечении токена и проверяет совпадение Telegram ID
+владельца. `SESSION_PASSWORD_NEEDED` закрывает сессию, удаляет временный
+профиль и отправляет безопасный отказ без сбора пароля; `UnauthorizedError` и
+`AuthKeyDuplicatedError` в `watch` завершают наблюдение без повторного входа.
+Уведомления строятся по полным спискам просмотров с дедупликацией и проверкой
+актуальности `epoch`/срока; каждая отправка проходит через защищённый outbox и
+`IconDispatch` (Custom Emoji `tgiosicons` с Unicode-fallback). Mini App и
+публичный HTTP-сервер в 2.5.5.1 RC не разворачивались: интерфейс подключения и
+управления реализован в боте, а исследования 2FA/Mini App сохранены в
+[AUTH_ALTERNATIVES_2551.md](AUTH_ALTERNATIVES_2551.md).
+
 # 2.4.6 presentation boundary
 
 Exact grapheme-aware `journal_diff` → pure `journal_renderer.Card` → encrypted `JournalUI` session/controller → existing durable outbox/async transport. The existing archive owns versions; Memory owns tasks/scheduler; NativeAccess/retention remain authorities. New tables `ju_sessions` and `ju_delivery` contain hashed metadata links only. Archive payloads gain whitelisted entities without replacing SQL schemas or rotating keys. Empty entity lists do not change old revision fingerprints. ArchiveSearch gains an optional presentation sink/session key; ranking/download/storage algorithms remain shared. [Detailed design](NOTIFICATION_UI_2.md).

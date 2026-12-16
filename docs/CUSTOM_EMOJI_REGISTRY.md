@@ -21,4 +21,17 @@
 
 `qa/test_icons_2551.py` проверяет отсутствие Custom Emoji и Unicode-дублей на уровне сообщений и кнопок, сохранение пользовательских blockquote и строк с `→`, fallback при отказе Telegram и каталог. Синтетические проверки не заменяют реальный просмотр.
 
-На iOS, Android, Windows и macOS необходимо отдельно проверить светлую и тёмную темы, `/start`, `/tasks`, `/briefing`, голосовое, результаты поиска, архив, уведомления об изменении и удалении, возврат, предпросмотр рассылки, кнопки и отключение декора. До реального просмотра `emoji_clients` остаётся `NOT_VERIFIED` (допустимый `deferred_noncritical` по решению владельца).
+На iOS, Android, Windows и macOS необходимо отдельно проверить светлую и тёмную темы, `/start`, `/tasks`, `/briefing`, голосовое, результаты поиска, архив, уведомления об изменении и удалении, возврат, предпросмотр рассылки, кнопки и отключение декора. До реального просмотра `emoji_clients` остаётся `NOT_VERIFIED`; в политике
+2.5.5.1 RC это обязательный gate, а не `deferred_noncritical`.
+
+## Story Insights: предупреждение, кнопки и QR (2.5.5.1 RC)
+
+Для авторизации Story Insights добавлены callback-действия `story.connect`,
+`story.cancel` и `story.revoke` (формат `sl:<12 hex>:connect|cancel|revoke`) и Unicode-fallback
+`⚠️`/`✓`/`←`/`⏳`. `IconDispatch` заменяет их Custom Emoji из `tgiosicons` без
+дублирования, добавляет `icon_custom_emoji_id` кнопкам «Подключить аккаунт» и
+«Отмена», сохраняет пользовательский текст и при 400
+`custom_emoji_rejected` возвращает исходный Unicode-payload. Синтетическая
+проверка — `qa/test_icons_2551.py`; визуальная проверка в реальных клиентах
+входит в [LIVE_QA_2551.md](LIVE_QA_2551.md), шаг 11. Без неё `emoji_clients`
+остаётся `NOT_VERIFIED` и является обязательным gate по политике 2.5.5.1 RC.

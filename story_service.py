@@ -10,7 +10,7 @@ import sys
 import time
 from datetime import datetime, timezone
 
-from story_bridge import Vault
+from story_bridge import TWO_FA_NOTICE, Vault
 from tools.story_insights import Incomplete, clean
 
 REVOKE = "Откройте Telegram → Настройки → Устройства. Завершите сеанс Journal Story Insights, если он ещё виден."
@@ -267,6 +267,11 @@ class Service:
         from story_schedule import Pacer
         self.pacer=Pacer()
         self.running_profiles=set()
+        icons = getattr(runtime, "icons", None)
+        if icons is None:
+            from journal_icons import IconDispatch
+            icons = IconDispatch.configured()
+        self.icons = icons
 
     def health(self):
         return dict(enabled=True, busy=len(self.tasks), errors=self.errors,
@@ -292,7 +297,10 @@ class Service:
         api = self.runtime.api
         message = None
         keep = False
-        failure = "Срок входа истёк. Повторите /login."
+        failure = "⚠️ Срок входа истёк. Повторите /login."
+        offer = data.get("offer", "")
+        cancel_rows = ([[{"text": "← Отмена", "callback_data": f"sl:{offer}:cancel"}]]
+                       if isinstance(offer, str) and re.fullmatch(r"[0-9a-f]{12}", offer) else None)
         try:
             for _ in range(2):
                 if not self.valid(data) or time.time() >= data["until"]:
@@ -300,16 +308,40 @@ class Service:
                 qr = await client.qr_login()
                 png = io.BytesIO()
                 segno.make(qr.url, micro=False).save(png, kind="png", scale=8)
+                photo = png.getvalue()
                 waiter = asyncio.create_task(qr.wait())
                 try:
                     await asyncio.sleep(0)
                     if not self.valid(data):
                         return
-                    sent = await api.call("sendPhoto", chat_id=owner, protect_content=True,
-                        _upload=("photo","png",png.getvalue()), caption=(
-                        "Вход в Journal на сервере даёт широкие права пользовательского сеанса. "
-                        "Story Insights начнёт проверку автоматически. Если согласны, откройте "
-                        "Telegram → Устройства → Подключить устройство. Сканируйте только свой QR."))
+                    caption = (
+                        "⚠️ Story Insights · официальный QR\n\n"
+                        "Откройте Telegram → Настройки → Устройства → Подключить устройство и отсканируйте этот QR. "
+                        "Подтвердите вход именно в свой аккаунт. Не пересылайте QR и не сканируйте чужой код.\n\n"
+                        "Вход создаёт на сервере пользовательский сеанс с широкими правами. "
+                        "Story Insights запустится автоматически.")
+                    params = {"chat_id": owner, "protect_content": True, "caption": caption}
+                    if cancel_rows:
+                        params["reply_markup"] = {"inline_keyboard": cancel_rows}
+                    rich = params
+                    try:
+                        if (getattr(self.icons, "available", False)
+                                and getattr(self.icons, "mode", "STANDARD") != "STANDARD"
+                                and getattr(self.icons, "disabled_until", 0) <= self.icons.now()):
+                            rich = self.icons.compose(params)
+                    except Exception:
+                        rich = params
+                    try:
+                        sent = await api.call("sendPhoto", _upload=("photo", "png", photo), **rich)
+                    except Exception as exc:
+                        if (rich is not params and getattr(exc, "code", None) == 400
+                                and getattr(exc, "category", None) == "custom_emoji_rejected"):
+                            if hasattr(self.icons, "disabled_until"):
+                                self.icons.disabled_until = self.icons.now() + 6 * 3600
+                            sent = await api.call("sendPhoto", _upload=("photo", "png", photo), **params)
+                        else:
+                            failure = "⚠️ Не удалось сформировать QR-код. Повторите /login."
+                            raise
                     message = sent["message_id"]
                     while not waiter.done() and self.valid(data):
                         await asyncio.wait([waiter],timeout=1)
@@ -320,7 +352,7 @@ class Service:
                     except asyncio.TimeoutError:
                         continue
                     if user.bot or user.id != owner or not self.valid(data):
-                        failure = "Аккаунт не совпал. " + REVOKE
+                        failure = "⚠️ Аккаунт не совпал. " + REVOKE
                         return
                     data.update(mode="watch", session=client.session.save(), snapshots={})
                     if not data["session"]:
@@ -329,7 +361,7 @@ class Service:
                         return
                     keep = True
                     await self.runtime.profile_work(owner, queue, self.vault, data, [],
-                        "Вход подтверждён. Story Insights уже работает. Статус — /stories. Отзыв — /stories_off.")
+                        "✅ Вход подтверждён. Story Insights уже работает. Статус — /stories. Отзыв — /stories_off.")
                     return
                 finally:
                     waiter.cancel()
@@ -345,8 +377,7 @@ class Service:
                 await client.log_out()
             except Exception:
                 pass
-            failure = ("Аккаунт защищён двухэтапной проверкой (2FA). Серверный вход без передачи пароля невозможен, "
-                       "поэтому Story Insights для этого аккаунта не подключён. Не отправляйте пароль в чат и не отключайте защиту.")
+            failure = TWO_FA_NOTICE
         finally:
             if not keep:
                 try:
@@ -383,7 +414,7 @@ class Service:
                 return
             if data["mode"]=="qr" and not data.get("session") and time.time() >= data["until"]:
                 if self.valid(data):
-                    self.vault.commit(data, delete=True)
+                    await self.finish(data, "⚠️ Срок входа истёк. Повторите /login.")
                 return
             async with asyncio.timeout(90 if data["mode"]=="qr" else 45):
                 client = self.client(data)
@@ -449,7 +480,7 @@ class Service:
                         self.completed += 1
                     return
         except (errors.UnauthorizedError, errors.AuthKeyDuplicatedError):
-            await self.finish(data, "Сеанс завершён. Для нового входа — /login.")
+            await self.finish(data, "⚠️ Сеанс завершён. Для нового входа — /login.")
             return
         except (errors.FloodWaitError,errors.FloodPremiumWaitError) as exc:
             wait = exc.seconds

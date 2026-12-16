@@ -104,6 +104,7 @@ BUTTON_ACTIONS = {
     "task.done": "check", "task.snooze": "clock", "task.edit": "edit",
     "task.cancel": "back", "task.confirm": "check", "task.correct": "success",
     "task.false_positive": "warning",
+    "story.connect": "check", "story.cancel": "back", "story.revoke": "warning",
 }
 CALLBACK = re.compile(r"(?:ds|ju|jb):[0-9a-f]{12}:[0-9]{1,8}:([a-z0-9_.-]{1,39})")
 PLATFORM_BUTTONS = {"Мои чаты": "contacts", "Выбрать диалог": "contacts", "Родные настройки Telegram": "settings"}
@@ -152,7 +153,12 @@ PLAIN_ICONS = (
     (("архив", "обнаруженные диалоги"), "archive"),
     (("файлы",), "files"),
     (("voice", "голосовое"), "audio"),
-    (("Story Insights",), "statistics"), (("обновление",), "update"),
+    (("Story Insights",), "statistics"),
+    (("подключение story insights недоступно",), "warning"),
+    (("вход подтверждён",), "success"),
+    (("подключение отменено",), "back"),
+    (("срок входа истёк",), "warning"),
+    (("обновление",), "update"),
     (("напоминание",), "reminders"), (("задача",), "tasks"),
     (("журнал", "journal"), "journal"),
 )
@@ -229,6 +235,9 @@ def callback_action(data):
             return ""
     if parts[0] == "jm" and len(parts) >= 2:
         return "task." + parts[1]
+    if parts[0] == "sl" and len(parts) == 3 and re.fullmatch("[0-9a-f]{12}", parts[1]):
+        if parts[2] in ("connect", "cancel", "revoke"):
+            return "story." + parts[2]
     return ""
 
 

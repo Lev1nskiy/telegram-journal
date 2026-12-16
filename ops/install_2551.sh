@@ -85,7 +85,8 @@ tree "$bundle"
 read -r commit manifest < <(/usr/bin/python3 -I -c '
 import json,sys,re,time,hashlib,zipfile,pathlib
 p=json.load(open(sys.argv[1]))
-if not (p["baseline"]==sys.argv[2] and p["status"]=="READY_TO_DEPLOY" and p["story_enabled"] is True and p["memory_gate"]=="PASS"
+if not (p["baseline"]==sys.argv[2] and p["status"]=="READY_TO_DEPLOY" and p["story_enabled"] is True
+        and p["story_scope"]=="qr_no_2fa_only" and p["memory_gate"]=="PASS"
         and p["linux_qa"]=="PASS" and time.time()<p["expires_at"] and re.fullmatch("[0-9a-f]{40}",p["commit"])
         and re.fullmatch("[0-9a-f]{64}",p["manifest_sha256"])):sys.exit(1)
 base=pathlib.Path(sys.argv[3])
@@ -94,8 +95,11 @@ raw=(base/"evidence.json").read_bytes()
 if hashlib.sha256(raw).hexdigest()!=p["evidence_sha256"]:sys.exit(1)
 e=json.loads(raw)
 if e["commit"]!=p["commit"] or e["manifest_sha256"]!=p["manifest_sha256"] or e["baseline"]!=sys.argv[2]:sys.exit(1)
-mandatory={"regression","memory","lifecycle","manifest","story_live"}
-optional={"emoji_clients","voice_quality","digest_quality"}
+mandatory={"regression","memory","lifecycle","manifest","security","qr_login","qr_login_2fa",
+           "account_isolation","qr_expiration","authorization_cancellation","authorization_revocation",
+           "restart_recovery","story_live","story_delivery","emoji_clients","backup","restore",
+           "migration","rollback","reinstall"}
+optional={"voice_quality","digest_quality"}
 checks=e["checks"]
 if not mandatory|optional <= checks.keys():sys.exit(1)
 if any(checks[k]!="PASS" for k in checks.keys()-optional):sys.exit(1)
