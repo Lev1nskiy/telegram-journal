@@ -7,9 +7,11 @@ Legal & UX Update: отдельные Политика и Согласие Story
 компактные уведомления «История №N · Просмотр исчез» с локальным временем,
 команды `/privacy`, `/consent`, `/archive_privacy` и сохранение Custom Emoji и
 сущностей в Broadcast Manager. Reminders функционально не изменялись.
-Публичный запуск Story Insights остаётся заблокированным до юридической оценки;
-Live QA 2.5.5.2 не проводилась, статус `NO_GO`/`NOT_VERIFIED`. Production не
-изменён.
+Production обновлён владельцем до 2.5.5.2 RC (сборка `77b4933`, 2026-12-16):
+`active/running`, `HEALTHY/READY`, `NRestarts=0`, БД/Vault целостны. Live QA
+владельцем не завершена, `DEPLOYMENT_VERIFIED` не создавался; статус
+`INSTALLED_PENDING_LIVE_QA` / `NO_GO`. Юридическая готовность подтверждена
+владельцем отдельной записью, не являющейся независимым юридическим заключением.
 
 [Предыдущая версия 2.5.5.1 RC](docs/RELEASE_2551.md) · [Предыдущая версия 2.5.5 RC](docs/RELEASE_255.md) · [Подключение](docs/START_254.md) · [Нагрузка Story Insights](docs/STORY_RATE_255.md) · [Объявление](docs/STORY_ANNOUNCEMENT.md)
 

@@ -2,7 +2,7 @@
 
 Дата: 2026-12-16. Рабочая ветка: `opencode/2.5.5.2`.
 Основа ветки: `ee07abc55f0d8f1822496684b0a8c21e4384f27a` (2.5.5.1 RC).
-Production на момент подготовки **не изменялся**; установка 2.5.5.2 на production не выполнялась. Предыдущая контролируемая установка 2.5.5.1 RC `ee07abc` имеет незавершённую запись `/var/backups/telegram-journal-code/rc2551-y4jwsF00/controlled.json` и срок политики `2026-12-16T18:23:15Z`; владелец должен откатить или иным законным порядком закрыть её до истечения срока. Установка 2.5.5.2 поверх незакрытой 2.5.5.1 запрещена.
+**Production:** 2.5.5.2 RC развёрнута владельцем 2026-12-16 (сборка `77b49337acce651f9df0aea01b1a353ec83da277`, установка завершена в `2026-12-16T13:07:51Z`): `active/running`, `HEALTHY/READY`, `NRestarts=0`, миграция 7 профилей, БД и Vault целостны. Предыдущая controlled-установка 2.5.5.1 RC `ee07abc` закрыта штатным откатом на baseline 2.5.5 RC до установки 2.5.5.2. `installed.json` остаётся baseline 2.5.5 RC до создания `DEPLOYMENT_VERIFIED` после Live QA; сам `DEPLOYMENT_VERIFIED` не создавался. Live QA владельцем не завершена.
 
 ## 1. Продуктовый объём
 
@@ -100,12 +100,12 @@ Production на момент подготовки **не изменялся**; �
 
 | Проверка | Статус | Комментарий |
 |---|---|---|
-| Локальная portable-регрессия Windows | `PASS` | 734/734, 0 fail/errors/skip; `qa/local_qa_2511.py`, scope `PORTABLE_FUNCTIONAL`; Linux-прогон заменяет только CI |
-| Новые Legal QA, Story Notifications, Broadcast Emoji | `PASS` | `qa/test_legal_2552.py` (13 тестов), `qa/test_story_notifications_2552.py` (7), `qa/test_broadcast_custom_emoji_2552.py` (8) |
-| Manifest / archive | проверяется на финальном SHA | `tools/release_manifest.py verify --archive --root .`; результат фиксируется в итоговом evidence |
-| Linux regression / memory (CI) | по результату GitHub Actions на точном SHA | workflow `.github/workflows/rc2552.yml`; Windows-прогон не заменяет Linux |
-| Lifecycle install/backup/restore/rollback/reinstall на VPS | `NOT_VERIFIED` | ручная установка 2.5.5.2 не выполнялась; автоматические тесты `release_files` и Vault не заменяют Linux-прогон |
-| Story Legal Live QA (экраны, согласие, старый профиль, отказ, отзыв) | `NOT_VERIFIED` | сценарий [LIVE_QA_2552.md](LIVE_QA_2552.md); реальные аккаунты и клиенты не использовались |
+| Локальная portable-регрессия Windows | `PASS` | 738/738, 0 fail/errors/skip на точном SHA `77b4933`; `qa/local_qa_2511.py`, scope `PORTABLE_FUNCTIONAL`; Linux-прогон заменяет только CI |
+| Новые Legal QA, Markdown Documents, Story Notifications, Broadcast Emoji | `PASS` | `qa/test_legal_2552.py` (14 тестов), `qa/test_markdown_documents_2552.py` (3), `qa/test_story_notifications_2552.py` (7), `qa/test_broadcast_custom_emoji_2552.py` (8) |
+| Manifest / archive | `PASS` | `tools/release_manifest.py verify --archive` (git_blobs/git_archive PASS), Linux CI checkout PASS; manifest SHA-256 `8790bfd1cdf7e1695a8aa11b768093e59c300f77476edc243c0987d14a75f6e9` |
+| Linux regression / memory (CI) | `PASS` | GitHub Actions run `49801726026` на точном SHA `77b4933`: `verify (regression)` и `verify (memory)` success; Windows-прогон не заменяет Linux |
+| Lifecycle production: backup → install → migration → Health/Recovery | `PASS` | ручное обновление `77b4933` на VPS: 36/36 deployment smoke, 60/60 production smoke, БД/Vault integrity PASS, Health `HEALTHY/READY`, 7 профилей; restore/reinstall drills отдельно не проводились — `NOT_VERIFIED` |
+| Story Legal Live QA (экраны, согласие, старый профиль, отказ, отзыв) | `NOT_VERIFIED` | сценарий [LIVE_QA_2552.md](LIVE_QA_2552.md); полный проход владельцем в реальных клиентах не завершён |
 | Story Live QA и доставка уведомлений | `NOT_VERIFIED` | требуется реальный проход владельца на точном SHA |
 | Broadcast Custom Emoji в клиентах Telegram | `NOT_VERIFIED` | автоматические тесты PASS; реальный предпросмотр/отправка в iOS/Android/Desktop/Web не выполнялись |
 | `voice_quality`, `digest_quality` | `NOT_VERIFIED` | отложенные необязательные проверки; не выдаются за PASS |
@@ -114,10 +114,10 @@ Production на момент подготовки **не изменялся**; �
 
 ## 5. Установка и откат
 
-Установка 2.5.5.2 — только вручную владельцем по [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md): проверка SHA/манифеста, stage и отдельный runtime, обязательный проверенный age-backup до остановки службы, `ops/release_files.py install`, `ops/migrate_251.py`, отдельный systemd drop-in `zzz-2.5.5.2.conf`, Health/Recovery, затем Live QA по [LIVE_QA_2552.md](LIVE_QA_2552.md). Автоматическое объявление и `DEPLOYMENT_VERIFIED` до Live QA и отдельного допуска владельца не создаются.
+Установка/обновление 2.5.5.2 выполнено вручную владельцем на VPS по [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md) и с автоматическим откатом при сбое: проверка SHA/манифеста, stage и runtime, проверенные age-backup до остановки службы, `ops/release_files.py install`, `ops/migrate_251.py`, systemd drop-in `zzz-2.5.5.2.conf`, Health/Recovery. Текущий production-каталог stage: `/opt/telegram-journal-releases/2.5.5.2-r2`; каталог отката: `/var/backups/telegram-journal-code/rc2552r2-JGgrnjAE`; backup приложения: `/var/backups/telegram-journal/application-20261216T130537.435338Z.tar.gz.age`; подтверждение владельца: `/etc/telegram-journal/release-2552-owner-legal-confirmation-r2.json` (`root:root`, `0600`). Автоматическое объявление и `DEPLOYMENT_VERIFIED` до Live QA не создаются.
 
 Откат кода и конфигурации на baseline 2.5.5 RC с сохранением новых баз — [ROLLBACK_GUIDE.md](ROLLBACK_GUIDE.md). Перед откатом отзовите Story-сеансы в Telegram → «Устройства». Не восстанавливайте старый снимок VPS поверх новых сообщений. Для незавершённой controlled-установки 2.5.5.1 используется её собственный `install_2551.sh rollback` по [CONTROLLED_DEPLOY_2551.md](CONTROLLED_DEPLOY_2551.md).
 
 ## 6. Итоговый статус
 
-**Готовность комплекта: `NO_GO` / `BLOCKED`.** Причины: не проведены реальные Live QA gates и визуальная проверка Broadcast Custom Emoji; юридическая готовность публичного запуска заблокирована открытыми вопросами; Linux CI/lifecycle на момент подготовки документа требуют финального подтверждения на точном SHA. Production не изменялся; 2.5.5.2 не развёрнута.
+**Production-состояние: `INSTALLED_PENDING_LIVE_QA`** — 2.5.5.2 RC (сборка `77b4933`) установлена и работает: `active/running`, `NRestarts=0`, `HEALTHY/READY`, БД/Vault целостны, 738/738 локальных тестов, Linux regression/memory CI PASS, deployment smoke 36/36, production smoke 60/60. **Готовность комплекта: `NO_GO`** до завершения реальной Live QA владельцем (включая визуальную проверку Broadcast Custom Emoji в клиентах и полный сценарий [LIVE_QA_2552.md](LIVE_QA_2552.md)) и создания `DEPLOYMENT_VERIFIED`; `voice_quality` и `digest_quality` остаются `NOT_VERIFIED`. Юридическая готовность подтверждена владельцем и записана отдельным файлом-подтверждением; это не независимое юридическое заключение, открытые вопросы из [LEGAL_COMPLIANCE_REPORT.md](LEGAL_COMPLIANCE_REPORT.md) сохраняются.
