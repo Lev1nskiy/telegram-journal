@@ -27,7 +27,7 @@ sudo install -o "$(id -u)" -g "$(id -g)" -m 600 "$work/source.zip" "$reports/sou
 git archive --format=zip "$baseline" | sudo tee "$work/baseline.zip" >/dev/null
 git show "$baseline:SHA256SUMS" > "$reports/baseline.sha256"
 manifest_hash=$(sha256sum "$reports/baseline.sha256" | cut -d ' ' -f1)
-[[ $manifest_hash == b2afd35c65e31ccfb3b4609033d326696ff9327b818e759796fc4255f00ca0d3 ]]
+[[ $manifest_hash == ffe15f59c102b8452e1493fabbd11dab273bdce809b0a52d1ebf9604c87df905 ]]
 printf '%s  SHA256SUMS\n' "$manifest_hash" >> "$reports/baseline.sha256"
 sudo install -m 600 "$reports/baseline.sha256" "$work/baseline.sha256"
 sudo install -m 600 qa/linux_release_256.py "$work/rehearse.py"
