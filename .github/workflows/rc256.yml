@@ -49,23 +49,70 @@ jobs:
           PY
       - name: Reminders 2.5.6 memory gates
         if: matrix.suite == 'memory'
+        env:
+          JOURNAL_INDEPENDENT_CORPUS: ${{ github.workspace }}/qa/corpus256_final
         run: |
           set -euo pipefail
           d="$RUNNER_TEMP/results"
           python qa/benchmark_reminders_256.py --output "$d/benchmark-256.json"
           python qa/clear_scenarios_256.py --output "$d/clear-scenarios-256.json"
+          python qa/clear_mass_256.py --output "$d/clear-mass-256.json"
+          python qa/digest_quality_256.py --output "$d/digest-quality-256.json"
+          python qa/voice_quality_256.py --output "$d/voice-quality-256.json"
+          python qa/evaluate_reminders_independent_256.py --output "$d/independent-final-256.json"
+          python qa/evaluate_reminders_llm_256.py --output "$d/llm-256.json"
+          python qa/audit_corpus_256.py --output "$d/corpus-audit-256.json"
+          git worktree add --detach "$RUNNER_TEMP/baseline" 77b49337acce651f9df0aea01b1a353ec83da277
+          python qa/evaluate_reminders_independent_baseline_256.py --source "$RUNNER_TEMP/baseline" --corpus "$PWD/qa/corpus256_final" --output "$d/baseline-independent-256.json"
           python - <<'PY'
           import json, os
           d = os.environ["RUNNER_TEMP"] + "/results"
           b = json.load(open(d + "/benchmark-256.json", encoding="utf-8"))
           c = json.load(open(d + "/clear-scenarios-256.json", encoding="utf-8"))
+          m = json.load(open(d + "/clear-mass-256.json", encoding="utf-8"))
+          g = json.load(open(d + "/digest-quality-256.json", encoding="utf-8"))
+          v = json.load(open(d + "/voice-quality-256.json", encoding="utf-8"))
+          i = json.load(open(d + "/independent-final-256.json", encoding="utf-8"))
+          l = json.load(open(d + "/llm-256.json", encoding="utf-8"))
+          a = json.load(open(d + "/corpus-audit-256.json", encoding="utf-8"))
+          base = json.load(open(d + "/baseline-independent-256.json", encoding="utf-8"))
           assert b["passed"] is True and not b["failed_suites"], b.get("failed_suites")
           assert c["result"] == "PASS" and c["passed"] == c["total"] == 30
-          print("benchmark_suites:", len(b["suites"]), "clear:", c["passed"], "/", c["total"])
+          assert m["result"] == "PASS" and m["failed"] == 0, m
+          assert g["result"] == "PASS", g
+          assert v["result"] == "PASS", v
+          assert i["passed"] is True and not i["failed_suites"], i.get("failed_suites")
+          assert l["passed"] is True and all(l["gates"].values()), l.get("gates")
+          assert a["count_reconciliation"]["actual_labeled_rows_file"] == 4016
+          assert base["suites"]["labeled"]["rows"] > 0
+          print("benchmark_suites:", len(b["suites"]), "clear:", c["passed"], "/", c["total"],
+                "mass:", m["passed"], "/", m["total"], "independent_rows:", i["suites"]["labeled"]["rows"],
+                "voice_quality:", v["passed"], "digest_quality:", g["passed"])
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
           name: rc256-${{ matrix.suite }}
+          path: ${{ runner.temp }}/results
+          retention-days: 10
+  lifecycle:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Isolated Linux lifecycle rehearsal
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          bash -n qa/run_hosted_release_256.sh ops/install_255.sh
+          bash qa/run_hosted_release_256.sh "$GITHUB_SHA" "$RUNNER_TEMP/results"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: rc256-lifecycle
           path: ${{ runner.temp }}/results
           retention-days: 10

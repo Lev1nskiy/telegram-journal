@@ -1,0 +1,40 @@
+{"group": "antispam:replay_same_mid", "id": "FASP-0001", "kind": "replay_same_mid", "replays": 2, "split": "development", "text": "скинь смету за май завтра"}
+{"group": "antispam:restart_replay", "id": "FASP-0002", "kind": "restart_replay", "split": "development", "text": "отправь коммерческое предложение через час"}
+{"group": "antispam:multi_action_replay", "id": "FASP-0003", "kind": "multi_action_replay", "split": "development", "text": "проверь резервные копии; исправь вёрстку письма; посмотри заявку"}
+{"group": "antispam:silent_candidate", "id": "FASP-0004", "kind": "silent_candidate", "split": "development", "text": "давай через час обсудим отпуск"}
+{"group": "antispam:overdue_once", "id": "FASP-0005", "kind": "overdue_once", "split": "development", "text": "позвони в страховую через минуту"}
+{"group": "antispam:protected_ignored", "id": "FASP-0006", "kind": "protected_ignored", "split": "calibration", "text": "напиши руководителю завтра"}
+{"group": "antispam:uncertain_ignored", "id": "FASP-0007", "kind": "uncertain_ignored", "split": "calibration", "text": "может, завтра сделаю"}
+{"group": "antispam:group_key", "id": "FASP-0008", "kind": "group_key", "split": "calibration", "text": "забери билеты из кассы; забронируй переговорную"}
+{"group": "antispam:duplicate_text_different_mid", "id": "FASP-0009", "kind": "duplicate_text_different_mid", "split": "calibration", "text": "купи корм для кота завтра"}
+{"group": "antispam:voice_replay", "id": "FASP-0010", "kind": "voice_replay", "split": "calibration", "text": "закажи новые визитки завтра"}
+{"group": "antispam:replay_same_mid", "id": "FASP-0011", "kind": "replay_same_mid", "replays": 3, "split": "validation", "text": "подготовь сводку за квартал завтра"}
+{"group": "antispam:restart_replay", "id": "FASP-0012", "kind": "restart_replay", "split": "validation", "text": "исправь вёрстку письма через час"}
+{"group": "antispam:multi_action_replay", "id": "FASP-0013", "kind": "multi_action_replay", "split": "validation", "text": "собери данные для отчёта; оформи пропуск; подготовь письмо клиенту"}
+{"group": "antispam:silent_candidate", "id": "FASP-0014", "kind": "silent_candidate", "split": "validation", "text": "давай завтра созвонимся"}
+{"group": "antispam:overdue_once", "id": "FASP-0015", "kind": "overdue_once", "split": "validation", "text": "обнови контакты в базе через минуту"}
+{"group": "antispam:protected_ignored", "id": "FASP-0016", "kind": "protected_ignored", "split": "held-out", "text": "продли аренду домена завтра"}
+{"group": "antispam:uncertain_ignored", "id": "FASP-0017", "kind": "uncertain_ignored", "split": "held-out", "text": "хз, подумаю потом"}
+{"group": "antispam:group_key", "id": "FASP-0018", "kind": "group_key", "split": "held-out", "text": "вышли приглашение; почини замок"}
+{"group": "antispam:duplicate_text_different_mid", "id": "FASP-0019", "kind": "duplicate_text_different_mid", "split": "held-out", "text": "пришли подтверждение брони завтра"}
+{"group": "antispam:voice_replay", "id": "FASP-0020", "kind": "voice_replay", "split": "held-out", "text": "запиши сотрудника на обучение завтра"}
+{"group": "antispam:replay_same_mid", "id": "FASP-0021", "kind": "replay_same_mid", "replays": 4, "split": "development", "text": "забронируй переговорную завтра"}
+{"group": "antispam:restart_replay", "id": "FASP-0022", "kind": "restart_replay", "split": "development", "text": "оформи пропуск через час"}
+{"group": "antispam:multi_action_replay", "id": "FASP-0023", "kind": "multi_action_replay", "split": "development", "text": "переведи остаток оплаты; замени лампочку; скинь смету за май"}
+{"group": "antispam:silent_candidate", "id": "FASP-0024", "kind": "silent_candidate", "split": "development", "text": "давай завтра созвонимся"}
+{"group": "antispam:overdue_once", "id": "FASP-0025", "kind": "overdue_once", "split": "development", "text": "разберись с претензией через минуту"}
+{"group": "antispam:protected_ignored", "id": "FASP-0026", "kind": "protected_ignored", "split": "calibration", "text": "согласуй смету с заказчиком завтра"}
+{"group": "antispam:uncertain_ignored", "id": "FASP-0027", "kind": "uncertain_ignored", "split": "calibration", "text": "хз, подумаю потом"}
+{"group": "antispam:group_key", "id": "FASP-0028", "kind": "group_key", "split": "calibration", "text": "распечатай накладные; оплати проездной"}
+{"group": "antispam:duplicate_text_different_mid", "id": "FASP-0029", "kind": "duplicate_text_different_mid", "split": "calibration", "text": "заполни форму заказа завтра"}
+{"group": "antispam:voice_replay", "id": "FASP-0030", "kind": "voice_replay", "split": "calibration", "text": "отвези коробки в офис завтра"}
+{"group": "antispam:replay_same_mid", "id": "FASP-0031", "kind": "replay_same_mid", "replays": 2, "split": "validation", "text": "почини замок завтра"}
+{"group": "antispam:restart_replay", "id": "FASP-0032", "kind": "restart_replay", "split": "validation", "text": "замени лампочку через час"}
+{"group": "antispam:multi_action_replay", "id": "FASP-0033", "kind": "multi_action_replay", "split": "validation", "text": "выясни условия гарантии; позвони курьеру; подготовь сводку за квартал"}
+{"group": "antispam:silent_candidate", "id": "FASP-0034", "kind": "silent_candidate", "split": "validation", "text": "го в пятницу встретимся"}
+{"group": "antispam:overdue_once", "id": "FASP-0035", "kind": "overdue_once", "split": "validation", "text": "посмотри заявку через минуту"}
+{"group": "antispam:protected_ignored", "id": "FASP-0036", "kind": "protected_ignored", "split": "held-out", "text": "найди договор от прошлого месяца завтра"}
+{"group": "antispam:uncertain_ignored", "id": "FASP-0037", "kind": "uncertain_ignored", "split": "held-out", "text": "хз, подумаю потом"}
+{"group": "antispam:group_key", "id": "FASP-0038", "kind": "group_key", "split": "held-out", "text": "отправь согласованный план; разбери входящие"}
+{"group": "antispam:duplicate_text_different_mid", "id": "FASP-0039", "kind": "duplicate_text_different_mid", "split": "held-out", "text": "скинь фото чека завтра"}
+{"group": "antispam:voice_replay", "id": "FASP-0040", "kind": "voice_replay", "split": "held-out", "text": "проверь баланс завтра"}

@@ -101,16 +101,18 @@ def _executor(base, text, role, exclusion_reason=None):
         return "THIRD_PARTY"
     if exclusion_reason in ("THIRD_PARTY_OBLIGATION",):
         return "THIRD_PARTY"
-    mapped = LEGACY_TO_EXECUTOR.get(assignee)
-    if mapped:
-        return mapped
     t = normalize(text)
     if re.search(
-        r"\b(?:он|она|они|ему|ей|им|петя|вася)\b(?:\s+[а-яa-z-]+){0,3}\s+"
-        r"(?:долж\w*|обязан\w*|нужно|надо|необходимо|следует|сделает|отправит|позвонит|подготовит)\b",
+        r"\b(?:он|она|они|ему|ей|им|петя|вася)\b(?:\s+[а-яёa-z0-9:-]+){0,6}\s+"
+        r"(?:долж\w*|обязан\w*|собира\w*|планир\w*|хочет|хотят|обещ\w*|пообещ\w*|"
+        r"решил\w*|говорит|сказал[аи]?|нужно|надо|необходимо|следует|"
+        r"будет|будут|сделает|сделают|отправит|отправят|позвонит|позвонят|подготовит)\b",
         t,
     ):
         return "THIRD_PARTY"
+    mapped = LEGACY_TO_EXECUTOR.get(assignee)
+    if mapped:
+        return mapped
     if role == "peer" and getattr(base, "intent", "") in ("instruction", "request", "explicit_reminder"):
         return "OWNER"
     if role == "owner" and getattr(base, "intent", "") in ("instruction", "request", "delegation"):

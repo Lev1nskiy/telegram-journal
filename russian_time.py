@@ -52,6 +52,16 @@ def rewrite(text):
         offset={'полтора часа':'90 минут','четверть часа':'15 минут','пару часов':'120 минут',
                 'пару минут':'2 минуты','пару дней':'2 дня'}[relative[1]]
         return Rewrite(text[:relative.start()]+f'через {offset}'+text[relative.end():],(relative[0],),approximate='пару' in relative[1])
+    colloquial_relative=re.search(
+        r'\bчас(?:а|ов)?\s+через\s+(\d{1,3}|один|два|три|четыре|пять|шесть|семь|восемь|девять|десять|одиннадцать|двенадцать)\b',
+        text,re.I)
+    if colloquial_relative:
+        number=colloquial_relative[1]
+        return Rewrite(text[:colloquial_relative.start()]+f'через {number} часа'+text[colloquial_relative.end():],
+                       (colloquial_relative[0],),approximate=True)
+    morning=re.search(r'\bс\s+утра\b',text,re.I)
+    if morning:
+        return Rewrite(text[:morning.start()]+'утром'+text[morning.end():],(morning[0],))
     vague=VAGUE.search(text)
     if vague:return Rewrite(text,(vague[0],),'unknown')
     return Rewrite(text)

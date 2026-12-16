@@ -1,0 +1,40 @@
+{"faulty_role": "peer", "faulty_text": "Дай мне ручку на минуту", "group": "cleanup:0", "id": "ICLN-0001", "split": "development", "valid_text": "Скинь отчёт по проекту завтра"}
+{"faulty_role": "peer", "faulty_text": "Ну ты даёшь, конечно)", "group": "cleanup:1", "id": "ICLN-0002", "split": "development", "valid_text": "Напомни мне завтра позвонить в сервис"}
+{"faulty_role": "peer", "faulty_text": "Щас я ему напишу", "group": "cleanup:2", "id": "ICLN-0003", "split": "development", "valid_text": "Скинь отчёт по проекту завтра"}
+{"faulty_role": "peer", "faulty_text": "Я завтра пришлю документы", "group": "cleanup:3", "id": "ICLN-0004", "split": "development", "valid_text": "Напомни мне завтра позвонить в сервис"}
+{"faulty_role": "peer", "faulty_text": "Он сказал, что завтра всё отправит", "group": "cleanup:4", "id": "ICLN-0005", "split": "development", "valid_text": "Скинь отчёт по проекту завтра"}
+{"faulty_role": "peer", "faulty_text": "Да, щас, размечтался", "group": "cleanup:5", "id": "ICLN-0006", "split": "development", "valid_text": "Напомни мне завтра позвонить в сервис"}
+{"faulty_role": "peer", "faulty_text": "Кофе закончился, печалька", "group": "cleanup:6", "id": "ICLN-0007", "split": "calibration", "valid_text": "Скинь отчёт по проекту завтра"}
+{"faulty_role": "peer", "faulty_text": "Отметь на истории", "group": "cleanup:7", "id": "ICLN-0008", "split": "calibration", "valid_text": "Напомни мне завтра позвонить в сервис"}
+{"faulty_role": "peer", "faulty_text": "Ну закинь что как делать", "group": "cleanup:8", "id": "ICLN-0009", "split": "calibration", "valid_text": "Скинь отчёт по проекту завтра"}
+{"faulty_role": "peer", "faulty_text": "Я уже отправил отчёт", "group": "cleanup:9", "id": "ICLN-0010", "split": "calibration", "valid_text": "Напомни мне завтра позвонить в сервис"}
+{"faulty_role": "peer", "faulty_text": "Ты где сейчас?", "group": "cleanup:0", "id": "ICLN-0011", "split": "calibration", "valid_text": "Скинь отчёт по проекту завтра"}
+{"faulty_role": "peer", "faulty_text": "Вот бы завтра не работать", "group": "cleanup:1", "id": "ICLN-0012", "split": "calibration", "valid_text": "Напомни мне завтра позвонить в сервис"}
+{"faulty_role": "peer", "faulty_text": "Может, в выходные куда-нибудь сходим", "group": "cleanup:2", "id": "ICLN-0013", "split": "validation", "valid_text": "Скинь отчёт по проекту завтра"}
+{"faulty_role": "peer", "faulty_text": "Давай потом", "group": "cleanup:3", "id": "ICLN-0014", "split": "validation", "valid_text": "Напомни мне завтра позвонить в сервис"}
+{"faulty_role": "peer", "faulty_text": "О, я прям мечтаю всё переделать, ага", "group": "cleanup:4", "id": "ICLN-0015", "split": "validation", "valid_text": "Скинь отчёт по проекту завтра"}
+{"faulty_role": "peer", "faulty_text": "Кот уронил кружку", "group": "cleanup:5", "id": "ICLN-0016", "split": "validation", "valid_text": "Напомни мне завтра позвонить в сервис"}
+{"faulty_role": "peer", "faulty_text": "Дай мне ручку на минуту", "group": "cleanup:6", "id": "ICLN-0017", "split": "validation", "valid_text": "Скинь отчёт по проекту завтра"}
+{"faulty_role": "peer", "faulty_text": "Ну ты даёшь, конечно)", "group": "cleanup:7", "id": "ICLN-0018", "split": "validation", "valid_text": "Напомни мне завтра позвонить в сервис"}
+{"faulty_role": "peer", "faulty_text": "Щас я ему напишу", "group": "cleanup:8", "id": "ICLN-0019", "split": "held-out", "valid_text": "Скинь отчёт по проекту завтра"}
+{"faulty_role": "peer", "faulty_text": "Я завтра пришлю документы", "group": "cleanup:9", "id": "ICLN-0020", "split": "held-out", "valid_text": "Напомни мне завтра позвонить в сервис"}
+{"faulty_role": "peer", "faulty_text": "Он сказал, что завтра всё отправит", "group": "cleanup:0", "id": "ICLN-0021", "split": "held-out", "valid_text": "Скинь отчёт по проекту завтра"}
+{"faulty_role": "peer", "faulty_text": "Да, щас, размечтался", "group": "cleanup:1", "id": "ICLN-0022", "split": "held-out", "valid_text": "Напомни мне завтра позвонить в сервис"}
+{"faulty_role": "peer", "faulty_text": "Кофе закончился, печалька", "group": "cleanup:2", "id": "ICLN-0023", "split": "held-out", "valid_text": "Скинь отчёт по проекту завтра"}
+{"faulty_role": "peer", "faulty_text": "Отметь на истории", "group": "cleanup:3", "id": "ICLN-0024", "split": "held-out", "valid_text": "Напомни мне завтра позвонить в сервис"}
+{"faulty_role": "peer", "faulty_text": "Ну закинь что как делать", "group": "cleanup:4", "id": "ICLN-0025", "split": "development", "valid_text": "Скинь отчёт по проекту завтра"}
+{"faulty_role": "peer", "faulty_text": "Я уже отправил отчёт", "group": "cleanup:5", "id": "ICLN-0026", "split": "development", "valid_text": "Напомни мне завтра позвонить в сервис"}
+{"faulty_role": "peer", "faulty_text": "Ты где сейчас?", "group": "cleanup:6", "id": "ICLN-0027", "split": "development", "valid_text": "Скинь отчёт по проекту завтра"}
+{"faulty_role": "peer", "faulty_text": "Вот бы завтра не работать", "group": "cleanup:7", "id": "ICLN-0028", "split": "development", "valid_text": "Напомни мне завтра позвонить в сервис"}
+{"faulty_role": "peer", "faulty_text": "Может, в выходные куда-нибудь сходим", "group": "cleanup:8", "id": "ICLN-0029", "split": "development", "valid_text": "Скинь отчёт по проекту завтра"}
+{"faulty_role": "peer", "faulty_text": "Давай потом", "group": "cleanup:9", "id": "ICLN-0030", "split": "development", "valid_text": "Напомни мне завтра позвонить в сервис"}
+{"faulty_role": "peer", "faulty_text": "О, я прям мечтаю всё переделать, ага", "group": "cleanup:0", "id": "ICLN-0031", "split": "calibration", "valid_text": "Скинь отчёт по проекту завтра"}
+{"faulty_role": "peer", "faulty_text": "Кот уронил кружку", "group": "cleanup:1", "id": "ICLN-0032", "split": "calibration", "valid_text": "Напомни мне завтра позвонить в сервис"}
+{"faulty_role": "peer", "faulty_text": "Дай мне ручку на минуту", "group": "cleanup:2", "id": "ICLN-0033", "split": "calibration", "valid_text": "Скинь отчёт по проекту завтра"}
+{"faulty_role": "peer", "faulty_text": "Ну ты даёшь, конечно)", "group": "cleanup:3", "id": "ICLN-0034", "split": "calibration", "valid_text": "Напомни мне завтра позвонить в сервис"}
+{"faulty_role": "peer", "faulty_text": "Щас я ему напишу", "group": "cleanup:4", "id": "ICLN-0035", "split": "calibration", "valid_text": "Скинь отчёт по проекту завтра"}
+{"faulty_role": "peer", "faulty_text": "Я завтра пришлю документы", "group": "cleanup:5", "id": "ICLN-0036", "split": "calibration", "valid_text": "Напомни мне завтра позвонить в сервис"}
+{"faulty_role": "peer", "faulty_text": "Он сказал, что завтра всё отправит", "group": "cleanup:6", "id": "ICLN-0037", "split": "validation", "valid_text": "Скинь отчёт по проекту завтра"}
+{"faulty_role": "peer", "faulty_text": "Да, щас, размечтался", "group": "cleanup:7", "id": "ICLN-0038", "split": "validation", "valid_text": "Напомни мне завтра позвонить в сервис"}
+{"faulty_role": "peer", "faulty_text": "Кофе закончился, печалька", "group": "cleanup:8", "id": "ICLN-0039", "split": "validation", "valid_text": "Скинь отчёт по проекту завтра"}
+{"faulty_role": "peer", "faulty_text": "Отметь на истории", "group": "cleanup:9", "id": "ICLN-0040", "split": "validation", "valid_text": "Напомни мне завтра позвонить в сервис"}

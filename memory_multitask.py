@@ -107,7 +107,7 @@ def segments(text):
     offset=header.end() if header else 0;body=text[offset:]
     # Keep indefinite hyphen particles attached: pymorphy guesses standalone
     # 'нибудь' as an imperative and would detach uncertainty from its predicate.
-    words=list(re.finditer(r'[а-яa-z]+(?:-(?:нибудь|либо|то))?',body,re.I));predicates=[]
+    words=list(re.finditer(r'[а-яёa-z]+(?:-(?:нибудь|либо|то))?',body,re.I));predicates=[]
     for word_index,token in enumerate(words):
         analyses=morphology(normalize(token[0]))
         if not analyses:continue
@@ -192,6 +192,7 @@ def segments(text):
         actual_start=start+len(raw_piece)-len(trimmed)
         fragment=trimmed.rstrip(' ,;.!')
         fragment=re.sub(r'\s+\b(?:и|а|но|зато|потом|затем)\s*$','',fragment,flags=re.I).rstrip()
+        fragment=re.sub(r'^(?:также|ещё|еще)\s+','',fragment,flags=re.I).lstrip()
         if not fragment:continue
         actual_end=actual_start+len(fragment)
         if shared and not re.match(r'^'+re.escape(shared)+r'\b',fragment,re.I):fragment=shared+' '+fragment

@@ -388,6 +388,10 @@ class TaskMemoryMixin:
             reason = None
             if decision.decision == "IGNORE":
                 reason = decision.reason_code
+            elif decision.decision in ("COMPLETE_TASK", "CANCEL_TASK", "UPDATE_TASK"):
+                # A legacy task whose body is only a lifecycle/report phrase
+                # («вчера отправил…, всё готово») is an invalid task source.
+                reason = "LIFECYCLE_CONTEXT_NOT_TASK"
             elif decision.executor in ("COUNTERPART", "THIRD_PARTY"):
                 reason = "EXECUTOR_" + decision.executor
             elif item.get("status") == "NEEDS_CONFIRMATION" and stamp - int(item.get("created_at", stamp)) > 86400:

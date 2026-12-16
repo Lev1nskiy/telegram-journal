@@ -35,7 +35,7 @@ CONVERSATIONAL = re.compile(
     re.I,
 )
 CANCEL = re.compile(
-    r"\b(?:отбой|отмена|отменяем|отменили|забей|не нужно|не надо|ничего делать не нужно)\b",
+    r"\b(?:отбой|отмена|отменяем|отменили|(?<!не )отмени(?:те)?(?:\s+(?:задачу|напоминание|это))?|забей|не нужно|не надо|ничего делать не нужно)\b",
     re.I,
 )
 DONE = re.compile(
@@ -44,12 +44,42 @@ DONE = re.compile(
 )
 MOVE = re.compile(r"\b(?:перенос|перенеси(?:те)?|переносим|перенесем|лучше|хотя нет|вместо)\b", re.I)
 CONFIRM = re.compile(
-    r"^(?:да(?:,? (?:давай|договорились))?|хорошо|ок(?:ей)?|ладно|соглас(?:ен|на)|подтверждаю|договорились|подходит|сделаю)(?:[.! ]|$)",
+    r"^(?:(?:да(?:(?:\s*[,!]\s*)?(?:давай|договорились|хорошо|подтверждаю)\b|[.!]|$))|"
+    r"(?:хорошо|ок(?:ей)?|ладно|соглас(?:ен|на)|подтверждаю|договорились|подходит|сделаю)(?:[.!]|$))",
     re.I,
 )
 INDIRECT_REQUEST = re.compile(
-    r"\b(?:мне (?:нужно|надо|важно)|я (?:прошу|поручаю))\s*,?\s+чтобы\s+(?:ты|вы)\s+(.+)"
+    r"\b(?:(?:мне|нам)\s+)?(?:(?:нужно|надо|необходимо|важно)|я\s+(?:прошу|поручаю))\s*,?\s+чтобы\s+(?:ты|вы)\s+(.+)"
 )
+# Situational subordinate clauses such as «как освободишься, ...»,
+# «как будет минутка, ...» or «..., когда будешь свободен» describe timing,
+# not an information question.  They are stripped for intent rules and removed
+# from the compact action body.
+TEMPORAL_SUBORDINATE = re.compile(
+    r"(?:(?:^|[,;:—–-]\s*)\b(?:как|когда)\s+(?:сможешь|сможете|освободишься|освободитесь|"
+    r"будет\s+(?:минутка|время|возможность)|получится|будешь\s+свободен|будешь\s+свободна|"
+    r"будете\s+свободны|верн[её]шься|верн[её]тесь|закончишь|доедешь|приедешь|выйдешь|успеешь|"
+    r"появится\s+(?:время|минутка|возможность))\b[^,.;!?]*(?:[,.;!?]|$))",
+    re.I,
+)
+
+
+_ASK_ONLY_WORDS = {
+    "скажи", "скажите", "подскажи", "подскажите", "узнай", "узнайте",
+    "спроси", "спросите", "поинтересуйся", "интересно", "знаю", "не",
+}
+
+
+def strip_temporal_subordinate(text):
+    """Remove bounded timing clauses; keep question-only/empty text intact."""
+    if not isinstance(text, str):
+        return text
+    cleaned = TEMPORAL_SUBORDINATE.sub(" ", text)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" ,;:—–-")
+    remaining_words = re.findall(r"[а-яёa-z0-9]+", cleaned, re.I)
+    if not remaining_words or all(w in _ASK_ONLY_WORDS for w in remaining_words):
+        return text
+    return cleaned
 NUMBERS = {
     "один": 1,
     "одну": 1,
@@ -129,18 +159,25 @@ for _ten, _value in (
 WEEKDAYS = {
     "понедельник": 0,
     "понедельника": 0,
+    "понедельнику": 0,
     "вторник": 1,
     "вторника": 1,
+    "вторнику": 1,
     "среду": 2,
     "среды": 2,
+    "среде": 2,
     "четверг": 3,
     "четверга": 3,
+    "четвергу": 3,
     "пятницу": 4,
     "пятницы": 4,
+    "пятнице": 4,
     "субботу": 5,
     "субботы": 5,
+    "субботе": 5,
     "воскресенье": 6,
     "воскресенья": 6,
+    "воскресенью": 6,
 }
 MONTHS = {
     m: i + 1
@@ -462,7 +499,10 @@ def _temporal(text, stamp, zone="Europe/Moscow"):
     hour = minute = None
     precision = "exact"
     endhour = None
-    if len(clocks) > 1:
+    if len(clocks) == 0 and re.search(r"\bдо\s+вечера\b", t):
+        hour, minute, endhour, precision = 18, 0, None, "deadline"
+        hits.append("до вечера")
+    elif len(clocks) > 1:
         return Temporal(precision="ambiguous", label="Несколько сроков — выбери один")
     if clocks:
         hour, minute = int(clocks[0][1]), int(clocks[0][2])
@@ -522,8 +562,14 @@ def _temporal(text, stamp, zone="Europe/Moscow"):
         return Temporal()
     if hour > 23:
         return Temporal(precision="invalid", label="Некорректное время")
-    if re.search(r"\b(?:до|к|не позднее)\b", t) and precision == "exact":
-        precision = "deadline"
+    if precision == "exact":
+        deadline_prefix = False
+        if clocks:
+            deadline_prefix = bool(re.search(r"\b(?:до|к|не\s+позднее)\s*$", t[: clocks[0].start()]))
+        elif words:
+            deadline_prefix = bool(words[0].lstrip().startswith(("до ", "к ", "не позднее ")))
+        if deadline_prefix:
+            precision = "deadline"
     if (clocks and re.search(r"\b(?:после|не раньше)\s+" + re.escape(clocks[0][0]), t)
             or words and words[0].startswith(("после ", "не раньше "))):
         precision = "interval"
@@ -729,7 +775,8 @@ def classify_rules(text, role, confirmed=False):
     if not t or len(t) > 1200 or t.startswith("/") or CONVERSATIONAL.search(t):
         return Decision(reason="conversation")
     if re.search(
-        r'[«»"“”]|\b(?:сказал|сказала|спросил|спросила|попросил|попросила|цитата|цитирую|например|представим|если бы|шутка|ахаха|хаха)\b',
+        r'[«»"“”]|\b(?:сказал|сказала|спросил|спросила|попросил|попросила|цитата|цитирую|например|'
+        r'представим|если бы|шутка|сарказм|ирони[яию]|ахаха|хаха|написано|сказано)\b',
         t,
     ):
         return Decision(intent="quote_or_hypothetical", reason="not a new instruction")
@@ -769,7 +816,17 @@ def classify_rules(text, role, confirmed=False):
         return Decision("confirmation", "owner" if role == "owner" else "peer", confidence=0.95, decision="context")
     if CONFIRM.match(t):
         return Decision("confirmation", confidence=0.9, decision="context")
-    if re.search(r"\b(?:может быть|когда-нибудь|наверное|возможно|если)\b", t):
+    # Conditional courtesy «если сможешь, ...» is a request for the action in
+    # the main clause, unlike hypothetical «если бы ...» (already handled above
+    # for many cases) or an uncertain «если отправлю ...».  The timing parser
+    # keeps the deadline conditional and never invents a due timestamp.
+    conditional_polite = re.sub(
+        r"\bесли\s+(?:сможешь|сможете|получится|будет\s+(?:время|возможность|минутка)|"
+        r"не\s+(?:сложно|трудно|удобно)|удобно|выйдет)\b",
+        " ",
+        t,
+    )
+    if re.search(r"\b(?:может быть|когда-нибудь|наверное|возможно|если|типа)\b", conditional_polite):
         return Decision(intent="uncertain", reason="uncertain")
     if joint_agreement(t):
         return Decision(
@@ -777,25 +834,45 @@ def classify_rules(text, role, confirmed=False):
             "suggest", "EXPLICIT_JOINT_AGREEMENT",
         )
     protective = bool(re.search(r"\bне забудь(?:те)?\b|\bне забыть\b", t))
+    protective_self = protective and not re.search(r"\bне забудь(?:те)?\b", t)
     polite = polite_conditional(t)
     negative_text = (
         t
         if polite is None or not polite[0].startswith("не ")
         else t[: polite.start()] + t[polite.start() + 2 :]
     )
-    if re.search(r"\bне\s+(?!забудь|забыть|позднее)", negative_text):
+    if re.search(r"\bне\s+(?!забудь|забуду|забудем|забыть|позднее)", negative_text):
         return Decision(intent="negation", reason="negative")
     if re.search(
-        r"\b(?:он|она|они|ему|ей|им|петя|вася)\b(?:\s+[а-яa-z-]+){0,2}\s+"
-        r"(?:долж\w*|обязан\w*|нужно|надо|необходимо|будет|сделает|отправит|позвонит)",
+        r"\b(?:он|она|они|ему|ей|им|петя|вася)\b(?:\s+[а-яёa-z0-9:-]+){0,5}\s+"
+        r"(?:долж\w*|обязан\w*|собира\w*|планир\w*|хочет|хотят|обещ\w*|пообещ\w*|решил\w*|"
+        r"говорит|говорят|сказал[аи]?|нужно|надо|необходимо|будет|будут|сделает|сделают|"
+        r"отправит|отправят|позвонит|позвонят|подготовит|подготовят)",
         t,
     ):
         return Decision(intent="third_party", assignee="third_party")
-    tokens = re.findall(r"[а-яa-z]+(?:-(?:нибудь|либо|то))?", t)[:80]
+    effective = strip_temporal_subordinate(t)
+    tokens = re.findall(r"[а-яёa-z]+(?:-(?:нибудь|либо|то))?", effective)[:80]
     content_tokens=[v for v in tokens if v not in FILLERS and v not in ('ну','короче')]
     if content_tokens and content_tokens[0] in QUESTION_WORDS:
         return Decision(intent='question',reason='WH_QUESTION_NOT_ASSIGNMENT')
     analyses = [morphology(w) for w in tokens]
+    contextual = [
+        contextual_analysis(w, tokens[i - 1] if i else None) if morphology(w) else None
+        for i, w in enumerate(tokens)
+    ]
+    contextual_variants = []
+    for index, variants in enumerate(analyses):
+        selected = contextual[index]
+        if selected is None:
+            contextual_variants.append(())
+        elif selected[1] == "VERB":
+            # When morphology selects a verb reading, keep all verb
+            # interpretations (e.g. «сходим» = present/future/imperative);
+            # do not promote a noun homonym such as «смету» to a verb.
+            contextual_variants.append(variants)
+        else:
+            contextual_variants.append((selected,))
     imperative = any(
         variants
         and any(
@@ -811,17 +888,17 @@ def classify_rules(text, role, confirmed=False):
     )
     first = any(
         any(p[3] == "1per" and p[5] == "futr" and p[-1] >= 0.05 for p in variants)
-        for variants in analyses
+        for variants in contextual_variants
     )
     plural = any(
         any(p[3] == "1per" and p[4] == "plur" and p[-1] >= 0.1 for p in variants)
-        for variants in analyses
+        for variants in contextual_variants
     )
     infinitive = any(any(p[1] == "INFN" for p in variants) for variants in analyses)
     future_request, future_complement, plan_question = future_question(
-        tokens, analyses, t
+        tokens, analyses, effective
     )
-    explicit = t.startswith("напомни")
+    explicit = effective.startswith("напомни")
     request = bool(
         polite
         or future_request
@@ -840,7 +917,12 @@ def classify_rules(text, role, confirmed=False):
         or "давай" in tokens
         or bool(re.search(r"\b(?:созвон|встреча|обсудим|встречаемся)\b", t))
     )
-    if "?" in t and not (request or confirmed):
+    ask_imperative = bool(content_tokens and content_tokens[0] in {
+        "скажи", "скажите", "подскажи", "подскажите", "ответь", "ответьте",
+        "спроси", "спросите", "узнай", "узнайте", "расскажи", "расскажите",
+        "поясни", "поясните", "объясни", "объясните",
+    })
+    if "?" in t and not (request or confirmed or (imperative and not ask_imperative) or collective):
         return Decision(intent="question")
     if first and not plural and not imperative and not request:
         assignee = "owner" if role == "owner" else "peer"
@@ -875,7 +957,7 @@ def classify_rules(text, role, confirmed=False):
                 "missing action",
             )
         return Decision("explicit_reminder", "owner", text.strip(), 0.99, "create")
-    if imperative or request or protective:
+    if imperative or request or (protective and not (role == "owner" and protective_self)):
         if role == "owner":
             return Decision("delegation", "peer", text.strip(), 0.9, "ignore")
         if (
@@ -908,26 +990,64 @@ def classify_rules(text, role, confirmed=False):
 
 
 def action_text(text, when):
-    t = text.strip()
-    t = re.sub(r"^напомни(?:\s+мне)?[\s,:-]*", "", t, flags=re.I)
+    t = strip_temporal_subordinate(text.strip())
+    t = re.sub(r"^напомни(?:\s+мне)?(?:[\s,:-]+(?:про|о|об))?[\s,:-]*", "", t, flags=re.I)
+    # Remove complete temporal spans, including their prepositions, so the
+    # compact action body never keeps dangling «до»/«в»/«к».
+    number_alt = "|".join(sorted(NUMBERS, key=len, reverse=True))
+    temporal_patterns = (
+        r"\bчерез\s+(?:полчаса|час|минуту|неделю|пару\s+(?:часов|минут|дней)|"
+        r"(?:\d+|[а-яё]+)\s+(?:минут\w*|час\w*|дн\w*|день|недел\w*))\b",
+        r"\bчас(?:а|ов)?\s+через\s+(?:\d{1,3}|[а-яё]+)\b",
+        r"\bв\s+течение\s+(?:получаса|часа|дня|недели|(?:\d+|[а-яё]+)\s+(?:минут\w*|час\w*|дн\w*|день|недел\w*))\b",
+        r"\b(?:до|к|ко)\s+(?:вечера|обеда|конца\s+(?:дня|недели|месяца))\b",
+        r"\bна\s+(?:следующей\s+неделе|выходных)\b",
+        r"\bс\s+утра\b",
+        r"\b(?:в|до|к)\s*\d{1,2}:\d{2}\b",
+        r"\b(?:к|до|в|после|перед|около|не\s+раньше|не\s+позднее)\s+"
+        r"(?:\d{1,2}(?!:\d{2})|(?:" + number_alt + r"))"
+        r"(?:\s+час(?:а|ов)?)?(?:\s*(?:утра|дня|вечера|ночи))?\b",
+        r"\b(?:сегодня|завтра|послезавтра)(?:\s+(?:утром|вечером|днем|ночью))?\b",
+        r"\b(?:в|во|до|к|ко|на|после|перед|через|около|не\s+позднее)\s+"
+        r"(?:понедельник\w*|вторник\w*|сред[а-яё]*|четверг\w*|пятниц\w*|суббот\w*|"
+        r"воскресень\w*|\d{1,2}(?!:\d{2})(?:\s+(?:января|февраля|марта|апреля|мая|июня|июля|"
+        r"августа|сентября|октября|ноября|декабря))?)\b",
+        r"\b\d{1,2}\s+(?:января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря)\b",
+    )
+    for pattern in temporal_patterns:
+        t = re.sub(pattern, " ", t, flags=re.I)
     if when.expression:
-        for expr in when.expression.split("  "):
+        for expr in re.split(r"\s{2,}", when.expression):
             t = re.sub(re.escape(expr), " ", t, flags=re.I)
-    # Remove independently parsed temporal spans without touching object names.
+    # Cleanup for any standalone temporal preposition left at a boundary.
     t = re.sub(
-        r"\b(?:сегодня|завтра|послезавтра)\b|\b(?:в|до|к)\s*\d{1,2}:\d{2}\b|через\s+\d+\s+(?:минут\w*|час\w*)",
+        r"(?:^|(?<=[,\s]))(?:(?:до|к|ко|в|во|на|через|после|перед|около|не\s+раньше|не\s+позднее)\s*)+(?=$|[,.;!?])",
         " ",
         t,
         flags=re.I,
     )
-    # Remove a date preposition left after expression stripping («до пятницы»
-    # -> «до» + action). This never touches a verb prefix.
     t = re.sub(
         r"^\s*(?:до|к|ко|в|во|на|через|после|перед|около|не\s+раньше|не\s+позднее)\s+",
         "",
         t,
         flags=re.I,
     )
+    # Strip detached conversational prefaces/requests and trailing politeness
+    # fillers from the action body; these are not part of the task itself.
+    t = re.sub(
+        r"^\s*(?:(?:слушай|слышь|слышишь|короче|ну|блин|бля|ок|ладно|так|просто|"
+        r"честно|срочно|пожалуйста|плиз|пж|пжлст|также|ещё|еще)\b[\s,!—:-]*)+",
+        "",
+        t,
+        flags=re.I,
+    )
+    t = re.sub(
+        r"(?:[\s,]+(?:пожалуйста|плиз|пж|пжлст|ага|ок|хорошо|срочно|спасибо\s+заранее))+[\s.!?]*$",
+        "",
+        t,
+        flags=re.I,
+    )
+    t = re.sub(r"\s+([,.;!?])", r"\1", t)
     return re.sub(r"\s+", " ", t).strip(" ,.!?;:-")[:400] or text.strip()[:400]
 
 

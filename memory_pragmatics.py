@@ -7,11 +7,14 @@ EMOTION_PREFIX = re.compile(r'^\s*(?:бля(?:ть|дь)?|заебал(?:ся|а
 
 
 def semantic_text(text):
+    # Reassurance addressed to the other person is not a negation of the
+    # speaker's own action ("я завтра отправлю, не переживай").
+    text=re.sub(r'(?:\s*[,;—–-]\s*|\s+)\bне\s+(?:переживай|волнуйся|беспокойся|торопись|спеши)(?:те)?\b[!. ]*$','',text,flags=re.I)
     # A detached emotional or discourse preface is not the predicate.
     text=EMOTION_PREFIX.sub('',text,count=1)
     text=re.sub(r'^\s*(?:слушай|послушай|слышь|слышишь|смотри)\s*[,!—:]\s*','',text,count=1,flags=re.I)
     # Optional conversational particles before a clause («Ну, ...», «Ой, ...»).
-    return re.sub(r'^\s*(?:ну|ой|эх|кстати|короче|так|значит|просто)\b(?:\s*[,!—:]\s*|\s+)','',text,count=1,flags=re.I)
+    return re.sub(r'^\s*(?:ну|ой|эх|эй|кстати|короче|так|значит|просто)\b(?:\s*[,!—:]\s*|\s+)','',text,count=1,flags=re.I)
 
 
 def exclusion(text):
@@ -81,5 +84,9 @@ def exclusion(text):
     ):
         return 'UNCERTAIN_COMMITMENT'
     if re.search(r'\b(?:ага[,]?\s+щас|разбежал(?:ся|ась)|держи карман|когда рак|после дождичка|в другой жизни)\b',t):
+        return 'RHETORICAL_OR_SARCASTIC'
+    if (re.search(r'\b(?:ага|да-да|конечно|ну\s+да)\b', t)
+            and re.search(r'\b(?:жди|рассказывай|размечтал\w*|три\s+раза|два\s+раза|щас|сейчас)\b', t)
+            and not re.search(r'\b(?:завтра|сегодня|послезавтра)\b|\d{1,2}:\d{2}', t)):
         return 'RHETORICAL_OR_SARCASTIC'
     return None

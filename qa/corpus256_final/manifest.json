@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "version": "2.5.6",
+  "name": "final-natural-russian-256",
+  "synthetic_only": true,
+  "description": "Fresh post-fix natural Russian holdout: slang, profanity, typos, incomplete phrases, sarcasm, ambiguity, topic switches and long dialogues; no text overlap with earlier corpora.",
+  "timezone": "Europe/Moscow",
+  "base_datetime": "2027-06-09T09:30:00+03:00",
+  "base_stamp": 1812522600,
+  "splits": [
+    "development",
+    "calibration",
+    "validation",
+    "held-out"
+  ],
+  "files": {
+    "labeled.jsonl": {
+      "rows": 1353,
+      "sha256": "ab625e5a939253c9ed5762bad76ed70bec10b7afab8d71b633b42cffff432d0e"
+    },
+    "temporal.jsonl": {
+      "rows": 100,
+      "sha256": "883cd352d8c66149328c5c43a5e6d364e2df51feda5031f64b64027d7da17cfa"
+    },
+    "multitask.jsonl": {
+      "rows": 80,
+      "sha256": "50867efde537a6071d23a9102182f2f7257b375cc8562d4fad16766b145bdea7"
+    },
+    "clarifications.jsonl": {
+      "rows": 60,
+      "sha256": "b797e2b86fdc3e1517d4e35f6c7e7b5b285da769855af3ae57d86ff66b178a25"
+    },
+    "scenarios.jsonl": {
+      "rows": 40,
+      "sha256": "89f87a77402e8c1be93a8a8eaf5f237a99e4af652deca21f1500abf6bbeaebce"
+    },
+    "voice.jsonl": {
+      "rows": 60,
+      "sha256": "a8d39e4f86fb0fc26ef7dc422f50971fd6b09c60fbcde6851350d7f1d20a46af"
+    },
+    "antispam.jsonl": {
+      "rows": 40,
+      "sha256": "d59640c48e822cba0b60715cc3bf65a6b1e861d3a523ff96341ca6ca1201f668"
+    },
+    "cleanup.jsonl": {
+      "rows": 30,
+      "sha256": "aa9f93eb987cf70aff8c860fff0873860f54e711b63001dd0c7165ee3d08443b"
+    }
+  }
+}

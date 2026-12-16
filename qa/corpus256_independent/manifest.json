@@ -1,0 +1,50 @@
+{
+  "format": 1,
+  "version": "2.5.6",
+  "name": "independent-natural-russian-256",
+  "synthetic_only": true,
+  "description": "Separately authored natural Russian corpus with slang, profanity, typos, fragments, sarcasm, ambiguity, topic switches and dialogues. Template families do not cross splits.",
+  "timezone": "Europe/Moscow",
+  "base_datetime": "2027-03-10T09:30:00+03:00",
+  "base_stamp": 1804660200,
+  "splits": [
+    "development",
+    "calibration",
+    "validation",
+    "held-out"
+  ],
+  "files": {
+    "labeled.jsonl": {
+      "rows": 1730,
+      "sha256": "8a17917bcbaa6bdb18fed0f524e076034dad86ac5f67ef8d476733f2c41b3dba"
+    },
+    "temporal.jsonl": {
+      "rows": 160,
+      "sha256": "585991e86177cbcdba64d2fc0f94d6e4eb1a13f3488df992663e4155d8bf0bcb"
+    },
+    "multitask.jsonl": {
+      "rows": 120,
+      "sha256": "917370a0cc5dd981581eaf85dbd3a68ba830e86dcaba226525a8a778a377bd26"
+    },
+    "clarifications.jsonl": {
+      "rows": 100,
+      "sha256": "edb784f60be01bab8179015dfe70cccd5dec56e376d87f73cbdcf6125bbfc094"
+    },
+    "scenarios.jsonl": {
+      "rows": 80,
+      "sha256": "0fa829c228c561a92d91552d05ab966b47e00f6b9462db9ceec9f7f84d16c5c4"
+    },
+    "voice.jsonl": {
+      "rows": 80,
+      "sha256": "5056978a0742a4a6fdb5833ec82993dc05bc1af3a42785d2088d9a7adb79d4a6"
+    },
+    "antispam.jsonl": {
+      "rows": 60,
+      "sha256": "fad090e38161b5e8e753937708d5711a7dc377328b8375abe68ff0c478601066"
+    },
+    "cleanup.jsonl": {
+      "rows": 40,
+      "sha256": "fa16b99427b26a032da0086ec0f58c968ff41bd4ba92d86b6e862e083ca440f9"
+    }
+  }
+}

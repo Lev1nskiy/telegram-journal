@@ -1,0 +1,60 @@
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:0", "id": "FVOI-0001", "role": "peer", "split": "development", "text": "забери билеты из кассы через час"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:0", "id": "FVOI-0002", "role": "peer", "split": "development", "text": "оплати счёт за воду в понедельник"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:0", "id": "FVOI-0003", "role": "peer", "split": "development", "text": "проверь резервные копии до пятницы"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:0", "id": "FVOI-0004", "role": "peer", "split": "development", "text": "отвези коробки в офис сегодня вечером"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:0", "id": "FVOI-0005", "role": "peer", "split": "development", "text": "проверь резервные копии в понедельник"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:0", "id": "FVOI-0006", "role": "peer", "split": "development", "text": "забронируй переговорную сегодня вечером"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:0", "id": "FVOI-0007", "role": "peer", "split": "development", "text": "исправь вёрстку письма до пятницы"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:0", "id": "FVOI-0008", "role": "peer", "split": "development", "text": "согласуй смету с заказчиком до вечера"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:0", "id": "FVOI-0009", "role": "peer", "split": "development", "text": "собери данные для отчёта до пятницы"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:0", "id": "FVOI-0010", "role": "peer", "split": "development", "text": "распечатай накладные завтра в 11:30"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:1", "id": "FVOI-0011", "role": "peer", "split": "calibration", "text": "в понедельник купи корм для кота"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:1", "id": "FVOI-0012", "role": "peer", "split": "calibration", "text": "сегодня вечером заполни форму заказа"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:1", "id": "FVOI-0013", "role": "peer", "split": "calibration", "text": "к пятнице сверь платежи за месяц"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:1", "id": "FVOI-0014", "role": "peer", "split": "calibration", "text": "в понедельник запиши сотрудника на обучение"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:1", "id": "FVOI-0015", "role": "peer", "split": "calibration", "text": "до вечера позвони в страховую"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:1", "id": "FVOI-0016", "role": "peer", "split": "calibration", "text": "к пятнице позвони в страховую"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:1", "id": "FVOI-0017", "role": "peer", "split": "calibration", "text": "до вечера продли аренду домена"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:1", "id": "FVOI-0018", "role": "peer", "split": "calibration", "text": "в понедельник сдай отчёт в налоговую"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:1", "id": "FVOI-0019", "role": "peer", "split": "calibration", "text": "до пятницы обнови контакты в базе"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:1", "id": "FVOI-0020", "role": "peer", "split": "calibration", "text": "завтра распечатай накладные"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:2", "id": "FVOI-0021", "role": "peer", "split": "validation", "text": "напомни мне через час исправить вёрстку письма"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:2", "id": "FVOI-0022", "role": "peer", "split": "validation", "text": "напомни мне к пятнице скинуть смету за май"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:2", "id": "FVOI-0023", "role": "peer", "split": "validation", "text": "напомни мне через час купить корм для кота"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:2", "id": "FVOI-0024", "role": "peer", "split": "validation", "text": "напомни мне до пятницы загрузить акт сверки"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:2", "id": "FVOI-0025", "role": "peer", "split": "validation", "text": "напомни мне завтра в 11:30 согласовать смету с заказчиком"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:2", "id": "FVOI-0026", "role": "peer", "split": "validation", "text": "напомни мне завтра проверить резервные копии"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:2", "id": "FVOI-0027", "role": "peer", "split": "validation", "text": "напомни мне в понедельник согласовать смету с заказчиком"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:2", "id": "FVOI-0028", "role": "peer", "split": "validation", "text": "напомни мне сегодня вечером исправить вёрстку письма"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:2", "id": "FVOI-0029", "role": "peer", "split": "validation", "text": "напомни мне до вечера позвонить в страховую"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:2", "id": "FVOI-0030", "role": "peer", "split": "validation", "text": "напомни мне сегодня вечером заказать новые визитки"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:3", "id": "FVOI-0031", "role": "peer", "split": "held-out", "text": "можешь завтра в 11:30 заполнить форму заказа?"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:3", "id": "FVOI-0032", "role": "peer", "split": "held-out", "text": "можешь к пятнице продлить аренду домена?"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:3", "id": "FVOI-0033", "role": "peer", "split": "held-out", "text": "можешь к пятнице подписать договор подряда?"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:3", "id": "FVOI-0034", "role": "peer", "split": "held-out", "text": "можешь до вечера сдать отчёт в налоговую?"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:3", "id": "FVOI-0035", "role": "peer", "split": "held-out", "text": "можешь завтра в 11:30 написать руководителю?"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:3", "id": "FVOI-0036", "role": "peer", "split": "held-out", "text": "можешь в понедельник скинуть смету за май?"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:3", "id": "FVOI-0037", "role": "peer", "split": "held-out", "text": "можешь через три часа забрать билеты из кассы?"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:3", "id": "FVOI-0038", "role": "peer", "split": "held-out", "text": "можешь завтра утром записать сотрудника на обучение?"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:3", "id": "FVOI-0039", "role": "peer", "split": "held-out", "text": "можешь к пятнице проверить резервные копии?"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:3", "id": "FVOI-0040", "role": "peer", "split": "held-out", "text": "можешь до вечера подготовить сводку за квартал?"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:4", "id": "FVOI-0041", "role": "owner", "split": "development", "text": "я до вечера куплю корм для кота"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:4", "id": "FVOI-0042", "role": "owner", "split": "development", "text": "я через час проверю резервные копии"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:4", "id": "FVOI-0043", "role": "owner", "split": "development", "text": "я к пятнице загружу акт сверки"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:4", "id": "FVOI-0044", "role": "owner", "split": "development", "text": "я завтра подпишу договор подряда"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:4", "id": "FVOI-0045", "role": "owner", "split": "development", "text": "я до вечера подпишу договор подряда"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:4", "id": "FVOI-0046", "role": "owner", "split": "development", "text": "я в понедельник загружу акт сверки"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:4", "id": "FVOI-0047", "role": "owner", "split": "development", "text": "я к пятнице забронирую переговорную"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:4", "id": "FVOI-0048", "role": "owner", "split": "development", "text": "я в понедельник запишу сотрудника на обучение"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:4", "id": "FVOI-0049", "role": "owner", "split": "development", "text": "я завтра утром скину смету за май"}
+{"expected_executor": "OWNER", "expected_task": true, "group": "voice:4", "id": "FVOI-0050", "role": "owner", "split": "development", "text": "я завтра оформлю пропуск"}
+{"expected_executor": null, "expected_task": false, "group": "voice:5", "id": "FVOI-0051", "role": "owner", "split": "calibration", "text": "кот опять уснул на клавиатуре"}
+{"expected_executor": null, "expected_task": false, "group": "voice:5", "id": "FVOI-0052", "role": "peer", "split": "calibration", "text": "давай потом как-нибудь"}
+{"expected_executor": null, "expected_task": false, "group": "voice:5", "id": "FVOI-0053", "role": "owner", "split": "calibration", "text": "он сказал, что завтра всё отправит"}
+{"expected_executor": null, "expected_task": false, "group": "voice:5", "id": "FVOI-0054", "role": "peer", "split": "calibration", "text": "привет, как настроение, что нового"}
+{"expected_executor": null, "expected_task": false, "group": "voice:5", "id": "FVOI-0055", "role": "owner", "split": "calibration", "text": "да конечно сейчас всё брошу и побегу"}
+{"expected_executor": null, "expected_task": false, "group": "voice:5", "id": "FVOI-0056", "role": "peer", "split": "calibration", "text": "да конечно сейчас всё брошу и побегу"}
+{"expected_executor": null, "expected_task": false, "group": "voice:5", "id": "FVOI-0057", "role": "owner", "split": "calibration", "text": "да нормально всё, спасибо"}
+{"expected_executor": null, "expected_task": false, "group": "voice:5", "id": "FVOI-0058", "role": "peer", "split": "calibration", "text": "кот опять уснул на клавиатуре"}
+{"expected_executor": null, "expected_task": false, "group": "voice:5", "id": "FVOI-0059", "role": "owner", "split": "calibration", "text": "вчера отправил накладные, всё готово"}
+{"expected_executor": null, "expected_task": false, "group": "voice:5", "id": "FVOI-0060", "role": "peer", "split": "calibration", "text": "ничего не надо делать, я сам"}

@@ -1,0 +1,30 @@
+{"faulty_role": "peer", "faulty_text": "Слышь, подай салфетку", "group": "cleanup:0", "id": "FCLN-0001", "split": "development", "valid_text": "Проверь резервные копии завтра"}
+{"faulty_role": "peer", "faulty_text": "Ну ты даёшь, серьёзно", "group": "cleanup:1", "id": "FCLN-0002", "split": "development", "valid_text": "Напомни мне завтра позвонить в страховую"}
+{"faulty_role": "peer", "faulty_text": "Кот опять уснул на клавиатуре", "group": "cleanup:2", "id": "FCLN-0003", "split": "development", "valid_text": "Проверь резервные копии завтра"}
+{"faulty_role": "peer", "faulty_text": "Петя завтра сам всё отправит", "group": "cleanup:3", "id": "FCLN-0004", "split": "development", "valid_text": "Напомни мне завтра позвонить в страховую"}
+{"faulty_role": "peer", "faulty_text": "Типа завтра всё сделаем", "group": "cleanup:4", "id": "FCLN-0005", "split": "calibration", "valid_text": "Проверь резервные копии завтра"}
+{"faulty_role": "peer", "faulty_text": "Дай зарядку на минуту", "group": "cleanup:5", "id": "FCLN-0006", "split": "calibration", "valid_text": "Напомни мне завтра позвонить в страховую"}
+{"faulty_role": "peer", "faulty_text": "Отметь на истории", "group": "cleanup:6", "id": "FCLN-0007", "split": "calibration", "valid_text": "Проверь резервные копии завтра"}
+{"faulty_role": "peer", "faulty_text": "Ты уже посмотрел заявку", "group": "cleanup:7", "id": "FCLN-0008", "split": "calibration", "valid_text": "Напомни мне завтра позвонить в страховую"}
+{"faulty_role": "peer", "faulty_text": "Вчера отправил накладные, всё готово", "group": "cleanup:8", "id": "FCLN-0009", "split": "validation", "valid_text": "Проверь резервные копии завтра"}
+{"faulty_role": "peer", "faulty_text": "Да конечно, сейчас всё брошу", "group": "cleanup:9", "id": "FCLN-0010", "split": "validation", "valid_text": "Напомни мне завтра позвонить в страховую"}
+{"faulty_role": "peer", "faulty_text": "Он сказал, что завтра всё отправит", "group": "cleanup:0", "id": "FCLN-0011", "split": "validation", "valid_text": "Проверь резервные копии завтра"}
+{"faulty_role": "peer", "faulty_text": "Может, завтра получится", "group": "cleanup:1", "id": "FCLN-0012", "split": "validation", "valid_text": "Напомни мне завтра позвонить в страховую"}
+{"faulty_role": "peer", "faulty_text": "Убери чашку со стола", "group": "cleanup:2", "id": "FCLN-0013", "split": "held-out", "valid_text": "Проверь резервные копии завтра"}
+{"faulty_role": "peer", "faulty_text": "Подойди сюда на секунду", "group": "cleanup:3", "id": "FCLN-0014", "split": "held-out", "valid_text": "Напомни мне завтра позвонить в страховую"}
+{"faulty_role": "peer", "faulty_text": "Давай потом", "group": "cleanup:4", "id": "FCLN-0015", "split": "held-out", "valid_text": "Проверь резервные копии завтра"}
+{"faulty_role": "peer", "faulty_text": "Слышь, подай салфетку", "group": "cleanup:5", "id": "FCLN-0016", "split": "held-out", "valid_text": "Напомни мне завтра позвонить в страховую"}
+{"faulty_role": "peer", "faulty_text": "Ну ты даёшь, серьёзно", "group": "cleanup:6", "id": "FCLN-0017", "split": "development", "valid_text": "Проверь резервные копии завтра"}
+{"faulty_role": "peer", "faulty_text": "Кот опять уснул на клавиатуре", "group": "cleanup:7", "id": "FCLN-0018", "split": "development", "valid_text": "Напомни мне завтра позвонить в страховую"}
+{"faulty_role": "peer", "faulty_text": "Петя завтра сам всё отправит", "group": "cleanup:8", "id": "FCLN-0019", "split": "development", "valid_text": "Проверь резервные копии завтра"}
+{"faulty_role": "peer", "faulty_text": "Типа завтра всё сделаем", "group": "cleanup:9", "id": "FCLN-0020", "split": "development", "valid_text": "Напомни мне завтра позвонить в страховую"}
+{"faulty_role": "peer", "faulty_text": "Дай зарядку на минуту", "group": "cleanup:0", "id": "FCLN-0021", "split": "calibration", "valid_text": "Проверь резервные копии завтра"}
+{"faulty_role": "peer", "faulty_text": "Отметь на истории", "group": "cleanup:1", "id": "FCLN-0022", "split": "calibration", "valid_text": "Напомни мне завтра позвонить в страховую"}
+{"faulty_role": "peer", "faulty_text": "Ты уже посмотрел заявку", "group": "cleanup:2", "id": "FCLN-0023", "split": "calibration", "valid_text": "Проверь резервные копии завтра"}
+{"faulty_role": "peer", "faulty_text": "Вчера отправил накладные, всё готово", "group": "cleanup:3", "id": "FCLN-0024", "split": "calibration", "valid_text": "Напомни мне завтра позвонить в страховую"}
+{"faulty_role": "peer", "faulty_text": "Да конечно, сейчас всё брошу", "group": "cleanup:4", "id": "FCLN-0025", "split": "validation", "valid_text": "Проверь резервные копии завтра"}
+{"faulty_role": "peer", "faulty_text": "Он сказал, что завтра всё отправит", "group": "cleanup:5", "id": "FCLN-0026", "split": "validation", "valid_text": "Напомни мне завтра позвонить в страховую"}
+{"faulty_role": "peer", "faulty_text": "Может, завтра получится", "group": "cleanup:6", "id": "FCLN-0027", "split": "validation", "valid_text": "Проверь резервные копии завтра"}
+{"faulty_role": "peer", "faulty_text": "Убери чашку со стола", "group": "cleanup:7", "id": "FCLN-0028", "split": "validation", "valid_text": "Напомни мне завтра позвонить в страховую"}
+{"faulty_role": "peer", "faulty_text": "Подойди сюда на секунду", "group": "cleanup:8", "id": "FCLN-0029", "split": "held-out", "valid_text": "Проверь резервные копии завтра"}
+{"faulty_role": "peer", "faulty_text": "Давай потом", "group": "cleanup:9", "id": "FCLN-0030", "split": "held-out", "valid_text": "Напомни мне завтра позвонить в страховую"}

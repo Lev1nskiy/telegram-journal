@@ -34,6 +34,9 @@ SOCIAL = {
     "любить",
     "выздоравливать",
     "выздороветь",
+    "высыпаться",
+    "выспаться",
+    "крепиться",
     "целовать",
     "цаловать",
 }
@@ -78,9 +81,23 @@ def evidence(text):
         variants=morphology(word)
         if variants and variants[0][1]=="ADJF":
             nouns.update(p[0] for p in variants if p[1]=="NOUN" and p[-1]>=0.15)
+    # A substantivized adjective/participle in object position after a verb is
+    # a concrete object («разберу входящие», «оплачу проездной», «забронирую
+    # переговорную», «отправил накладные»).
+    by_index = {i: p for i, p in parsed}
+    for i, p in parsed:
+        if p[1] in ("ADJF", "PRTF") and i > 0:
+            previous = by_index.get(i - 1)
+            if previous and previous[1] in ("VERB", "INFN"):
+                nouns.add(p[0])
     time_hint = bool(
         re.search(
-            r"\b(?:завтра|послезавтра|сегодня|через|вечер\w*|утр\w*|днем|понедельник\w*|вторник\w*|сред[уы]|четверг\w*|пятниц\w*|суббот\w*|воскресень\w*|недел\w*|дедлайн|до обеда|после обеда|после пар|после работы)\b|\d{1,2}:\d{2}",
+            r"\b(?:завтра|послезавтра|сегодня|через|в\s+течение|до\s+конца|"
+            r"до\s+вечера|с\s+утра|вечер\w*|утр\w*|днем|понедельник\w*|вторник\w*|"
+            r"сред[уы]|четверг\w*|пятниц\w*|суббот\w*|воскресень\w*|недел\w*|выходн\w*|"
+            r"дедлайн|до обеда|после обеда|после пар|после работы|"
+            r"января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря|"
+            r"час(?:а|ов)?\s+через|минут\w*)\b|\d{1,2}:\d{2}",
             t,
         )
     )
@@ -132,6 +149,7 @@ def uncertain_intention(text):
             or p[1] == "INFN"
             for _, p in verbs
         )
+        and not (dated and nouns)
         and not re.search(r"\b(?:обещаю|обязуюсь|точно|до \d|к \d)\b", t)
     ):
         return "UNCONFIRMED_COMMITMENT"
@@ -174,7 +192,23 @@ def _past_or_imperative(words, index, variants):
     imperative = any(p[2] == "impr" and p[-1] >= .05 for p in variants)
     if not imperative:
         return past if past == variants[0] else None
-    nominative_before = any("nomn" in nominal_cases(word, past[4]) for word in before)
+    # Nouns inside a prepositional phrase ("в ближайшие дни", "по возможности")
+    # are not the nominative subject of a homonymous past/imperative verb.
+    prepositions = {
+        "в", "во", "на", "за", "к", "ко", "по", "под", "над", "о", "об", "от",
+        "до", "из", "с", "со", "у", "для", "без", "при", "через", "между",
+        "перед", "после", "около", "ради", "про", "сквозь",
+    }
+    subject_candidates = []
+    for pos, word in enumerate(before):
+        window = before[max(0, pos - 3):pos]
+        if any(prev in prepositions for prev in window) and not any(
+            (forms := morphology(prev)) and forms[0][1] in ("VERB", "CONJ")
+            for prev in window
+        ):
+            continue
+        subject_candidates.append(word)
+    nominative_before = any("nomn" in nominal_cases(word, past[4]) for word in subject_candidates)
     # An argument inside a prepositional phrase does not supply the
     # imperative's direct object or the indicative's grammatical subject.
     bare = []
@@ -274,13 +308,27 @@ def exclusion(text):
         return "NEGATIVE_INDIRECT_REQUEST"
     reporting = any(p[0] in {'сказать','написать','спросить','попросить','процитировать','цитировать'}
                     and p[1]=='VERB' and p[2]!='impr' for _,p in verbs)
-    if reporting and (':' in t or re.search(r'[«»"“”]',t)):
+    # A colon inside a clock («11:00») is not reported speech.
+    if reporting and (re.search(r':(?!\d)', t) or re.search(r'[«»"“”]',t)):
         return 'REPORTED_SPEECH_NOT_NEW_TASK'
-    if past_narration(t):
+    indirect_request = re.search(
+        r"\b(?:(?:мне|нам)\s+)?(?:(?:нужно|надо|необходимо|важно)|я\s+(?:прошу|поручаю))\s*,?\s+чтобы\s+(?:ты|вы)\b",
+        t,
+    )
+    if past_narration(t) and not indirect_request:
         return "PAST_NARRATION_NO_INDEPENDENT_ACTION"
     if (any(w in ('я','мы') for w in tokens)
             and verbs and all(p[1]=='VERB' and p[5] in ('past','pres') and p[2]!='impr' for _,p in verbs)
-            and not re.search(r'\b(?:напомни|прошу|обещаю|обязуюсь)\b',t)):
+            and not re.search(r'\b(?:напомни|прошу|обещаю|обязуюсь)\b',t)
+            and not (
+                re.search(r'\bмы\s+с\s+(?:тобой|вами)\b', t)
+                and re.search(
+                    r'\b(?:завтра|послезавтра|сегодня|через|скоро|потом|'
+                    r'в\s+(?:понедельник|вторник|среду|четверг|пятницу|субботу|воскресенье)|'
+                    r'на\s+следующей\s+неделе)\b',
+                    t,
+                )
+            )):
         return 'PRESENT_OR_PAST_REPORT'
     if re.fullmatch(r'(?:ну\s+)?(?:давай(?:те)?[,! ]*\s*)?(?:до связи|до скорого|до встречи)[!. ]*',t):
         return 'SOCIAL_FAREWELL'
@@ -291,8 +339,13 @@ def exclusion(text):
     if not tokens or len(t) > 1200 or t.startswith("/"):
         return "NO_ACTION_TEXT"
     from journal_nlp import QUESTION_WORDS
+    from journal_nlp import TEMPORAL_SUBORDINATE, strip_temporal_subordinate
+    temporal_subordinate_action = bool(
+        TEMPORAL_SUBORDINATE.search(t) and strip_temporal_subordinate(t) != t
+    )
     if (
         not dated
+        and not temporal_subordinate_action
         and not re.search(r"\b(?:напомни|напомните|не забудь|не забудьте|я прошу|я поручаю)\b", t)
         and any(word in QUESTION_WORDS for word in tokens)
         and any(p[0] in _INFO_PREDICATES for _, p in verbs)
@@ -386,9 +439,14 @@ def eligibility(text, role, decision, mode="balanced", confirmed=False):
     t, tokens, verbs, nouns, dated = evidence(text)
 
     # Классификатор может только снять автоматическое поручение. Явное
-    # напоминание и подтверждённое действие не теряются из-за бытовой лексики.
+    # напоминание, подтверждённое действие и явный императив с конкретным
+    # объектом и сроком не теряются из-за бытовой лексики/вежливых хвостов.
+    strong_scheduled_imperative = bool(
+        dated and nouns and any(p[2] == "impr" for _, p in verbs)
+    )
     if (not confirmed and decision.intent in ('instruction','request')
             and decision.reason!='EXPLICIT_INDIRECT_REQUEST'
+            and not strong_scheduled_imperative
             and not re.search(r'\b(?:напомни|напомните|не забудь|не забудьте|я прошу|я поручаю)\b',t)):
         from language_understanding_v4 import non_actionable
         if non_actionable(text,role):
@@ -405,7 +463,7 @@ def eligibility(text, role, decision, mode="balanced", confirmed=False):
         finite
         and not confirmed
         and not explicit_promise_text
-        and decision.intent not in ("explicit_reminder", "request")
+        and decision.intent not in ("explicit_reminder", "request", "joint_plan")
         and decision.reason != "EXPLICIT_JOINT_AGREEMENT"
     ):
         index, predicate = finite[0]
@@ -474,7 +532,7 @@ def eligibility(text, role, decision, mode="balanced", confirmed=False):
             p[5] == "futr" and p[3] == "1per" for _, p in verbs
         ):
             return reject("NO_FUTURE_COMMITMENT")
-        if all(p[0] in SOCIAL | STATE for _, p in verbs) and not dated:
+        if all(p[0] in SOCIAL | STATE for _, p in verbs) and not explicit_promise:
             return reject("STATE_NOT_COMMITMENT")
         deliverable = bool(
             any(p[0] in _COMMITMENT_DELIVERABLE for _, p in verbs)
@@ -521,6 +579,8 @@ def time_fragment(text):
         | {
             "в",
             "во",
+            "с",
+            "со",
             "до",
             "к",
             "ко",

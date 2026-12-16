@@ -1,0 +1,60 @@
+{"group": "antispam:replay_same_mid", "id": "IASP-0001", "kind": "replay_same_mid", "replays": 3, "split": "development", "text": "скинь отчёт по проекту завтра"}
+{"group": "antispam:restart_replay", "id": "IASP-0002", "kind": "restart_replay", "split": "development", "text": "отправь договор аренды завтра"}
+{"group": "antispam:multi_action_replay", "id": "IASP-0003", "kind": "multi_action_replay", "split": "development", "text": "проверь сервер; закажи билеты; сделай резервную копию"}
+{"group": "antispam:silent_candidate", "id": "IASP-0004", "kind": "silent_candidate", "split": "development", "text": "го завтра встретимся"}
+{"group": "antispam:overdue_once", "id": "IASP-0005", "kind": "overdue_once", "split": "development", "text": "позвони в сервисный центр через минуту"}
+{"group": "antispam:protected_ignored", "id": "IASP-0006", "kind": "protected_ignored", "split": "development", "text": "напиши клиенту завтра"}
+{"group": "antispam:uncertain_ignored", "id": "IASP-0007", "kind": "uncertain_ignored", "split": "development", "text": "может, завтра сделаю"}
+{"group": "antispam:group_key", "id": "IASP-0008", "kind": "group_key", "split": "development", "text": "забери посылку; разбери почту"}
+{"group": "antispam:duplicate_text_different_mid", "id": "IASP-0009", "kind": "duplicate_text_different_mid", "split": "calibration", "text": "купи лекарства завтра"}
+{"group": "antispam:voice_replay", "id": "IASP-0010", "kind": "voice_replay", "split": "calibration", "text": "закажи билеты завтра"}
+{"group": "antispam:replay_same_mid", "id": "IASP-0011", "kind": "replay_same_mid", "replays": 4, "split": "calibration", "text": "подготовь презентацию завтра"}
+{"group": "antispam:restart_replay", "id": "IASP-0012", "kind": "restart_replay", "split": "calibration", "text": "исправь баг в форме завтра"}
+{"group": "antispam:multi_action_replay", "id": "IASP-0013", "kind": "multi_action_replay", "split": "calibration", "text": "собери документы для банка; запиши клиента; сохрани версию"}
+{"group": "antispam:silent_candidate", "id": "IASP-0014", "kind": "silent_candidate", "split": "calibration", "text": "го завтра встретимся"}
+{"group": "antispam:overdue_once", "id": "IASP-0015", "kind": "overdue_once", "split": "calibration", "text": "обнови резюме через минуту"}
+{"group": "antispam:protected_ignored", "id": "IASP-0016", "kind": "protected_ignored", "split": "calibration", "text": "продли подписку завтра"}
+{"group": "antispam:uncertain_ignored", "id": "IASP-0017", "kind": "uncertain_ignored", "split": "validation", "text": "может, завтра сделаю"}
+{"group": "antispam:group_key", "id": "IASP-0018", "kind": "group_key", "split": "validation", "text": "вышли счёт; скинь отчёт по проекту"}
+{"group": "antispam:duplicate_text_different_mid", "id": "IASP-0019", "kind": "duplicate_text_different_mid", "split": "validation", "text": "пришли ответ завтра"}
+{"group": "antispam:voice_replay", "id": "IASP-0020", "kind": "voice_replay", "split": "validation", "text": "запиши клиента завтра"}
+{"group": "antispam:replay_same_mid", "id": "IASP-0021", "kind": "replay_same_mid", "replays": 5, "split": "validation", "text": "забронируй столик завтра"}
+{"group": "antispam:restart_replay", "id": "IASP-0022", "kind": "restart_replay", "split": "validation", "text": "оформи страховку завтра"}
+{"group": "antispam:multi_action_replay", "id": "IASP-0023", "kind": "multi_action_replay", "split": "validation", "text": "переведи деньги; отвези документы в офис; подготовь макет"}
+{"group": "antispam:silent_candidate", "id": "IASP-0024", "kind": "silent_candidate", "split": "validation", "text": "давай через час созвонимся"}
+{"group": "antispam:overdue_once", "id": "IASP-0025", "kind": "overdue_once", "split": "held-out", "text": "разберись с долгом через минуту"}
+{"group": "antispam:protected_ignored", "id": "IASP-0026", "kind": "protected_ignored", "split": "held-out", "text": "согласуй график завтра"}
+{"group": "antispam:uncertain_ignored", "id": "IASP-0027", "kind": "uncertain_ignored", "split": "held-out", "text": "может, завтра сделаю"}
+{"group": "antispam:group_key", "id": "IASP-0028", "kind": "group_key", "split": "held-out", "text": "распечатай договор; закажи билеты"}
+{"group": "antispam:duplicate_text_different_mid", "id": "IASP-0029", "kind": "duplicate_text_different_mid", "split": "held-out", "text": "заполни анкету завтра"}
+{"group": "antispam:voice_replay", "id": "IASP-0030", "kind": "voice_replay", "split": "held-out", "text": "отвези документы в офис завтра"}
+{"group": "antispam:replay_same_mid", "id": "IASP-0031", "kind": "replay_same_mid", "replays": 3, "split": "held-out", "text": "почини кран завтра"}
+{"group": "antispam:restart_replay", "id": "IASP-0032", "kind": "restart_replay", "split": "held-out", "text": "замени фильтр завтра"}
+{"group": "antispam:multi_action_replay", "id": "IASP-0033", "kind": "multi_action_replay", "split": "development", "text": "выясни условия доставки; отправь налоговую декларацию; отправь гарантийный талон"}
+{"group": "antispam:silent_candidate", "id": "IASP-0034", "kind": "silent_candidate", "split": "development", "text": "давай завтра созвонимся"}
+{"group": "antispam:overdue_once", "id": "IASP-0035", "kind": "overdue_once", "split": "development", "text": "посмотри договор через минуту"}
+{"group": "antispam:protected_ignored", "id": "IASP-0036", "kind": "protected_ignored", "split": "development", "text": "найди чек завтра"}
+{"group": "antispam:uncertain_ignored", "id": "IASP-0037", "kind": "uncertain_ignored", "split": "development", "text": "наверное, отправлю"}
+{"group": "antispam:group_key", "id": "IASP-0038", "kind": "group_key", "split": "development", "text": "согласуй дату встречи; пришли ответ"}
+{"group": "antispam:duplicate_text_different_mid", "id": "IASP-0039", "kind": "duplicate_text_different_mid", "split": "development", "text": "подтверди бронь завтра"}
+{"group": "antispam:voice_replay", "id": "IASP-0040", "kind": "voice_replay", "split": "development", "text": "отправь налоговую декларацию завтра"}
+{"group": "antispam:replay_same_mid", "id": "IASP-0041", "kind": "replay_same_mid", "replays": 4, "split": "calibration", "text": "скинь логи завтра"}
+{"group": "antispam:restart_replay", "id": "IASP-0042", "kind": "restart_replay", "split": "calibration", "text": "проверь оплату завтра"}
+{"group": "antispam:multi_action_replay", "id": "IASP-0043", "kind": "multi_action_replay", "split": "calibration", "text": "оплати коммуналку; напиши пост; напиши клиенту"}
+{"group": "antispam:silent_candidate", "id": "IASP-0044", "kind": "silent_candidate", "split": "calibration", "text": "давай в пятницу обсудим проект"}
+{"group": "antispam:overdue_once", "id": "IASP-0045", "kind": "overdue_once", "split": "calibration", "text": "купи продукты через минуту"}
+{"group": "antispam:protected_ignored", "id": "IASP-0046", "kind": "protected_ignored", "split": "calibration", "text": "забери заказ завтра"}
+{"group": "antispam:uncertain_ignored", "id": "IASP-0047", "kind": "uncertain_ignored", "split": "calibration", "text": "наверное, отправлю"}
+{"group": "antispam:group_key", "id": "IASP-0048", "kind": "group_key", "split": "calibration", "text": "отправь коммерческое предложение; распечатай договор"}
+{"group": "antispam:duplicate_text_different_mid", "id": "IASP-0049", "kind": "duplicate_text_different_mid", "split": "validation", "text": "сделай бэкап завтра"}
+{"group": "antispam:voice_replay", "id": "IASP-0050", "kind": "voice_replay", "split": "validation", "text": "напиши пост завтра"}
+{"group": "antispam:replay_same_mid", "id": "IASP-0051", "kind": "replay_same_mid", "replays": 5, "split": "validation", "text": "проверь тикеты завтра"}
+{"group": "antispam:restart_replay", "id": "IASP-0052", "kind": "restart_replay", "split": "validation", "text": "обнови зависимости завтра"}
+{"group": "antispam:multi_action_replay", "id": "IASP-0053", "kind": "multi_action_replay", "split": "validation", "text": "разбери почту; подпиши допсоглашение; продли подписку"}
+{"group": "antispam:silent_candidate", "id": "IASP-0054", "kind": "silent_candidate", "split": "validation", "text": "давай в пятницу обсудим проект"}
+{"group": "antispam:overdue_once", "id": "IASP-0055", "kind": "overdue_once", "split": "validation", "text": "запишись к врачу через минуту"}
+{"group": "antispam:protected_ignored", "id": "IASP-0056", "kind": "protected_ignored", "split": "validation", "text": "оплати штраф завтра"}
+{"group": "antispam:uncertain_ignored", "id": "IASP-0057", "kind": "uncertain_ignored", "split": "held-out", "text": "может, завтра сделаю"}
+{"group": "antispam:group_key", "id": "IASP-0058", "kind": "group_key", "split": "held-out", "text": "выясни доступ к серверу; сохрани версию"}
+{"group": "antispam:duplicate_text_different_mid", "id": "IASP-0059", "kind": "duplicate_text_different_mid", "split": "held-out", "text": "сверь остатки на складе завтра"}
+{"group": "antispam:voice_replay", "id": "IASP-0060", "kind": "voice_replay", "split": "held-out", "text": "подпиши допсоглашение завтра"}
