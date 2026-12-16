@@ -140,7 +140,8 @@ Story Insights Live QA, подтверждённая доставка уведо
 - Локальный переносимый regression `qa/local_qa_2511.py` в области
   `PORTABLE_FUNCTIONAL` (Windows-прогон не заменяет Linux).
 - `qa/verify_auth_limits_2551.py --offline` и `--online` (закреплённая
-  официальная схема слоя 233 + сохранённая страница Bot API).
+  официальная схема слоя 233; опционально `--bot-api-html` для сохранённой
+  страницы Bot API).
 - Linux lifecycle CI: install, backup, backup verification/restore, migration,
   restart, ambiguous delivery guard, rollback, automatic rollback, reinstall,
   original key.
