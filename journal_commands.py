@@ -132,7 +132,7 @@ def help_text(*, stories=False):
     for category in dict.fromkeys(c.category for c in COMMANDS):
         result.append("\n" + category)
         result.extend(
-            f"/{c.name} {c.syntax} — {c.description}"
+            f"/{c.name}" + (f" {c.syntax}" if c.syntax else "") + f" - {c.description}"
             for c in COMMANDS
             if c.category == category
         )

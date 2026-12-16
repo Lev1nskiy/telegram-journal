@@ -1,0 +1,836 @@
+{
+  "format": 1,
+  "release": "2.5.6 RC",
+  "synthetic_only": true,
+  "corpora": {
+    "original_corpus256": {
+      "files": {
+        "antispam.jsonl": {
+          "rows": 100,
+          "splits": {
+            "development": 28,
+            "calibration": 24,
+            "validation": 24,
+            "held-out": 24
+          },
+          "manifest_rows": 100,
+          "sha256": "fc1ab68e1dc1ec0d4170a46e143b4ff0dfcf2616c40601350fa91fb03e0d77b5"
+        },
+        "clarifications.jsonl": {
+          "rows": 200,
+          "splits": {
+            "development": 60,
+            "calibration": 50,
+            "validation": 45,
+            "held-out": 45
+          },
+          "manifest_rows": 200,
+          "sha256": "9f8f406476c664bef4d587facea304ab51fbd3cdb1cb5e89ab6790223ec1ebb4"
+        },
+        "cleanup.jsonl": {
+          "rows": 50,
+          "splits": {
+            "development": 14,
+            "calibration": 12,
+            "validation": 12,
+            "held-out": 12
+          },
+          "manifest_rows": 50,
+          "sha256": "a461fb8a4ccd80dc0272d2910859de76c8bd474757b1a2e28bf1c56ee2659ef0"
+        },
+        "contrast.jsonl": {
+          "rows": 300,
+          "splits": {
+            "development": 80,
+            "calibration": 80,
+            "validation": 70,
+            "held-out": 70
+          },
+          "manifest_rows": 300,
+          "sha256": "3ada04b63ea97974a8e5f6d7afc045b276e0764377e3c7c525a0733b9a144c4f"
+        },
+        "executor.jsonl": {
+          "rows": 300,
+          "splits": {
+            "development": 75,
+            "calibration": 75,
+            "validation": 75,
+            "held-out": 75
+          },
+          "manifest_rows": 300,
+          "sha256": "d9bbd3f22c54be5e073116416d009299695745c1b6ca334fec811599dd784eb2"
+        },
+        "labeled.jsonl": {
+          "rows": 4016,
+          "splits": {
+            "development": 1071,
+            "calibration": 1071,
+            "validation": 937,
+            "held-out": 937
+          },
+          "manifest_rows": 4016,
+          "sha256": "4abe80035b5793d1c6d4a1d61b709c306eb4dc37cdade39897977186fc1c66ea"
+        },
+        "multitask.jsonl": {
+          "rows": 200,
+          "splits": {
+            "validation": 50,
+            "held-out": 50,
+            "development": 50,
+            "calibration": 50
+          },
+          "manifest_rows": 200,
+          "sha256": "b32ab0f9f4b1293b2a0569b666f006f5690e5a463e5645d9e3fcf926ed5e7462"
+        },
+        "scenarios.jsonl": {
+          "rows": 500,
+          "splits": {
+            "development": 150,
+            "calibration": 150,
+            "validation": 100,
+            "held-out": 100
+          },
+          "manifest_rows": 500,
+          "sha256": "f6abc677e4d1099f651be9146511507ca9f8cc6f0c198412f321aefdf2b4d4a4"
+        },
+        "temporal.jsonl": {
+          "rows": 300,
+          "splits": {
+            "development": 80,
+            "calibration": 80,
+            "validation": 80,
+            "held-out": 60
+          },
+          "manifest_rows": 300,
+          "sha256": "64cdb9a622661d53318c2462c8c55d50872371e114c6d9051f37c4e293183eb0"
+        },
+        "voice.jsonl": {
+          "rows": 200,
+          "splits": {
+            "development": 60,
+            "calibration": 60,
+            "validation": 40,
+            "held-out": 40
+          },
+          "manifest_rows": 200,
+          "sha256": "28fff5280269f98b285ba21bb40dc56e9ada878d4ffae73aa3925885f8cc334e"
+        }
+      },
+      "manifest_rows": {
+        "labeled.jsonl": 4016,
+        "contrast.jsonl": 300,
+        "executor.jsonl": 300,
+        "temporal.jsonl": 300,
+        "multitask.jsonl": 200,
+        "clarifications.jsonl": 200,
+        "antispam.jsonl": 100,
+        "cleanup.jsonl": 50,
+        "scenarios.jsonl": 500,
+        "voice.jsonl": 200
+      },
+      "labeled": {
+        "rows": 4016,
+        "splits": {
+          "development": 1071,
+          "calibration": 1071,
+          "validation": 937,
+          "held-out": 937
+        },
+        "exact_duplicate_rows": 0,
+        "normalized_duplicate_groups": 144,
+        "normalized_duplicate_rows": 288,
+        "normalized_duplicate_cross_split_groups": 59,
+        "normalized_duplicate_examples": [
+          [
+            {
+              "id": "LAB-GREETING_WISH_JOKE-0004",
+              "split": "held-out",
+              "text": "Как дела? 🙂"
+            },
+            {
+              "id": "LAB-QUESTION_NEGATIVE-0001",
+              "split": "development",
+              "text": "Как дела?"
+            }
+          ],
+          [
+            {
+              "id": "LAB-GREETING_WISH_JOKE-0011",
+              "split": "validation",
+              "text": "Скажи честно 🙂"
+            },
+            {
+              "id": "LAB-UNCERTAIN_QUOTE_NEGATIVE-0028",
+              "split": "held-out",
+              "text": "Скажи честно"
+            }
+          ],
+          [
+            {
+              "id": "LAB-GREETING_WISH_JOKE-0042",
+              "split": "calibration",
+              "text": "Представь себе!!"
+            },
+            {
+              "id": "LAB-UNCERTAIN_QUOTE_NEGATIVE-0027",
+              "split": "validation",
+              "text": "Представь себе"
+            }
+          ],
+          [
+            {
+              "id": "LAB-GREETING_WISH_JOKE-0072",
+              "split": "held-out",
+              "text": "Да конечно, щас всё брошу и побегу!!"
+            },
+            {
+              "id": "LAB-UNCERTAIN_QUOTE_NEGATIVE-0029",
+              "split": "development",
+              "text": "Да конечно, щас всё брошу и побегу"
+            }
+          ],
+          [
+            {
+              "id": "LAB-GREETING_WISH_JOKE-0124",
+              "split": "held-out",
+              "text": "Ну Как дела?"
+            },
+            {
+              "id": "LAB-QUESTION_NEGATIVE-0091",
+              "split": "development",
+              "text": "Ну, Как дела?"
+            }
+          ],
+          [
+            {
+              "id": "LAB-GREETING_WISH_JOKE-0141",
+              "split": "development",
+              "text": "Ну Скажи честно!"
+            },
+            {
+              "id": "LAB-UNCERTAIN_QUOTE_NEGATIVE-0073",
+              "split": "development",
+              "text": "Ну, Скажи честно"
+            }
+          ],
+          [
+            {
+              "id": "LAB-GREETING_WISH_JOKE-0145",
+              "split": "development",
+              "text": "Ну Представь себе!"
+            },
+            {
+              "id": "LAB-UNCERTAIN_QUOTE_NEGATIVE-0072",
+              "split": "held-out",
+              "text": "Ну, Представь себе"
+            }
+          ],
+          [
+            {
+              "id": "LAB-GREETING_WISH_JOKE-0165",
+              "split": "development",
+              "text": "Ну Да конечно, щас всё брошу и побегу 🙂"
+            },
+            {
+              "id": "LAB-UNCERTAIN_QUOTE_NEGATIVE-0074",
+              "split": "calibration",
+              "text": "Ну, Да конечно, щас всё брошу и побегу"
+            }
+          ]
+        ],
+        "categories": {
+          "direct_task": 800,
+          "deferred_task": 500,
+          "owner_commitment": 400,
+          "casual_negative": 648,
+          "greeting_wish_joke": 352,
+          "immediate_negative": 300,
+          "question_negative": 224,
+          "uncertain_quote_negative": 300,
+          "third_party_negative": 252,
+          "counterpart_negative": 200,
+          "joint_defer": 40
+        },
+        "unique_groups": 146,
+        "group_examples": [
+          "direct_task:0",
+          "direct_task:1",
+          "direct_task:2",
+          "direct_task:3",
+          "direct_task:4",
+          "direct_task:5",
+          "direct_task:6",
+          "direct_task:7",
+          "direct_task:8",
+          "direct_task:9"
+        ],
+        "group_size_max": 40,
+        "group_cross_split": [],
+        "split_normalized_overlaps": {
+          "development|calibration": 1,
+          "development|validation": 26,
+          "development|held-out": 4,
+          "calibration|validation": 1,
+          "calibration|held-out": 26,
+          "validation|held-out": 1
+        },
+        "near_duplicate_pairs_jaccard_0_8": 1258,
+        "near_duplicate_cross_split_pairs": 908,
+        "near_duplicate_sample": [
+          {
+            "a": "LAB-DIRECT_TASK-0002",
+            "b": "LAB-DIRECT_TASK-0421",
+            "splits": [
+              "calibration",
+              "development"
+            ],
+            "jaccard": 1.0
+          },
+          {
+            "a": "LAB-DEFERRED_TASK-0163",
+            "b": "LAB-DEFERRED_TASK-0175",
+            "splits": [
+              "validation",
+              "validation"
+            ],
+            "jaccard": 0.833
+          },
+          {
+            "a": "LAB-OWNER_COMMITMENT-0097",
+            "b": "LAB-OWNER_COMMITMENT-0099",
+            "splits": [
+              "development",
+              "validation"
+            ],
+            "jaccard": 0.8
+          },
+          {
+            "a": "LAB-OWNER_COMMITMENT-0097",
+            "b": "LAB-OWNER_COMMITMENT-0103",
+            "splits": [
+              "development",
+              "validation"
+            ],
+            "jaccard": 0.8
+          },
+          {
+            "a": "LAB-OWNER_COMMITMENT-0097",
+            "b": "LAB-OWNER_COMMITMENT-0104",
+            "splits": [
+              "development",
+              "held-out"
+            ],
+            "jaccard": 0.8
+          },
+          {
+            "a": "LAB-OWNER_COMMITMENT-0097",
+            "b": "LAB-OWNER_COMMITMENT-0105",
+            "splits": [
+              "development",
+              "development"
+            ],
+            "jaccard": 0.8
+          },
+          {
+            "a": "LAB-OWNER_COMMITMENT-0097",
+            "b": "LAB-OWNER_COMMITMENT-0106",
+            "splits": [
+              "development",
+              "calibration"
+            ],
+            "jaccard": 1.0
+          },
+          {
+            "a": "LAB-OWNER_COMMITMENT-0097",
+            "b": "LAB-OWNER_COMMITMENT-0108",
+            "splits": [
+              "development",
+              "held-out"
+            ],
+            "jaccard": 0.8
+          }
+        ]
+      },
+      "cross_file_duplicate_groups": 305,
+      "unique_single_texts": 4480,
+      "single_text_rows": 5316
+    },
+    "independent_discovery": {
+      "files": {
+        "antispam.jsonl": {
+          "rows": 60,
+          "splits": {
+            "development": 16,
+            "calibration": 16,
+            "validation": 16,
+            "held-out": 12
+          },
+          "manifest_rows": 60,
+          "sha256": "fad090e38161b5e8e753937708d5711a7dc377328b8375abe68ff0c478601066"
+        },
+        "clarifications.jsonl": {
+          "rows": 100,
+          "splits": {
+            "development": 30,
+            "calibration": 30,
+            "validation": 20,
+            "held-out": 20
+          },
+          "manifest_rows": 100,
+          "sha256": "edb784f60be01bab8179015dfe70cccd5dec56e376d87f73cbdcf6125bbfc094"
+        },
+        "cleanup.jsonl": {
+          "rows": 40,
+          "splits": {
+            "development": 12,
+            "calibration": 12,
+            "validation": 10,
+            "held-out": 6
+          },
+          "manifest_rows": 40,
+          "sha256": "fa16b99427b26a032da0086ec0f58c968ff41bd4ba92d86b6e862e083ca440f9"
+        },
+        "labeled.jsonl": {
+          "rows": 1730,
+          "splits": {
+            "development": 436,
+            "calibration": 480,
+            "validation": 458,
+            "held-out": 356
+          },
+          "manifest_rows": 1730,
+          "sha256": "8a17917bcbaa6bdb18fed0f524e076034dad86ac5f67ef8d476733f2c41b3dba"
+        },
+        "multitask.jsonl": {
+          "rows": 120,
+          "splits": {
+            "development": 30,
+            "calibration": 30,
+            "validation": 30,
+            "held-out": 30
+          },
+          "manifest_rows": 120,
+          "sha256": "917370a0cc5dd981581eaf85dbd3a68ba830e86dcaba226525a8a778a377bd26"
+        },
+        "scenarios.jsonl": {
+          "rows": 80,
+          "splits": {
+            "development": 20,
+            "calibration": 20,
+            "validation": 20,
+            "held-out": 20
+          },
+          "manifest_rows": 80,
+          "sha256": "0fa829c228c561a92d91552d05ab966b47e00f6b9462db9ceec9f7f84d16c5c4"
+        },
+        "temporal.jsonl": {
+          "rows": 160,
+          "splits": {
+            "development": 40,
+            "calibration": 40,
+            "validation": 40,
+            "held-out": 40
+          },
+          "manifest_rows": 160,
+          "sha256": "585991e86177cbcdba64d2fc0f94d6e4eb1a13f3488df992663e4155d8bf0bcb"
+        },
+        "voice.jsonl": {
+          "rows": 80,
+          "splits": {
+            "development": 20,
+            "calibration": 20,
+            "validation": 20,
+            "held-out": 20
+          },
+          "manifest_rows": 80,
+          "sha256": "5056978a0742a4a6fdb5833ec82993dc05bc1af3a42785d2088d9a7adb79d4a6"
+        }
+      },
+      "manifest_rows": {
+        "labeled.jsonl": 1730,
+        "temporal.jsonl": 160,
+        "multitask.jsonl": 120,
+        "clarifications.jsonl": 100,
+        "scenarios.jsonl": 80,
+        "voice.jsonl": 80,
+        "antispam.jsonl": 60,
+        "cleanup.jsonl": 40
+      },
+      "labeled": {
+        "rows": 1730,
+        "splits": {
+          "development": 436,
+          "calibration": 480,
+          "validation": 458,
+          "held-out": 356
+        },
+        "exact_duplicate_rows": 0,
+        "normalized_duplicate_groups": 0,
+        "normalized_duplicate_rows": 0,
+        "categories": {
+          "deferred_task": 360,
+          "request_task": 120,
+          "owner_commitment": 160,
+          "counterpart_negative": 140,
+          "third_party_negative": 100,
+          "joint_defer": 80,
+          "casual_negative": 140,
+          "greeting_social_sarcasm": 110,
+          "question_info": 100,
+          "immediate_local": 110,
+          "past_report": 110,
+          "wish_hypothetical_quote": 110,
+          "uncertain_ambiguous": 90
+        },
+        "unique_groups": 79,
+        "group_examples": [
+          "deferred:0",
+          "deferred:1",
+          "deferred:2",
+          "deferred:3",
+          "deferred:4",
+          "deferred:5",
+          "deferred:6",
+          "deferred:7",
+          "deferred:8",
+          "deferred:9"
+        ],
+        "group_size_max": 30,
+        "group_cross_split": [],
+        "split_normalized_overlaps": {
+          "development|calibration": 0,
+          "development|validation": 0,
+          "development|held-out": 0,
+          "calibration|validation": 0,
+          "calibration|held-out": 0,
+          "validation|held-out": 0
+        },
+        "near_duplicate_pairs_jaccard_0_8": 169,
+        "near_duplicate_cross_split_pairs": 106,
+        "near_duplicate_sample": [
+          {
+            "a": "IND-0229",
+            "b": "IND-0237",
+            "splits": [
+              "held-out",
+              "held-out"
+            ],
+            "jaccard": 0.857
+          },
+          {
+            "a": "IND-1117",
+            "b": "IND-1142",
+            "splits": [
+              "calibration",
+              "validation"
+            ],
+            "jaccard": 0.8
+          },
+          {
+            "a": "IND-0841",
+            "b": "IND-0858",
+            "splits": [
+              "development",
+              "development"
+            ],
+            "jaccard": 0.846
+          },
+          {
+            "a": "IND-0889",
+            "b": "IND-0904",
+            "splits": [
+              "validation",
+              "held-out"
+            ],
+            "jaccard": 1.0
+          },
+          {
+            "a": "IND-0887",
+            "b": "IND-0917",
+            "splits": [
+              "validation",
+              "held-out"
+            ],
+            "jaccard": 1.0
+          },
+          {
+            "a": "IND-0943",
+            "b": "IND-0955",
+            "splits": [
+              "calibration",
+              "calibration"
+            ],
+            "jaccard": 0.875
+          },
+          {
+            "a": "IND-0941",
+            "b": "IND-0959",
+            "splits": [
+              "calibration",
+              "calibration"
+            ],
+            "jaccard": 0.8
+          },
+          {
+            "a": "IND-0970",
+            "b": "IND-0973",
+            "splits": [
+              "development",
+              "development"
+            ],
+            "jaccard": 0.833
+          }
+        ]
+      },
+      "cross_file_duplicate_groups": 2,
+      "unique_single_texts": 1928,
+      "single_text_rows": 1930
+    },
+    "final_holdout": {
+      "files": {
+        "antispam.jsonl": {
+          "rows": 40,
+          "splits": {
+            "development": 10,
+            "calibration": 10,
+            "validation": 10,
+            "held-out": 10
+          },
+          "manifest_rows": 40,
+          "sha256": "d59640c48e822cba0b60715cc3bf65a6b1e861d3a523ff96341ca6ca1201f668"
+        },
+        "clarifications.jsonl": {
+          "rows": 60,
+          "splits": {
+            "development": 20,
+            "calibration": 20,
+            "validation": 10,
+            "held-out": 10
+          },
+          "manifest_rows": 60,
+          "sha256": "b797e2b86fdc3e1517d4e35f6c7e7b5b285da769855af3ae57d86ff66b178a25"
+        },
+        "cleanup.jsonl": {
+          "rows": 30,
+          "splits": {
+            "development": 8,
+            "calibration": 8,
+            "validation": 8,
+            "held-out": 6
+          },
+          "manifest_rows": 30,
+          "sha256": "aa9f93eb987cf70aff8c860fff0873860f54e711b63001dd0c7165ee3d08443b"
+        },
+        "labeled.jsonl": {
+          "rows": 1353,
+          "splits": {
+            "development": 365,
+            "calibration": 358,
+            "validation": 315,
+            "held-out": 315
+          },
+          "manifest_rows": 1353,
+          "sha256": "ab625e5a939253c9ed5762bad76ed70bec10b7afab8d71b633b42cffff432d0e"
+        },
+        "multitask.jsonl": {
+          "rows": 80,
+          "splits": {
+            "development": 20,
+            "calibration": 20,
+            "validation": 20,
+            "held-out": 20
+          },
+          "manifest_rows": 80,
+          "sha256": "50867efde537a6071d23a9102182f2f7257b375cc8562d4fad16766b145bdea7"
+        },
+        "scenarios.jsonl": {
+          "rows": 40,
+          "splits": {
+            "development": 10,
+            "calibration": 10,
+            "validation": 10,
+            "held-out": 10
+          },
+          "manifest_rows": 40,
+          "sha256": "89f87a77402e8c1be93a8a8eaf5f237a99e4af652deca21f1500abf6bbeaebce"
+        },
+        "temporal.jsonl": {
+          "rows": 100,
+          "splits": {
+            "development": 28,
+            "calibration": 24,
+            "validation": 24,
+            "held-out": 24
+          },
+          "manifest_rows": 100,
+          "sha256": "883cd352d8c66149328c5c43a5e6d364e2df51feda5031f64b64027d7da17cfa"
+        },
+        "voice.jsonl": {
+          "rows": 60,
+          "splits": {
+            "development": 20,
+            "calibration": 20,
+            "validation": 10,
+            "held-out": 10
+          },
+          "manifest_rows": 60,
+          "sha256": "a8d39e4f86fb0fc26ef7dc422f50971fd6b09c60fbcde6851350d7f1d20a46af"
+        }
+      },
+      "manifest_rows": {
+        "labeled.jsonl": 1353,
+        "temporal.jsonl": 100,
+        "multitask.jsonl": 80,
+        "clarifications.jsonl": 60,
+        "scenarios.jsonl": 40,
+        "voice.jsonl": 60,
+        "antispam.jsonl": 40,
+        "cleanup.jsonl": 30
+      },
+      "labeled": {
+        "rows": 1353,
+        "splits": {
+          "development": 365,
+          "calibration": 358,
+          "validation": 315,
+          "held-out": 315
+        },
+        "exact_duplicate_rows": 0,
+        "normalized_duplicate_groups": 0,
+        "normalized_duplicate_rows": 0,
+        "categories": {
+          "deferred_task": 300,
+          "request_task": 100,
+          "owner_commitment": 120,
+          "counterpart_negative": 100,
+          "third_party_negative": 80,
+          "joint_defer": 60,
+          "casual_negative": 120,
+          "greeting_social_sarcasm": 100,
+          "question_info": 80,
+          "immediate_local": 80,
+          "past_report": 80,
+          "wish_hypothetical_quote": 73,
+          "uncertain_ambiguous": 60
+        },
+        "unique_groups": 64,
+        "group_examples": [
+          "final_deferred:0",
+          "final_deferred:1",
+          "final_deferred:2",
+          "final_deferred:3",
+          "final_deferred:4",
+          "final_deferred:5",
+          "final_deferred:6",
+          "final_deferred:7",
+          "final_deferred:8",
+          "final_deferred:9"
+        ],
+        "group_size_max": 30,
+        "group_cross_split": [],
+        "split_normalized_overlaps": {
+          "development|calibration": 0,
+          "development|validation": 0,
+          "development|held-out": 0,
+          "calibration|validation": 0,
+          "calibration|held-out": 0,
+          "validation|held-out": 0
+        },
+        "near_duplicate_pairs_jaccard_0_8": 133,
+        "near_duplicate_cross_split_pairs": 91,
+        "near_duplicate_sample": [
+          {
+            "a": "FIN-0024",
+            "b": "FIN-0060",
+            "splits": [
+              "development",
+              "calibration"
+            ],
+            "jaccard": 0.875
+          },
+          {
+            "a": "FIN-0447",
+            "b": "FIN-0459",
+            "splits": [
+              "development",
+              "development"
+            ],
+            "jaccard": 1.0
+          },
+          {
+            "a": "FIN-0707",
+            "b": "FIN-0722",
+            "splits": [
+              "validation",
+              "held-out"
+            ],
+            "jaccard": 1.0
+          },
+          {
+            "a": "FIN-0330",
+            "b": "FIN-0350",
+            "splits": [
+              "validation",
+              "validation"
+            ],
+            "jaccard": 0.889
+          },
+          {
+            "a": "FIN-1297",
+            "b": "FIN-1333",
+            "splits": [
+              "development",
+              "validation"
+            ],
+            "jaccard": 0.8
+          },
+          {
+            "a": "FIN-0360",
+            "b": "FIN-0371",
+            "splits": [
+              "held-out",
+              "held-out"
+            ],
+            "jaccard": 0.875
+          },
+          {
+            "a": "FIN-0376",
+            "b": "FIN-0392",
+            "splits": [
+              "development",
+              "development"
+            ],
+            "jaccard": 0.875
+          },
+          {
+            "a": "FIN-1242",
+            "b": "FIN-1251",
+            "splits": [
+              "held-out",
+              "held-out"
+            ],
+            "jaccard": 0.833
+          }
+        ]
+      },
+      "cross_file_duplicate_groups": 0,
+      "unique_single_texts": 1493,
+      "single_text_rows": 1493
+    }
+  },
+  "cross_corpus_normalized_text_overlap": {
+    "original_corpus256|independent_discovery": 0,
+    "original_corpus256|final_holdout": 0,
+    "independent_discovery|final_holdout": 0
+  },
+  "count_reconciliation": {
+    "documented_in_release_256": 4016,
+    "documented_in_benchmark_doc": 4016,
+    "documented_in_baseline_audit": 4016,
+    "actual_labeled_rows_file": 4016,
+    "actual_labeled_rows_manifest": 4016,
+    "actual_all_suite_rows_manifest": 6166,
+    "method": "rows counted directly from qa/corpus256/labeled.jsonl; manifest row count and SHA-256 generated from the same file; all other suites counted separately.",
+    "conclusion": "Factual labeled count is 4016 in file, manifest, generator and docs. Cross-suite rows are not part of labeled.jsonl."
+  }
+}

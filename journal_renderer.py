@@ -180,8 +180,6 @@ def task_manager(items, *, view='all', page=0, selected=None, zone='Europe/Mosco
                                 callback('select.' + item['id']))])
             if selected == item['id']:
                 lines += [quote(escape(item['body']))]
-                if item.get('category'):
-                    lines.append('Категория: ' + escape(str(item['category'])))
                 executor = item.get('executor') or {
                     'owner': 'OWNER', 'peer': 'COUNTERPART', 'joint': 'JOINT',
                     'third_party': 'THIRD_PARTY',
@@ -191,8 +189,6 @@ def task_manager(items, *, view='all', page=0, selected=None, zone='Europe/Mosco
                         'COUNTERPART': 'собеседник', 'JOINT': 'вместе',
                         'THIRD_PARTY': 'третье лицо', 'UNKNOWN': 'уточняется',
                     }.get(executor, 'уточняется')))
-                lines += ['Часовой пояс: ' + escape(item.get('timezone', zone)),
-                          'Источник: ' + escape(item.get('source_type', 'text'))]
                 rev = str(item['revision'])
                 ident = item['id']
                 if item['status'] == 'NEEDS_CONFIRMATION':
@@ -207,9 +203,7 @@ def task_manager(items, *, view='all', page=0, selected=None, zone='Europe/Mosco
                 for start in range(0, len(secondary), 2):
                     keys.append([button(label, callback(action + '.' + ident + '.' + rev))
                                  for action, label in secondary[start:start + 2]])
-                if item['status'] == 'NEEDS_CONFIRMATION':
-                    keys.append([button('Это не задача', callback('false_positive.' + ident + '.' + rev))])
-                else:
+                if item['status'] != 'NEEDS_CONFIRMATION':
                     keys.append([button('Это не задача', callback('false_positive.' + ident + '.' + rev))])
         if not filtered:
             lines.append('\nПока нет задач.')

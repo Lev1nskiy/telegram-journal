@@ -21,7 +21,7 @@
 
 ## 3. Исходные метрики на новом синтетическом корпусе
 
-Корпус `qa/corpus256/` (4040 размеченных примеров и отдельные наборы, см. `docs/REMINDERS_BENCHMARK_256.md`) прогнан на detached worktree исходного коммита `6bfc861`. Результат сохранён в `docs/qa-256/baseline-benchmark-256.json`.
+Корпус `qa/corpus256/` (4016 размеченных примеров и отдельные наборы, см. `docs/REMINDERS_BENCHMARK_256.md`; сверка — `docs/qa-256/corpus-audit-256.json`) прогнан на detached worktree исходного коммита `6bfc861`. Результат сохранён в `docs/qa-256/baseline-benchmark-256.json`. Дополнительно baseline 2.5.5.2 (`77b4933`) измерен на свежем независимом `qa/corpus256_final` (1353 labeled): full precision 0.850602, recall 0.678846, deferred recall 0.836667, casual FP 0.116323 (62/533), executor 0.656579, temporal suite 0.79, multi-task F1 0.89375 (`docs/qa-256/baseline-independent-256.json`).
 
 | Метрика baseline 2.5.5.2 | Значение | Размер выборки |
 |---|---:|---:|

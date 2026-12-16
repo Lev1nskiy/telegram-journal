@@ -1,0 +1,51 @@
+{
+  "format": 1,
+  "release": "2.5.6 RC",
+  "suite": "voice_quality_256",
+  "synthetic_only": true,
+  "scope": "Automated synthetic voice quality: transcript quality gates, OGG duration fixture, transcript normalization, text/voice decision parity, owner/peer executor and deadline accuracy, text<->voice clarifications, silent low-confidence candidate, replay dedupe and profile isolation. External Groq ASR acoustic/live Telegram voice quality is NOT_VERIFIED without owner provider consent/key and real recordings.",
+  "limitations": [
+    "No live Groq/external ASR calls; no real user voice recordings; acoustic accuracy and provider-specific failures remain in Live QA/NOT_VERIFIED.",
+    "OGG framing/duration uses the synthetic silence.ogg fixture; real network/runtime behavior is covered by Linux lifecycle and Live QA."
+  ],
+  "suites": {
+    "asr_transcript_quality_gates": {
+      "good_transcript": true,
+      "missing_confidence_needs_confirmation": true,
+      "non_russian_rejected": true,
+      "hallucination_loop_rejected": true,
+      "empty_rejected": true,
+      "silence_rejected": true,
+      "anomalous_metric_rejected": true,
+      "real_ogg_fixture_duration": true,
+      "corrupt_ogg_rejected": true,
+      "all_passed": true
+    },
+    "normalization": {
+      "normalize_cases": true,
+      "long_text_safe": true,
+      "no_control_chars": true,
+      "all_passed": true
+    },
+    "voice_task_quality": {
+      "positives_total": 12,
+      "positives_passed": 12,
+      "negatives_total": 8,
+      "negatives_passed": 8,
+      "parity_checks": 12,
+      "parity_passed": 12,
+      "errors": [],
+      "passed": true
+    },
+    "clarifications_and_edge_cases": {
+      "text_then_voice_refinement": true,
+      "voice_then_text_refinement": true,
+      "low_confidence_silent_candidate": true,
+      "voice_replay_dedupe": true,
+      "profile_isolation": true,
+      "all_passed": true
+    }
+  },
+  "passed": true,
+  "result": "PASS"
+}

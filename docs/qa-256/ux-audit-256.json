@@ -1,0 +1,43 @@
+{
+  "format": 1,
+  "release": "2.5.6 RC",
+  "suite": "ux_audit_256",
+  "synthetic_only": true,
+  "scope": "Automated synthetic Reminders UI/form audit: compact notifications, /tasks and /tasks_clear, settings/help/briefing, grouped/silent/voice flows, absence of confidence/reason_code/internal IDs/sensitivity modes, Custom Emoji compose, uniform legacy mode handling. Real Telegram client rendering remains owner Live QA.",
+  "checks": {
+    "notification_compact": true,
+    "notification_buttons": true,
+    "notification_no_owner_or_category_noise": true,
+    "notification_expanded_actions": true,
+    "notification_expanded_clean": true,
+    "tasks_compact_and_p0": true,
+    "tasks_details_no_raw_jargon": true,
+    "tasks_details_unique_action_labels": true,
+    "tasks_clear_copy": true,
+    "tasks_clear_p0_ask": true,
+    "settings_no_sensitivity": true,
+    "settings_display_modes": true,
+    "help_tasks_clear_and_no_memory_mode": true,
+    "legacy_memory_mode_inert": true,
+    "briefing_settings_clean": true,
+    "multi_task_one_grouped_notification": true,
+    "silent_candidate_no_notification": true,
+    "voice_source_visible": true,
+    "false_positive_removes_one_task": true,
+    "reject_notification_not_extra": true,
+    "all_payloads_clean": true,
+    "custom_emoji_no_unicode_duplicates": true,
+    "uniform_mode_ignores_legacy_setting": true,
+    "callback_data_bounded": true,
+    "all_passed": true
+  },
+  "icons": {
+    "composed_messages": 17,
+    "errors": [],
+    "passed": true
+  },
+  "payloads_reviewed": 17,
+  "errors": [],
+  "passed": true,
+  "result": "PASS"
+}

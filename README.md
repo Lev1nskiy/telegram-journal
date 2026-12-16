@@ -17,15 +17,29 @@ generation ID/watermark/tombstones, сохранение архива/настр
 
 Ветка: `opencode/2.5.6` от `6bfc861935fdf96cf27e2ce03a4bb41660963674`.
 Production не изменялся и остаётся на 2.5.5.2 RC (`77b4933`, `DEPLOYMENT_VERIFIED`
-создан ранее). Статус 2.5.6 RC — **NO_GO** до Live QA владельцем и отдельного
-допуска: Windows-прогон даёт `PORTABLE_FUNCTIONAL`, Linux CI/lifecycle и Live QA
-в реальных клиентах требуют отдельного подтверждения; внешний LLM по умолчанию
-отключён и не проверялся на реальных лимитах. Синтетический benchmark 2.5.6:
-held-out precision 1.0 (TP 425/FP 0/FN 0/TN 512), recall 1.0, отложенные
-поручения 1.0, casual FP 0/412, contrast 1.0, executor 1.0, temporal 1.0,
-multi-task F1 1.0, scenarios 500/500, clarifications 200/200, voice 200/200,
-anti-spam 100/100 (0 дублей/утечек), cleanup 50/50, CLEAR-001..030 30/30.
-Комплект и точные SHA фиксируются в `dist/2.5.6/evidence.json` и `review.json`.
+создан ранее). Техническая готовность комплекта 2.5.6 RC — **`READY_TO_DEPLOY`**:
+Windows portable regression 766/766 PASS, Linux CI `regression` 800/800 + `memory`
++ `lifecycle` PASS на точном финальном SHA, manifest/archive/kit integrity PASS,
+benchmark/независимый корпус/CLEAR-001..030/clear mass/LLM-mock/digest/voice/UX —
+PASS. `READY_TO_DEPLOY` — не разрешение на деплой: Live QA владельцем в реальных
+клиентах Telegram не выполнялась (`NOT_VERIFIED`), внешний LLM и живой Groq ASR
+по умолчанию отключены и не проверялись (`NOT_VERIFIED`), юридические вопросы
+открыты. Установка 2.5.6 не выполнялась: `INSTALLED_PENDING_LIVE_QA` не
+присваивался, `DEPLOYMENT_VERIFIED` для 2.5.6 не создавался; production не
+изменён. Синтетический benchmark 2.5.6 (исходный корпус 4016 labeled):
+held-out precision 1.0 (TP 425/FP 0/FN 0/TN 512), recall 1.0,
+отложенные поручения 1.0, casual FP 0/412, contrast 1.0, executor 1.0,
+temporal 1.0, multi-task F1 1.0, scenarios 500/500, clarifications 200/200,
+voice 200/200, anti-spam 100/100 (0 дублей/утечек), cleanup 50/50,
+CLEAR-001..030 30/30. Свежий независимый `qa/corpus256_final` (1353 labeled +
+suite-файлы, 0 нормализованных дублей и 0 пересечений с исходным/discovery):
+precision/recall 1.0, deferred recall 300/300, casual FP 0/533, executor 760/760,
+temporal 420/420 + suite 100/100, multi-task F1 1.0, clarifications 60/60,
+scenarios 40/40, voice 60/60 parity 1.0, anti-spam 40/40, cleanup 30/30,
+leakage 0; baseline 2.5.5.2 на том же корпусе — precision 0.850602 / recall
+0.678846 / casual FP 0.116323 / executor 0.656579 / temporal suite 0.79 /
+multi-task F1 0.89375. Комплект и точные SHA фиксируются в
+`dist/2.5.6/evidence.json` и `review.json`.
 
 [Предыдущая версия 2.5.5.2 RC](docs/RELEASE_2552.md) · [Предыдущая версия 2.5.5.1 RC](docs/RELEASE_2551.md) · [Подключение](docs/START_254.md) · [Нагрузка Story Insights](docs/STORY_RATE_255.md) · [Объявление](docs/STORY_ANNOUNCEMENT.md)
 

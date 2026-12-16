@@ -1,0 +1,58 @@
+{
+  "format": 1,
+  "release": "2.5.6 RC",
+  "suite": "digest_quality_256",
+  "synthetic_only": true,
+  "scope": "Automated synthetic morning digest quality: 07:00 Europe/Moscow scheduling, empty/filled/after-clear content, dedupe, restart before send, Telegram API outage handling, wording bounds and local time. Real Telegram client delivery/rendering is covered by owner Live QA.",
+  "suites": {
+    "empty_filled_quality": {
+      "empty_greeting_header": true,
+      "empty_compact": true,
+      "empty_quality": true,
+      "local_date_line": true,
+      "filled_groups_order": true,
+      "filled_shows_tasks": true,
+      "filled_quality": true,
+      "filled_compact": true,
+      "inactive_excluded": true,
+      "preview_side_effect_free": true,
+      "all_passed": true
+    },
+    "schedule_dedupe_restart_outage": {
+      "moscow_07_is_04_utc": true,
+      "defaults_0700_msk": true,
+      "no_queue_before_0700": true,
+      "queue_once_at_0700": true,
+      "marker_has_no_task_text": true,
+      "dedupe_repeat_schedule": true,
+      "restart_before_send_single_job": true,
+      "build_after_restart": true,
+      "outage_429_keeps_same_job": true,
+      "outage_timeout_unknown_no_duplicate": true,
+      "sent_no_repeat_same_day": true,
+      "disabled_no_queue_keeps_tasks": true,
+      "all_passed": true
+    },
+    "after_mass_clear": {
+      "filled_before_clear": true,
+      "mass_clear_1000": true,
+      "greeting_after_clear_empty": true,
+      "no_old_tasks_after_clear": true,
+      "greeting_after_clear_quality": true,
+      "queued_greeting_builds_empty_after_clear": true,
+      "all_passed": true
+    },
+    "wording_local_time": {
+      "wish_pool_unique_40_plus": true,
+      "dynamic_wish_pool_unique_50_plus": true,
+      "timezone_local_hour": true,
+      "count_0_bounded": true,
+      "count_1_bounded": true,
+      "count_10_bounded": true,
+      "count_100_bounded": true,
+      "all_passed": true
+    }
+  },
+  "passed": true,
+  "result": "PASS"
+}

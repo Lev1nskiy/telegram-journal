@@ -25,3 +25,5 @@
 ## 3. Проверка
 
 `CLEAR-010` (перезапуск), `CLEAR-011` (правка старого источника), `CLEAR-027` (многосоставное сообщение), `CLEAR-028` (открытие/переоткрытие профиля без автоочистки и вызов `LegacyMemory.observe` после очистки) — PASS. Дополнительно существующие тесты `test_application_backup`, `verify_upgrade`, `verify_rollback`, `test_release_files` и полная portable-регрессия проходят.
+
+Изолированная Linux-репетиция `qa/linux_release_256.py` / `qa/run_hosted_release_256.sh` на финальном SHA проходит: baseline `77b4933` → кандидат 2.5.6, проверка stage/manifest/pip, age backup/restore/decrypt, установка, `ops/migrate_256.py` и повторная идемпотентная миграция, runtime Health/Recovery, graceful restart, crash recovery, mock-нагрузка на 1353 строках, rollback guard/rollback/reinstall и целостность ключей; production при этом не изменяется. Артефакты — `reports/linux-rehearsal-256.json`, `reports/lifecycle-metrics-256.json`, `reports/ci-run.json` в комплекте `dist/2.5.6`.

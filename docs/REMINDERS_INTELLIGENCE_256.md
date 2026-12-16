@@ -40,3 +40,11 @@
 ## 6. Голос
 
 Voice Task Intelligence использует существующую транскрипцию `voice_asr`/`voice_memory` без повторного ASR и без отдельной логики задач: нормализованный транскрипт проходит тот же `decide()`/`observe()`, сохраняет `source_type=voice`, `audio_duration`, `asr_provider`, `asr_model`, `transcript_status`. Низкое качество распознавания переводится в тихий `NEEDS_CONFIRMATION`-кандидат. 200 голосовых сценариев в benchmark: точность 100%, паритет решений text/voice 100%.
+
+Отдельная синтетическая проверка `qa/voice_quality_256.py` (`docs/qa-256/voice-quality-256.json`) — PASS: transcript quality gates (good/missing confidence/non-Russian/loop/empty/silence/anomalous metric/ogg fixture/corrupt), 12/12 положительных и 8/8 отрицательных голосовых поручений, 12/12 text↔voice parity, text↔voice уточнения, тихий low-confidence кандидат, replay dedupe и профильная изоляция. Реальный Groq ASR, акустика и голосовые в клиентах Telegram не проверялись — `NOT_VERIFIED`; OGG-фикстура синтетическая.
+
+## 7. Финальная проверка качества
+
+На свежем независимом корпусе `qa/corpus256_final` (1353 labeled + suite-файлы, 0 нормализованных дублей и 0 пересечений с исходным и discovery-корпусами) все заданные пороги пройдены: full precision/recall 1.0 (TP 520 / FP 0 / FN 0 / TN 833), held-out precision/recall 1.0 (TP 125 / FP 0 / FN 0 / TN 190), recall явных отложенных поручений 300/300, casual FP 0/533, executor 760/760, temporal named 420/420 и suite 100/100, multi-task F1 1.0 (80 строк), clarifications 60/60, scenarios 40/40, voice 60/60 parity 1.0, anti-spam 40/40 (0 дублей/утечек), cleanup 30/30 (0 восстановлений), cross-profile leakage 0. Decision accuracy 0.992609 (full) / 0.987302 (held-out) отражает только lifecycle-контекст для 10/4 фраз-отчётов `past_report`: задачи не создаются.
+
+Baseline 2.5.5.2 на том же корпусе: full precision 0.850602, recall 0.678846, deferred recall 0.836667, casual FP 0.116323, executor 0.656579, temporal suite 0.79, multi-task F1 0.89375 — см. `docs/qa-256/baseline-independent-256.json`. Ограничения: корпус синтетический, реальные диалоги и внешний LLM не заменяются benchmark; подробности — `docs/REMINDERS_BENCHMARK_256.md` и `docs/QA_256.md`.

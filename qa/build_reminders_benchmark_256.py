@@ -42,7 +42,7 @@ def lint_unique(rows, field="text", key=("role", "text")):
 
 
 # --------------------------------------------------------------------------
-# Labeled examples: 4156 rows (>= 3000 required)
+# Labeled examples: 4016 rows (>= 3000 required)
 # --------------------------------------------------------------------------
 def build_labeled():
     rows = []

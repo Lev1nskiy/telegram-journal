@@ -37,3 +37,13 @@ JSON Schema требует ровно поля:
 ## 5. Shadow Mode
 
 `reminders_shadow.py` фиксирует только агрегированные счётчики сравнения candidate/rules snapshot (`shadow_compared`, `shadow_changed`, счётчики по решениям) без текста и идентификаторов; Shadow Mode не изменяет задачи, очередь или уведомления. Сравнительный отчёт — `docs/REMINDERS_SHADOW_REPORT_256.md`.
+
+## 6. Фактические проверки 2.5.6 RC
+
+Отчёт: `docs/qa-256/llm-256.json`; проверка выполнена на синтетических данных без внешней сети через `ProviderAdvisor(local, httpx.MockTransport)`. Поле `external_provider_used=false`; реальный внешний/локальный провайдер, квоты, стоимость и качество модели остаются `NOT_VERIFIED`.
+
+- **Три режима сравнения:** baseline 2.5.5.2 (`docs/qa-256/baseline-independent-256.json`), candidate 2.5.6 без LLM и candidate 2.5.6 с mock-LLM. На labeled-корпусе 1353 строк качество без LLM и с mock-LLM не ухудшилось: precision/recall 1.0, executor 1.0, temporal 1.0, 0 ложных задач.
+- **Неоднозначные случаи (20):** без LLM `unassigned_necessity` 0/10 (recall 0.0), совместные приглашения — 0 ложных задач; с mock-LLM `unassigned_necessity` 10/10 (recall 1.0), совместные приглашения — 0 ложных задач. Все 5 гейтов (`protocol_and_fallbacks`, `voice_text_clarifications`, `mock_resolves_unassigned_necessity`, `mock_does_not_create_joint_false_tasks`, `no_llm_regression_on_labeled`) — PASS.
+- **Объём вызова и лимиты:** на 1353 labeled-строках LLM-кандидатов 108 (7.98%), то есть советник не вызывается на обычных сообщениях; payload ≤301 байт (лимит 12288), timeout 5 c, `max_tokens=220`, ответ ≤16384 байт. В 20 mock-вызовах задержка mean 0.0736 мс, p50 0.0748 мс, p95 0.1078 мс, max 0.1168 мс; это цена локального mock HTTP transport, не внешнего провайдера.
+- **Отказы и безопасность:** `invalid_json`, `extra_field`, `oversize` → `LLM_INVALID_FALLBACK`; `http_503`, `timeout` → `LLM_FALLBACK`; все случаи возвращают безопасный `DEFER_DECISION`. Проверены: минимальный payload без PII/ID, строгая JSON Schema, отклонение prompt injection и SQL-полей, запрет повышения детерминированного `IGNORE` до `CREATE_TASK`, обязательное согласие для remote, отказ при небезопасном HTTP и fallback, недоступность локального сокета, корректные text↔voice уточнения.
+- **Приватность и ограничения:** внешний провайдер по умолчанию выключен; ключи и реальные сообщения в отчётах и тестах не использовались. Для включения remote нужны отдельное решение владельца, правовое основание, HTTPS endpoint, согласие и проверка фактических лимитов/стоимости; без этого режим остаётся `NOT_VERIFIED`.

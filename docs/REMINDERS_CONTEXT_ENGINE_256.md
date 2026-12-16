@@ -24,3 +24,5 @@
 ## 4. Проверки
 
 Сценарии `qa/test_multitask_v3.py`, `qa/test_cross_message_v3.py`, `qa/test_memory_precision.py`, `qa/test_intelligence_247.py`, `qa/test_reminders_256.py`, а также 500 многосообщенческих сценариев и 200 уточнений в benchmark — все PASS. Изоляция диалогов/аккаунтов проверяется в `test_context_does_not_cross_dialogs`, `test_private_payload_encrypted_and_owner_isolated`, `CLEAR-022`.
+
+На свежем независимом `qa/corpus256_final`: multi-task 80 строк — TP 160 / FP 0 / FN 0, F1 1.0; clarifications 60/60; scenarios 40/40; cross-profile leakage 0; voice 60/60 parity 1.0; baseline 2.5.5.2 на том же корпусе даёт multi-task F1 0.89375. Контекст ограничен owner+chat+cid, TTL и настройками `/memory_context`; попытки чтения без согласия/доступа отклоняются, cross-profile утечки равны 0.

@@ -2,7 +2,7 @@
   "format": 1,
   "release": "2.5.6 RC",
   "synthetic_only": true,
-  "corpus_manifest_sha256": "d4ddf3dc593799e6f0607c6cd577e46d68580be22dee13e8fec6cf5ecc2b5c1f",
+  "corpus_manifest_sha256": "d674f2ef376bfff333a9e9aec9b4ac2ae2f37246f289b326144a9345c1666425",
   "corpus": {
     "format": 1,
     "version": "2.5.6",
@@ -56,7 +56,7 @@
       }
     }
   },
-  "seconds": 23.265,
+  "seconds": 24.594,
   "suites": {
     "labeled": {
       "suite": "labeled",

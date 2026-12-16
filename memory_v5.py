@@ -88,7 +88,15 @@ def responsibility(t, role):
     if own and role == "owner" and form[1] == "INFN":
         return Decision("obligation","owner",t,.94,"create","EXPLICIT_RESPONSIBILITY")
     if ask and role == "peer" and form[2] == "impr":
-        if t.startswith("если") and not dated and (nouns <= IMMEDIATE.get(form[0], set()) or IMMEDIATE_SPEECH.fullmatch(body)):
+        predicate = form[0].replace("ё", "е")
+        normalized_nouns = {noun.replace("ё", "е") for noun in nouns}
+        local = (
+            predicate in IMMEDIATE
+            and bool(normalized_nouns)
+            and normalized_nouns <= HOUSEHOLD_OBJECTS
+            and not (normalized_nouns & WORK_DELIVERABLES)
+        )
+        if t.startswith("если") and not dated and (local or IMMEDIATE_SPEECH.fullmatch(body)):
             return Decision(reason="IMMEDIATE_LOCAL_REQUEST")
         return Decision("request","owner",t,.94,"create","COURTEOUS_ACTION")
 

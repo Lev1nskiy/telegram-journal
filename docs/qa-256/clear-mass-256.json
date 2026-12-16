@@ -1,0 +1,157 @@
+{
+  "format": 1,
+  "suite": "TASKS-CLEAR-MASS-256",
+  "synthetic_only": true,
+  "release": "2.5.6 RC",
+  "seconds": 13.297,
+  "counts": [
+    {
+      "count": 0,
+      "active_before": 0,
+      "queue_before": 0,
+      "delivery_before": 0,
+      "active_after": 0,
+      "seconds": 0.204,
+      "errors": [],
+      "status": "PASS"
+    },
+    {
+      "count": 1,
+      "active_before": 1,
+      "queue_before": 1,
+      "delivery_before": 1,
+      "active_after": 0,
+      "seconds": 0.031,
+      "errors": [],
+      "status": "PASS"
+    },
+    {
+      "count": 10,
+      "active_before": 10,
+      "queue_before": 3,
+      "delivery_before": 3,
+      "active_after": 0,
+      "seconds": 0.047,
+      "errors": [],
+      "status": "PASS"
+    },
+    {
+      "count": 100,
+      "active_before": 100,
+      "queue_before": 25,
+      "delivery_before": 25,
+      "active_after": 0,
+      "seconds": 0.359,
+      "errors": [],
+      "status": "PASS"
+    },
+    {
+      "count": 1000,
+      "active_before": 1000,
+      "queue_before": 250,
+      "delivery_before": 250,
+      "active_after": 0,
+      "seconds": 3.625,
+      "errors": [],
+      "status": "PASS"
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "MASS-COUNT-0000",
+      "count": 0,
+      "active_before": 0,
+      "queue_before": 0,
+      "delivery_before": 0,
+      "active_after": 0,
+      "seconds": 0.204,
+      "errors": [],
+      "status": "PASS"
+    },
+    {
+      "id": "MASS-COUNT-0001",
+      "count": 1,
+      "active_before": 1,
+      "queue_before": 1,
+      "delivery_before": 1,
+      "active_after": 0,
+      "seconds": 0.031,
+      "errors": [],
+      "status": "PASS"
+    },
+    {
+      "id": "MASS-COUNT-0010",
+      "count": 10,
+      "active_before": 10,
+      "queue_before": 3,
+      "delivery_before": 3,
+      "active_after": 0,
+      "seconds": 0.047,
+      "errors": [],
+      "status": "PASS"
+    },
+    {
+      "id": "MASS-COUNT-0100",
+      "count": 100,
+      "active_before": 100,
+      "queue_before": 25,
+      "delivery_before": 25,
+      "active_after": 0,
+      "seconds": 0.359,
+      "errors": [],
+      "status": "PASS"
+    },
+    {
+      "id": "MASS-COUNT-1000",
+      "count": 1000,
+      "active_before": 1000,
+      "queue_before": 250,
+      "delivery_before": 250,
+      "active_after": 0,
+      "seconds": 3.625,
+      "errors": [],
+      "status": "PASS"
+    },
+    {
+      "id": "cancel_and_p0",
+      "scenario": "cancel_and_p0",
+      "status": "PASS",
+      "errors": []
+    },
+    {
+      "id": "restart_and_rollback",
+      "scenario": "restart_rollback_no_auto_clear",
+      "status": "PASS",
+      "errors": []
+    },
+    {
+      "id": "boundary_and_archive",
+      "scenario": "boundary_and_archive_preservation",
+      "status": "PASS",
+      "errors": []
+    },
+    {
+      "id": "concurrent_message",
+      "scenario": "concurrent_message_during_clear",
+      "status": "PASS",
+      "errors": [],
+      "details": {
+        "clear": {
+          "cleared": 1000,
+          "generation": 1,
+          "watermark": 1797451811,
+          "chats": 1
+        },
+        "send": {
+          "ok": true
+        },
+        "surviving_tasks": 0,
+        "archive_messages": 2
+      }
+    }
+  ],
+  "passed": 9,
+  "total": 9,
+  "failed": 0,
+  "result": "PASS"
+}

@@ -44,7 +44,7 @@ jobs:
           print(d["pass_count"], d["tests_run"], d["scope"])
           assert d["result"] == "PASS" and d["working_tree_dirty"] is False
           assert d["scope"] == "NATIVE_REGRESSION"
-          assert d["tests_run"] >= 758 and d["skip"] == 0 and d["fail"] == 0 and d["errors"] == 0
+          assert d["tests_run"] >= 800 and d["skip"] == 0 and d["fail"] == 0 and d["errors"] == 0
           assert d["pass_count"] == d["tests_run"]
           PY
       - name: Reminders 2.5.6 memory gates
@@ -59,6 +59,7 @@ jobs:
           python qa/clear_mass_256.py --output "$d/clear-mass-256.json"
           python qa/digest_quality_256.py --output "$d/digest-quality-256.json"
           python qa/voice_quality_256.py --output "$d/voice-quality-256.json"
+          python qa/ux_audit_256.py --output "$d/ux-audit-256.json"
           python qa/evaluate_reminders_independent_256.py --output "$d/independent-final-256.json"
           python qa/evaluate_reminders_llm_256.py --output "$d/llm-256.json"
           python qa/audit_corpus_256.py --output "$d/corpus-audit-256.json"
@@ -72,6 +73,7 @@ jobs:
           m = json.load(open(d + "/clear-mass-256.json", encoding="utf-8"))
           g = json.load(open(d + "/digest-quality-256.json", encoding="utf-8"))
           v = json.load(open(d + "/voice-quality-256.json", encoding="utf-8"))
+          u = json.load(open(d + "/ux-audit-256.json", encoding="utf-8"))
           i = json.load(open(d + "/independent-final-256.json", encoding="utf-8"))
           l = json.load(open(d + "/llm-256.json", encoding="utf-8"))
           a = json.load(open(d + "/corpus-audit-256.json", encoding="utf-8"))
@@ -81,13 +83,15 @@ jobs:
           assert m["result"] == "PASS" and m["failed"] == 0, m
           assert g["result"] == "PASS", g
           assert v["result"] == "PASS", v
+          assert u["result"] == "PASS" and u.get("passed") is True, u
           assert i["passed"] is True and not i["failed_suites"], i.get("failed_suites")
           assert l["passed"] is True and all(l["gates"].values()), l.get("gates")
           assert a["count_reconciliation"]["actual_labeled_rows_file"] == 4016
           assert base["suites"]["labeled"]["rows"] > 0
           print("benchmark_suites:", len(b["suites"]), "clear:", c["passed"], "/", c["total"],
                 "mass:", m["passed"], "/", m["total"], "independent_rows:", i["suites"]["labeled"]["rows"],
-                "voice_quality:", v["passed"], "digest_quality:", g["passed"])
+                "voice_quality:", v["passed"], "digest_quality:", g["passed"],
+                "ux_audit:", u["result"])
           PY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()

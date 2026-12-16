@@ -6,9 +6,10 @@
 
 ## 2. Фактические замеры
 
-- Полный benchmark 2.5.6 (`qa/benchmark_reminders_256.py`, все 10 наборов: 4016 labeled + 300 contrast + 300 executor + 300 temporal + 200 multi-task + 500 scenarios + 200 clarifications + 200 voice + 100 anti-spam + 50 cleanup) — **23.265 c** общего времени в изолированном процессе (см. `docs/qa-256/benchmark-256.json`, поле `seconds`). Внутри создаётся один временный зашифрованный профиль и удаляется после завершения; production не используется.
-- 30 сценариев `CLEAR-001..030` (`qa/clear_scenarios_256.py`) — выполняются на изолированных временных профилях; отчёт `docs/qa-256/clear-scenarios-256.json`. Каждый сценарий ограничен маленьким синтетическим набором сообщений/задач.
-- Portable-регрессия: 758 тестов (738 прежних + 20 новых 2.5.6), включая `CLEAR-001..030`, LLM schema/fallback, UI и anti-spam; точное время фиксируется в `dist/2.5.6/reports/regression-portable-windows.json` финального прогона.
+- Полный benchmark 2.5.6 (`qa/benchmark_reminders_256.py`, все 10 наборов: 4016 labeled + 300 contrast + 300 executor + 300 temporal + 200 multi-task + 500 scenarios + 200 clarifications + 200 voice + 100 anti-spam + 50 cleanup) — **24.594 c** общего времени в финальном локальном запуске (см. `docs/qa-256/benchmark-256.json`, поле `seconds`). Внутри создаётся один временный зашифрованный профиль и удаляется после завершения; production не используется.
+- 30 сценариев `CLEAR-001..030` (`qa/clear_scenarios_256.py`) — 30/30 PASS, выполняются на изолированных временных профилях; отчёт `docs/qa-256/clear-scenarios-256.json`. Массовая очистка `qa/clear_mass_256.py` — 9/9 PASS (13.297 c вместе с подготовкой; 0/1/10/100/1000 задач — 0.204/0.031/0.047/0.359/3.625 c; 1000 задач 3.625 c), отчёт `docs/qa-256/clear-mass-256.json`.
+- Portable-регрессия Windows: 766/766 PASS (67 модулей, 6 исключённых POSIX-модулей/кейсов, ~219.6 c), включая `CLEAR-001..030`, LLM schema/fallback, UI и anti-spam; точное время и SHA фиксируются в `dist/2.5.6/reports/regression-portable-windows.json` финального прогона. Linux CI `regression` — 800/800 PASS, 0 fail/errors/skip; `lifecycle` — PASS, метрики изолированной репетиции на 1353 строках — в `dist/2.5.6/reports/lifecycle-metrics-256.json` (не production SLA).
+- Синтетические проверки digest/voice: `digest_quality_256.py` — 4/4 групп PASS, `voice_quality_256.py` — 12/12 positive + 8/8 negative, 12/12 parity; LLM mock 20 вызовов — mean 0.0736 мс / p95 0.1078 мс (только локальный mock-транспорт, не внешний провайдер).
 
 ## 3. Бюджеты и защитные ограничения
 

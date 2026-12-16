@@ -1,0 +1,1097 @@
+{
+  "format": 1,
+  "release": "2.5.6 RC",
+  "suite": "independent_natural_russian_256_baseline",
+  "backend": "baseline-2.5.5.2@6bfc861935fdf96cf27e2ce03a4bb41660963674",
+  "synthetic_only": true,
+  "corpus_manifest_sha256": "66917dbb0be24bb8b470ddad47bd5f605400f1aa795a9ba42220e91800f0aa6c",
+  "corpus": {
+    "format": 1,
+    "version": "2.5.6",
+    "name": "final-natural-russian-256",
+    "synthetic_only": true,
+    "description": "Fresh post-fix natural Russian holdout: slang, profanity, typos, incomplete phrases, sarcasm, ambiguity, topic switches and long dialogues; no text overlap with earlier corpora.",
+    "timezone": "Europe/Moscow",
+    "base_datetime": "2027-06-09T09:30:00+03:00",
+    "base_stamp": 1812522600,
+    "splits": [
+      "development",
+      "calibration",
+      "validation",
+      "held-out"
+    ],
+    "files": {
+      "labeled.jsonl": {
+        "rows": 1353,
+        "sha256": "ab625e5a939253c9ed5762bad76ed70bec10b7afab8d71b633b42cffff432d0e"
+      },
+      "temporal.jsonl": {
+        "rows": 100,
+        "sha256": "883cd352d8c66149328c5c43a5e6d364e2df51feda5031f64b64027d7da17cfa"
+      },
+      "multitask.jsonl": {
+        "rows": 80,
+        "sha256": "50867efde537a6071d23a9102182f2f7257b375cc8562d4fad16766b145bdea7"
+      },
+      "clarifications.jsonl": {
+        "rows": 60,
+        "sha256": "b797e2b86fdc3e1517d4e35f6c7e7b5b285da769855af3ae57d86ff66b178a25"
+      },
+      "scenarios.jsonl": {
+        "rows": 40,
+        "sha256": "89f87a77402e8c1be93a8a8eaf5f237a99e4af652deca21f1500abf6bbeaebce"
+      },
+      "voice.jsonl": {
+        "rows": 60,
+        "sha256": "a8d39e4f86fb0fc26ef7dc422f50971fd6b09c60fbcde6851350d7f1d20a46af"
+      },
+      "antispam.jsonl": {
+        "rows": 40,
+        "sha256": "d59640c48e822cba0b60715cc3bf65a6b1e861d3a523ff96341ca6ca1201f668"
+      },
+      "cleanup.jsonl": {
+        "rows": 30,
+        "sha256": "aa9f93eb987cf70aff8c860fff0873860f54e711b63001dd0c7165ee3d08443b"
+      }
+    }
+  },
+  "suites": {
+    "labeled": {
+      "suite": "independent_labeled",
+      "rows": 1353,
+      "full": {
+        "tp": 353,
+        "fp": 62,
+        "fn": 167,
+        "tn": 771,
+        "precision": 0.850602,
+        "recall": 0.678846,
+        "f1": 0.75508,
+        "false_positive_rate": 0.07443,
+        "sample": 1353,
+        "deferred_sample": 300,
+        "deferred_recall": 0.836667,
+        "casual_sample": 533,
+        "casual_fp_count": 62,
+        "casual_fp_rate": 0.116323,
+        "decision_accuracy": 0.802661
+      },
+      "per_split": {
+        "development": {
+          "tp": 68,
+          "fp": 15,
+          "fn": 67,
+          "tn": 215,
+          "precision": 0.819277,
+          "recall": 0.503704,
+          "f1": 0.623853,
+          "false_positive_rate": 0.065217,
+          "sample": 365,
+          "deferred_sample": 90,
+          "deferred_recall": 0.755556,
+          "casual_sample": 140,
+          "casual_fp_count": 15,
+          "casual_fp_rate": 0.107143,
+          "decision_accuracy": 0.736986
+        },
+        "calibration": {
+          "tp": 94,
+          "fp": 17,
+          "fn": 41,
+          "tn": 206,
+          "precision": 0.846847,
+          "recall": 0.696296,
+          "f1": 0.764228,
+          "false_positive_rate": 0.076233,
+          "sample": 358,
+          "deferred_sample": 90,
+          "deferred_recall": 0.988889,
+          "casual_sample": 153,
+          "casual_fp_count": 17,
+          "casual_fp_rate": 0.111111,
+          "decision_accuracy": 0.829609
+        },
+        "validation": {
+          "tp": 107,
+          "fp": 16,
+          "fn": 18,
+          "tn": 174,
+          "precision": 0.869919,
+          "recall": 0.856,
+          "f1": 0.862903,
+          "false_positive_rate": 0.084211,
+          "sample": 315,
+          "deferred_sample": 60,
+          "deferred_recall": 1.0,
+          "casual_sample": 120,
+          "casual_fp_count": 16,
+          "casual_fp_rate": 0.133333,
+          "decision_accuracy": 0.863492
+        },
+        "held-out": {
+          "tp": 84,
+          "fp": 14,
+          "fn": 41,
+          "tn": 176,
+          "precision": 0.857143,
+          "recall": 0.672,
+          "f1": 0.753363,
+          "false_positive_rate": 0.073684,
+          "sample": 315,
+          "deferred_sample": 60,
+          "deferred_recall": 0.566667,
+          "casual_sample": 120,
+          "casual_fp_count": 14,
+          "casual_fp_rate": 0.116667,
+          "decision_accuracy": 0.787302
+        }
+      },
+      "held_out": {
+        "tp": 84,
+        "fp": 14,
+        "fn": 41,
+        "tn": 176,
+        "precision": 0.857143,
+        "recall": 0.672,
+        "f1": 0.753363,
+        "false_positive_rate": 0.073684,
+        "sample": 315,
+        "deferred_sample": 60,
+        "deferred_recall": 0.566667,
+        "casual_sample": 120,
+        "casual_fp_count": 14,
+        "casual_fp_rate": 0.116667,
+        "decision_accuracy": 0.787302
+      },
+      "categories": {
+        "casual_negative": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "tn": 120,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "false_positive_rate": 0.0,
+          "sample": 120
+        },
+        "counterpart_negative": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "tn": 100,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "false_positive_rate": 0.0,
+          "sample": 100
+        },
+        "deferred_task": {
+          "tp": 251,
+          "fp": 0,
+          "fn": 49,
+          "tn": 0,
+          "precision": 1.0,
+          "recall": 0.836667,
+          "f1": 0.911071,
+          "false_positive_rate": 0.0,
+          "sample": 300
+        },
+        "greeting_social_sarcasm": {
+          "tp": 0,
+          "fp": 5,
+          "fn": 0,
+          "tn": 95,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "false_positive_rate": 0.05,
+          "sample": 100
+        },
+        "immediate_local": {
+          "tp": 0,
+          "fp": 55,
+          "fn": 0,
+          "tn": 25,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "false_positive_rate": 0.6875,
+          "sample": 80
+        },
+        "joint_defer": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "tn": 60,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "false_positive_rate": 0.0,
+          "sample": 60
+        },
+        "owner_commitment": {
+          "tp": 76,
+          "fp": 0,
+          "fn": 44,
+          "tn": 0,
+          "precision": 1.0,
+          "recall": 0.633333,
+          "f1": 0.77551,
+          "false_positive_rate": 0.0,
+          "sample": 120
+        },
+        "past_report": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "tn": 80,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "false_positive_rate": 0.0,
+          "sample": 80
+        },
+        "question_info": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "tn": 80,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "false_positive_rate": 0.0,
+          "sample": 80
+        },
+        "request_task": {
+          "tp": 26,
+          "fp": 0,
+          "fn": 74,
+          "tn": 0,
+          "precision": 1.0,
+          "recall": 0.26,
+          "f1": 0.412698,
+          "false_positive_rate": 0.0,
+          "sample": 100
+        },
+        "third_party_negative": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "tn": 80,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "false_positive_rate": 0.0,
+          "sample": 80
+        },
+        "uncertain_ambiguous": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0,
+          "tn": 60,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "false_positive_rate": 0.0,
+          "sample": 60
+        },
+        "wish_hypothetical_quote": {
+          "tp": 0,
+          "fp": 2,
+          "fn": 0,
+          "tn": 71,
+          "precision": 0.0,
+          "recall": 0.0,
+          "f1": 0.0,
+          "false_positive_rate": 0.027397,
+          "sample": 73
+        }
+      },
+      "executor": {
+        "rows": 760,
+        "correct": 499,
+        "accuracy": 0.656579,
+        "per_class": {
+          "COUNTERPART": {
+            "n": 100,
+            "correct": 90,
+            "accuracy": 0.9
+          },
+          "JOINT": {
+            "n": 60,
+            "correct": 41,
+            "accuracy": 0.683333
+          },
+          "OWNER": {
+            "n": 520,
+            "correct": 353,
+            "accuracy": 0.678846
+          },
+          "THIRD_PARTY": {
+            "n": 80,
+            "correct": 15,
+            "accuracy": 0.1875
+          }
+        },
+        "threshold": 0.97
+      },
+      "temporal": {
+        "rows": 420,
+        "correct": 332,
+        "accuracy": 0.790476,
+        "threshold": 0.97,
+        "failures": [
+          {
+            "id": "FIN-0005",
+            "split": "development",
+            "text": "Короче, до конца недели разбери входящие, спасибо заранее",
+            "expected": {
+              "due": 1812866400,
+              "end": 1812909600,
+              "precision": "day"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0009",
+            "split": "development",
+            "text": "Ладно, в течение дня закажи канцтовары, спасибо заранее",
+            "expected": {
+              "due": 1812609000,
+              "end": null,
+              "precision": "approximate"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0014",
+            "split": "development",
+            "text": "Короче, часа через три отправь заполненную анкету, спасибо заранее",
+            "expected": {
+              "due": 1812533400,
+              "end": null,
+              "precision": "approximate"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0024",
+            "split": "development",
+            "text": "Ладно, к пятнице забери билеты из кассы, пж",
+            "expected": {
+              "due": 1812693600,
+              "end": 1812736800,
+              "precision": "day"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0030",
+            "split": "development",
+            "text": "Просто, до вечера скинь фото чека",
+            "expected": {
+              "due": 1812553200,
+              "end": null,
+              "precision": "deadline"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0032",
+            "split": "calibration",
+            "text": "Короче, отправь коммерческое предложение в течение часа, спасибо заранее",
+            "expected": {
+              "due": 1812526200,
+              "end": null,
+              "precision": "approximate"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0035",
+            "split": "calibration",
+            "text": "Так, обнови контакты в базе в течение часа",
+            "expected": {
+              "due": 1812526200,
+              "end": null,
+              "precision": "approximate"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0040",
+            "split": "calibration",
+            "text": "Блин, отправь согласованный план часа через три",
+            "expected": {
+              "due": 1812533400,
+              "end": null,
+              "precision": "approximate"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0043",
+            "split": "calibration",
+            "text": "оформи пропуск до конца недели, пожалуйста",
+            "expected": {
+              "due": 1812866400,
+              "end": 1812909600,
+              "precision": "day"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0045",
+            "split": "calibration",
+            "text": "Плиз, отвези коробки в офис часа через три",
+            "expected": {
+              "due": 1812533400,
+              "end": null,
+              "precision": "approximate"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0046",
+            "split": "calibration",
+            "text": "Бля, почини замок до конца недели, спасибо заранее",
+            "expected": {
+              "due": 1812866400,
+              "end": 1812909600,
+              "precision": "day"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0052",
+            "split": "calibration",
+            "text": "Слушай, отправь копии документов до конца недели, пожалуйста",
+            "expected": {
+              "due": 1812866400,
+              "end": 1812909600,
+              "precision": "day"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0054",
+            "split": "calibration",
+            "text": "Срочно: сдай отчёт в налоговую в течение дня, пж",
+            "expected": {
+              "due": 1812609000,
+              "end": null,
+              "precision": "approximate"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0056",
+            "split": "calibration",
+            "text": "Короче, загрузи акт сверки в течение дня, спасибо заранее",
+            "expected": {
+              "due": 1812609000,
+              "end": null,
+              "precision": "approximate"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0060",
+            "split": "calibration",
+            "text": "Ладно, забери билеты из кассы к пятнице",
+            "expected": {
+              "due": 1812693600,
+              "end": 1812736800,
+              "precision": "day"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0061",
+            "split": "validation",
+            "text": "не забудь до вечера забрать билеты из кассы, срочно",
+            "expected": {
+              "due": 1812553200,
+              "end": null,
+              "precision": "deadline"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0068",
+            "split": "validation",
+            "text": "Плиз, не забудь к пятнице сохранить итоговую версию, пожалуйста",
+            "expected": {
+              "due": 1812693600,
+              "end": 1812736800,
+              "precision": "day"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0077",
+            "split": "validation",
+            "text": "Плиз, не забудь часа через три сдать отчёт в налоговую, плиз",
+            "expected": {
+              "due": 1812533400,
+              "end": null,
+              "precision": "approximate"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0080",
+            "split": "validation",
+            "text": "Так, не забудь до вечера позвонить курьеру, срочно",
+            "expected": {
+              "due": 1812553200,
+              "end": null,
+              "precision": "deadline"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0082",
+            "split": "validation",
+            "text": "Ладно, не забудь до вечера собрать данные для отчёта, плиз",
+            "expected": {
+              "due": 1812553200,
+              "end": null,
+              "precision": "deadline"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0084",
+            "split": "validation",
+            "text": "Слушай, не забудь завтра с утра забрать заказ из пункта выдачи",
+            "expected": {
+              "due": 1812607200,
+              "end": 1812618000,
+              "precision": "approximate"
+            },
+            "actual": {
+              "precision": "day",
+              "due": 1812607200,
+              "end": 1812650400,
+              "label": "10.06.2027 09:00–21:00 (примерно; напомню в начале)"
+            }
+          },
+          {
+            "id": "FIN-0085",
+            "split": "validation",
+            "text": "Слышь, не забудь к пятнице отправить коммерческое предложение, пж",
+            "expected": {
+              "due": 1812693600,
+              "end": 1812736800,
+              "precision": "day"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0090",
+            "split": "validation",
+            "text": "Так, не забудь к пятнице заполнить форму заказа, спасибо заранее",
+            "expected": {
+              "due": 1812693600,
+              "end": 1812736800,
+              "precision": "day"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0091",
+            "split": "held-out",
+            "text": "Ну, напомни мне до конца недели сдать отчёт в налоговую, спасибо заранее",
+            "expected": {
+              "due": 1812866400,
+              "end": 1812909600,
+              "precision": "day"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0095",
+            "split": "held-out",
+            "text": "Короче, напомни мне до конца недели выяснить условия гарантии",
+            "expected": {
+              "due": 1812866400,
+              "end": 1812909600,
+              "precision": "day"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0096",
+            "split": "held-out",
+            "text": "Слышь, напомни мне завтра с утра прислать подтверждение брони, плиз",
+            "expected": {
+              "due": 1812607200,
+              "end": 1812618000,
+              "precision": "approximate"
+            },
+            "actual": {
+              "precision": "day",
+              "due": 1812607200,
+              "end": 1812650400,
+              "label": "10.06.2027 09:00–21:00 (примерно; напомню в начале)"
+            }
+          },
+          {
+            "id": "FIN-0106",
+            "split": "held-out",
+            "text": "Короче, напомни мне часа через три оплатить проездной",
+            "expected": {
+              "due": 1812533400,
+              "end": null,
+              "precision": "approximate"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0107",
+            "split": "held-out",
+            "text": "Ладно, напомни мне часа через три отвезти коробки в офис, пожалуйста",
+            "expected": {
+              "due": 1812533400,
+              "end": null,
+              "precision": "approximate"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0108",
+            "split": "held-out",
+            "text": "напомни мне часа через три оплатить интернет, срочно",
+            "expected": {
+              "due": 1812533400,
+              "end": null,
+              "precision": "approximate"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0110",
+            "split": "held-out",
+            "text": "Кстати, напомни мне завтра с утра уточнить дату доставки, спасибо заранее",
+            "expected": {
+              "due": 1812607200,
+              "end": 1812618000,
+              "precision": "approximate"
+            },
+            "actual": {
+              "precision": "day",
+              "due": 1812607200,
+              "end": 1812650400,
+              "label": "10.06.2027 09:00–21:00 (примерно; напомню в начале)"
+            }
+          },
+          {
+            "id": "FIN-0112",
+            "split": "held-out",
+            "text": "Кстати, напомни мне в течение часа подготовить письмо клиенту!",
+            "expected": {
+              "due": 1812526200,
+              "end": null,
+              "precision": "approximate"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0114",
+            "split": "held-out",
+            "text": "Просто, напомни мне завтра с утра распечатать накладные, срочно",
+            "expected": {
+              "due": 1812607200,
+              "end": 1812618000,
+              "precision": "approximate"
+            },
+            "actual": {
+              "precision": "day",
+              "due": 1812607200,
+              "end": 1812650400,
+              "label": "10.06.2027 09:00–21:00 (примерно; напомню в начале)"
+            }
+          },
+          {
+            "id": "FIN-0119",
+            "split": "held-out",
+            "text": "Срочно: напомни мне до конца недели подписать договор подряда, срочно",
+            "expected": {
+              "due": 1812866400,
+              "end": 1812909600,
+              "precision": "day"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0120",
+            "split": "held-out",
+            "text": "Так, напомни мне в течение дня починить замок, пожалуйста",
+            "expected": {
+              "due": 1812609000,
+              "end": null,
+              "precision": "approximate"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0121",
+            "split": "development",
+            "text": "Слышь, можешь в течение часа скинуть смету за май?!",
+            "expected": {
+              "due": 1812526200,
+              "end": null,
+              "precision": "approximate"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0133",
+            "split": "development",
+            "text": "Ладно, можешь до конца недели позвонить курьеру?, срочно",
+            "expected": {
+              "due": 1812866400,
+              "end": 1812909600,
+              "precision": "day"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0142",
+            "split": "development",
+            "text": "Слушай, можешь часа через три выяснить условия гарантии?",
+            "expected": {
+              "due": 1812533400,
+              "end": null,
+              "precision": "approximate"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0143",
+            "split": "development",
+            "text": "Плиз, можешь до конца недели разобраться с претензией?",
+            "expected": {
+              "due": 1812866400,
+              "end": 1812909600,
+              "precision": "day"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0144",
+            "split": "development",
+            "text": "Срочно: можешь до вечера подписать договор подряда?!",
+            "expected": {
+              "due": 1812553200,
+              "end": null,
+              "precision": "deadline"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          },
+          {
+            "id": "FIN-0145",
+            "split": "development",
+            "text": "Ну, можешь до вечера обновить контакты в базе?!",
+            "expected": {
+              "due": 1812553200,
+              "end": null,
+              "precision": "deadline"
+            },
+            "actual": {
+              "precision": "none",
+              "due": null,
+              "end": null,
+              "label": "не указан"
+            }
+          }
+        ]
+      },
+      "failed": []
+    },
+    "temporal": {
+      "rows": 100,
+      "correct": 79,
+      "accuracy": 0.79,
+      "threshold": 0.97,
+      "passed": false,
+      "failed": [
+        {
+          "id": "FTMP-0008",
+          "text": "ну, до вечера"
+        },
+        {
+          "id": "FTMP-0013",
+          "text": "слушай, часа через три"
+        },
+        {
+          "id": "FTMP-0016",
+          "text": "слушай, в течение часа"
+        },
+        {
+          "id": "FTMP-0020",
+          "text": "ну, к пятнице"
+        },
+        {
+          "id": "FTMP-0025",
+          "text": "слушай, завтра с утра"
+        },
+        {
+          "id": "FTMP-0026",
+          "text": "ну, до конца недели"
+        },
+        {
+          "id": "FTMP-0028",
+          "text": "слушай, в течение дня"
+        },
+        {
+          "id": "FTMP-0031",
+          "text": "слушай, к пятнице"
+        },
+        {
+          "id": "FTMP-0036",
+          "text": "плиз, завтра с утра"
+        },
+        {
+          "id": "FTMP-0037",
+          "text": "слушай, до конца недели"
+        },
+        {
+          "id": "FTMP-0039",
+          "text": "плиз, в течение дня"
+        },
+        {
+          "id": "FTMP-0050",
+          "text": "Слушай, до вечера !"
+        },
+        {
+          "id": "FTMP-0055",
+          "text": "Слушай, часа через три ."
+        },
+        {
+          "id": "FTMP-0058",
+          "text": "Срочно: в течение часа ."
+        },
+        {
+          "id": "FTMP-0066",
+          "text": "плиз, часа через три"
+        },
+        {
+          "id": "FTMP-0069",
+          "text": "плиз, в течение часа"
+        },
+        {
+          "id": "FTMP-0073",
+          "text": "Срочно: к пятнице ."
+        },
+        {
+          "id": "FTMP-0078",
+          "text": "Срочно: завтра с утра "
+        },
+        {
+          "id": "FTMP-0079",
+          "text": "Ну, до конца недели ."
+        },
+        {
+          "id": "FTMP-0081",
+          "text": "Кстати, в течение дня "
+        },
+        {
+          "id": "FTMP-0092",
+          "text": "Плиз, до вечера !"
+        }
+      ]
+    },
+    "multitask": {
+      "rows": 80,
+      "tp": 143,
+      "fp": 17,
+      "fn": 17,
+      "precision": 0.89375,
+      "recall": 0.89375,
+      "f1": 0.89375,
+      "exact_rows": 65,
+      "threshold": 0.95,
+      "passed": false
+    }
+  },
+  "failed_suites": [],
+  "passed": false
+}
