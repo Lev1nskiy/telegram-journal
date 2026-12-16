@@ -54,7 +54,7 @@ async def catalog(client, data, allowed, now):
         expiry=int(s.expire_date.timestamp())
         if kind=='active' and expiry<=now:return
         if expiry<=now and not getattr(s.views,'has_viewers',False):return
-        if 'premium' in data and s.views is None:return
+        if 'premium' in data and s.views is None and kind!='active':return
         if s.views is not None and not getattr(s.views,'has_viewers',False):return
         items.setdefault(s.id,(s,kind))
     for s in response.stories.stories:add(s,'active')

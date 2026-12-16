@@ -111,6 +111,28 @@ class Story(unittest.IsolatedAsyncioTestCase):
         self.assertFalse(data['snapshots'])
         self.assertTrue(data['pause'])
 
+    async def test_active_story_without_views_field_for_premium(self):
+        from telethon import types,functions
+        now=datetime.datetime.now(datetime.timezone.utc)
+        data=dict(owner=31,premium=True)
+        active=types.StoryItem(5,now-datetime.timedelta(minutes=5),
+                               now+datetime.timedelta(hours=23),None,out=True,views=None)
+        archived=types.StoryItem(6,now-datetime.timedelta(days=2),
+                                 now-datetime.timedelta(days=1),None,out=True,views=None)
+        async def rpc(req):
+            if isinstance(req,functions.stories.GetPeerStoriesRequest):
+                return NS(stories=NS(peer=types.PeerUser(31),stories=[active]))
+            if isinstance(req,functions.stories.GetPinnedStoriesRequest):
+                return NS(count=0,stories=[],pinned_to_top=[])
+            if isinstance(req,functions.stories.GetStoriesArchiveRequest):
+                return NS(count=1,stories=[archived])
+            return NS(count=0,views=[],users=[],next_offset=None)
+        self.assertEqual(await inspect_stories(rpc,data,lambda:True),[])
+        self.assertEqual(data['active'],1)
+        self.assertIn('5',data['snapshots'])
+        self.assertEqual(data['snapshots']['5']['boundary'][1],'active')
+        self.assertNotIn('6',data['snapshots'])
+
 
 from qa import test_broadcast_runtime_247 as news,test_broadcast_runtime_248 as slow,test_voice_intelligence as voice
 
