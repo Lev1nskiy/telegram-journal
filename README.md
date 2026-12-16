@@ -1,6 +1,6 @@
 # Telegram Journal · 2.5.5.1 RC
 
-[Финальный релиз, установка и откат](docs/RELEASE_2551.md) · [QA](docs/QA_2551.md) · [Live QA](docs/LIVE_QA_2551.md) · [Объявление](docs/STORY_ANNOUNCEMENT.md) · [Story Insights](docs/STORY_INSIGHTS.md) · [Эксплуатация Story Insights](docs/STORY_OPERATIONS.md) · [Исследование 2FA и Mini App](docs/AUTH_ALTERNATIVES_2551.md)
+[Финальный релиз, установка и откат](docs/RELEASE_2551.md) · [Контролируемая установка](docs/CONTROLLED_DEPLOY_2551.md) · [QA](docs/QA_2551.md) · [Live QA](docs/LIVE_QA_2551.md) · [Объявление](docs/STORY_ANNOUNCEMENT.md) · [Story Insights](docs/STORY_INSIGHTS.md) · [Эксплуатация Story Insights](docs/STORY_OPERATIONS.md) · [Исследование 2FA и Mini App](docs/AUTH_ALTERNATIVES_2551.md)
 
 Хотфикс к установленной 2.5.5 RC (`3266e29099a6873053cc36ed3e444fcc79c2ecc9`):
 Story Insights подключается самостоятельно через официальный MTProto QR Login

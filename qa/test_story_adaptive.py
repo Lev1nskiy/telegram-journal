@@ -136,7 +136,8 @@ class Schedule(unittest.TestCase):
                 checks = dict.fromkeys(mandatory, "PASS")
                 checks.update(dict.fromkeys(optional, "NOT_VERIFIED"))
                 checks.update(override)
-                exec(block, dict(e=dict(checks=checks, deferred_noncritical=optional),
+                exec(block, dict(e=dict(checks=checks, deferred_noncritical=optional,
+                                        story_scope="qr_no_2fa_only"),
                                  p=dict(deferred_noncritical=approval, story_scope="qr_no_2fa_only"),
                                  sys=__import__("sys")))
             validate({}, optional)

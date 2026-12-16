@@ -158,6 +158,14 @@ SHA-256 отчётов) фиксируются только в `dist/2.5.5.1/evi
 после закрытия всех реальных gates на точном коммите и внешней root-owned policy
 владельца. Production при этом не изменялся.
 
+Для выбранного владельцем пути «production-бот + текущий VPS + реальные
+аккаунты» подготовлен отдельный режим `install-controlled`. Он не заменяет
+`READY_TO_DEPLOY` и не присваивает `PASS` непроведённым проверкам: установка
+идёт с проверенным backup, затем Live QA, затем либо подписанное
+`DEPLOYMENT_VERIFIED`, либо откат. Условия и команды —
+[CONTROLLED_DEPLOY_2551.md](CONTROLLED_DEPLOY_2551.md). Обычный `install`
+по-прежнему требует все gates `PASS`.
+
 ## 6. Установка и возврат
 
 Комплект: `dist/2.5.5.1/` (`source.zip` — детерминированный `git archive`
@@ -187,11 +195,20 @@ systemctl show telegram-journal.service --no-pager -p Description,ActiveState,Su
 cat /var/lib/telegram-journal-deployments/installed.json
 ```
 
-Порядок установщика: допуск → целостность → backup с проверкой → остановка →
-код и `ops/migrate_251.py` → Health/Recovery → подписанное событие
-`previous_version=2.5.5 RC`, `--no-announcement`. Автоматическое объявление не
-отправляется; текст для публикации после отдельного разрешения владельца —
-[STORY_ANNOUNCEMENT.md](STORY_ANNOUNCEMENT.md).
+Если владелец выбрал контролируемую установку с последующим Live QA, вместо
+`install` используется `install-controlled` и отдельная policy
+`/etc/telegram-journal/release-2551-controlled-approval.json`. До завершения
+Live QA `DEPLOYMENT_VERIFIED` не создаётся, а при провале выполняется откат.
+Точная последовательность — [CONTROLLED_DEPLOY_2551.md](CONTROLLED_DEPLOY_2551.md).
+
+Порядок обычного установщика: допуск → целостность → backup с проверкой →
+остановка → код и `ops/migrate_251.py` → Health/Recovery → подписанное событие
+`previous_version=2.5.5 RC`, `--no-announcement`. В режиме
+`install-controlled` подписанное событие на этом шаге не создаётся: сначала
+Live QA, затем отдельная фиксация по
+[CONTROLLED_DEPLOY_2551.md](CONTROLLED_DEPLOY_2551.md). Автоматическое
+объявление не отправляется; текст для публикации после отдельного разрешения
+владельца — [STORY_ANNOUNCEMENT.md](STORY_ANNOUNCEMENT.md).
 
 Перед плановым откатом отзовите Story-сессии в Telegram → **Настройки →
 Устройства**. Сохраните `RC2551_ROLLBACK_DIR`; после установки:

@@ -1,5 +1,7 @@
 #!/bin/bash
 # Только защищённая копия, проверенная оператором по контрольной сумме.
+# Режимы: install (все gates PASS), install-controlled (Live QA после установки,
+# отдельная root-owned policy, без DEPLOYMENT_VERIFIED до PASS), rollback.
 set -Eeuo pipefail
 export PATH=/usr/sbin:/usr/bin:/sbin:/bin
 unset PYTHONPATH PYTHONHOME BASH_ENV ENV CDPATH
@@ -41,6 +43,21 @@ validate() {
 identity() {
     /usr/bin/python3 -I -c 'import json,sys;d=json.load(open(sys.argv[1]));sys.exit((d["environment"],d["release_commit"],d["manifest_sha256"])!=("production",sys.argv[2],sys.argv[3]))' "$receipt" "$1" "$2"
 }
+controlled_pending() {
+    [[ -f $work/controlled.json ]] || return 1
+    /usr/bin/python3 -I -c 'import json,sys,pathlib;d=json.loads(pathlib.Path(sys.argv[1]).read_bytes());sys.exit((d["type"],d["release_commit"],d["manifest_sha256"],d["rollback_on_failure"])!=("CONTROLLED_INSTALL_PENDING_LIVE_QA",sys.argv[2],sys.argv[3],True))' \
+        "$work/controlled.json" "$(cat "$work/commit")" "$(cat "$work/manifest")"
+}
+rollback_guard() {
+    if controlled_pending; then
+        # До фиксации Live QA receipt ещё указывает на baseline, после — на новый SHA.
+        if ! identity "$baseline" "$original"; then
+            identity "$(cat "$work/commit")" "$(cat "$work/manifest")"
+        fi
+    else
+        identity "$(cat "$work/commit")" "$(cat "$work/manifest")"
+    fi
+}
 health() {
     systemctl start "$unit"
     systemctl is-active --quiet "$unit"
@@ -64,6 +81,9 @@ restore() {
     install -m 644 "$work/installed.json" "$receipt.rc2551-tmp"
     mv -T "$receipt.rc2551-tmp" "$receipt"
     health restored
+    if [[ -f $work/controlled.json ]]; then
+        mv "$work/controlled.json" "$work/controlled.rolled-back.json"
+    fi
     echo RC2551_ROLLED_BACK
 }
 if [[ $1 == rollback ]]; then
@@ -71,20 +91,26 @@ if [[ $1 == rollback ]]; then
     [[ $work =~ ^/var/backups/telegram-journal-code/rc2551-[a-zA-Z0-9]{8}$ ]]
     tree "$work"
     [[ -f $work/code/rollback.json ]]
-    identity "$(cat "$work/commit")" "$(cat "$work/manifest")"
+    rollback_guard
     validate "$app" "$(cat "$work/manifest")"
     restore
     exit 0
 fi
-[[ $1 == install && $2 =~ ^age1[a-z0-9]{58}$ ]]
-policy=/etc/telegram-journal/release-2551-approval.json
+mode=$1
+[[ ($mode == install || $mode == install-controlled) && $2 =~ ^age1[a-z0-9]{58}$ ]]
+if [[ $mode == install ]]; then
+    policy=/etc/telegram-journal/release-2551-approval.json
+else
+    policy=/etc/telegram-journal/release-2551-controlled-approval.json
+fi
 trusted "$policy"
 [[ $(stat -c %a "$policy") == 600 ]]
 bundle=/opt/telegram-journal-releases/2.5.5.1-review
 tree "$bundle"
+if [[ $mode == install ]]; then
 read -r commit manifest < <(/usr/bin/python3 -I -c '
 import json,sys,re,time,hashlib,zipfile,pathlib
-p=json.load(open(sys.argv[1]))
+p=json.loads(pathlib.Path(sys.argv[1]).read_bytes())
 if not (p["baseline"]==sys.argv[2] and p["status"]=="READY_TO_DEPLOY" and p["story_enabled"] is True
         and p["story_scope"]=="qr_no_2fa_only" and p["memory_gate"]=="PASS"
         and p["linux_qa"]=="PASS" and time.time()<p["expires_at"] and re.fullmatch("[0-9a-f]{40}",p["commit"])
@@ -95,6 +121,7 @@ raw=(base/"evidence.json").read_bytes()
 if hashlib.sha256(raw).hexdigest()!=p["evidence_sha256"]:sys.exit(1)
 e=json.loads(raw)
 if e["commit"]!=p["commit"] or e["manifest_sha256"]!=p["manifest_sha256"] or e["baseline"]!=sys.argv[2]:sys.exit(1)
+if e.get("story_scope")!="qr_no_2fa_only":sys.exit(1)
 mandatory={"regression","memory","lifecycle","manifest","security","qr_login","qr_login_2fa",
            "account_isolation","qr_expiration","authorization_cancellation","authorization_revocation",
            "restart_recovery","story_live","story_delivery","emoji_clients","backup","restore",
@@ -115,6 +142,57 @@ with zipfile.ZipFile(source) as z:
     for name in files:
         if (stage/name).read_bytes()!=z.read(name):sys.exit(1)
 print(p["commit"],p["manifest_sha256"])' "$policy" "$baseline" "$bundle" "$stage")
+else
+read -r commit manifest < <(/usr/bin/python3 -I -c '
+import json,sys,re,time,hashlib,zipfile,pathlib
+p=json.loads(pathlib.Path(sys.argv[1]).read_bytes())
+now=time.time()
+pending={"qr_login","qr_login_2fa","account_isolation","qr_expiration",
+         "authorization_cancellation","authorization_revocation","restart_recovery",
+         "story_live","story_delivery","emoji_clients"}
+if not (p["baseline"]==sys.argv[2] and p["status"]=="CONTROLLED_INSTALL_2551"
+        and p["mode"]=="install_then_live_qa" and p["story_enabled"] is True
+        and p["story_scope"]=="qr_no_2fa_only" and p["memory_gate"]=="PASS"
+        and p["linux_qa"]=="PASS" and p["rollback_on_failure"] is True
+        and p["no_announcement"] is True
+        and type(p["expires_at"]) in (int,float) and now<p["expires_at"]
+        and type(p["live_qa_deadline"]) in (int,float)
+        and now<p["live_qa_deadline"] and p["live_qa_deadline"]<=p["expires_at"]
+        and re.fullmatch("[0-9a-f]{40}",p["commit"])
+        and re.fullmatch("[0-9a-f]{64}",p["manifest_sha256"])
+        and re.fullmatch("[0-9a-f]{64}",p["evidence_sha256"])
+        and isinstance(p["pending_live_qa"],list)
+        and all(isinstance(x,str) for x in p["pending_live_qa"])
+        and sorted(set(p["pending_live_qa"]))==sorted(pending)):sys.exit(1)
+base=pathlib.Path(sys.argv[3])
+stage=pathlib.Path(sys.argv[4])
+raw=(base/"evidence.json").read_bytes()
+if hashlib.sha256(raw).hexdigest()!=p["evidence_sha256"]:sys.exit(1)
+e=json.loads(raw)
+if e["commit"]!=p["commit"] or e["manifest_sha256"]!=p["manifest_sha256"] or e["baseline"]!=sys.argv[2]:sys.exit(1)
+if e.get("story_scope")!="qr_no_2fa_only":sys.exit(1)
+mandatory={"regression","memory","lifecycle","manifest","security","qr_login","qr_login_2fa",
+           "account_isolation","qr_expiration","authorization_cancellation","authorization_revocation",
+           "restart_recovery","story_live","story_delivery","emoji_clients","backup","restore",
+           "migration","rollback","reinstall"}
+optional={"voice_quality","digest_quality"}
+checks=e["checks"]
+if not mandatory|optional <= checks.keys():sys.exit(1)
+if any(checks[k]!="PASS" for k in mandatory-pending):sys.exit(1)
+if any(checks[k]!="NOT_VERIFIED" for k in pending):sys.exit(1)
+deferred=sorted(k for k in optional if checks[k]!="PASS")
+if any(checks[k]!="NOT_VERIFIED" for k in deferred):sys.exit(1)
+if any(sorted(x.get("deferred_noncritical",[]))!=deferred for x in (p,e)):sys.exit(1)
+source=base/"source.zip"
+if hashlib.sha256(source.read_bytes()).hexdigest()!=e["source_sha256"]:sys.exit(1)
+with zipfile.ZipFile(source) as z:
+    files=[f.filename for f in z.infolist() if not f.is_dir()]
+    if len(files)!=len(set(files)) or z.comment.decode()!=p["commit"]:sys.exit(1)
+    if set(files)!={q.relative_to(stage).as_posix() for q in stage.rglob("*") if q.is_file()}:sys.exit(1)
+    for name in files:
+        if (stage/name).read_bytes()!=z.read(name):sys.exit(1)
+print(p["commit"],p["manifest_sha256"])' "$policy" "$baseline" "$bundle" "$stage")
+fi
 identity "$baseline" "$original"
 validate "$stage" "$manifest"
 validate "$app" "$original"
@@ -174,7 +252,50 @@ install -m 644 "$work/release2551.conf" "$drop"
 systemctl daemon-reload
 health candidate
 /usr/bin/python3 -I -c 'import json,sys;d=json.load(open(sys.argv[1]))["story_insights"];sys.exit(d["enabled"] is not True or d["running"] is not True)' "$app/.journal-health.json"
-"$py" -IB "$stage/ops/deployment_receipt_2511.py" --app "$app" --backup "$backup" --commit "$commit" --previous-version '2.5.5 RC' --environment production --no-announcement
-identity "$commit" "$manifest"
-trap - ERR INT TERM
-echo RC2551_DEPLOYED
+if [[ $mode == install ]]; then
+    "$py" -IB "$stage/ops/deployment_receipt_2511.py" --app "$app" --backup "$backup" --commit "$commit" --previous-version '2.5.5 RC' --environment production --no-announcement
+    identity "$commit" "$manifest"
+    trap - ERR INT TERM
+    echo RC2551_DEPLOYED
+else
+    /usr/bin/python3 -I - "$policy" "$work/controlled.json" "$commit" "$manifest" "$backup" <<'PY'
+import hashlib
+import json
+import os
+import sys
+import time
+
+policy, record, commit, manifest, backup = sys.argv[1:]
+raw = open(policy, "rb").read()
+p = json.loads(raw)
+sidecar = open(backup + ".sha256", encoding="ascii").read().split()
+value = {
+    "format": 1,
+    "type": "CONTROLLED_INSTALL_PENDING_LIVE_QA",
+    "release_version": "2.5.5.1 RC",
+    "release_commit": commit,
+    "previous_version": "2.5.5 RC",
+    "environment": "production",
+    "installed_at": int(time.time()),
+    "manifest_sha256": manifest,
+    "backup": backup,
+    "backup_sha256": sidecar[0],
+    "policy": policy,
+    "policy_sha256": hashlib.sha256(raw).hexdigest(),
+    "evidence_sha256": p["evidence_sha256"],
+    "pending_live_qa": sorted(p["pending_live_qa"]),
+    "live_qa_deadline": p["live_qa_deadline"],
+    "expires_at": p["expires_at"],
+    "rollback_on_failure": True,
+    "announcement_enabled": False,
+}
+fd = os.open(record, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+with os.fdopen(fd, "w", encoding="utf-8") as output:
+    output.write(json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(",", ":")) + "\n")
+PY
+    trap - ERR INT TERM
+    echo "RC2551_ROLLBACK_DIR=$work"
+    echo "RC2551_BACKUP=$backup"
+    echo "RC2551_CONTROLLED_PENDING=$work/controlled.json"
+    echo RC2551_CONTROLLED_INSTALLED
+fi
