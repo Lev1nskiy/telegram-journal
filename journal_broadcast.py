@@ -21,9 +21,72 @@ def configured_admins(value=None):
     return frozenset(int(v) for v in value.split(',') if re.fullmatch(r'[1-9]\d{0,15}',v.strip()) for v in [v.strip()])
 
 
+BROADCAST_ENTITIES = {
+    'bold', 'italic', 'underline', 'strikethrough', 'spoiler', 'code', 'pre',
+    'text_link', 'text_mention', 'blockquote', 'expandable_blockquote',
+    'custom_emoji', 'mention', 'hashtag', 'cashtag', 'bot_command', 'url',
+    'email', 'phone_number',
+}
+
+
+def preserve_entities(value, text):
+    """Сохраняет форматирование Telegram и Custom Emoji с проверкой UTF-16 координат."""
+    from journal_diff import units
+    if not isinstance(text, str):
+        text = ''
+    boundaries = {0}
+    pos = 0
+    for char in text:
+        pos += units(char)
+        boundaries.add(pos)
+    result = []
+    for item in value if isinstance(value, list) else []:
+        if not isinstance(item, dict):
+            continue
+        kind = item.get('type')
+        if kind not in BROADCAST_ENTITIES:
+            continue
+        start, length = item.get('offset'), item.get('length')
+        if type(start) is not int or type(length) is not int or start < 0 or length <= 0:
+            continue
+        if start not in boundaries or start + length not in boundaries:
+            continue
+        row = {'type': kind, 'offset': start, 'length': length}
+        if kind == 'text_link':
+            url = item.get('url', '')
+            if not isinstance(url, str) or len(url) > 2048 or not re.match(r'(?i)^(https?://|mailto:|tg://)', url):
+                continue
+            row['url'] = url
+        elif kind == 'pre':
+            language = item.get('language')
+            if isinstance(language, str) and 0 < len(language) <= 32 and re.fullmatch(r'[A-Za-z0-9_+.-]+', language):
+                row['language'] = language
+        elif kind == 'custom_emoji':
+            custom_id = item.get('custom_emoji_id')
+            if not isinstance(custom_id, str) or not re.fullmatch(r'[0-9]{1,32}', custom_id):
+                continue
+            row['custom_emoji_id'] = custom_id
+        elif kind == 'text_mention':
+            user = item.get('user')
+            if isinstance(user, dict) and type(user.get('id')) is int:
+                clean_user = {'id': user['id'], 'is_bot': bool(user.get('is_bot', False)),
+                              'first_name': str(user.get('first_name', ''))[:128]}
+                if isinstance(user.get('last_name'), str):
+                    clean_user['last_name'] = user['last_name'][:128]
+                if isinstance(user.get('username'), str):
+                    clean_user['username'] = user['username'][:64]
+                row['user'] = clean_user
+            else:
+                continue
+        result.append(row)
+        if len(result) == 100:
+            break
+    return result
+
+
 def payload_from(message):
     """Accept the administrator's supplied content; never forward an archive or file URL."""
-    from journal_diff import units, entities
+    from journal_diff import units
     result={};method='sendMessage';text=message.get('text')
     if isinstance(text,str) and 0<len(text) and units(text)<=4096:
         result={'text':text};source='entities'
@@ -36,17 +99,12 @@ def payload_from(message):
                 result={medium:attachment['file_id']};break
         if not result:raise ValueError('Нужен текст, фото, видео или документ.')
         text=message.get('caption') or ''
+        if not isinstance(text,str):text=''
         if units(text)>1024:raise ValueError('Подпись должна быть не длиннее 1024 символов Telegram.')
         if text:result['caption']=text
         source='caption_entities'
-    # Keep only native text formatting, with validated UTF-16 boundaries/URLs.
-    accepted=entities(message.get(source) or [],text)
-    if accepted:
-        allowed={'bold','italic','underline','strikethrough','spoiler','code','pre','text_link','blockquote','expandable_blockquote'}
-        clean=[{k:v for k,v in e.items() if k in ('type','offset','length','url','language')}
-               for e in message.get(source,[]) if e.get('type') in allowed
-               and entities([e],text)]
-        if clean:result['entities' if method=='sendMessage' else 'caption_entities']=clean
+    clean=preserve_entities(message.get(source) or [],text)
+    if clean:result['entities' if method=='sendMessage' else 'caption_entities']=clean
     return method,result
 
 
@@ -158,7 +216,8 @@ class BroadcastManager:
         import json
         campaign['audience_digest']=sha256(json.dumps(sorted(audience['addresses'].items())).encode()).hexdigest()
         campaign.update(previewed=campaign['revision'],recipient_count=audience['eligible'],audience_summary={k:v for k,v in audience.items() if k not in ('recipients','addresses')});self.save(campaign)
-        preview=dict(campaign['payload'])
+        from copy import deepcopy
+        preview=deepcopy(campaign['payload'])
         if campaign['method']=='sendMessage' and not preview.get('entities'):
             preview['_journal_icon']='update' if campaign['category']=='release' else 'broadcast'
         await self.enqueue(owner,campaign['method'],preview)
@@ -383,7 +442,7 @@ class BroadcastManager:
                 claimed=True
                 params=dict(campaign['payload'],chat_id=facts['private_chat_id'])
                 icons=getattr(self.runtime,'icons',None)
-                if icons and icons.available and campaign['method']=='sendMessage' and not params.get('entities'):
+                if icons and icons.available and campaign['method']=='sendMessage' and not params.get('entities') and not params.get('caption_entities'):
                     async def valid():
                         fresh=await self.audience.resolve(recipient,campaign['category'],refresh=True)
                         row=self.db.execute('SELECT state FROM jb_campaigns WHERE id=?',(ident,)).fetchone()

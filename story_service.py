@@ -1,20 +1,44 @@
 """Фоновый обработчик личных историй в процессе Journal."""
 import asyncio
 import base64
+from html import escape
 import io
 import json
 import os
 from pathlib import Path
 import re
+import secrets
 import sys
 import time
 from datetime import datetime, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from story_bridge import TWO_FA_NOTICE, Vault
+from story_bridge import (
+    LEGACY_CONSENT_NOTICE,
+    TWO_FA_NOTICE,
+    Vault,
+)
+from story_legal import POLICY_SHA256, POLICY_VERSION, CONSENT_SHA256, CONSENT_VERSION
 from tools.story_insights import Incomplete, clean
 
-REVOKE = "Откройте Telegram → Настройки → Устройства. Завершите сеанс Journal Story Insights, если он ещё виден."
+REVOKE = "Проверьте «Устройства» в Telegram."
 MAX_ROWS = 10000
+
+
+def _zone_for(store, owner):
+    zone = "Europe/Moscow"
+    try:
+        memory = getattr(store, "memory", None)
+        if memory is not None and hasattr(memory, "zone"):
+            zone = memory.zone(owner) or zone
+        elif hasattr(store, "get"):
+            zone = store.get("memory_timezone", owner) or zone
+    except Exception:
+        zone = "Europe/Moscow"
+    try:
+        return ZoneInfo(zone)
+    except (ZoneInfoNotFoundError, ValueError):
+        return ZoneInfo("Europe/Moscow")
 
 
 def configure(runtime):
@@ -37,15 +61,34 @@ def configure(runtime):
     return Service(runtime, vault, config["api_id"], config["api_hash"])
 
 
-def notice(story, row, now):
+def notice(story, row, now, zone="Europe/Moscow"):
     uid, name, username, viewed = row
-    safe = re.sub(r"[^\w \-]", "", name).strip() or "Имя недоступно"
-    link = "\nhttps://t.me/"+username if re.fullmatch(r"[a-zA-Z0-9_]{1,32}", username) else ""
-    def stamp(ts):
-        return datetime.fromtimestamp(ts, timezone.utc).strftime("%d.%m.%Y %H:%M UTC")
-    return (f"История №{story} · запись больше не видна\n{safe} · ID {uid}{link}\n"
-            f"Просмотр — {stamp(viewed) if viewed else 'время недоступно'}\n"
-            f"Обнаружено — {stamp(now)}\nЗаписи нет в двух полных списках подряд. Причина неизвестна.")
+    if isinstance(zone, ZoneInfo):
+        tz = zone
+    else:
+        try:
+            tz = ZoneInfo(zone)
+        except (ZoneInfoNotFoundError, ValueError, TypeError):
+            tz = ZoneInfo("Europe/Moscow")
+    safe = re.sub(r"[^\w \-]", "", str(name)).strip() or "Имя недоступно"
+    detected = datetime.fromtimestamp(now, tz)
+    viewed_local = datetime.fromtimestamp(int(viewed), tz) if viewed else None
+    compact = bool(viewed_local and viewed_local.date() == detected.date())
+    detected_text = detected.strftime("%H:%M" if compact else "%d.%m.%Y, %H:%M")
+    if viewed_local is None:
+        viewed_text = "время недоступно"
+    elif compact:
+        viewed_text = viewed_local.strftime("%H:%M")
+    else:
+        viewed_text = viewed_local.strftime("%d.%m.%Y, %H:%M")
+    valid_username = isinstance(username, str) and re.fullmatch(r"[a-zA-Z0-9_]{1,32}", username)
+    if valid_username:
+        identity = f'<a href="https://t.me/{username}">@{escape(username)}</a> · ID {uid}'
+    else:
+        identity = f"ID {uid}"
+    return (f"История №{story} · Просмотр исчез\n\n{escape(safe)}\n{identity}\n\n"
+            f"Просмотр: {viewed_text}\n"
+            f"Обнаружено: {detected_text}")
 
 
 def compare(old, rows, now, expiry, *, max_age=360):
@@ -243,6 +286,34 @@ async def inspect_stories(client, data, allowed):
     return [n for n in notices if n[0] in kept]
 
 
+def consent_notice(account, vault, data):
+    owner = data["owner"]
+    store = account.store
+    if store.get("owner") != owner:
+        raise ValueError("STORY_OWNER")
+    current = vault.get(owner)
+    if not current or current["epoch"] != data["epoch"]:
+        return
+    if vault.has_valid_consent(owner):
+        return
+    marker = f"{POLICY_VERSION}:{POLICY_SHA256}:{CONSENT_VERSION}:{CONSENT_SHA256}"
+    if data.get("legal_notice") == marker:
+        return
+    token = data.get("offer")
+    if not (isinstance(token, str) and re.fullmatch(r"[0-9a-f]{12}", token)):
+        token = secrets.token_hex(6)
+        data["offer"] = token
+    data["legal_notice"] = marker
+    keyboard = {"inline_keyboard": [
+        [{"text": "Документы", "callback_data": f"sl:{token}:docs"}],
+        [{"text": "Даю согласие", "callback_data": f"sl:{token}:connect"}],
+        [{"text": "Отключить Story Insights", "callback_data": f"sl:{token}:revoke"}],
+    ]}
+    store.send("sendMessage", chat_id=owner, text=LEGACY_CONSENT_NOTICE,
+               link_preview_options={"is_disabled": True},
+               reply_markup=keyboard, _journal_icon="statistics")
+
+
 def queue(account, vault, data, notices, message):
     owner = data["owner"]
     store = account.store
@@ -251,17 +322,21 @@ def queue(account, vault, data, notices, message):
     current = vault.get(owner)
     if not current or current["epoch"] != data["epoch"]:
         return
+    zone = _zone_for(store, owner)
+    consent_valid = vault.has_valid_consent(owner)
     with store.db:
         if message:
             store.say(owner, message)
-        for sid, row, expiry, now in notices:
-            marker = ("story_seen_v2", owner, sid, row[0], row[3])
-            if expiry <= time.time() or store.get(*marker):
-                continue
-            store.send("sendMessage", chat_id=owner, text=notice(sid, row, now),
-                       protect_content=True, link_preview_options={"is_disabled":True},
-                       _story_epoch=data["epoch"], _story_expiry=expiry)
-            store.put(True, *marker, expires_at=expiry)
+        if consent_valid:
+            for sid, row, expiry, now in notices:
+                marker = ("story_seen_v2", owner, sid, row[0], row[3])
+                if expiry <= time.time() or store.get(*marker):
+                    continue
+                store.send("sendMessage", chat_id=owner, text=notice(sid, row, now, zone),
+                           parse_mode="HTML", protect_content=True,
+                           link_preview_options={"is_disabled": True},
+                           _story_epoch=data["epoch"], _story_expiry=expiry)
+                store.put(True, *marker, expires_at=expiry)
 
 
 class Service:
@@ -305,7 +380,7 @@ class Service:
         api = self.runtime.api
         message = None
         keep = False
-        failure = "⚠️ Срок входа истёк. Повторите /login."
+        failure = "QR-код устарел. Повторите /login."
         offer = data.get("offer", "")
         cancel_rows = ([[{"text": "← Отмена", "callback_data": f"sl:{offer}:cancel"}]]
                        if isinstance(offer, str) and re.fullmatch(r"[0-9a-f]{12}", offer) else None)
@@ -323,11 +398,10 @@ class Service:
                     if not self.valid(data):
                         return
                     caption = (
-                        "⚠️ Story Insights · официальный QR\n\n"
-                        "Откройте Telegram → Настройки → Устройства → Подключить устройство и отсканируйте этот QR. "
-                        "Подтвердите вход именно в свой аккаунт. Не пересылайте QR и не сканируйте чужой код.\n\n"
-                        "Вход создаёт на сервере пользовательский сеанс с широкими правами. "
-                        "Story Insights запустится автоматически.")
+                        "Отсканируйте QR-код в Telegram.\n\n"
+                        "Настройки → Устройства → Подключить устройство.\n\n"
+                        "Вход создаёт сеанс Telegram с широкими правами для Story Insights. "
+                        "Не пересылайте QR и не сканируйте чужой код.")
                     params = {"chat_id": owner, "protect_content": True, "caption": caption}
                     if cancel_rows:
                         params["reply_markup"] = {"inline_keyboard": cancel_rows}
@@ -348,7 +422,7 @@ class Service:
                                 self.icons.disabled_until = self.icons.now() + 6 * 3600
                             sent = await api.call("sendPhoto", _upload=("photo", "png", photo), **params)
                         else:
-                            failure = "⚠️ Не удалось сформировать QR-код. Повторите /login."
+                            failure = "Не удалось сформировать QR-код. Повторите /login."
                             raise
                     message = sent["message_id"]
                     while not waiter.done() and self.valid(data):
@@ -360,7 +434,7 @@ class Service:
                     except asyncio.TimeoutError:
                         continue
                     if user.bot or user.id != owner or not self.valid(data):
-                        failure = "⚠️ Аккаунт не совпал. " + REVOKE
+                        failure = "Аккаунт не совпал. " + REVOKE
                         return
                     data.update(mode="watch", session=client.session.save(), snapshots={})
                     if not data["session"]:
@@ -369,7 +443,7 @@ class Service:
                         return
                     keep = True
                     await self.runtime.profile_work(owner, queue, self.vault, data, [],
-                        "✅ Вход подтверждён. Story Insights уже работает. Статус — /stories. Отзыв — /stories_off.")
+                        "Story Insights подключён.")
                     return
                 finally:
                     waiter.cancel()
@@ -422,7 +496,16 @@ class Service:
                 return
             if data["mode"]=="qr" and not data.get("session") and time.time() >= data["until"]:
                 if self.valid(data):
-                    await self.finish(data, "⚠️ Срок входа истёк. Повторите /login.")
+                    await self.finish(data, "QR-код устарел. Повторите /login.")
+                return
+            if data["mode"] == "watch" and not self.vault.has_valid_consent(owner):
+                await self.runtime.profile_work(owner, consent_notice, self.vault, data)
+                if self.valid(data):
+                    self.vault.commit(data, 3600)
+                return
+            if data["mode"] == "qr" and not self.vault.has_valid_consent(owner):
+                if self.valid(data):
+                    await self.finish(data, "Подключение устарело. Откройте /login заново.")
                 return
             async with asyncio.timeout(90 if data["mode"]=="qr" else 45):
                 client = self.client(data)
@@ -446,9 +529,13 @@ class Service:
                     await self.authorize(client, data)
                     return
                 if data["mode"] == "revoke":
-                    if await client.get_me() and not await client.log_out():
-                        raise OSError("STORY_LOGOUT")
-                    await self.finish(data, "Доступ отозван. Серверный сеанс удалён.")
+                    session_ended = False
+                    if await client.get_me():
+                        if not await client.log_out():
+                            raise OSError("STORY_LOGOUT")
+                        session_ended = True
+                    await self.finish(data, "Story Insights отключён.\nСессия Telegram завершена."
+                                      if session_ended else "Story Insights отключён.")
                     return
                 from telethon import events, types
                 data["event"]=False
@@ -464,7 +551,11 @@ class Service:
                 await self.pacer.acquire()
                 me = await client.get_me()
                 if not me or me.id != owner or me.bot:
-                    await self.finish(data, "Сеанс недействителен. " + REVOKE + " Вход — /login.")
+                    try:
+                        self.vault.revoke_consent(owner)
+                    except Exception:
+                        pass
+                    await self.finish(data, "Сеанс недействителен. Story Insights отключён. " + REVOKE + " Вход — /login.")
                     return
                 from story_schedule import interval
                 data.update(premium=bool(getattr(me,"premium",False)),calls=1)
@@ -488,7 +579,11 @@ class Service:
                         self.completed += 1
                     return
         except (errors.UnauthorizedError, errors.AuthKeyDuplicatedError):
-            await self.finish(data, "⚠️ Сеанс завершён. Для нового входа — /login.")
+            try:
+                self.vault.revoke_consent(owner)
+            except Exception:
+                pass
+            await self.finish(data, "Сеанс Telegram завершён. Story Insights отключён. Для нового входа — /login.")
             return
         except (errors.FloodWaitError,errors.FloodPremiumWaitError) as exc:
             wait = exc.seconds

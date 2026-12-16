@@ -34,7 +34,7 @@ class Profile(unittest.TestCase):
                 self.assertIn(term, first)
             self.f.texts()
         self.f.command("/stories")
-        self.assertIn("истори", self.f.texts())
+        self.assertIn("Story Insights", self.f.texts())
 
     def test_deferred_and_completed(self):
         self.send(1, "Когда освободишься, подпиши договор")
@@ -156,7 +156,8 @@ class StoryTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(observe(value), [])
         notes = observe({})
         self.assertEqual(len(notes), 2)
-        self.assertIn("Причина неизвестна", notes[0])
+        self.assertIn("Просмотр исчез", notes[0])
+        self.assertNotIn("Причина неизвестна", notes[0])
         self.assertEqual(observe({}), [])
 
     async def test_partial(self):

@@ -160,59 +160,61 @@ class Icons2551(unittest.TestCase):
         from story_bridge import LOGIN_PROMPT
 
         self.assertEqual(callback_action("sl:0123456789ab:connect"), "story.connect")
+        self.assertEqual(callback_action("sl:0123456789ab:accept"), "story.connect")
         self.assertEqual(callback_action("sl:0123456789ab:cancel"), "story.cancel")
         self.assertEqual(callback_action("sl:0123456789ab:revoke"), "story.revoke")
+        self.assertEqual(callback_action("sl:0123456789ab:policy"), "")
         revoke = self.dispatch.compose(dict(
-            chat_id=1, text="Наблюдение включено.",
+            chat_id=1, text="Story Insights\n\nСтатус: подключён",
             reply_markup={"inline_keyboard": [[
-                {"text": "← Отключить и отозвать", "callback_data": "sl:0123456789ab:revoke"},
+                {"text": "Отключить Story Insights", "callback_data": "sl:0123456789ab:revoke"},
             ]]},
         ))
         revoke_button = revoke["reply_markup"]["inline_keyboard"][0][0]
-        self.assertEqual(revoke_button["text"], "Отключить и отозвать")
+        self.assertEqual(revoke_button["text"], "Отключить Story Insights")
         self.assertEqual(revoke_button["icon_custom_emoji_id"],
                          self.dispatch.registry.custom("warning").custom_id)
-        payload = dict(
-            chat_id=1, text=LOGIN_PROMPT,
-            reply_markup={"inline_keyboard": [[
-                {"text": "✓ Подключить аккаунт", "callback_data": "sl:0123456789ab:connect"},
-                {"text": "← Отмена", "callback_data": "sl:0123456789ab:cancel"},
-            ]]},
-        )
+        rows = [
+            [{"text": "Политика конфиденциальности", "callback_data": "sl:0123456789ab:policy"}],
+            [{"text": "Согласие на обработку данных", "callback_data": "sl:0123456789ab:consent_doc"}],
+            [{"text": "Даю согласие", "callback_data": "sl:0123456789ab:connect"},
+             {"text": "Отмена", "callback_data": "sl:0123456789ab:cancel"}],
+        ]
+        payload = dict(chat_id=1, text=LOGIN_PROMPT, reply_markup={"inline_keyboard": rows})
         styled = self.dispatch.compose(payload, "statistics")
         self.assertIn("<tg-emoji", styled["text"])
         self.assertIn("Story Insights", styled["text"])
-        self.assertNotIn("⚠️", styled["text"].replace('">⚠️</tg-emoji>', '">'))
-        buttons = styled["reply_markup"]["inline_keyboard"][0]
-        self.assertEqual([b["text"] for b in buttons], ["Подключить аккаунт", "Отмена"])
-        self.assertEqual([b["icon_custom_emoji_id"] for b in buttons],
-                         [self.dispatch.registry.custom("check").custom_id,
-                          self.dispatch.registry.custom("back").custom_id])
+        labels = [b["text"] for row in styled["reply_markup"]["inline_keyboard"] for b in row]
+        self.assertEqual(labels, ["Политика конфиденциальности", "Согласие на обработку данных",
+                                  "Даю согласие", "Отмена"])
+        styled_rows = styled["reply_markup"]["inline_keyboard"]
+        self.assertEqual(styled_rows[2][0]["icon_custom_emoji_id"],
+                         self.dispatch.registry.custom("check").custom_id)
+        self.assertEqual(styled_rows[2][1]["icon_custom_emoji_id"],
+                         self.dispatch.registry.custom("back").custom_id)
         raw = IconDispatch(self.dispatch.registry, mode="STANDARD").compose(payload)
         self.assertIs(raw, payload)
-        self.assertIn("⚠️", raw["text"])
-        self.assertEqual([b["text"] for b in raw["reply_markup"]["inline_keyboard"][0]],
-                         ["✓ Подключить аккаунт", "← Отмена"])
+        self.assertEqual([b["text"] for row in raw["reply_markup"]["inline_keyboard"] for b in row],
+                         ["Политика конфиденциальности", "Согласие на обработку данных",
+                          "Даю согласие", "Отмена"])
         qr = dict(
-            chat_id=1, protect_content=True, caption="⚠️ Story Insights · официальный QR\n\nИнструкция",
+            chat_id=1, protect_content=True, caption="Отсканируйте QR-код в Telegram.\n\nИнструкция",
             reply_markup={"inline_keyboard": [[
-                {"text": "← Отмена", "callback_data": "sl:0123456789ab:cancel"},
+                {"text": "Отмена", "callback_data": "sl:0123456789ab:cancel"},
             ]]},
         )
         rich = self.dispatch.compose(qr)
-        self.assertIn("<tg-emoji", rich["caption"])
+        self.assertEqual(rich["caption"], qr["caption"])
         self.assertEqual(rich["reply_markup"]["inline_keyboard"][0][0]["text"], "Отмена")
         self.assertEqual(
             rich["reply_markup"]["inline_keyboard"][0][0]["icon_custom_emoji_id"],
             self.dispatch.registry.custom("back").custom_id,
         )
         cancelled = self.dispatch.compose(dict(
-            chat_id=1, message_id=2, caption="← Подключение отменено. Повторите /login.",
+            chat_id=1, message_id=2, caption="Подключение отменено.",
             reply_markup={"inline_keyboard": []},
         ))
-        self.assertIn("<tg-emoji", cancelled["caption"])
-        self.assertNotIn("←", cancelled["caption"].replace('">←</tg-emoji>', '">'))
-        self.assertEqual(cancelled["parse_mode"], "HTML")
+        self.assertEqual(cancelled["caption"], "Подключение отменено.")
 
     def test_broadcast_keyboards_never_duplicate_custom_and_unicode(self):
         from broadcast_admin import campaign_keyboard, menu_button

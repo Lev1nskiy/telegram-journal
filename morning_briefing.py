@@ -143,7 +143,7 @@ class MorningBriefing:
         if preview:lines.insert(0,'<i>Предпросмотр — расписание не изменено.</i>')
         if not items:
             if not settings['send_empty'] and not preview and not partial:return None
-            lines.append('\nВ проверенной части нет доступных задач. Полный список — в Task Manager.' if partial else '\nНа данный момент у тебя нет невыполненных задач. Можно спокойно начинать день!')
+            lines.append('\nВ проверенной части задач нет. Полный список — в Task Manager.' if partial else '\nНевыполненных задач нет.')
         else:
             lines.append(f'\nВ сводке открытых задач: {len(items)}.' if partial else f'\nУ тебя осталось {len(items)} открытых задач.')
             groups={k:[] for k in ('OVERDUE','TODAY','UPCOMING','NO_DEADLINE','WAITING')}

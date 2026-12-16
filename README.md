@@ -1,19 +1,17 @@
-# Telegram Journal · 2.5.5.1 RC
+# Telegram Journal · 2.5.5.2 RC
 
-[Финальный релиз, установка и откат](docs/RELEASE_2551.md) · [Контролируемая установка](docs/CONTROLLED_DEPLOY_2551.md) · [QA](docs/QA_2551.md) · [Live QA](docs/LIVE_QA_2551.md) · [Объявление](docs/STORY_ANNOUNCEMENT.md) · [Story Insights](docs/STORY_INSIGHTS.md) · [Эксплуатация Story Insights](docs/STORY_OPERATIONS.md) · [Исследование 2FA и Mini App](docs/AUTH_ALTERNATIVES_2551.md)
+[Релиз 2.5.5.2](docs/RELEASE_2552.md) · [Ручная установка](docs/DEPLOYMENT_GUIDE.md) · [Откат](docs/ROLLBACK_GUIDE.md) · [QA](docs/QA_2552.md) · [Live QA](docs/LIVE_QA_2552.md) · [Юридический отчёт](docs/LEGAL_COMPLIANCE_REPORT.md) · [UX-аудит](docs/UX_COPY_AUDIT.md) · [Политика Story Insights](docs/legal/STORY_INSIGHTS_PRIVACY_POLICY_RU.md) · [Story Insights](docs/STORY_INSIGHTS.md)
 
-Хотфикс к установленной 2.5.5 RC (`3266e29099a6873053cc36ed3e444fcc79c2ecc9`):
-Story Insights подключается самостоятельно через официальный MTProto QR Login
-только для аккаунтов Telegram без включённой 2FA; перед QR показывается
-предупреждение с кнопками «Подключить аккаунт» и «Отмена», при 2FA выполняется
-безопасный отказ без сбора пароля. Сохранены единые Custom Emoji из `tgiosicons`
-без дублирования Unicode. Mini App на текущей инфраструктуре не развёрнут
-(отсутствуют домен/TLS/публичные порты; production не изменялся); интерфейс
-подключения и управления реализован в боте. Небезопасная веб-страница 2FA
-удалена; исследования и аудит сохранены. Production не изменён.
-[Релиз](docs/RELEASE_2551.md) · [QA](docs/QA_2551.md) · [Live QA](docs/LIVE_QA_2551.md) · [SECURITY_AUDIT](docs/SECURITY_AUDIT_2551.md) · [AUTH_ALTERNATIVES](docs/AUTH_ALTERNATIVES_2551.md).
+Legal & UX Update: отдельные Политика и Согласие Story Insights, реестр согласий,
+обязательное согласие до QR, пауза старых профилей без фиктивного согласия,
+компактные уведомления «История №N · Просмотр исчез» с локальным временем,
+команды `/privacy`, `/consent`, `/archive_privacy` и сохранение Custom Emoji и
+сущностей в Broadcast Manager. Reminders функционально не изменялись.
+Публичный запуск Story Insights остаётся заблокированным до юридической оценки;
+Live QA 2.5.5.2 не проводилась, статус `NO_GO`/`NOT_VERIFIED`. Production не
+изменён.
 
-[Установленная версия 2.5.5 RC](docs/RELEASE_255.md) · [Подключение](docs/START_254.md) · [Нагрузка Story Insights](docs/STORY_RATE_255.md)
+[Предыдущая версия 2.5.5.1 RC](docs/RELEASE_2551.md) · [Предыдущая версия 2.5.5 RC](docs/RELEASE_255.md) · [Подключение](docs/START_254.md) · [Нагрузка Story Insights](docs/STORY_RATE_255.md) · [Объявление](docs/STORY_ANNOUNCEMENT.md)
 
 ## Предыдущая версия 2.5.2 RC
 

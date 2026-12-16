@@ -107,16 +107,15 @@ class DialogArchive:
 
     def command(self, owner, text):
         parts = text.split()
-        if parts and parts[0] in ('/dialogs', '/privacy', '/archive_delete'):
+        if parts and parts[0] in ('/dialogs', '/archive_privacy', '/archive_delete'):
             if self.store.get('owner') != owner:
                 return True
-            if parts[0] == '/privacy' and len(parts) == 1:
-                self.store.say(owner, 'Journal сохраняет обычные сообщения, версии и вложения из доступных '
-                               'Telegram диалогов, в том числе после удаления. Новый срок хранения — 30 дней. '
-                               'Прежние сроки и явные запреты сохранены. Доступ к чатам меняется в Telegram → '
-                               'Автоматизация чатов. /dialogs — обнаруженные диалоги; '
-                               '/archive_delete ID_чата — удалить сохранённое и прекратить хранение. '
-                               'Одноразовое и защищённое содержимое не копируется. Memory и распознавание обычных голосовых включены постоянно: аудио доступного диалога отправляется в Groq без истории и Telegram ID. /voice_status — состояние; ограничить обработку — убрать доступ бота к чату в Telegram или /archive_delete ID_чата.')
+            if parts[0] == '/archive_privacy' and len(parts) == 1:
+                self.store.say(owner, 'Journal сохраняет доступные новые сообщения, версии и вложения из диалогов Telegram, '
+                               'включая удалённые, обычно до 30 дней. Доступ к чатам меняется в настройках Telegram. '
+                               'Удалить сохранённое — /archive_delete ID_чата. Одноразовое и защищённое содержимое не копируется. '
+                               'Обычные голосовые доступного диалога обрабатываются через Groq без истории и Telegram ID. '
+                               '/voice_status — состояние; ограничить обработку — убрать доступ бота к чату или /archive_delete ID_чата.')
             elif parts[0] == '/archive_delete' and len(parts) == 2 and re.fullmatch(r'[1-9][0-9]{0,15}', parts[1]):
                 self.revoke(owner, int(parts[1]))
             elif parts[0] == '/dialogs' and len(parts) == 1:

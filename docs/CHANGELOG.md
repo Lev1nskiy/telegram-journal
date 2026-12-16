@@ -1,3 +1,11 @@
+# 2.5.5.2 RC — 16.12.2026
+
+- Story Insights: Политика и отдельное Согласие версии 1.0, реестр согласий в зашифрованном `Vault`, обязательное согласие до QR, пауза старых `watch`-профилей без фиктивного согласия, отзыв через `/stories_off` и внешнее завершение сессии, документы `/privacy` и `/consent` доступны всегда; архивная справка — `/archive_privacy`.
+- Новый компактный формат уведомлений Story Insights: «История №N · Просмотр исчез», имя, кликабельный `@username · ID`, локальное время (по умолчанию Europe/Moscow), без технических подробностей; алгоритм двух полных списков и защита от ложных уведомлений сохранены.
+- Broadcast Manager: сохранены ручные Custom Emoji, `entities`/`caption_entities`, ссылки, цитаты и код при редактировании, предпросмотре и отправке; ошибка не подменяет черновик.
+- UX-аудит текстов и кнопок; формат Journal-уведомлений об изменении/удалении и функциональная логика Reminders не изменялись.
+- Документы: [RELEASE_2552](RELEASE_2552.md), [QA_2552](QA_2552.md), [LIVE_QA_2552](LIVE_QA_2552.md), [LEGAL_COMPLIANCE_REPORT](LEGAL_COMPLIANCE_REPORT.md), [UX_COPY_AUDIT](UX_COPY_AUDIT.md), [MIGRATION_REPORT](MIGRATION_REPORT.md), [DEPLOYMENT_GUIDE](DEPLOYMENT_GUIDE.md), [ROLLBACK_GUIDE](ROLLBACK_GUIDE.md). Production не изменён; Live QA и юридическая готовность публичного запуска — `NOT_VERIFIED`/`BLOCKED`.
+
 # 2.4.6 RC — 2026-12-01
 
 - Native detailed/default, inline/compact edit cards, deterministic text/entity diff, deletion-observed timestamps and retained history.

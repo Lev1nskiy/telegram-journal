@@ -30,7 +30,7 @@ UPDATES = ["message", "business_connection", "business_message",
            "edited_business_message", "deleted_business_messages"]
 CACHE_SECONDS = 30 * 86400
 MAX_SEND_ATTEMPTS = 5
-VERSION = "2.5.5.1 RC"
+VERSION = "2.5.5.2 RC"
 DELIVERY_SLICE_SECONDS = 2.0
 MOSCOW = timezone(timedelta(hours=3))
 MESSAGE_CHARS = 1950  # Conservative limit for Telegram's UTF-16 length.
@@ -383,14 +383,17 @@ def attachment(store, owner, record):
 
 
 def owner_command(store, owner, text):
+    if text.strip() in ("/privacy", "/consent"):
+        from story_bridge import handle as story_command
+        story_command(store, owner, {"text": text.strip(), "from": {"id": owner}})
+        return
     managed = re.fullmatch(r"/start bizChat([1-9][0-9]{0,15})", text)
     if text.strip() == "/help":
         from journal_commands import help_text
         store.say(owner,help_text())
     elif text.strip() == "/version":
-        store.say(owner, f"Журнал {VERSION}. Уведомления о правках и удалениях. "
-                  "Обычные входящие сохраняются тихо в доступных диалогах Telegram. "
-                  "Новые архивы — 30 дней; прежние сроки и явные запреты сохранены. "
+        store.say(owner, f"Journal {VERSION}.\n"
+                  "Уведомления о правках и удалениях. Обычные входящие сохраняются тихо, новые архивы — 30 дней. "
                   "Memory и распознавание голосовых включены постоянно. /help")
     elif text.split(maxsplit=1)[:1] == ["/timer"]:
         setting = re.fullmatch(r"/timer\s+([1-9][0-9]{0,15})\s+([0-9]{1,4})", text.strip())
@@ -437,7 +440,7 @@ def handle(store, upd, pair, call, diagnostics=None, received_at=None):
             from journal_commands import onboarding
             store.say(chat["id"], onboarding("Привязка выполнена."))
         elif chat["id"] == owner:
-            if text.strip().startswith(("/stories", "/story_event", "/login")):
+            if text.strip().startswith(("/stories", "/story_event", "/login", "/privacy", "/consent")):
                 from story_bridge import handle as story_command
                 if story_command(store, owner, direct):
                     return

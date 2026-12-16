@@ -236,7 +236,9 @@ def callback_action(data):
     if parts[0] == "jm" and len(parts) >= 2:
         return "task." + parts[1]
     if parts[0] == "sl" and len(parts) == 3 and re.fullmatch("[0-9a-f]{12}", parts[1]):
-        if parts[2] in ("connect", "cancel", "revoke"):
+        if parts[2] in ("connect", "accept"):
+            return "story.connect"
+        if parts[2] in ("cancel", "revoke"):
             return "story." + parts[2]
     return ""
 

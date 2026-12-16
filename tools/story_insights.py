@@ -21,11 +21,18 @@ class Viewer:
     viewed: datetime | None
 
     def notice(self, story, detected):
-        link = f"https://t.me/{self.username}" if re.fullmatch(r"[a-zA-Z0-9_]{1,32}", self.username) else ""
-        viewed = self.viewed.astimezone().isoformat(timespec="seconds") if self.viewed else "не указано"
-        return (f"История {story} · ранее видимая запись больше не отображается. Причина неизвестна.\n"
-                f"ID {self.user_id} · {clean(self.name)} {link}\nПросмотр — {viewed}. "
-                f"Обнаружено — {detected.astimezone().isoformat(timespec='seconds')}.")
+        name = clean(self.name) or "Имя недоступно"
+        valid = bool(re.fullmatch(r"[a-zA-Z0-9_]{1,32}", self.username or ""))
+        identity = f"@{self.username} · ID {self.user_id}" if valid else f"ID {self.user_id}"
+        viewed = (self.viewed.astimezone().strftime("%H:%M")
+                  if self.viewed else "время недоступно")
+        local = detected.astimezone()
+        compact = bool(self.viewed and self.viewed.astimezone().date() == local.date())
+        viewed = (self.viewed.astimezone().strftime("%H:%M") if compact
+                  else self.viewed.astimezone().strftime("%d.%m.%Y, %H:%M")) if self.viewed else "время недоступно"
+        detected_text = local.strftime("%H:%M" if compact else "%d.%m.%Y, %H:%M")
+        return (f"История №{story} · Просмотр исчез\n\n{name}\n{identity}\n\n"
+                f"Просмотр: {viewed}\nОбнаружено: {detected_text}")
 
 
 class Monitor:

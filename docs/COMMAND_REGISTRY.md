@@ -1,3 +1,15 @@
+# Изменения реестра 2.5.5.2 RC
+
+Единственный источник — `journal_commands.COMMANDS`; он используется `/help`, меню Telegram и dispatch. В 2.5.5.2 RC:
+
+- `/privacy` — полная Политика обработки и защиты персональных данных Story Insights (а не справка об архиве);
+- `/consent` — статус согласия и полное Согласие на обработку персональных данных Story Insights;
+- `/archive_privacy` — прежняя справка о хранении и удалении архива;
+- `/login` — экран подключения Story Insights с документами и кнопкой «Даю согласие»; без согласия QR не создаётся;
+- `/stories` — статус Story Insights; `/stories_off` — отключение и отзыв согласия.
+
+Документы доступны до авторизации, после отключения и без профиля. Тексты команд и кнопок обновлены по [UX_COPY_AUDIT.md](UX_COPY_AUDIT.md); формат Journal-уведомлений об изменении/удалении и напоминания не менялись.
+
 # 2.4.6 registry update
 
 `/settings` is a real public owner-only handler for Appearance. `/tasks` opens all active tasks in a native manager; `/reminders` starts with scheduled tasks. Existing explicit lifecycle commands remain compatible with previously known task IDs. New cards recommend ID-free button actions; they do not expose internal IDs. Registry/help/menu reflect actual handlers. Search/File manager navigation uses the existing search engine and short-lived isolated presentation sessions; `/search` and `/files` commands remain supported.
