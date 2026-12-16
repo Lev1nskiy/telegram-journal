@@ -1,4 +1,5 @@
 """Управление серверными сессиями. Только личный профиль Journal."""
+import base64
 import hmac
 import json
 import os
@@ -438,10 +439,24 @@ def _send_warning(store, owner, token, message):
     return _send_login_screen(store, owner, token, message)
 
 
-def _send_document(store, owner, text):
-    for chunk in document_chunks(text):
-        store.send("sendMessage", chat_id=owner, text=chunk,
-                   link_preview_options={"is_disabled": True})
+def _send_document(store, owner, text, filename, caption):
+    store.send("sendDocument", chat_id=owner, caption=caption,
+               _journal_document={
+                   "filename": filename,
+                   "content": base64.b64encode(text.encode("utf-8")).decode("ascii"),
+               })
+
+
+def _send_policy(store, owner):
+    _send_document(store, owner, POLICY_TEXT,
+                   f"story-insights-privacy-policy-v{POLICY_VERSION}.md",
+                   POLICY_TITLE + " · версия " + POLICY_VERSION)
+
+
+def _send_consent_document(store, owner):
+    _send_document(store, owner, CONSENT_TEXT,
+                   f"story-insights-consent-v{CONSENT_VERSION}.md",
+                   CONSENT_TITLE + " · версия " + CONSENT_VERSION)
 
 
 def _send_consent_status(store, owner, vault):
@@ -515,17 +530,17 @@ def handle_callback(store, owner, query):
         return True
     token, action = match.groups()
     if action == "policy":
-        _ack(store, owner, query, "Политика открыта.")
-        _send_document(store, owner, POLICY_TEXT)
+        _ack(store, owner, query, "Политика отправлена файлом.")
+        _send_policy(store, owner)
         return True
     if action == "consent_doc":
-        _ack(store, owner, query, "Согласие открыто.")
-        _send_document(store, owner, CONSENT_TEXT)
+        _ack(store, owner, query, "Согласие отправлено файлом.")
+        _send_consent_document(store, owner)
         return True
     if action == "docs":
-        _ack(store, owner, query, "Документы открыты.")
-        _send_document(store, owner, POLICY_TEXT)
-        _send_document(store, owner, CONSENT_TEXT)
+        _ack(store, owner, query, "Документы отправлены файлами.")
+        _send_policy(store, owner)
+        _send_consent_document(store, owner)
         return True
     vault = getattr(store, "stories", None)
     if not vault:
@@ -634,12 +649,12 @@ def handle(store, owner, msg):
             or msg.get("sender_chat") or msg.get("from", {}).get("is_bot")):
         return True
     if text == "/privacy":
-        _send_document(store, owner, POLICY_TEXT)
+        _send_policy(store, owner)
         return True
     if text == "/consent":
         vault = getattr(store, "stories", None)
         _send_consent_status(store, owner, vault)
-        _send_document(store, owner, CONSENT_TEXT)
+        _send_consent_document(store, owner)
         return True
     vault = getattr(store, "stories", None)
     if not vault:
@@ -672,9 +687,14 @@ def handle(store, owner, msg):
             if mode == "watch":
                 status_text = "Story Insights\n\nСтатус: подключён"
                 if state.get("last"):
-                    status_text += "\nПоследняя проверка: " + _local_stamp(store, owner, state["last"])
+                    status_text += "\nПоследняя полная проверка: " + _local_stamp(store, owner, state["last"])
                 if state.get("planned") is not None:
-                    status_text += "\nСледующая проверка: через " + str(int(state["planned"])) + " с"
+                    try:
+                        seconds = int(state["planned"])
+                    except (TypeError, ValueError):
+                        seconds = 0
+                    status_text += ("\nСледующая проверка: через " + str(seconds) + " с"
+                                    if seconds > 0 else "\nСледующая проверка: выполняется")
                 status_text += ("\n\n" + STORY_NOTICE_EXPLANATION +
                                 "\n\nОтключение — /stories_off. Документы — /privacy и /consent.")
                 offer = state.get("offer")

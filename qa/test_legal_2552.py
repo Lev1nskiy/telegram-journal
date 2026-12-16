@@ -1,6 +1,7 @@
 """Legal QA 2.5.5.2: документы, согласие, реестр, старые пользователи и отзыв."""
 from datetime import datetime, timezone
 from contextlib import closing
+import base64
 import hashlib
 from pathlib import Path
 import sqlite3
@@ -102,13 +103,25 @@ class Legal2552(unittest.TestCase):
     def sent_text(self):
         return "\n".join(p.get("text", "") for _, p in self.store.sent)
 
+    def sent_documents(self):
+        docs = []
+        for method, payload in self.store.sent:
+            if method != "sendDocument":
+                continue
+            marker = payload.get("_journal_document") or {}
+            raw = base64.b64decode(marker.get("content", ""), validate=True).decode("utf-8")
+            docs.append((marker.get("filename"), raw, payload.get("caption", "")))
+        return docs
+
     def test_legal_01_03_documents_accessible_before_auth_and_operator_details(self):
         self.assertTrue(handle(self.store, 11, direct("/privacy")))
-        texts = [p.get("text", "") for method, p in self.store.sent if method == "sendMessage"]
-        self.assertTrue(texts)
-        self.assertTrue(all(utf16_units(text) <= 4096 for text in texts))
-        joined = "\n".join(texts)
-        self.assertIn(POLICY_TITLE, joined)
+        docs = self.sent_documents()
+        self.assertEqual(len(docs), 1)
+        filename, joined, caption = docs[0]
+        self.assertEqual(filename, f"story-insights-privacy-policy-v{POLICY_VERSION}.md")
+        self.assertEqual(joined, POLICY_TEXT)
+        self.assertIn(POLICY_TITLE, caption)
+        self.assertFalse([p for m, p in self.store.sent if m == "sendMessage"])
         self.assertIn("Филимонов Станислав Дмитриевич", joined)
         self.assertIn("Таганрог, ул. Петровская 104Б", joined)
         self.assertIn("nemowectern@gmail.com", joined)
@@ -120,10 +133,17 @@ class Legal2552(unittest.TestCase):
         self.assertNotIn("ОГРН", joined)
         self.store.sent.clear()
         self.assertTrue(handle(self.store, 11, direct("/consent")))
-        consent_texts = [p.get("text", "") for _, p in self.store.sent]
-        joined = "\n".join(consent_texts)
-        self.assertIn(CONSENT_TITLE, joined)
-        self.assertIn("Статус: не предоставлено", joined)
+        consent_texts = [p.get("text", "") for method, p in self.store.sent if method == "sendMessage"]
+        joined_status = "\n".join(consent_texts)
+        self.assertIn(CONSENT_TITLE, joined_status)
+        self.assertIn("Статус: не предоставлено", joined_status)
+        self.assertNotIn("Согласие предоставляется добровольно", joined_status)
+        docs = self.sent_documents()
+        self.assertEqual(len(docs), 1)
+        filename, joined, caption = docs[0]
+        self.assertEqual(filename, f"story-insights-consent-v{CONSENT_VERSION}.md")
+        self.assertEqual(joined, CONSENT_TEXT)
+        self.assertIn(CONSENT_TITLE, caption)
         self.assertIn("Согласие предоставляется добровольно", joined)
         self.assertNotIn("2. Назначение Story Insights", joined)
         self.assertEqual(hashlib.sha256(POLICY_PATH.read_bytes()).hexdigest(), POLICY_SHA256)
@@ -274,11 +294,15 @@ class Legal2552(unittest.TestCase):
         self.vault.authorize(11, revoke=True)
         self.assertEqual(self.vault.consent_state(11)[0], "revoked")
         self.assertTrue(handle(self.store, 11, direct("/privacy")))
-        self.assertIn(POLICY_TITLE, self.sent_text())
+        docs = self.sent_documents()
+        self.assertEqual(len(docs), 1)
+        self.assertIn(POLICY_TITLE, docs[0][1])
         self.store.sent.clear()
         self.assertTrue(handle(self.store, 11, direct("/consent")))
         self.assertIn("Статус: отозвано", self.sent_text())
-        self.assertIn("Согласие предоставляется добровольно", self.sent_text())
+        docs = self.sent_documents()
+        self.assertEqual(len(docs), 1)
+        self.assertIn("Согласие предоставляется добровольно", docs[0][1])
 
     def test_legal_16_17_documents_have_no_unverified_guarantees_and_match_actual_data(self):
         joined = "\n".join(document_chunks(POLICY_TEXT)) + "\n" + "\n".join(document_chunks(CONSENT_TEXT))
@@ -331,11 +355,25 @@ class Legal2552(unittest.TestCase):
         handle(self.store, 11, direct("/stories"))
         text = self.sent_text()
         self.assertIn("Статус: подключён", text)
+        self.assertIn("Последняя полная проверка", text)
+        self.assertIn("через 5 с", text)
         self.assertIn(STORY_NOTICE_EXPLANATION, text)
         self.assertTrue(any("Отключить Story Insights" in str(p.get("reply_markup", "")) for _, p in self.store.sent))
         handle(self.store, 11, direct("/stories_off"))
         self.assertEqual(self.vault.get(11)["mode"], "revoke")
         self.assertEqual(self.vault.consent_state(11)[0], "revoked")
+
+    def test_status_planned_zero_is_not_rendered_as_zero_seconds(self):
+        self.vault.record_consent(11)
+        self.vault.authorize(11)
+        data = self.vault.get(11)
+        data.update(mode="watch", session="synthetic-key", snapshots={}, planned=0, last=int(time.time()))
+        self.vault.commit(data)
+        self.assertTrue(handle(self.store, 11, direct("/stories")))
+        text = self.sent_text()
+        self.assertIn("Последняя полная проверка", text)
+        self.assertIn("Следующая проверка: выполняется", text)
+        self.assertNotIn("через 0 с", text)
 
 
 if __name__ == "__main__":

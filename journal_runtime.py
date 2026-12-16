@@ -639,6 +639,15 @@ class Runtime:
                 return None
             payload = {k:v for k,v in payload.items() if not k.startswith("_story_")}
         if method=='answerCallbackQuery':return method,{k:v for k,v in payload.items() if k!='_journal_owner'},None
+        if '_journal_document' in payload:
+            from journal_transport import document_upload
+            upload = document_upload(payload)
+            if upload is None:
+                return None
+            params = {'chat_id': payload['chat_id']}
+            if isinstance(payload.get('caption'), str) and payload['caption']:
+                params['caption'] = payload['caption']
+            return 'sendDocument', params, upload
         if '_morning_briefing' in payload:
             # Создание UI-сессий/кнопок пишет state. Завершить короткую
             # транзакцию до возвращения в event loop и до внешнего HTTP.

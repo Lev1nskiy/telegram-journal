@@ -267,6 +267,16 @@ class Store:
             if payload.get('_journal_owner') == self.get('owner'):
                 call(method, **{k:v for k,v in payload.items() if k != '_journal_owner'})
             return
+        if "_journal_document" in payload:
+            from journal_transport import document_upload
+            upload = document_upload(payload)
+            if upload is None:
+                return
+            params = {"chat_id": payload["chat_id"]}
+            if isinstance(payload.get("caption"), str) and payload["caption"]:
+                params["caption"] = payload["caption"]
+            call("sendDocument", _upload=upload, **params)
+            return
         if "_probe_result" in payload:
             upload = self.probe.upload(payload["_probe_result"]) if self.probe else None
             if upload is not None:

@@ -604,7 +604,7 @@ class Service:
             for field in ("profile_cursor","archive_cursor","profile_total","archive_total",
                           "profile_done","archive_done","resume","visited","cycle_failed"):
                 data.pop(field,None)
-            data.update(pause=True, snapshots={},planned=0)
+            data.update(pause=True, snapshots={},planned=delay)
             self.vault.commit(data, delay)
 
     async def finish(self, data, message):

@@ -9,6 +9,27 @@ import httpx
 from archive_media import MediaUnavailable
 
 
+def document_upload(payload):
+    """Достаёт проверяемый .md-документ из задания очереди без передачи пути на диск."""
+    import base64
+    marker = payload.get("_journal_document") if isinstance(payload, dict) else None
+    if not isinstance(marker, dict):
+        return None
+    filename = marker.get("filename")
+    encoded = marker.get("content")
+    if not isinstance(filename, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}\.md", filename):
+        return None
+    if not isinstance(encoded, str) or not encoded or len(encoded) > 1_400_000:
+        return None
+    try:
+        raw = base64.b64decode(encoded, validate=True)
+    except Exception:
+        return None
+    if not raw or len(raw) > 1_000_000:
+        return None
+    return ("document", "md", raw, filename)
+
+
 class AsyncTelegram:
     def __init__(self, token, error_type, metrics, sends=8, media=2, transport=None):
         self.token, self.error, self.metrics = token, error_type, metrics
@@ -52,11 +73,16 @@ class AsyncTelegram:
             try:
                 kwargs = {'json': params}
                 if _upload:
-                    field, suffix, raw = _upload
+                    field, suffix, raw = _upload[:3]
                     suffix = suffix if re.fullmatch(r'[a-zA-Z0-9]{1,10}', suffix) else 'bin'
+                    filename = _upload[3] if len(_upload) > 3 else f'journal.{suffix}'
+                    if not isinstance(filename, str) or not re.fullmatch(r'[A-Za-z0-9][A-Za-z0-9._-]{0,79}', filename):
+                        filename = f'journal.{suffix}'
+                    content_type = ('text/markdown; charset=utf-8' if filename.lower().endswith('.md')
+                                    else 'application/octet-stream')
                     kwargs = {'data': {k: v if isinstance(v, str) else json.dumps(v)
                                        for k, v in params.items() if k != field},
-                              'files': {field: (f'journal.{suffix}', raw, 'application/octet-stream')}}
+                              'files': {field: (filename, raw, content_type)}}
                 if _state is not None:_state['started']=True
                 response = await self.clients[lane].post(f'https://api.telegram.org/bot{self.token}/{method}', **kwargs)
                 result = response.json()

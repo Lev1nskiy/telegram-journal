@@ -49,8 +49,13 @@ def fetch_file(call, token, file_id, limit):
 
 
 def multipart(params, attachment):
-    field, suffix, data = attachment
+    field, suffix, data = attachment[:3]
     suffix = suffix if re.fullmatch(r"[a-z0-9]{1,10}", suffix, re.I | re.ASCII) else "bin"
+    filename = attachment[3] if len(attachment) > 3 else f"journal.{suffix}"
+    if not isinstance(filename, str) or not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,79}", filename):
+        filename = f"journal.{suffix}"
+    content_type = ("text/markdown; charset=utf-8" if filename.lower().endswith(".md")
+                    else "application/octet-stream")
     boundary = secrets.token_hex(20)
     parts = []
     for name, value in params.items():
@@ -60,7 +65,7 @@ def multipart(params, attachment):
         parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode())
     parts.append(
         f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"; '
-        f'filename="journal.{suffix}"\r\nContent-Type: application/octet-stream\r\n\r\n'.encode()
+        f'filename="{filename}"\r\nContent-Type: {content_type}\r\n\r\n'.encode()
     )
     parts.extend((data, f"\r\n--{boundary}--\r\n".encode()))
     return b"".join(parts), "multipart/form-data; boundary=" + boundary

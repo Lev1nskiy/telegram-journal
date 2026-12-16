@@ -145,9 +145,21 @@ class NativeAccessTest(unittest.TestCase):
     def test_standard_start_help_and_privacy_have_no_manual_offer_or_timer_flow(self):
         self.texts()
         for cmd in ('/start','/start bizChat9011','/help','/version','/privacy','/consent','/archive_privacy'):
-            self.command(cmd);text=self.texts()
-            self.assertNotIn('/archive_offer',text);self.assertNotIn('/timer',text)
-            self.assertTrue(text)
+            self.command(cmd)
+            jobs = self.jobs()
+            with self.store.db:
+                self.store.db.execute('DELETE FROM queue')
+            text = '\n'.join(p.get('text', '') for _, p in jobs)
+            self.assertNotIn('/archive_offer', text)
+            self.assertNotIn('/timer', text)
+            if cmd == '/privacy':
+                self.assertEqual(text, '')
+                self.assertEqual([m for m, _ in jobs], ['sendDocument'])
+            elif cmd == '/consent':
+                self.assertTrue(text)
+                self.assertEqual([m for m, _ in jobs], ['sendMessage', 'sendDocument'])
+            else:
+                self.assertTrue(text)
         self.command('/start');self.assertIn('Автоматизация чатов',self.texts())
 
     def test_native_memory_is_permanent_and_no_manual_switch(self):
