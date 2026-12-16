@@ -1,0 +1,200 @@
+{"expected_task": true, "group": "voice:0", "id": "VOI-0001", "role": "peer", "split": "development", "text": "Купи молоко завтра"}
+{"expected_task": true, "group": "voice:1", "id": "VOI-0002", "role": "peer", "split": "development", "text": "Пожалуйста, Купи молоко через час"}
+{"expected_task": true, "group": "voice:2", "id": "VOI-0003", "role": "peer", "split": "development", "text": "Слушай, Купи молоко завтра в 15:00"}
+{"expected_task": true, "group": "voice:3", "id": "VOI-0004", "role": "peer", "split": "development", "text": "Ну, Купи молоко к пятнице"}
+{"expected_task": true, "group": "voice:4", "id": "VOI-0005", "role": "peer", "split": "development", "text": "Купи молоко после обеда"}
+{"expected_task": true, "group": "voice:5", "id": "VOI-0006", "role": "peer", "split": "development", "text": "Пожалуйста, Купи молоко сегодня вечером"}
+{"expected_task": true, "group": "voice:6", "id": "VOI-0007", "role": "peer", "split": "development", "text": "Слушай, Купи молоко через два часа"}
+{"expected_task": true, "group": "voice:7", "id": "VOI-0008", "role": "peer", "split": "development", "text": "Ну, Купи молоко в понедельник"}
+{"expected_task": true, "group": "voice:8", "id": "VOI-0009", "role": "peer", "split": "development", "text": "Купи молоко завтра утром"}
+{"expected_task": true, "group": "voice:9", "id": "VOI-0010", "role": "peer", "split": "development", "text": "Пожалуйста, Купи молоко до пятницы"}
+{"expected_task": true, "group": "voice:0", "id": "VOI-0011", "role": "peer", "split": "development", "text": "Пожалуйста, Проверь сервер завтра"}
+{"expected_task": true, "group": "voice:1", "id": "VOI-0012", "role": "peer", "split": "development", "text": "Слушай, Проверь сервер через час"}
+{"expected_task": true, "group": "voice:2", "id": "VOI-0013", "role": "peer", "split": "development", "text": "Ну, Проверь сервер завтра в 15:00"}
+{"expected_task": true, "group": "voice:3", "id": "VOI-0014", "role": "peer", "split": "development", "text": "Проверь сервер к пятнице"}
+{"expected_task": true, "group": "voice:4", "id": "VOI-0015", "role": "peer", "split": "development", "text": "Пожалуйста, Проверь сервер после обеда"}
+{"expected_task": true, "group": "voice:5", "id": "VOI-0016", "role": "peer", "split": "development", "text": "Слушай, Проверь сервер сегодня вечером"}
+{"expected_task": true, "group": "voice:6", "id": "VOI-0017", "role": "peer", "split": "development", "text": "Ну, Проверь сервер через два часа"}
+{"expected_task": true, "group": "voice:7", "id": "VOI-0018", "role": "peer", "split": "development", "text": "Проверь сервер в понедельник"}
+{"expected_task": true, "group": "voice:8", "id": "VOI-0019", "role": "peer", "split": "development", "text": "Пожалуйста, Проверь сервер завтра утром"}
+{"expected_task": true, "group": "voice:9", "id": "VOI-0020", "role": "peer", "split": "development", "text": "Слушай, Проверь сервер до пятницы"}
+{"expected_task": true, "group": "voice:0", "id": "VOI-0021", "role": "peer", "split": "calibration", "text": "Слушай, Отправь документы завтра"}
+{"expected_task": true, "group": "voice:1", "id": "VOI-0022", "role": "peer", "split": "calibration", "text": "Ну, Отправь документы через час"}
+{"expected_task": true, "group": "voice:2", "id": "VOI-0023", "role": "peer", "split": "calibration", "text": "Отправь документы завтра в 15:00"}
+{"expected_task": true, "group": "voice:3", "id": "VOI-0024", "role": "peer", "split": "calibration", "text": "Пожалуйста, Отправь документы к пятнице"}
+{"expected_task": true, "group": "voice:4", "id": "VOI-0025", "role": "peer", "split": "calibration", "text": "Слушай, Отправь документы после обеда"}
+{"expected_task": true, "group": "voice:5", "id": "VOI-0026", "role": "peer", "split": "calibration", "text": "Ну, Отправь документы сегодня вечером"}
+{"expected_task": true, "group": "voice:6", "id": "VOI-0027", "role": "peer", "split": "calibration", "text": "Отправь документы через два часа"}
+{"expected_task": true, "group": "voice:7", "id": "VOI-0028", "role": "peer", "split": "calibration", "text": "Пожалуйста, Отправь документы в понедельник"}
+{"expected_task": true, "group": "voice:8", "id": "VOI-0029", "role": "peer", "split": "calibration", "text": "Слушай, Отправь документы завтра утром"}
+{"expected_task": true, "group": "voice:9", "id": "VOI-0030", "role": "peer", "split": "calibration", "text": "Ну, Отправь документы до пятницы"}
+{"expected_task": true, "group": "voice:0", "id": "VOI-0031", "role": "peer", "split": "calibration", "text": "Ну, Подготовь отчёт завтра"}
+{"expected_task": true, "group": "voice:1", "id": "VOI-0032", "role": "peer", "split": "calibration", "text": "Подготовь отчёт через час"}
+{"expected_task": true, "group": "voice:2", "id": "VOI-0033", "role": "peer", "split": "calibration", "text": "Пожалуйста, Подготовь отчёт завтра в 15:00"}
+{"expected_task": true, "group": "voice:3", "id": "VOI-0034", "role": "peer", "split": "calibration", "text": "Слушай, Подготовь отчёт к пятнице"}
+{"expected_task": true, "group": "voice:4", "id": "VOI-0035", "role": "peer", "split": "calibration", "text": "Ну, Подготовь отчёт после обеда"}
+{"expected_task": true, "group": "voice:5", "id": "VOI-0036", "role": "peer", "split": "calibration", "text": "Подготовь отчёт сегодня вечером"}
+{"expected_task": true, "group": "voice:6", "id": "VOI-0037", "role": "peer", "split": "calibration", "text": "Пожалуйста, Подготовь отчёт через два часа"}
+{"expected_task": true, "group": "voice:7", "id": "VOI-0038", "role": "peer", "split": "calibration", "text": "Слушай, Подготовь отчёт в понедельник"}
+{"expected_task": true, "group": "voice:8", "id": "VOI-0039", "role": "peer", "split": "calibration", "text": "Ну, Подготовь отчёт завтра утром"}
+{"expected_task": true, "group": "voice:9", "id": "VOI-0040", "role": "peer", "split": "calibration", "text": "Подготовь отчёт до пятницы"}
+{"expected_task": true, "group": "voice:0", "id": "VOI-0041", "role": "peer", "split": "validation", "text": "Оплати интернет завтра"}
+{"expected_task": true, "group": "voice:1", "id": "VOI-0042", "role": "peer", "split": "validation", "text": "Пожалуйста, Оплати интернет через час"}
+{"expected_task": true, "group": "voice:2", "id": "VOI-0043", "role": "peer", "split": "validation", "text": "Слушай, Оплати интернет завтра в 15:00"}
+{"expected_task": true, "group": "voice:3", "id": "VOI-0044", "role": "peer", "split": "validation", "text": "Ну, Оплати интернет к пятнице"}
+{"expected_task": true, "group": "voice:4", "id": "VOI-0045", "role": "peer", "split": "validation", "text": "Оплати интернет после обеда"}
+{"expected_task": true, "group": "voice:5", "id": "VOI-0046", "role": "peer", "split": "validation", "text": "Пожалуйста, Оплати интернет сегодня вечером"}
+{"expected_task": true, "group": "voice:6", "id": "VOI-0047", "role": "peer", "split": "validation", "text": "Слушай, Оплати интернет через два часа"}
+{"expected_task": true, "group": "voice:7", "id": "VOI-0048", "role": "peer", "split": "validation", "text": "Ну, Оплати интернет в понедельник"}
+{"expected_task": true, "group": "voice:8", "id": "VOI-0049", "role": "peer", "split": "validation", "text": "Оплати интернет завтра утром"}
+{"expected_task": true, "group": "voice:9", "id": "VOI-0050", "role": "peer", "split": "validation", "text": "Пожалуйста, Оплати интернет до пятницы"}
+{"expected_task": true, "group": "voice:0", "id": "VOI-0051", "role": "peer", "split": "validation", "text": "Пожалуйста, Забери посылку завтра"}
+{"expected_task": true, "group": "voice:1", "id": "VOI-0052", "role": "peer", "split": "validation", "text": "Слушай, Забери посылку через час"}
+{"expected_task": true, "group": "voice:2", "id": "VOI-0053", "role": "peer", "split": "validation", "text": "Ну, Забери посылку завтра в 15:00"}
+{"expected_task": true, "group": "voice:3", "id": "VOI-0054", "role": "peer", "split": "validation", "text": "Забери посылку к пятнице"}
+{"expected_task": true, "group": "voice:4", "id": "VOI-0055", "role": "peer", "split": "validation", "text": "Пожалуйста, Забери посылку после обеда"}
+{"expected_task": true, "group": "voice:5", "id": "VOI-0056", "role": "peer", "split": "validation", "text": "Слушай, Забери посылку сегодня вечером"}
+{"expected_task": true, "group": "voice:6", "id": "VOI-0057", "role": "peer", "split": "validation", "text": "Ну, Забери посылку через два часа"}
+{"expected_task": true, "group": "voice:7", "id": "VOI-0058", "role": "peer", "split": "validation", "text": "Забери посылку в понедельник"}
+{"expected_task": true, "group": "voice:8", "id": "VOI-0059", "role": "peer", "split": "validation", "text": "Пожалуйста, Забери посылку завтра утром"}
+{"expected_task": true, "group": "voice:9", "id": "VOI-0060", "role": "peer", "split": "validation", "text": "Слушай, Забери посылку до пятницы"}
+{"expected_task": true, "group": "voice:0", "id": "VOI-0061", "role": "peer", "split": "held-out", "text": "Слушай, Позвони врачу завтра"}
+{"expected_task": true, "group": "voice:1", "id": "VOI-0062", "role": "peer", "split": "held-out", "text": "Ну, Позвони врачу через час"}
+{"expected_task": true, "group": "voice:2", "id": "VOI-0063", "role": "peer", "split": "held-out", "text": "Позвони врачу завтра в 15:00"}
+{"expected_task": true, "group": "voice:3", "id": "VOI-0064", "role": "peer", "split": "held-out", "text": "Пожалуйста, Позвони врачу к пятнице"}
+{"expected_task": true, "group": "voice:4", "id": "VOI-0065", "role": "peer", "split": "held-out", "text": "Слушай, Позвони врачу после обеда"}
+{"expected_task": true, "group": "voice:5", "id": "VOI-0066", "role": "peer", "split": "held-out", "text": "Ну, Позвони врачу сегодня вечером"}
+{"expected_task": true, "group": "voice:6", "id": "VOI-0067", "role": "peer", "split": "held-out", "text": "Позвони врачу через два часа"}
+{"expected_task": true, "group": "voice:7", "id": "VOI-0068", "role": "peer", "split": "held-out", "text": "Пожалуйста, Позвони врачу в понедельник"}
+{"expected_task": true, "group": "voice:8", "id": "VOI-0069", "role": "peer", "split": "held-out", "text": "Слушай, Позвони врачу завтра утром"}
+{"expected_task": true, "group": "voice:9", "id": "VOI-0070", "role": "peer", "split": "held-out", "text": "Ну, Позвони врачу до пятницы"}
+{"expected_task": true, "group": "voice:0", "id": "VOI-0071", "role": "peer", "split": "held-out", "text": "Ну, Подпиши акт завтра"}
+{"expected_task": true, "group": "voice:1", "id": "VOI-0072", "role": "peer", "split": "held-out", "text": "Подпиши акт через час"}
+{"expected_task": true, "group": "voice:2", "id": "VOI-0073", "role": "peer", "split": "held-out", "text": "Пожалуйста, Подпиши акт завтра в 15:00"}
+{"expected_task": true, "group": "voice:3", "id": "VOI-0074", "role": "peer", "split": "held-out", "text": "Слушай, Подпиши акт к пятнице"}
+{"expected_task": true, "group": "voice:4", "id": "VOI-0075", "role": "peer", "split": "held-out", "text": "Ну, Подпиши акт после обеда"}
+{"expected_task": true, "group": "voice:5", "id": "VOI-0076", "role": "peer", "split": "held-out", "text": "Подпиши акт сегодня вечером"}
+{"expected_task": true, "group": "voice:6", "id": "VOI-0077", "role": "peer", "split": "held-out", "text": "Пожалуйста, Подпиши акт через два часа"}
+{"expected_task": true, "group": "voice:7", "id": "VOI-0078", "role": "peer", "split": "held-out", "text": "Слушай, Подпиши акт в понедельник"}
+{"expected_task": true, "group": "voice:8", "id": "VOI-0079", "role": "peer", "split": "held-out", "text": "Ну, Подпиши акт завтра утром"}
+{"expected_task": true, "group": "voice:9", "id": "VOI-0080", "role": "peer", "split": "held-out", "text": "Подпиши акт до пятницы"}
+{"expected_task": true, "group": "voice:0", "id": "VOI-0081", "role": "peer", "split": "development", "text": "Сделай презентацию завтра"}
+{"expected_task": true, "group": "voice:1", "id": "VOI-0082", "role": "peer", "split": "development", "text": "Пожалуйста, Сделай презентацию через час"}
+{"expected_task": true, "group": "voice:2", "id": "VOI-0083", "role": "peer", "split": "development", "text": "Слушай, Сделай презентацию завтра в 15:00"}
+{"expected_task": true, "group": "voice:3", "id": "VOI-0084", "role": "peer", "split": "development", "text": "Ну, Сделай презентацию к пятнице"}
+{"expected_task": true, "group": "voice:4", "id": "VOI-0085", "role": "peer", "split": "development", "text": "Сделай презентацию после обеда"}
+{"expected_task": true, "group": "voice:5", "id": "VOI-0086", "role": "peer", "split": "development", "text": "Пожалуйста, Сделай презентацию сегодня вечером"}
+{"expected_task": true, "group": "voice:6", "id": "VOI-0087", "role": "peer", "split": "development", "text": "Слушай, Сделай презентацию через два часа"}
+{"expected_task": true, "group": "voice:7", "id": "VOI-0088", "role": "peer", "split": "development", "text": "Ну, Сделай презентацию в понедельник"}
+{"expected_task": true, "group": "voice:8", "id": "VOI-0089", "role": "peer", "split": "development", "text": "Сделай презентацию завтра утром"}
+{"expected_task": true, "group": "voice:9", "id": "VOI-0090", "role": "peer", "split": "development", "text": "Пожалуйста, Сделай презентацию до пятницы"}
+{"expected_task": true, "group": "voice:0", "id": "VOI-0091", "role": "peer", "split": "development", "text": "Пожалуйста, Загрузи таблицу завтра"}
+{"expected_task": true, "group": "voice:1", "id": "VOI-0092", "role": "peer", "split": "development", "text": "Слушай, Загрузи таблицу через час"}
+{"expected_task": true, "group": "voice:2", "id": "VOI-0093", "role": "peer", "split": "development", "text": "Ну, Загрузи таблицу завтра в 15:00"}
+{"expected_task": true, "group": "voice:3", "id": "VOI-0094", "role": "peer", "split": "development", "text": "Загрузи таблицу к пятнице"}
+{"expected_task": true, "group": "voice:4", "id": "VOI-0095", "role": "peer", "split": "development", "text": "Пожалуйста, Загрузи таблицу после обеда"}
+{"expected_task": true, "group": "voice:5", "id": "VOI-0096", "role": "peer", "split": "development", "text": "Слушай, Загрузи таблицу сегодня вечером"}
+{"expected_task": true, "group": "voice:6", "id": "VOI-0097", "role": "peer", "split": "development", "text": "Ну, Загрузи таблицу через два часа"}
+{"expected_task": true, "group": "voice:7", "id": "VOI-0098", "role": "peer", "split": "development", "text": "Загрузи таблицу в понедельник"}
+{"expected_task": true, "group": "voice:8", "id": "VOI-0099", "role": "peer", "split": "development", "text": "Пожалуйста, Загрузи таблицу завтра утром"}
+{"expected_task": true, "group": "voice:9", "id": "VOI-0100", "role": "peer", "split": "development", "text": "Слушай, Загрузи таблицу до пятницы"}
+{"expected_task": false, "group": "voice:0", "id": "VOI-0101", "role": "peer", "split": "calibration", "text": "Привет"}
+{"expected_task": false, "group": "voice:1", "id": "VOI-0102", "role": "owner", "split": "calibration", "text": "Ну, Доброе утро"}
+{"expected_task": false, "group": "voice:2", "id": "VOI-0103", "role": "owner", "split": "calibration", "text": "Слушай, Добрый день"}
+{"expected_task": false, "group": "voice:3", "id": "VOI-0104", "role": "owner", "split": "calibration", "text": "Кстати, Спокойной ночи"}
+{"expected_task": false, "group": "voice:4", "id": "VOI-0105", "role": "peer", "split": "calibration", "text": "Хорошего дня"}
+{"expected_task": false, "group": "voice:5", "id": "VOI-0106", "role": "owner", "split": "calibration", "text": "Ну, Спасибо"}
+{"expected_task": false, "group": "voice:6", "id": "VOI-0107", "role": "owner", "split": "calibration", "text": "Как дела?"}
+{"expected_task": false, "group": "voice:7", "id": "VOI-0108", "role": "owner", "split": "calibration", "text": "Кстати, Ты молодец"}
+{"expected_task": false, "group": "voice:8", "id": "VOI-0109", "role": "peer", "split": "calibration", "text": "До связи"}
+{"expected_task": false, "group": "voice:9", "id": "VOI-0110", "role": "owner", "split": "calibration", "text": "Ну, Люблю тебя"}
+{"expected_task": false, "group": "voice:0", "id": "VOI-0111", "role": "owner", "split": "calibration", "text": "Слушай, Дай ссылку"}
+{"expected_task": false, "group": "voice:1", "id": "VOI-0112", "role": "owner", "split": "calibration", "text": "Кстати, Дай наушники"}
+{"expected_task": false, "group": "voice:2", "id": "VOI-0113", "role": "peer", "split": "calibration", "text": "Передай соль"}
+{"expected_task": false, "group": "voice:3", "id": "VOI-0114", "role": "owner", "split": "calibration", "text": "Ну, Погаси свет"}
+{"expected_task": false, "group": "voice:4", "id": "VOI-0115", "role": "owner", "split": "calibration", "text": "Слушай, Открой окно"}
+{"expected_task": false, "group": "voice:5", "id": "VOI-0116", "role": "owner", "split": "calibration", "text": "Кстати, Принеси воды"}
+{"expected_task": false, "group": "voice:6", "id": "VOI-0117", "role": "peer", "split": "calibration", "text": "выздоравливай брат"}
+{"expected_task": false, "group": "voice:7", "id": "VOI-0118", "role": "owner", "split": "calibration", "text": "Ну, Езжай домой"}
+{"expected_task": false, "group": "voice:8", "id": "VOI-0119", "role": "owner", "split": "calibration", "text": "Слушай, Отметь на истории"}
+{"expected_task": false, "group": "voice:9", "id": "VOI-0120", "role": "owner", "split": "calibration", "text": "Кстати, Брось все"}
+{"expected_task": false, "group": "voice:0", "id": "VOI-0121", "role": "peer", "split": "validation", "text": "Может, завтра сделаю"}
+{"expected_task": false, "group": "voice:1", "id": "VOI-0122", "role": "owner", "split": "validation", "text": "Ну, Наверное, позвоню"}
+{"expected_task": false, "group": "voice:2", "id": "VOI-0123", "role": "owner", "split": "validation", "text": "Слушай, Хз, подумаю потом"}
+{"expected_task": false, "group": "voice:3", "id": "VOI-0124", "role": "owner", "split": "validation", "text": "Кстати, Если бы завтра сделали отчёт"}
+{"expected_task": false, "group": "voice:4", "id": "VOI-0125", "role": "peer", "split": "validation", "text": "Я читаю книгу"}
+{"expected_task": false, "group": "voice:5", "id": "VOI-0126", "role": "owner", "split": "validation", "text": "Ну, Сегодня отличная погода"}
+{"expected_task": false, "group": "voice:6", "id": "VOI-0127", "role": "owner", "split": "validation", "text": "Слушай, Мы уже едем"}
+{"expected_task": false, "group": "voice:7", "id": "VOI-0128", "role": "owner", "split": "validation", "text": "Кстати, Я люблю мороженое"}
+{"expected_task": false, "group": "voice:8", "id": "VOI-0129", "role": "peer", "split": "validation", "text": "Он должен отправить документы"}
+{"expected_task": false, "group": "voice:9", "id": "VOI-0130", "role": "peer", "split": "validation", "text": "Ну, Я завтра пришлю документы"}
+{"expected_task": false, "group": "voice:0", "id": "VOI-0131", "role": "owner", "split": "validation", "text": "Слушай, Не надо завтра звонить"}
+{"expected_task": false, "group": "voice:1", "id": "VOI-0132", "role": "owner", "split": "validation", "text": "Сколько скинуть?"}
+{"expected_task": false, "group": "voice:2", "id": "VOI-0133", "role": "peer", "split": "validation", "text": "Куда идём?"}
+{"expected_task": false, "group": "voice:3", "id": "VOI-0134", "role": "owner", "split": "validation", "text": "Ты где?"}
+{"expected_task": false, "group": "voice:4", "id": "VOI-0135", "role": "owner", "split": "validation", "text": "Что делаешь?"}
+{"expected_task": false, "group": "voice:5", "id": "VOI-0136", "role": "owner", "split": "validation", "text": "Где встречаемся?"}
+{"expected_task": false, "group": "voice:6", "id": "VOI-0137", "role": "peer", "split": "validation", "text": "Убей меня этим отчётом"}
+{"expected_task": false, "group": "voice:7", "id": "VOI-0138", "role": "owner", "split": "validation", "text": "Ну, Да конечно, щас всё брошу и побегу"}
+{"expected_task": false, "group": "voice:8", "id": "VOI-0139", "role": "owner", "split": "validation", "text": "Слушай, Представь себе"}
+{"expected_task": false, "group": "voice:9", "id": "VOI-0140", "role": "owner", "split": "validation", "text": "Кстати, Скажи честно"}
+{"expected_task": false, "group": "voice:0", "id": "VOI-0141", "role": "peer", "split": "held-out", "text": "Привет"}
+{"expected_task": false, "group": "voice:1", "id": "VOI-0142", "role": "owner", "split": "held-out", "text": "Ну, Доброе утро"}
+{"expected_task": false, "group": "voice:2", "id": "VOI-0143", "role": "owner", "split": "held-out", "text": "Слушай, Добрый день"}
+{"expected_task": false, "group": "voice:3", "id": "VOI-0144", "role": "owner", "split": "held-out", "text": "Кстати, Спокойной ночи"}
+{"expected_task": false, "group": "voice:4", "id": "VOI-0145", "role": "peer", "split": "held-out", "text": "Хорошего дня"}
+{"expected_task": false, "group": "voice:5", "id": "VOI-0146", "role": "owner", "split": "held-out", "text": "Ну, Спасибо"}
+{"expected_task": false, "group": "voice:6", "id": "VOI-0147", "role": "owner", "split": "held-out", "text": "Как дела?"}
+{"expected_task": false, "group": "voice:7", "id": "VOI-0148", "role": "owner", "split": "held-out", "text": "Кстати, Ты молодец"}
+{"expected_task": false, "group": "voice:8", "id": "VOI-0149", "role": "peer", "split": "held-out", "text": "До связи"}
+{"expected_task": false, "group": "voice:9", "id": "VOI-0150", "role": "owner", "split": "held-out", "text": "Ну, Люблю тебя"}
+{"expected_task": false, "group": "voice:0", "id": "VOI-0151", "role": "owner", "split": "held-out", "text": "Слушай, Дай ссылку"}
+{"expected_task": false, "group": "voice:1", "id": "VOI-0152", "role": "owner", "split": "held-out", "text": "Кстати, Дай наушники"}
+{"expected_task": false, "group": "voice:2", "id": "VOI-0153", "role": "peer", "split": "held-out", "text": "Передай соль"}
+{"expected_task": false, "group": "voice:3", "id": "VOI-0154", "role": "owner", "split": "held-out", "text": "Ну, Погаси свет"}
+{"expected_task": false, "group": "voice:4", "id": "VOI-0155", "role": "owner", "split": "held-out", "text": "Слушай, Открой окно"}
+{"expected_task": false, "group": "voice:5", "id": "VOI-0156", "role": "owner", "split": "held-out", "text": "Кстати, Принеси воды"}
+{"expected_task": false, "group": "voice:6", "id": "VOI-0157", "role": "peer", "split": "held-out", "text": "выздоравливай брат"}
+{"expected_task": false, "group": "voice:7", "id": "VOI-0158", "role": "owner", "split": "held-out", "text": "Ну, Езжай домой"}
+{"expected_task": false, "group": "voice:8", "id": "VOI-0159", "role": "owner", "split": "held-out", "text": "Слушай, Отметь на истории"}
+{"expected_task": false, "group": "voice:9", "id": "VOI-0160", "role": "owner", "split": "held-out", "text": "Кстати, Брось все"}
+{"expected_task": false, "group": "voice:0", "id": "VOI-0161", "role": "peer", "split": "development", "text": "Может, завтра сделаю"}
+{"expected_task": false, "group": "voice:1", "id": "VOI-0162", "role": "owner", "split": "development", "text": "Ну, Наверное, позвоню"}
+{"expected_task": false, "group": "voice:2", "id": "VOI-0163", "role": "owner", "split": "development", "text": "Слушай, Хз, подумаю потом"}
+{"expected_task": false, "group": "voice:3", "id": "VOI-0164", "role": "owner", "split": "development", "text": "Кстати, Если бы завтра сделали отчёт"}
+{"expected_task": false, "group": "voice:4", "id": "VOI-0165", "role": "peer", "split": "development", "text": "Я читаю книгу"}
+{"expected_task": false, "group": "voice:5", "id": "VOI-0166", "role": "owner", "split": "development", "text": "Ну, Сегодня отличная погода"}
+{"expected_task": false, "group": "voice:6", "id": "VOI-0167", "role": "owner", "split": "development", "text": "Слушай, Мы уже едем"}
+{"expected_task": false, "group": "voice:7", "id": "VOI-0168", "role": "owner", "split": "development", "text": "Кстати, Я люблю мороженое"}
+{"expected_task": false, "group": "voice:8", "id": "VOI-0169", "role": "peer", "split": "development", "text": "Он должен отправить документы"}
+{"expected_task": false, "group": "voice:9", "id": "VOI-0170", "role": "peer", "split": "development", "text": "Ну, Я завтра пришлю документы"}
+{"expected_task": false, "group": "voice:0", "id": "VOI-0171", "role": "owner", "split": "development", "text": "Слушай, Не надо завтра звонить"}
+{"expected_task": false, "group": "voice:1", "id": "VOI-0172", "role": "owner", "split": "development", "text": "Сколько скинуть?"}
+{"expected_task": false, "group": "voice:2", "id": "VOI-0173", "role": "peer", "split": "development", "text": "Куда идём?"}
+{"expected_task": false, "group": "voice:3", "id": "VOI-0174", "role": "owner", "split": "development", "text": "Ты где?"}
+{"expected_task": false, "group": "voice:4", "id": "VOI-0175", "role": "owner", "split": "development", "text": "Что делаешь?"}
+{"expected_task": false, "group": "voice:5", "id": "VOI-0176", "role": "owner", "split": "development", "text": "Где встречаемся?"}
+{"expected_task": false, "group": "voice:6", "id": "VOI-0177", "role": "peer", "split": "development", "text": "Убей меня этим отчётом"}
+{"expected_task": false, "group": "voice:7", "id": "VOI-0178", "role": "owner", "split": "development", "text": "Ну, Да конечно, щас всё брошу и побегу"}
+{"expected_task": false, "group": "voice:8", "id": "VOI-0179", "role": "owner", "split": "development", "text": "Слушай, Представь себе"}
+{"expected_task": false, "group": "voice:9", "id": "VOI-0180", "role": "owner", "split": "development", "text": "Кстати, Скажи честно"}
+{"expected_task": false, "group": "voice:0", "id": "VOI-0181", "role": "peer", "split": "calibration", "text": "Привет"}
+{"expected_task": false, "group": "voice:1", "id": "VOI-0182", "role": "owner", "split": "calibration", "text": "Ну, Доброе утро"}
+{"expected_task": false, "group": "voice:2", "id": "VOI-0183", "role": "owner", "split": "calibration", "text": "Слушай, Добрый день"}
+{"expected_task": false, "group": "voice:3", "id": "VOI-0184", "role": "owner", "split": "calibration", "text": "Кстати, Спокойной ночи"}
+{"expected_task": false, "group": "voice:4", "id": "VOI-0185", "role": "peer", "split": "calibration", "text": "Хорошего дня"}
+{"expected_task": false, "group": "voice:5", "id": "VOI-0186", "role": "owner", "split": "calibration", "text": "Ну, Спасибо"}
+{"expected_task": false, "group": "voice:6", "id": "VOI-0187", "role": "owner", "split": "calibration", "text": "Как дела?"}
+{"expected_task": false, "group": "voice:7", "id": "VOI-0188", "role": "owner", "split": "calibration", "text": "Кстати, Ты молодец"}
+{"expected_task": false, "group": "voice:8", "id": "VOI-0189", "role": "peer", "split": "calibration", "text": "До связи"}
+{"expected_task": false, "group": "voice:9", "id": "VOI-0190", "role": "owner", "split": "calibration", "text": "Ну, Люблю тебя"}
+{"expected_task": false, "group": "voice:0", "id": "VOI-0191", "role": "owner", "split": "calibration", "text": "Слушай, Дай ссылку"}
+{"expected_task": false, "group": "voice:1", "id": "VOI-0192", "role": "owner", "split": "calibration", "text": "Кстати, Дай наушники"}
+{"expected_task": false, "group": "voice:2", "id": "VOI-0193", "role": "peer", "split": "calibration", "text": "Передай соль"}
+{"expected_task": false, "group": "voice:3", "id": "VOI-0194", "role": "owner", "split": "calibration", "text": "Ну, Погаси свет"}
+{"expected_task": false, "group": "voice:4", "id": "VOI-0195", "role": "owner", "split": "calibration", "text": "Слушай, Открой окно"}
+{"expected_task": false, "group": "voice:5", "id": "VOI-0196", "role": "owner", "split": "calibration", "text": "Кстати, Принеси воды"}
+{"expected_task": false, "group": "voice:6", "id": "VOI-0197", "role": "peer", "split": "calibration", "text": "выздоравливай брат"}
+{"expected_task": false, "group": "voice:7", "id": "VOI-0198", "role": "owner", "split": "calibration", "text": "Ну, Езжай домой"}
+{"expected_task": false, "group": "voice:8", "id": "VOI-0199", "role": "owner", "split": "calibration", "text": "Слушай, Отметь на истории"}
+{"expected_task": false, "group": "voice:9", "id": "VOI-0200", "role": "owner", "split": "calibration", "text": "Кстати, Брось все"}

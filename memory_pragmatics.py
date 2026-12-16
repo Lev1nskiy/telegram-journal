@@ -7,9 +7,11 @@ EMOTION_PREFIX = re.compile(r'^\s*(?:бля(?:ть|дь)?|заебал(?:ся|а
 
 
 def semantic_text(text):
-    # A detached emotional preface is not the predicate of the independent commitment.
+    # A detached emotional or discourse preface is not the predicate.
     text=EMOTION_PREFIX.sub('',text,count=1)
-    return re.sub(r'^\s*(?:слушай|послушай|слышь|слышишь|смотри)\s*[,!—:]\s*','',text,count=1,flags=re.I)
+    text=re.sub(r'^\s*(?:слушай|послушай|слышь|слышишь|смотри)\s*[,!—:]\s*','',text,count=1,flags=re.I)
+    # Optional conversational particles before a clause («Ну, ...», «Ой, ...»).
+    return re.sub(r'^\s*(?:ну|ой|эх|кстати|короче|так|значит|просто)\b(?:\s*[,!—:]\s*|\s+)','',text,count=1,flags=re.I)
 
 
 def exclusion(text):
@@ -63,6 +65,12 @@ def exclusion(text):
         return 'SOCIAL_DISMISSAL'
     if re.fullmatch(r'(?:да\s+)?хоть\s+(?:завтра|сегодня|когда угодно)[!.? ]*',t):
         return 'UNCONFIRMED_AGREEMENT'
+    if re.fullmatch(r'(?:ну\s+)?брось(?:те)?\s+(?:все|это|ерунду)[!. ]*',t):
+        return 'DISMISSIVE_IDIOM'
+    if re.search(r'\bубей(?:те)?\s+меня\b', t):
+        return 'HYPERBOLIC_DISMISSAL'
+    if re.search(r'\bда[,]?\s+конечно[,]?\s+(?:щас|сейчас)\b', t):
+        return 'RHETORICAL_OR_SARCASTIC'
     if re.search(r'\b(?:может[,]?\s+(?:я\s+)?(?:завтра|позже|потом|сегодня)|авось|если получится|если успею|постараюсь(?:\s+как-нибудь)?)\b',t):
         return 'UNCERTAIN_COMMITMENT'
     # Hedging a first-person promise differs from a polite second-person request.

@@ -53,6 +53,7 @@ COMMANDS = tuple(
         ),
         ("reminders", "Мои запланированные напоминания", "ui", "", "Memory"),
         ("tasks", "Задачи и управление ими", "ui", "", "Memory"),
+        ("tasks_clear", "Очистить все активные задачи", "ui", "", "Memory"),
         ("settings", "Настройки и внешний вид", "ui", "", "Настройки"),
         ("briefing", "Утренняя сводка", "ui", "", "Настройки"),
         ("task_done", "Выполнить задачу", "memory", "ID", "Memory"),
@@ -74,7 +75,6 @@ COMMANDS = tuple(
             "ID_чата [сообщения часы]",
             "Memory",
         ),
-        ("memory_mode", "Точность Memory: strict/balanced/extended", "memory", "[режим] [ID_чата]", "Memory"),
         (
             "voice_status",
             "Статус распознавания голосовых",

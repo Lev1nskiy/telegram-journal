@@ -1,22 +1,33 @@
-# Telegram Journal · 2.5.5.2 RC
+# Telegram Journal · 2.5.6 RC
 
-[Релиз 2.5.5.2](docs/RELEASE_2552.md) · [Ручная установка](docs/DEPLOYMENT_GUIDE.md) · [Откат](docs/ROLLBACK_GUIDE.md) · [QA](docs/QA_2552.md) · [Live QA](docs/LIVE_QA_2552.md) · [Юридический отчёт](docs/LEGAL_COMPLIANCE_REPORT.md) · [UX-аудит](docs/UX_COPY_AUDIT.md) · [Политика Story Insights](docs/legal/STORY_INSIGHTS_PRIVACY_POLICY_RU.md) · [Story Insights](docs/STORY_INSIGHTS.md)
+[Релиз 2.5.6](docs/RELEASE_256.md) · [Ручная установка](docs/DEPLOYMENT_GUIDE.md) · [Откат](docs/ROLLBACK_GUIDE.md) · [QA](docs/QA_256.md) · [Live QA](docs/LIVE_QA_256.md) · [Архитектура Reminders](docs/REMINDERS_ARCHITECTURE_256.md) · [Benchmark](docs/REMINDERS_BENCHMARK_256.md) · [Shadow Report](docs/REMINDERS_SHADOW_REPORT_256.md) · [Юридический отчёт](docs/LEGAL_COMPLIANCE_REPORT.md) · [Story Insights](docs/STORY_INSIGHTS.md)
 
-Legal & UX Update: отдельные Политика и Согласие Story Insights, реестр согласий,
-обязательное согласие до QR, пауза старых профилей без фиктивного согласия,
-компактные уведомления «История №N · Просмотр исчез» с локальным временем,
-команды `/privacy`, `/consent`, `/archive_privacy` и сохранение Custom Emoji и
-сущностей в Broadcast Manager. Reminders функционально не изменялись.
-Production обновлён владельцем до 2.5.5.2 RC (сборка `77b4933`, 2026-12-16):
-`active/running`, `HEALTHY/READY`, `NRestarts=0`, БД/Vault целостны. Владелец
-подтвердил прохождение Live QA; создан подписанный `DEPLOYMENT_VERIFIED`
-(`1e129e43-fdff-4fb9-a4b0-441d86aa3879`), `installed.json` обновлён на
-`2.5.5.2 RC`. Юридическая готовность подтверждена владельцем отдельной записью,
-не являющейся независимым юридическим заключением; открытые юридические
-вопросы из отчёта сохраняются. `voice_quality` и `digest_quality` — `NOT_VERIFIED`
-(отложены).
+Reminders Intelligence Overhaul: единый Reminders Engine 2.0 с решениями
+`IGNORE/CREATE_TASK/UPDATE_TASK/COMPLETE_TASK/CANCEL_TASK/DEFER_DECISION`,
+явный исполнитель `OWNER/COUNTERPART/JOINT/THIRD_PARTY/UNKNOWN`, Temporal
+Intelligence 2.0 (диапазоны, условные сроки, `Europe/Moscow` по умолчанию),
+Context Engine 2.0, Voice Task Intelligence, read-only LLM-советник со строгим
+JSON Schema и безопасным fallback, anti-spam/идемпотентность, компактная
+карточка задачи с кнопками `[Выполнено] [Изменить] [Подробнее] [Это не задача]`,
+`/tasks` с группировкой/пагинацией/массовыми действиями/помощником очистки,
+P0-кнопка «Очистить все задачи» и команда `/tasks_clear`, атомарная очистка с
+generation ID/watermark/tombstones, сохранение архива/настроек/Story/согласий
+и утреннего приветствия 07:00 МСК. Пользовательские режимы
+`strict/balanced/extended` и `/memory_mode` удалены — поведение единообразно.
 
-[Предыдущая версия 2.5.5.1 RC](docs/RELEASE_2551.md) · [Предыдущая версия 2.5.5 RC](docs/RELEASE_255.md) · [Подключение](docs/START_254.md) · [Нагрузка Story Insights](docs/STORY_RATE_255.md) · [Объявление](docs/STORY_ANNOUNCEMENT.md)
+Ветка: `opencode/2.5.6` от `6bfc861935fdf96cf27e2ce03a4bb41660963674`.
+Production не изменялся и остаётся на 2.5.5.2 RC (`77b4933`, `DEPLOYMENT_VERIFIED`
+создан ранее). Статус 2.5.6 RC — **NO_GO** до Live QA владельцем и отдельного
+допуска: Windows-прогон даёт `PORTABLE_FUNCTIONAL`, Linux CI/lifecycle и Live QA
+в реальных клиентах требуют отдельного подтверждения; внешний LLM по умолчанию
+отключён и не проверялся на реальных лимитах. Синтетический benchmark 2.5.6:
+held-out precision 1.0 (TP 425/FP 0/FN 0/TN 512), recall 1.0, отложенные
+поручения 1.0, casual FP 0/412, contrast 1.0, executor 1.0, temporal 1.0,
+multi-task F1 1.0, scenarios 500/500, clarifications 200/200, voice 200/200,
+anti-spam 100/100 (0 дублей/утечек), cleanup 50/50, CLEAR-001..030 30/30.
+Комплект и точные SHA фиксируются в `dist/2.5.6/evidence.json` и `review.json`.
+
+[Предыдущая версия 2.5.5.2 RC](docs/RELEASE_2552.md) · [Предыдущая версия 2.5.5.1 RC](docs/RELEASE_2551.md) · [Подключение](docs/START_254.md) · [Нагрузка Story Insights](docs/STORY_RATE_255.md) · [Объявление](docs/STORY_ANNOUNCEMENT.md)
 
 ## Предыдущая версия 2.5.2 RC
 
@@ -92,6 +103,7 @@ Telegram Journal сохраняет обычные сообщения, верс�
 | `/version` | Узнать установленную версию |
 | `/dialogs` | Посмотреть обнаруженные доступные диалоги |
 | `/tasks` | Открыть список задач и действия с ними |
+| `/tasks_clear` | Очистить все активные задачи (с подтверждением) |
 | `/reminders` | Посмотреть запланированные напоминания |
 | `/settings` | Настройки профиля и уведомлений проекта |
 | `/search запрос` | Поиск по доступному архиву |
@@ -110,7 +122,7 @@ Telegram Journal сохраняет обычные сообщения, верс�
 
 Memory и Voice работают автоматически в доступных диалогах. Отдельные команды включения модулей не нужны. Доступ к чатам настраивается в Telegram → Автоматизация чатов; прежние явные запреты и сроки хранения сохранены. Новые архивы по умолчанию хранятся 30 дней.
 
-Поручения проходят общую проверку намерения, исполнителя и конкретного действия. Цитаты, неопределённость, бытовые реплики и сообщения о других людях не должны автоматически превращаться в поручения. Режим `/memory_mode` выбирает STRICT/BALANCED/EXTENDED; после прежней миграции стандартный режим — STRICT. Сложная произвольная речь не объявляется полностью распознанной.
+Поручения проходят единый Reminders Engine 2.0: структурную проверку намерения, исполнителя `OWNER/COUNTERPART/JOINT/THIRD_PARTY/UNKNOWN`, конкретного действия, времени и контекста. Цитаты, неопределённость, бытовые реплики, немедленные просьбы и сообщения о других людях не превращаются в задачи; сомнительные кандидаты тихие и видны только в `/tasks`. Пользовательские режимы `strict/balanced/extended` и `/memory_mode` удалены — поведение единообразно для всех профилей. Сложная произвольная речь не объявляется полностью распознанной; внешний LLM по умолчанию выключен и требует явного согласия.
 
 Для обычных голосовых используется Groq, `whisper-large-v3-turbo`, `language=ru`. Передаются аудиобайты без истории переписки и Telegram ID. Нужны настроенный `GROQ_API_KEY`, проверенные условия бесплатного аккаунта и сохранённые технические проверки провайдера. Защищённые и одноразовые вложения не обрабатываются. Платного запасного провайдера нет.
 

@@ -7,14 +7,23 @@ import re
 from dataclasses import replace
 
 MODES = ("strict", "balanced", "extended")
+# 2.5.6 keeps MODES only as a legacy import symbol: all profiles use one
+# uniform admission contract and user-facing mode switching is removed.
+UNIFORM_MODE = "uniform"
 SOCIAL = {
     "беречь",
     "отдыхать",
     "отдохнуть",
     "ужинать",
+    "обедать",
+    "завтракать",
+    "пить",
     "кушать",
     "есть",
+    "поесть",
+    "попить",
     "спать",
+    "гулять",
     "улыбаться",
     "стараться",
     "радоваться",
@@ -23,10 +32,18 @@ SOCIAL = {
     "держаться",
     "жить",
     "любить",
+    "выздоравливать",
+    "выздороветь",
+    "целовать",
+    "цаловать",
 }
 STATE = {
     "идти",
+    "пойти",
     "ехать",
+    "езжать",
+    "ездить",
+    "поехать",
     "работать",
     "валить",
     "светить",
@@ -42,6 +59,7 @@ STATE = {
     "казаться",
     "становиться",
     "быть",
+    "пытаться",
 }
 
 
@@ -50,7 +68,7 @@ def evidence(text):
 
     from memory_pragmatics import semantic_text
     t = normalize(semantic_text(text))
-    tokens = re.findall(r"[а-яa-z0-9]+", t)[:120]
+    tokens = re.findall(r"[а-яa-z0-9]+(?:-(?:нибудь|либо|то))?", t)[:120]
     from journal_nlp import contextual_analysis
     parsed = [(i,p) for i,w in enumerate(tokens) if (p:=contextual_analysis(w,tokens[i-1] if i else None))]
     verbs = [(i, p) for i, p in parsed if p[1] in ("VERB", "INFN")]
@@ -124,6 +142,22 @@ _CLAUSE = re.compile(r"[;.!?]+|[,—](?!\s*(?:что|чтобы|как)\b)\s*")
 _SUBORDINATE = re.compile(r"\b(?:что|чтобы|как|когда)\b")
 _EXPLICIT_NECESSITY = re.compile(r"\b(?:нужно|надо|необходимо|должен|должна)\b")
 _SOURCE_FRAME = re.compile(r"\b(?:из|с|со|от)\s+[а-яa-z]{2,}\b")
+_INFO_PREDICATES = {
+    "сказать", "написать", "отвечать", "ответить", "объяснить", "объяснять",
+    "уточнить", "уточнять", "сообщить", "сообщать", "дать", "давать",
+    "скинуть", "скидывать", "отправить", "отправлять", "закинуть", "кидать",
+    "понимать", "понять", "знать", "думать", "помнить", "выяснить", "спросить",
+    "спрашивать",
+}
+_COMMITMENT_DELIVERABLE = {
+    "отправить", "отправлять", "передать", "передавать", "прислать", "присылать",
+    "скинуть", "скидывать", "подготовить", "готовить", "сделать", "делать",
+    "проверить", "проверять", "оплатить", "оплачивать", "забрать", "забирать",
+    "позвонить", "звонить", "написать", "писать", "купить", "покупать",
+    "заказать", "заказывать", "подписать", "подписывать", "провести", "проводить",
+    "собрать", "собирать", "назначить", "назначать", "исправить", "исправлять",
+    "загрузить", "загружать", "выполнить", "выполнять",
+}
 _CONFIRMATION_TEXT = re.compile(
     r"(?:да(?:,? (?:давай|договорились))?|хорошо|ок(?:ей)?|ладно|согласен|согласна|подтверждаю|договорились|подходит|сделаю)(?:\s+по\s+[а-я0-9 -]+)?[.! ]*"
 )
@@ -233,6 +267,11 @@ def exclusion(text):
     if pragmatic:
         return pragmatic
     t, tokens, verbs, nouns, dated = evidence(text)
+    if re.search(
+        r"\b(?:мне|нам|тебе|вам|ему|ей|им)\s+не\s+(?:нужно|надо|необходимо),?\s+чтобы\b",
+        t,
+    ):
+        return "NEGATIVE_INDIRECT_REQUEST"
     reporting = any(p[0] in {'сказать','написать','спросить','попросить','процитировать','цитировать'}
                     and p[1]=='VERB' and p[2]!='impr' for _,p in verbs)
     if reporting and (':' in t or re.search(r'[«»"“”]',t)):
@@ -251,6 +290,14 @@ def exclusion(text):
         return 'DISCOURSE_WITHOUT_ACTION_TARGET'
     if not tokens or len(t) > 1200 or t.startswith("/"):
         return "NO_ACTION_TEXT"
+    from journal_nlp import QUESTION_WORDS
+    if (
+        not dated
+        and not re.search(r"\b(?:напомни|напомните|не забудь|не забудьте|я прошу|я поручаю)\b", t)
+        and any(word in QUESTION_WORDS for word in tokens)
+        and any(p[0] in _INFO_PREDICATES for _, p in verbs)
+    ):
+        return "QUESTION_OR_INFO_REQUEST"
     uncertainty = uncertain_intention(text)
     if uncertainty:
         return uncertainty
@@ -329,7 +376,8 @@ def eligibility(text, role, decision, mode="balanced", confirmed=False):
     """Never promote a rejected intention. Explicit UI actions bypass automatic NLP."""
     from journal_nlp import temporal, Decision
 
-    mode = mode if mode in MODES else "strict"
+    # 2.5.6: sensitivity modes do not alter admission.
+    mode = UNIFORM_MODE
     reason = exclusion(text)
     if reason:
         return Decision(reason=reason)
@@ -349,10 +397,14 @@ def eligibility(text, role, decision, mode="balanced", confirmed=False):
     def reject(code):
         return Decision(reason=code)
 
+    explicit_promise_text = bool(
+        re.search(r"\b(?:обещаю|обязуюсь|не забуду|запомни|напомни)\b", t)
+    )
     finite = [(i, p) for i, p in verbs if p[1] == "VERB"]
     if (
         finite
         and not confirmed
+        and not explicit_promise_text
         and decision.intent not in ("explicit_reminder", "request")
         and decision.reason != "EXPLICIT_JOINT_AGREEMENT"
     ):
@@ -388,45 +440,57 @@ def eligibility(text, role, decision, mode="balanced", confirmed=False):
             p[3] == "1per" and p[4] == "plur" and p[5] == "futr" for _, p in verbs
         )
         invitation = "давай" in tokens or "давайте" in tokens
-        practical = any(p[0] not in SOCIAL | STATE for _, p in verbs)
+        practical = any(
+            p[0] not in SOCIAL | STATE and p[0] not in ("давать", "дать")
+            for _, p in verbs
+        )
+        explicit_agreement = decision.reason == "EXPLICIT_JOINT_AGREEMENT"
+        # A bare «давай/го», an unfinished phrase or a casual idea without a
+        # deadline is not a joint task.  A named meeting or explicit agreement
+        # still works without an invented clock.
         if not (practical or meeting) or not (
             confirmed
-            or decision.reason == "EXPLICIT_JOINT_AGREEMENT"
-            or meeting
-            or invitation
-            or future
-            and dated
-            or re.search(r"\bнам (?:нужно|надо)\b", t)
-            and (dated or mode == "extended")
+            or explicit_agreement
+            or meeting and dated
+            or dated and (practical or future or invitation)
+            or re.search(r"\bнам (?:нужно|надо)\b", t) and dated
         ):
             return reject("NO_JOINT_AGREEMENT")
     if decision.intent == "commitment":
         finite = [p for _, p in verbs if p[1] == "VERB"]
+        explicit_promise = explicit_promise_text
         if (
             finite
             and finite[0][5] != "futr"
             and finite[0][0] not in ("обещать", "обязаться")
+            and not explicit_promise
         ):
             return reject("UNCONFIRMED_COMMITMENT")
         if not nouns and not any(
             w in ("мне", "ему", "ей", "нам", "ним", "ней") for w in tokens
         ):
             return reject("MISSING_CONCRETE_ACTION" if dated else "VAGUE_FUTURE_ACTION")
-        if not any(p[5] == "futr" and p[3] == "1per" for _, p in verbs):
+        if not explicit_promise and not any(
+            p[5] == "futr" and p[3] == "1per" for _, p in verbs
+        ):
             return reject("NO_FUTURE_COMMITMENT")
         if all(p[0] in SOCIAL | STATE for _, p in verbs) and not dated:
             return reject("STATE_NOT_COMMITMENT")
+        deliverable = bool(
+            any(p[0] in _COMMITMENT_DELIVERABLE for _, p in verbs)
+            and nouns
+            and not re.search(r"\b(?:когда|если|бы|может|наверное|вроде|как-нибудь)\b", t)
+        )
+        # Casual first-person future chatter without a date/promise and without
+        # a concrete deliverable action is not a task (screenshot regressions).
+        if not (dated or explicit_promise or deliverable):
+            return reject("UNDATED_CASUAL_COMMITMENT")
     if decision.intent == "obligation":
         anchored = bool(re.search(r"\b(?:мне|нам|я|мы|тебе|ты|должен|должна)\b", t))
         if not anchored and not dated and not confirmed:
             return reject("UNASSIGNED_NECESSITY")
-    # Missing object/action remains a silent candidate only in explicitly wider modes.
-    if (
-        decision.decision == "suggest"
-        and decision.reason.startswith("missing")
-        and mode == "strict"
-    ):
-        return reject("INSUFFICIENT_ACTION_CONTEXT")
+    # Missing object/action stays a silent deferred candidate (no user
+    # notification); it is never promoted to a confirmed task.
     if (
         decision.decision == "create"
         and decision.intent in ("instruction", "request")

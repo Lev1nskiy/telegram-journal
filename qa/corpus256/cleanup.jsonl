@@ -1,0 +1,50 @@
+{"faulty_role": "peer", "faulty_text": "Дай ссылку", "group": "cleanup:0", "id": "CLN-0001", "split": "development", "valid_text": "Купи молоко"}
+{"faulty_role": "peer", "faulty_text": "выздоравливай брат", "group": "cleanup:1", "id": "CLN-0002", "split": "development", "valid_text": "Подготовь отчёт"}
+{"faulty_role": "peer", "faulty_text": "отметь на истории", "group": "cleanup:2", "id": "CLN-0003", "split": "development", "valid_text": "Позвони преподавателю"}
+{"faulty_role": "peer", "faulty_text": "давай", "group": "cleanup:3", "id": "CLN-0004", "split": "development", "valid_text": "Напомни мне завтра проверить сервер"}
+{"faulty_role": "peer", "faulty_text": "го художник ии", "group": "cleanup:4", "id": "CLN-0005", "split": "development", "valid_text": "Отправь документы"}
+{"faulty_role": "peer", "faulty_text": "Брось все", "group": "cleanup:5", "id": "CLN-0006", "split": "development", "valid_text": "Забери посылку"}
+{"faulty_role": "peer", "faulty_text": "Езжай домой", "group": "cleanup:6", "id": "CLN-0007", "split": "calibration", "valid_text": "Сделай презентацию"}
+{"faulty_role": "peer", "faulty_text": "Дай наушники", "group": "cleanup:7", "id": "CLN-0008", "split": "calibration", "valid_text": "Проверь сервер"}
+{"faulty_role": "peer", "faulty_text": "Секс и рок-н-ролл. Цалуй в носик", "group": "cleanup:8", "id": "CLN-0009", "split": "calibration", "valid_text": "Оплати интернет"}
+{"faulty_role": "peer", "faulty_text": "пытаюсь попасть в поликлинику", "group": "cleanup:9", "id": "CLN-0010", "split": "calibration", "valid_text": "Подпиши акт"}
+{"faulty_role": "peer", "faulty_text": "я займусь этим вопросом", "group": "cleanup:0", "id": "CLN-0011", "split": "calibration", "valid_text": "Купи молоко"}
+{"faulty_role": "peer", "faulty_text": "ща я ему напишу", "group": "cleanup:1", "id": "CLN-0012", "split": "calibration", "valid_text": "Подготовь отчёт"}
+{"faulty_role": "peer", "faulty_text": "я открою историю", "group": "cleanup:2", "id": "CLN-0013", "split": "validation", "valid_text": "Позвони преподавателю"}
+{"faulty_role": "peer", "faulty_text": "Ну закинь что как делать", "group": "cleanup:3", "id": "CLN-0014", "split": "validation", "valid_text": "Напомни мне завтра проверить сервер"}
+{"faulty_role": "peer", "faulty_text": "Ты мне напиши сколько скинуть и куда", "group": "cleanup:4", "id": "CLN-0015", "split": "validation", "valid_text": "Отправь документы"}
+{"faulty_role": "peer", "faulty_text": "Дай номер и на какой банк кидать", "group": "cleanup:5", "id": "CLN-0016", "split": "validation", "valid_text": "Забери посылку"}
+{"faulty_role": "peer", "faulty_text": "но скажите скок скинуть", "group": "cleanup:6", "id": "CLN-0017", "split": "validation", "valid_text": "Сделай презентацию"}
+{"faulty_role": "peer", "faulty_text": "Да конечно, щас всё брошу и побегу", "group": "cleanup:7", "id": "CLN-0018", "split": "validation", "valid_text": "Проверь сервер"}
+{"faulty_role": "peer", "faulty_text": "Убей меня этим отчётом", "group": "cleanup:8", "id": "CLN-0019", "split": "held-out", "valid_text": "Оплати интернет"}
+{"faulty_role": "peer", "faulty_text": "Я завтра пришлю документы", "group": "cleanup:9", "id": "CLN-0020", "split": "held-out", "valid_text": "Подпиши акт"}
+{"faulty_role": "peer", "faulty_text": "Я уже отправил отчёт", "group": "cleanup:0", "id": "CLN-0021", "split": "held-out", "valid_text": "Купи молоко"}
+{"faulty_role": "peer", "faulty_text": "Он должен отправить документ", "group": "cleanup:1", "id": "CLN-0022", "split": "held-out", "valid_text": "Подготовь отчёт"}
+{"faulty_role": "peer", "faulty_text": "Может, завтра сделаю", "group": "cleanup:2", "id": "CLN-0023", "split": "held-out", "valid_text": "Позвони преподавателю"}
+{"faulty_role": "peer", "faulty_text": "Если бы завтра сделали отчёт", "group": "cleanup:3", "id": "CLN-0024", "split": "held-out", "valid_text": "Напомни мне завтра проверить сервер"}
+{"faulty_role": "peer", "faulty_text": "Я читаю книгу", "group": "cleanup:4", "id": "CLN-0025", "split": "development", "valid_text": "Отправь документы"}
+{"faulty_role": "peer", "faulty_text": "Дай ссылку", "group": "cleanup:5", "id": "CLN-0026", "split": "development", "valid_text": "Забери посылку"}
+{"faulty_role": "peer", "faulty_text": "выздоравливай брат", "group": "cleanup:6", "id": "CLN-0027", "split": "development", "valid_text": "Сделай презентацию"}
+{"faulty_role": "peer", "faulty_text": "отметь на истории", "group": "cleanup:7", "id": "CLN-0028", "split": "development", "valid_text": "Проверь сервер"}
+{"faulty_role": "peer", "faulty_text": "давай", "group": "cleanup:8", "id": "CLN-0029", "split": "development", "valid_text": "Оплати интернет"}
+{"faulty_role": "peer", "faulty_text": "го художник ии", "group": "cleanup:9", "id": "CLN-0030", "split": "development", "valid_text": "Подпиши акт"}
+{"faulty_role": "peer", "faulty_text": "Брось все", "group": "cleanup:0", "id": "CLN-0031", "split": "calibration", "valid_text": "Купи молоко"}
+{"faulty_role": "peer", "faulty_text": "Езжай домой", "group": "cleanup:1", "id": "CLN-0032", "split": "calibration", "valid_text": "Подготовь отчёт"}
+{"faulty_role": "peer", "faulty_text": "Дай наушники", "group": "cleanup:2", "id": "CLN-0033", "split": "calibration", "valid_text": "Позвони преподавателю"}
+{"faulty_role": "peer", "faulty_text": "Секс и рок-н-ролл. Цалуй в носик", "group": "cleanup:3", "id": "CLN-0034", "split": "calibration", "valid_text": "Напомни мне завтра проверить сервер"}
+{"faulty_role": "peer", "faulty_text": "пытаюсь попасть в поликлинику", "group": "cleanup:4", "id": "CLN-0035", "split": "calibration", "valid_text": "Отправь документы"}
+{"faulty_role": "peer", "faulty_text": "я займусь этим вопросом", "group": "cleanup:5", "id": "CLN-0036", "split": "calibration", "valid_text": "Забери посылку"}
+{"faulty_role": "peer", "faulty_text": "ща я ему напишу", "group": "cleanup:6", "id": "CLN-0037", "split": "validation", "valid_text": "Сделай презентацию"}
+{"faulty_role": "peer", "faulty_text": "я открою историю", "group": "cleanup:7", "id": "CLN-0038", "split": "validation", "valid_text": "Проверь сервер"}
+{"faulty_role": "peer", "faulty_text": "Ну закинь что как делать", "group": "cleanup:8", "id": "CLN-0039", "split": "validation", "valid_text": "Оплати интернет"}
+{"faulty_role": "peer", "faulty_text": "Ты мне напиши сколько скинуть и куда", "group": "cleanup:9", "id": "CLN-0040", "split": "validation", "valid_text": "Подпиши акт"}
+{"faulty_role": "peer", "faulty_text": "Дай номер и на какой банк кидать", "group": "cleanup:0", "id": "CLN-0041", "split": "validation", "valid_text": "Купи молоко"}
+{"faulty_role": "peer", "faulty_text": "но скажите скок скинуть", "group": "cleanup:1", "id": "CLN-0042", "split": "validation", "valid_text": "Подготовь отчёт"}
+{"faulty_role": "peer", "faulty_text": "Да конечно, щас всё брошу и побегу", "group": "cleanup:2", "id": "CLN-0043", "split": "held-out", "valid_text": "Позвони преподавателю"}
+{"faulty_role": "peer", "faulty_text": "Убей меня этим отчётом", "group": "cleanup:3", "id": "CLN-0044", "split": "held-out", "valid_text": "Напомни мне завтра проверить сервер"}
+{"faulty_role": "peer", "faulty_text": "Я завтра пришлю документы", "group": "cleanup:4", "id": "CLN-0045", "split": "held-out", "valid_text": "Отправь документы"}
+{"faulty_role": "peer", "faulty_text": "Я уже отправил отчёт", "group": "cleanup:5", "id": "CLN-0046", "split": "held-out", "valid_text": "Забери посылку"}
+{"faulty_role": "peer", "faulty_text": "Он должен отправить документ", "group": "cleanup:6", "id": "CLN-0047", "split": "held-out", "valid_text": "Сделай презентацию"}
+{"faulty_role": "peer", "faulty_text": "Может, завтра сделаю", "group": "cleanup:7", "id": "CLN-0048", "split": "held-out", "valid_text": "Проверь сервер"}
+{"faulty_role": "peer", "faulty_text": "Если бы завтра сделали отчёт", "group": "cleanup:8", "id": "CLN-0049", "split": "development", "valid_text": "Оплати интернет"}
+{"faulty_role": "peer", "faulty_text": "Я читаю книгу", "group": "cleanup:9", "id": "CLN-0050", "split": "development", "valid_text": "Подпиши акт"}

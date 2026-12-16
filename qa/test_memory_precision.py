@@ -87,11 +87,12 @@ class PrecisionTest(unittest.TestCase):
         self.command("/tasks")
         self.assertGreater(len(self.jobs()), 0)
 
-    def test_mode_change_keeps_existing_tasks_and_callback_owner(self):
+    def test_legacy_mode_commands_are_uniform_and_keep_existing_tasks(self):
         self.send("Купи молоко")
         before = self.tasks()
         for mode in ("balanced", "extended", "strict"):
             self.command("/memory_mode " + mode)
+            self.assertEqual(self.memory.mode(11), "uniform")
         self.assertEqual(self.tasks(), before)
         self.memory.callback(
             11,
@@ -102,7 +103,8 @@ class PrecisionTest(unittest.TestCase):
                 "data": "jmode:extended",
             },
         )
-        self.assertEqual(self.memory.mode(11), "strict")
+        self.assertEqual(self.memory.mode(11), "uniform")
+        self.assertEqual(self.tasks(), before)
 
     def test_multi_action_same_source_dedup_and_deletion(self):
         mid = self.send(
@@ -124,13 +126,12 @@ class PrecisionTest(unittest.TestCase):
         self.assertEqual(len(tasks), 2)
         self.assertEqual(sum(bool(t["due"]) for t in tasks), 1)
 
-    def test_suggestion_rate_limit_never_suppresses_due_reminders(self):
-        self.command("/memory_mode balanced")
+    def test_suggestion_is_silent_and_never_suppresses_due_reminders(self):
         self.clear()
         self.send("Давай завтра созвонимся")
         self.send("Давай закажем билеты на субботу")
         self.assertEqual(len(self.tasks()), 2)
-        self.assertEqual(len(self.jobs()), 1)
+        self.assertEqual(self.jobs(), [])
         self.send("Напомни мне проверить сервер через минуту", sender=11)
         self.clear()
         self.now += 61
@@ -275,32 +276,22 @@ class PrecisionTest(unittest.TestCase):
         self.assertEqual(self.tasks(), [])
         self.assertEqual(self.jobs(), [])
 
-    def test_sensitivity_modes_have_distinct_admission_without_hard_exclusion_bypass(
+    def test_sensitivity_modes_are_uniform_and_cannot_widen_or_narrow_admission(
         self,
     ):
-        self.assertEqual(
-            classify("Оплатишь?", "peer", mode="strict").decision, "ignore"
-        )
-        self.assertEqual(
-            classify("Оплатишь?", "peer", mode="balanced").decision, "suggest"
-        )
-        self.assertEqual(
-            classify(
-                "Нам нужно подготовить презентацию", "peer", mode="balanced"
-            ).decision,
-            "ignore",
-        )
-        self.assertEqual(
-            classify(
-                "Нам нужно подготовить презентацию", "peer", mode="extended"
-            ).decision,
-            "suggest",
-        )
-        for mode in ("strict", "balanced", "extended"):
+        for mode in ("strict", "balanced", "extended", "unknown"):
+            self.assertEqual(
+                classify("Оплатишь?", "peer", mode=mode).decision, "suggest"
+            )
+            self.assertEqual(
+                classify("Нам нужно подготовить презентацию", "peer", mode=mode).decision,
+                "ignore",
+            )
             self.assertEqual(
                 classify("Фиг знает, подумаю потом", "owner", mode=mode).decision,
                 "ignore",
             )
+        self.assertEqual(self.memory.mode(11), "uniform")
 
     def test_past_and_present_ambiguity_cannot_impersonate_imperative(self):
         for text in (

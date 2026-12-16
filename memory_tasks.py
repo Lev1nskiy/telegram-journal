@@ -65,7 +65,22 @@ class TaskMemoryMixin:
             CREATE TABLE IF NOT EXISTS jm_delivery(id INTEGER PRIMARY KEY,identity BLOB NOT NULL);
             CREATE TRIGGER IF NOT EXISTS jm_delivery_remove AFTER DELETE ON queue
                 BEGIN DELETE FROM jm_delivery WHERE id=OLD.id; END;
+            CREATE TABLE IF NOT EXISTS jm_tombstones(key BLOB PRIMARY KEY,scope BLOB NOT NULL,
+                expires REAL NOT NULL,reason TEXT NOT NULL);
+            CREATE INDEX IF NOT EXISTS jm_tombstones_expiry ON jm_tombstones(expires);
+            CREATE TABLE IF NOT EXISTS jm_diagnostics(scope BLOB NOT NULL,name TEXT NOT NULL,
+                value INTEGER NOT NULL,updated REAL NOT NULL,PRIMARY KEY(scope,name));
+            CREATE TABLE IF NOT EXISTS jm_clear_log(identity BLOB PRIMARY KEY,generation INTEGER NOT NULL,
+                cleared_at REAL NOT NULL,watermark INTEGER NOT NULL,cleared_count INTEGER NOT NULL);
+            CREATE TABLE IF NOT EXISTS jm_feedback(identity BLOB PRIMARY KEY,scope BLOB NOT NULL,
+                data BLOB NOT NULL,created_at REAL NOT NULL,expires REAL NOT NULL);
         """)
+        # 2.5.6 migration is additive and idempotent: existing tasks and
+        # reminders are preserved, nothing is auto-cleared.
+        with self.store.db:
+            self.store.db.execute(
+                "INSERT OR IGNORE INTO jm_meta(name,value) VALUES ('engine2',1)"
+            )
         with self.store.db:
             self.store.db.execute("DELETE FROM jm_meta WHERE name='rollback245'")
             if not self.store.db.execute(
@@ -129,7 +144,31 @@ class TaskMemoryMixin:
             (self.projection_hash(),),
         )
 
-    def rows(self, owner, chat=None, active=False):
+    @staticmethod
+    def executor_of(item):
+        value = item.get("executor")
+        if value in ("OWNER", "COUNTERPART", "JOINT", "THIRD_PARTY", "UNKNOWN"):
+            return value
+        return {
+            "owner": "OWNER",
+            "peer": "COUNTERPART",
+            "counterpart": "COUNTERPART",
+            "joint": "JOINT",
+            "third_party": "THIRD_PARTY",
+        }.get(item.get("assignee"), "UNKNOWN")
+
+    def _discard_identity_deliveries(self, identity):
+        self.store.db.execute(
+            "DELETE FROM queue WHERE id IN (SELECT id FROM jm_delivery WHERE identity=?)",
+            (identity,),
+        )
+        if getattr(self.store, "ui", None):
+            self.store.db.execute(
+                "DELETE FROM queue WHERE id IN (SELECT id FROM ju_delivery WHERE task=?)",
+                (identity,),
+            )
+
+    def rows(self, owner, chat=None, active=False, *, include_other=False):
         if self.store.get("owner") != owner:
             return []
         sql = "SELECT data FROM jm_tasks WHERE deadline>?"
@@ -139,7 +178,236 @@ class TaskMemoryMixin:
         if chat is not None:
             sql += " AND scope=?"
             args.append(self.archive.scope(owner, chat))
-        return [self.store.unpack(r[0]) for r in self.store.db.execute(sql, args)]
+        values = [self.store.unpack(r[0]) for r in self.store.db.execute(sql, args)]
+        if not include_other:
+            # Tasks of the counterparty or a third person never appear in
+            # "Мои задачи" / the owner's task manager.  An explicit manual
+            # reassignment stays visible so the owner can undo it.
+            values = [
+                item for item in values
+                if self.executor_of(item) not in ("COUNTERPART", "THIRD_PARTY")
+                or item.get("user_corrected")
+            ]
+        return values
+
+    # --- 2.5.6 diagnostics (aggregate counters only, never message text) ---
+    def _diag_scope(self, owner):
+        return self.store.index(("memory_diag", owner))
+
+    def diag_increment(self, owner, name, amount=1, now=None):
+        if self.store.get("owner") != owner:
+            return
+        if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,80}", name):
+            return
+        stamp = time.time() if now is None else float(now)
+        self.store.db.execute(
+            """INSERT INTO jm_diagnostics(scope,name,value,updated) VALUES (?,?,?,?)
+               ON CONFLICT(scope,name) DO UPDATE SET value=value+excluded.value,updated=excluded.updated""",
+            (self._diag_scope(owner), name, int(amount), stamp),
+        )
+
+    def diagnostics(self, owner):
+        if self.store.get("owner") != owner:
+            return {}
+        rows = self.store.db.execute(
+            "SELECT name,value FROM jm_diagnostics WHERE scope=? ORDER BY name",
+            (self._diag_scope(owner),),
+        ).fetchall()
+        result = {name: int(value) for name, value in rows}
+        result["clear_generation"] = self.clear_generation(owner)
+        result["clear_watermark"] = self.clear_watermark(owner)
+        result["tombstones"] = self.store.db.execute(
+            "SELECT count(*) FROM jm_tombstones WHERE expires>?",
+            (time.time(),),
+        ).fetchone()[0]
+        return result
+
+    def clear_generation(self, owner):
+        row = self.store.db.execute(
+            "SELECT generation FROM jm_clear_log WHERE identity=?",
+            (self.store.index(("memory_clear", owner)),),
+        ).fetchone()
+        return int(row[0]) if row else 0
+
+    def clear_watermark(self, owner):
+        row = self.store.db.execute(
+            "SELECT watermark FROM jm_clear_log WHERE identity=?",
+            (self.store.index(("memory_clear", owner)),),
+        ).fetchone()
+        return int(row[0]) if row else 0
+
+    # --- 2.5.6 tombstones / anti-resurrection ---
+    def _tombstone_key(self, owner, cid, chat, mid, part=0):
+        parts = ("memory_tombstone", owner, cid, chat, mid)
+        if part:
+            parts += (part,)
+        return self.store.index(parts)
+
+    def tombstone_item(self, item, reason="cleared", now=None):
+        stamp = time.time() if now is None else float(now)
+        owner = item["owner"]
+        cid = item.get("cid")
+        chat = item.get("chat")
+        mid_values = set()
+        for key in ("mid", "source_mid", "related_mid"):
+            if type(item.get(key)) is int:
+                mid_values.add(item[key])
+        mid_values.update(v for v in item.get("related_ids", []) if type(v) is int)
+        expires = max(float(stamp) + 30 * 86400, float(item.get("deadline", 0) or 0))
+        part = item.get("part", 0) or 0
+        for mid in mid_values:
+            for p in ({0, part} if part else {0}):
+                self.store.db.execute(
+                    "INSERT OR REPLACE INTO jm_tombstones VALUES (?,?,?,?)",
+                    (self._tombstone_key(owner, cid, chat, mid, p),
+                     self.archive.scope(owner, chat), expires, str(reason)[:40]),
+                )
+            # Legacy readers use memory_seen; keep a bounded marker too.
+            try:
+                self.store.put(True, "memory_seen", owner, cid, chat, mid,
+                               *([part] if part else []), expires_at=int(expires))
+            except (TypeError, ValueError):
+                pass
+        if item.get("action_key"):
+            self.store.db.execute(
+                "INSERT OR REPLACE INTO jm_tombstones VALUES (?,?,?,?)",
+                (self.store.index(("memory_tombstone_action", owner, item["action_key"])),
+                 self.archive.scope(owner, chat), expires, str(reason)[:40]),
+            )
+
+    def tombstoned(self, owner, cid, chat, mid, part=0, action_key=None):
+        keys = [self._tombstone_key(owner, cid, chat, mid, part)]
+        if part:
+            keys.append(self._tombstone_key(owner, cid, chat, mid, 0))
+        if action_key:
+            keys.append(self.store.index(("memory_tombstone_action", owner, action_key)))
+        placeholders = ",".join("?" for _ in keys)
+        row = self.store.db.execute(
+            f"SELECT 1 FROM jm_tombstones WHERE key IN ({placeholders}) AND expires>? LIMIT 1",
+            (*keys, time.time()),
+        ).fetchone()
+        return bool(row)
+
+    def reject_task(self, owner, item, reason="misclassified", now=None):
+        """«Это не задача»: remove task, cancel deliveries, block resurrection."""
+        if self.store.get("owner") != owner or not item or item.get("owner") != owner:
+            return False
+        with self.store.db:
+            self.discard_delivery(item)
+            self.tombstone_item(item, reason=reason, now=now)
+            self.store.db.execute(
+                "DELETE FROM jm_tasks WHERE identity=?",
+                (self.store.index(("memory_task", owner, item["id"])),),
+            )
+            self.projection(owner)
+            self.diag_increment(owner, "feedback_false_positive", 1, now)
+            self.diag_increment(owner, "deleted_false_positive", 1, now)
+            feedback = {
+                "task": item["id"],
+                "action": reason,
+                "reason_code": item.get("reason_code", ""),
+                "created_at": float(now if now is not None else time.time()),
+            }
+            self.store.db.execute(
+                "INSERT OR REPLACE INTO jm_feedback VALUES (?,?,?,?,?)",
+                (
+                    self.store.index(("memory_feedback", owner, item["id"])),
+                    self.archive.scope(owner, item["chat"]),
+                    self.store.pack(feedback),
+                    time.time(),
+                    max(time.time() + 30 * 86400, float(item.get("deadline", 0))),
+                ),
+            )
+        self.store.put(
+            (self.store.get("memory_false_positives", owner) or 0) + 1,
+            "memory_false_positives",
+            owner,
+        )
+        return True
+
+    def clear_all_tasks(self, owner, now=None):
+        """Atomically clear all active tasks and related reminders/queues.
+
+        Archive, settings, Story Insights, consents and morning greetings are
+        separate tables/state and are never touched.  Completed/cancelled
+        history rows are not active and remain only until normal retention.
+        Generation/watermark plus tombstones prevent old messages from being
+        re-imported after clear or code rollback.
+        """
+        if self.store.get("owner") != owner:
+            return {"cleared": 0, "generation": 0, "watermark": 0}
+        stamp = int(time.time() if now is None else now)
+        cleared = []
+        chats = set()
+        with self.store.db:
+            active = [
+                item for item in self.rows(owner, include_other=True)
+                if item.get("status") in ACTIVE and self.active(owner, item)
+            ]
+            for item in active:
+                self.discard_delivery(item)
+                self.tombstone_item(item, reason="tasks_clear", now=stamp)
+                self.store.db.execute(
+                    "DELETE FROM jm_tasks WHERE identity=?",
+                    (self.store.index(("memory_task", owner, item["id"])),),
+                )
+                cleared.append(item)
+                chats.add(item["chat"])
+                self.diag_increment(owner, "tasks_cleared", 1, stamp)
+            generation = self.clear_generation(owner) + 1
+            self.store.db.execute(
+                """INSERT INTO jm_clear_log(identity,generation,cleared_at,watermark,cleared_count)
+                   VALUES (?,?,?,?,?)
+                   ON CONFLICT(identity) DO UPDATE SET generation=excluded.generation,
+                     cleared_at=excluded.cleared_at,watermark=excluded.watermark,
+                     cleared_count=cleared_count+excluded.cleared_count""",
+                (self.store.index(("memory_clear", owner)), generation, stamp, stamp, len(cleared)),
+            )
+            self.diag_increment(owner, "tasks_clear_operations", 1, stamp)
+            # Any pending cross-message fragments of cleared dialogs are stale.
+            for chat in chats:
+                self.store.forget("memory_cross_v3", owner, chat)
+            self.store.forget("memory_edit", owner)
+            self.projection(owner)
+            self.checkpoint()
+        return {"cleared": len(cleared), "generation": generation, "watermark": stamp, "chats": len(chats)}
+
+    def cleanup_candidates(self, owner, now=None, limit=20):
+        """Return probably erroneous legacy tasks without deleting them."""
+        from reminders_engine import decide
+
+        stamp = int(time.time() if now is None else now)
+        result = []
+        for item in self.rows(owner, active=True):
+            role = "owner" if item.get("source_author_id", item.get("source_sender")) == owner else "peer"
+            decision = decide(
+                item.get("body", ""), role, item.get("source_message_time", item.get("created_at", stamp)),
+                item.get("timezone", self.zone(owner)),
+                source_type=item.get("source_type", "text"),
+            )
+            reason = None
+            if decision.decision == "IGNORE":
+                reason = decision.reason_code
+            elif decision.executor in ("COUNTERPART", "THIRD_PARTY"):
+                reason = "EXECUTOR_" + decision.executor
+            elif item.get("status") == "NEEDS_CONFIRMATION" and stamp - int(item.get("created_at", stamp)) > 86400:
+                reason = "STALE_UNCONFIRMED_CANDIDATE"
+            elif decision.temporal.precision in ("ambiguous", "invalid"):
+                reason = "AMBIGUOUS_OR_INVALID_DEADLINE"
+            if reason:
+                result.append({**item, "cleanup_reason": reason})
+        result.sort(key=lambda value: (value.get("created_at", 0), value["id"]))
+        return result[:max(1, int(limit))]
+
+    def apply_cleanup(self, owner, ident, accept=False, now=None):
+        item = self.get_task(owner, ident)
+        if not item:
+            return False
+        if not accept:
+            with self.store.db:
+                self.diag_increment(owner, "cleanup_kept", 1, now)
+            return True
+        return self.reject_task(owner, item, reason="cleanup_assistant", now=now)
 
     def write(self, item):
         owner = item["owner"]
@@ -313,10 +581,7 @@ class TaskMemoryMixin:
             for row in self.store.db.execute(
                 "SELECT task FROM jm_parts WHERE source=?", (source,)
             ).fetchall():
-                self.store.db.execute(
-                    "DELETE FROM queue WHERE id IN (SELECT id FROM jm_delivery WHERE identity=?)",
-                    (row[0],),
-                )
+                self._discard_identity_deliveries(row[0])
                 self.store.db.execute(
                     "DELETE FROM jm_tasks WHERE identity=? AND scope=?",
                     (row[0], self.archive.scope(owner, chat)),
@@ -326,10 +591,7 @@ class TaskMemoryMixin:
                 "SELECT task FROM jm_sources WHERE identity=?", (key,)
             ).fetchone()
             if row:
-                self.store.db.execute(
-                    "DELETE FROM queue WHERE id IN (SELECT id FROM jm_delivery WHERE identity=?)",
-                    (row[0],),
-                )
+                self._discard_identity_deliveries(row[0])
                 self.store.db.execute(
                     "DELETE FROM jm_tasks WHERE identity=? AND scope=?",
                     (row[0], self.archive.scope(owner, chat)),
@@ -337,11 +599,9 @@ class TaskMemoryMixin:
         self.projection(owner)
 
     def mode(self, owner, chat=None):
-        return (
-            self.store.get("memory_mode", owner, chat)
-            or self.store.get("memory_mode", owner)
-            or "strict"
-        )
+        # 2.5.6: one uniform behaviour for every profile; old stored values are
+        # ignored and never alter admission.
+        return "uniform"
 
     def zone(self, owner):
         return self.store.get("memory_timezone", owner) or "Europe/Moscow"
@@ -351,17 +611,18 @@ class TaskMemoryMixin:
         return task_notification(item, prefix, LABELS)
 
     def buttons(self, item):
-        actions = [
-            ("done", "Выполнено"),
-            ("cancel", "Отменить"),
-            ("due", "Изменить срок"),
-            ("snooze", "Отложить на час"),
-        ]
         if item["status"] == "NEEDS_CONFIRMATION":
             actions = [
                 ("confirm", "Подтвердить"),
                 ("false_positive", "Это не задача"),
-                ("cancel", "Отменить"),
+                ("more", "Подробнее"),
+            ]
+        else:
+            actions = [
+                ("done", "Выполнено"),
+                ("edit", "Изменить"),
+                ("more", "Подробнее"),
+                ("false_positive", "Это не задача"),
             ]
         return {
             "inline_keyboard": [
@@ -377,36 +638,17 @@ class TaskMemoryMixin:
         }
 
     def notify_task(self, item, prefix=None):
+        # A doubtful candidate is silent by default; users see it only when
+        # they explicitly open /tasks.  No suggestion notification is queued.
         if prefix is None and item["status"] == "NEEDS_CONFIRMATION":
-            if self.mode(item["owner"], item["chat"]) == "strict":
-                return
-            last = self.store.get("memory_suggestion_notice", item["owner"]) or 0
-            last_chat = (
-                self.store.get("memory_suggestion_notice", item["owner"], item["chat"])
-                or 0
-            )
-            if time.time() - last < 600 or time.time() - last_chat < 3600:
-                return
-            self.store.put(int(time.time()), "memory_suggestion_notice", item["owner"])
-            self.store.put(
-                int(time.time()),
-                "memory_suggestion_notice",
-                item["owner"],
-                item["chat"],
-            )
+            return
         boundary = self.archive.queue_boundary()
-        prefix = prefix or (
-            "⏰ Напоминание создано"
-            if item["status"] == "SCHEDULED"
-            else "📌 Возможная задача — подтверди"
-            if item["status"] == "NEEDS_CONFIRMATION"
-            else "📌 Задача сохранена"
-        )
+        prefix = prefix or "Задача сохранена"
         payload = {"chat_id": item["owner"], "text": self.render(item, prefix)}
         if item["status"] in ACTIVE:
             payload["reply_markup"] = self.buttons(item)
-        if getattr(self.store,'ui',None):
-            self.store.ui.task_notify(item,prefix)
+        if getattr(self.store, "ui", None):
+            self.store.ui.task_notify(item, prefix)
         else:
             self.store.send("sendMessage", **payload)
         self.archive.tag(
@@ -449,40 +691,17 @@ class TaskMemoryMixin:
             return False
         command = p[0]
         if command == "/memory_mode":
-            from memory_eligibility import MODES
-
-            fields = text.split()
-            if len(fields) >= 2 and fields[1] in MODES:
-                chat = (
-                    int(fields[2]) if len(fields) == 3 and fields[2].isdigit() else None
-                )
-                if (
-                    len(fields) > 3
-                    or len(fields) == 3
-                    and chat is None
-                    or chat
-                    and not self.archive.access.allowed(owner, chat)
-                ):
-                    self.store.say(owner, "Диалог недоступен. /dialogs")
-                    return True
-                self.store.put(
-                    fields[1], "memory_mode", owner, *([chat] if chat else [])
-                )
-            self.store.send(
-                "sendMessage",
-                chat_id=owner,
-                text="Режим Memory: "
-                + self.mode(owner)
-                + ". STRICT — точные задачи; BALANCED — косвенные просьбы; EXTENDED — шире контекст. Существующие задачи сохранены.",
-                reply_markup={
-                    "inline_keyboard": [
-                        [
-                            {"text": m.upper(), "callback_data": "jmode:" + m}
-                            for m in MODES
-                        ]
-                    ]
-                },
+            # Removed from the public registry in 2.5.6.  Legacy calls are
+            # answered harmlessly and cannot switch sensitivity.
+            self.store.say(
+                owner,
+                "В 2.5.6 пользовательские режимы чувствительности удалены. "
+                "Задачи распознаются единообразно для всех профилей. "
+                "Существующие задачи сохранены.",
             )
+            return True
+        if command == "/tasks_clear":
+            self.store.say(owner, "Открой /tasks и подтверди «Очистить все задачи».")
             return True
         if command in ("/tasks", "/reminders"):
             items = [
@@ -545,22 +764,15 @@ class TaskMemoryMixin:
                 self.store.say(owner, "Задача недоступна. /tasks или /reminders")
                 return True
             if command == "/task_delete":
-                for mid in set(item["related_ids"] + [item["mid"], item["source_mid"]]):
-                    self.store.put(
-                        True,
-                        "memory_seen",
-                        owner,
-                        item["cid"],
-                        item["chat"],
-                        mid,
-                        expires_at=item["deadline"],
+                with self.store.db:
+                    self.discard_delivery(item)
+                    self.tombstone_item(item, reason="task_delete", now=time.time())
+                    self.store.db.execute(
+                        "DELETE FROM jm_tasks WHERE identity=?",
+                        (self.store.index(("memory_task", owner, item["id"])),),
                     )
-                self.discard_delivery(item)
-                self.store.db.execute(
-                    "DELETE FROM jm_tasks WHERE identity=?",
-                    (self.store.index(("memory_task", owner, item["id"])),),
-                )
-                self.projection(owner)
+                    self.diag_increment(owner, "tasks_deleted_by_command", 1)
+                    self.projection(owner)
                 self.store.say(owner, "Задача удалена.")
                 return True
             if item["status"] not in ACTIVE:
@@ -617,20 +829,15 @@ class TaskMemoryMixin:
         ):
             return
         if query.get("data", "").startswith("jmode:"):
-            from memory_eligibility import MODES
-
-            mode = query["data"][6:]
-            if mode in MODES:
-                self.store.put(mode, "memory_mode", owner)
-                self.store.send(
-                    "answerCallbackQuery",
-                    callback_query_id=query["id"],
-                    text="Режим: " + mode,
-                    _journal_owner=owner,
-                )
+            self.store.send(
+                "answerCallbackQuery",
+                callback_query_id=query["id"],
+                text="Режимы чувствительности удалены в 2.5.6.",
+                _journal_owner=owner,
+            )
             return
         match = re.fullmatch(
-            r"jm:(done|cancel|due|snooze|confirm|false_positive):([0-9a-f]{12}):(\d{1,8})",
+            r"jm:(done|cancel|due|snooze|confirm|false_positive|more|edit):([0-9a-f]{12}):(\d{1,8})",
             query.get("data", ""),
         )
         response = "Кнопка устарела или задача недоступна."
@@ -646,26 +853,41 @@ class TaskMemoryMixin:
                 if action == "due":
                     self.store.say(owner, f"Отправь /task_due {ident} завтра в 17:00")
                     response = "Укажи новый срок в команде."
+                elif action == "edit":
+                    self.store.say(owner, f"Отправь /task_edit {ident} новый текст задачи")
+                    response = "Укажи новый текст в команде."
+                elif action == "more":
+                    when = (item.get("temporal") or {}).get("label", "не указан")
+                    lines = [self.render(item, "Задача"), "Срок: " + str(when)]
+                    buttons = [
+                        [{"text": "Отложить на час", "callback_data": f"jm:snooze:{ident}:{revision}"},
+                         {"text": "Отменить", "callback_data": f"jm:cancel:{ident}:{revision}"}],
+                    ]
+                    if item["status"] != "NEEDS_CONFIRMATION":
+                        buttons.insert(0, [
+                            {"text": "Изменить срок", "callback_data": f"jm:due:{ident}:{revision}"},
+                            {"text": "Верно", "callback_data": f"jm:confirm:{ident}:{revision}"},
+                        ])
+                    self.store.send(
+                        "sendMessage", chat_id=owner, text="\n".join(lines),
+                        reply_markup={"inline_keyboard": buttons},
+                    )
+                    response = "Подробнее открыто."
                 elif action == "snooze":
                     when = temporal("через час", int(time.time()), self.zone(owner))
                     if when.due < item["deadline"]:
                         self.update_task(item, when=when)
                         response = "Отложено на час."
+                elif action == "false_positive":
+                    self.reject_task(owner, item, reason="misclassified", now=time.time())
+                    response = "Задача удалена и отмечена как не задача."
                 else:
                     item["feedback"] = {
-                        "false_positive": "misclassified",
                         "cancel": "cancelled_by_user",
                         "done": "completed_by_user",
                         "confirm": "confirmed_by_user",
                     }.get(action, action)
-                    if action == "false_positive":
-                        self.store.put(
-                            (self.store.get("memory_false_positives", owner) or 0) + 1,
-                            "memory_false_positives",
-                            owner,
-                        )
                     status = {
-                        "false_positive": "CANCELLED",
                         "done": "COMPLETED",
                         "cancel": "CANCELLED",
                         "confirm": "SCHEDULED" if item.get("due") else "PENDING",
@@ -687,6 +909,7 @@ class TaskMemoryMixin:
             return
         from memory_multitask import segments, action_key
         parts=segments(message.get("text"));chat=message["chat"]["id"]
+        self._group_notify_items = [] if len(parts) > 1 else None
         old=[i for i in self.rows(owner,chat) if i["cid"]==message["business_connection_id"] and i.get("source_mid",i["mid"])==message["message_id"]]
         keys=[];counts={}
         for segment in parts:
@@ -708,7 +931,56 @@ class TaskMemoryMixin:
             for item in old:
                 if item["id"] not in claimed and item["status"] in ACTIVE:
                     self.update_task(item,status="CANCELLED",mid=message["message_id"],now=now)
+        self._flush_group_notify(owner, chat)
         if kind=='business_message':context.after()
+
+    def _created_notify(self, item, message):
+        if message.get("_journal_multitask") and getattr(self, "_group_notify_items", None) is not None:
+            if item["status"] != "NEEDS_CONFIRMATION":
+                self._group_notify_items.append(item)
+            return
+        self.notify_task(item)
+
+    def _flush_group_notify(self, owner, chat):
+        items = getattr(self, "_group_notify_items", None)
+        self._group_notify_items = None
+        if not items:
+            return
+        self.notify_group(owner, items)
+
+    def notify_group(self, owner, items):
+        """One grouped card for all tasks extracted from one message."""
+        from html import escape as html_escape
+        if self.store.get("owner") != owner or not items:
+            return
+        lines = ["Задача сохранена · несколько действий"]
+        for index, item in enumerate(items, 1):
+            when = (item.get("temporal") or {}).get("label") or "не указан"
+            source = item.get("source_name") or "Диалог"
+            lines.append(f"{index}. {item['body']}")
+            lines.append(f"Срок: {when} · Источник: {source}")
+        body = "\n".join(lines)
+        boundary = self.archive.queue_boundary()
+        if getattr(self.store, "ui", None):
+            from journal_renderer import Card, button
+            deadline = max(int(i.get("deadline", 0)) for i in items)
+            token, state = self.store.ui.new(owner, "tasks", view="all", deadline=deadline, grouped=True)
+            state["source_chats"] = sorted({i["chat"] for i in items})
+            card = Card(html_escape(body), [[button("Открыть задачи", self.store.ui.cb(token, state, "view.all"))]])
+            self.store.ui.send(owner, card, state=state)
+        else:
+            self.store.send("sendMessage", chat_id=owner, text=body)
+        self.archive.tag(boundary, self.archive.scope(owner, items[0]["chat"]),
+                         max(int(i.get("deadline", 0)) for i in items))
+        # UI cards are linked through ju_delivery (composite key id,task) by
+        # store.ui.send.  The legacy jm_delivery table has a single identity
+        # per queue id, so for the non-UI fallback we link the primary item
+        # only; clearing/rejecting any UI task still removes the card.
+        if not getattr(self.store, "ui", None):
+            self.store.db.execute(
+                "INSERT INTO jm_delivery SELECT id,? FROM queue WHERE id>?",
+                (self.store.index(("memory_task", owner, items[0]["id"])), boundary),
+            )
 
     def _observe_one(self, owner, message, policy, now, kind="business_message"):
         chat = message["chat"]["id"]
@@ -737,22 +1009,68 @@ class TaskMemoryMixin:
         )
         if type(temporal_stamp) is not int or not stamp <= temporal_stamp <= now:
             return
-        when = temporal(text, temporal_stamp, self.zone(owner))
-        if message.get("_journal_temporal_binding")=="ambiguous":
-            from dataclasses import replace
-            when=replace(when,due=None,end=None,precision="unknown",label="Уточни, к какому действию относится время")
-        decision = classify(
-            text, "owner" if sender == owner else "peer", mode=self.mode(owner, chat)
+        # Cleared tasks and old replayed sources must never be resurrected.
+        watermark = self.clear_watermark(owner)
+        if stamp < watermark and not message.get("_journal_forced_task"):
+            self.diag_increment(owner, "blocked_before_clear_watermark", 1, now)
+            return
+        if self.tombstoned(
+            owner, cid, chat, mid, part, message.get("_journal_action_key")
+        ) and not message.get("_journal_forced_task"):
+            self.diag_increment(owner, "blocked_by_tombstone", 1, now)
+            return
+        from dataclasses import replace as dc_replace
+        from journal_nlp import Decision as LegacyDecision
+        from reminders_engine import decide as engine_decide
+
+        role = "owner" if sender == owner else "peer"
+        engine = engine_decide(
+            text, role, temporal_stamp, self.zone(owner),
+            source_type=message.get("source_type", "text"),
+        )
+        when = engine.temporal
+        if message.get("_journal_temporal_binding") == "ambiguous":
+            when = dc_replace(when, due=None, end=None, precision="unknown",
+                              label="Уточни, к какому действию относится время")
+        legacy_map = {
+            "CREATE_TASK": "create", "DEFER_DECISION": "suggest", "IGNORE": "ignore",
+            "UPDATE_TASK": "context", "COMPLETE_TASK": "context", "CANCEL_TASK": "context",
+        }
+        legacy_decision = legacy_map.get(engine.decision, "ignore")
+        legacy_intent = engine.intent
+        if engine.decision == "COMPLETE_TASK":
+            legacy_intent = "complete"
+        elif engine.decision == "CANCEL_TASK":
+            legacy_intent = "cancel"
+        elif engine.decision == "UPDATE_TASK" and legacy_intent not in ("reschedule", "confirmation"):
+            legacy_intent = "reschedule"
+        decision = LegacyDecision(
+            intent=legacy_intent,
+            assignee=engine.assignee,
+            action=engine.action,
+            confidence=engine.confidence,
+            decision=legacy_decision,
+            reason=engine.reason_code,
         )
         if message.get("_journal_needs_confirmation") and decision.decision == "create":
-            from dataclasses import replace
-
-            decision = replace(
+            decision = dc_replace(
                 decision, decision="suggest", reason="ASR_CONFIRMATION_REQUIRED"
             )
+            engine = dc_replace(
+                engine, decision="DEFER_DECISION", reason_code="ASR_CONFIRMATION_REQUIRED",
+                defer_until=int(now) + 1800, requires_confirmation=True,
+            )
         self.last_reason = decision.reason or decision.intent.upper()
+        self.diag_increment(owner, "decision_" + engine.decision, 1, now)
+        self.diag_increment(owner, "executor_" + engine.executor, 1, now)
+        if engine.metadata.get("llm_status") not in (None, "not_used"):
+            self.diag_increment(owner, "llm_" + str(engine.metadata["llm_status"]), 1, now)
+        from reminders_shadow import record as shadow_record
+        shadow_record(self, owner, text, role, temporal_stamp, self.zone(owner), engine)
         from memory_eligibility import exclusion as semantic_exclusion
         exclusion_reason = semantic_exclusion(text)
+        if engine.metadata.get("owned_responsibility"):
+            exclusion_reason = None
         # Прошедшая форма «поручили» описывает получение обязательства.
         # Вложенный инфинитив уже проверен отдельно.
         owned = (sender == owner and decision.decision == "create"
@@ -793,6 +1111,7 @@ class TaskMemoryMixin:
                             and item.get("temporal",{}).get("precision")==when.precision):
                         return
                     item["body"] = body
+                    item.update(executor=engine.executor, reason_code=engine.reason_code)
                     if when.due is None or now < when.due < item["deadline"]:
                         self.update_task(item, when=when, mid=mid, now=now)
             return
@@ -1039,12 +1358,16 @@ class TaskMemoryMixin:
                         intent=decision.intent
                         if decision.decision == "create"
                         else "joint_plan",
+                        executor=engine.executor,
+                        reason_code=engine.reason_code,
+                        deferred_until=engine.defer_until,
+                        group_key=f"{cid}:{chat}:{message.get('source_mid', mid)}",
                         source_name=self.source_name(message),
                         source_sender=sender,
                         temporal_expression=when.expression,
                     )
                     self.write(item)
-                    self.notify_task(item)
+                    self._created_notify(item, message)
                 self.projection(owner)
                 return
         if decision.decision not in ("create", "suggest"):
@@ -1103,6 +1426,7 @@ class TaskMemoryMixin:
             "source_type": message.get("source_type", "text"),
             "source_message_time": stamp,
             "source_author_id": sender,
+            "recipient_id": owner if sender != owner else chat,
             **{
                 k: message[k]
                 for k in (
@@ -1122,6 +1446,11 @@ class TaskMemoryMixin:
             "status": status,
             "intent": decision.intent,
             "assignee": decision.assignee,
+            "executor": engine.executor,
+            "reason_code": engine.reason_code,
+            "deferred_until": engine.defer_until,
+            "group_key": f"{cid}:{chat}:{message.get('source_mid', mid)}",
+            "reply_to_mid": reply_mid if "reply_mid" in locals() else None,
             "source_name": self.source_name(message),
             "timezone": self.zone(owner),
             "source_sender": sender,
@@ -1145,7 +1474,7 @@ class TaskMemoryMixin:
             *([part] if part else []),
             expires_at=deadline,
         )
-        self.notify_task(item)
+        self._created_notify(item, message)
 
     @staticmethod
     def source_name(message):

@@ -3,19 +3,33 @@ import re
 
 from journal_nlp import Decision, normalize, morphology
 from memory_eligibility import SOCIAL, STATE, evidence, exclusion
+from memory_pragmatics import semantic_text
 
 # Короткая просьба с конкретным бытовым объектом относится к текущему
 # моменту только без срока, обещания, дополнительного действия или важности.
 IMMEDIATE = {
     "подать": {"соль", "перец", "вода", "салфетка", "стакан", "ложка", "вилка", "пульт"},
     "передать": {"соль", "перец", "салфетка", "ложка", "вилка", "пульт"},
-    "дать": {"вода", "стакан", "соль", "ложка", "салфетка", "пульт"},
+    "дать": {"вода", "стакан", "соль", "ложка", "салфетка", "пульт", "ссылка",
+             "наушник", "номер", "ключ", "телефон", "карта", "деньги", "ручка",
+             "зарядка"},
     "открыть": {"окно", "дверь", "форточка"},
     "закрыть": {"окно", "дверь", "форточка"},
     "включить": {"свет", "лампа", "чайник"},
     "погасить": {"свет", "лампа"},
+    "подать": {"соль", "перец", "вода", "салфетка", "стакан", "ложка", "вилка", "пульт", "тарелка"},
     "принести": {"вода", "стакан", "ложка", "салфетка", "пульт"},
     "выключить": {"свет", "лампа", "чайник"},
+    # Immediate physical manipulation is coordinated in the current moment,
+    # not deferred work. Dated/deferred forms remain tasks.
+    "вынимать": None,
+    "вынямывать": None,
+    "вынуть": None,
+}
+PREPOSITIONS = {
+    "в", "во", "на", "за", "к", "ко", "по", "под", "над", "о", "об", "от", "до",
+    "из", "с", "со", "у", "для", "без", "при", "через", "между", "перед", "после",
+    "около", "ради", "про", "сквозь",
 }
 DEFER = re.compile(r"\b(?:потом|позже|как (?:сможешь|освободишься)|когда (?:сможешь|освободишься)|на днях|после|перед|к вечеру|обязательно|важно|не забудь|напомни|с утра|когда вернешься)\b")
 COMMIT = re.compile(r"^(?:мне бы не забыть|мне (?:еще )?предстоит|мне (?:еще )?(?:надо|нужно) будет|мне (?:важно|необходимо)|не забыть|надо не забыть|я (?:обещаю|обязуюсь))\s+(.+)$")
@@ -69,7 +83,8 @@ def responsibility(t, role):
 def refine(text, role, decision, mode, confirmed):
     if confirmed or not isinstance(text, str) or not text or len(text) > 1200:
         return decision
-    t = normalize(text).strip(" .!")
+    t = normalize(semantic_text(text)).strip(" .!")
+    t = re.sub(r"^пожалуйста[,\s]+", "", t)
     if role == "peer" and IMMEDIATE_SPEECH.fullmatch(t):
         return Decision(reason="IMMEDIATE_LOCAL_REQUEST")
     if role in ("owner","peer") and decision.decision in ("ignore","create","suggest"):
@@ -85,12 +100,33 @@ def refine(text, role, decision, mode, confirmed):
             modal = (len(verbs) == 2 and verbs[0][1][0] == "мочь" and verbs[0][1][3] == "2per"
                      and verbs[0][1][5] == "pres" and verbs[1][1][1] == "INFN")
             objects = nouns - {"минутка"} if "на минутку" in t else nouns
-            if (not dated and not DEFER.search(t) and len(words) <= 7 and (direct or modal)
-                    and objects and objects <= IMMEDIATE.get(verbs[-1][1][0], set())
-                    and not re.search(r"\d|[,;]\s*\w+\s+\w+|(?:^| )(?:до|через|на|для|затем) ", t.replace("на минутку", ""))):
-                return Decision(reason="IMMEDIATE_LOCAL_REQUEST")
+            if not dated and not DEFER.search(t) and len(words) <= 7 and (direct or modal):
+                predicate = verbs[-1][1][0]
+                allowed = IMMEDIATE.get(predicate, set())
+                work_leak = predicate in ("дать", "подать", "передать", "принести") and bool(
+                    objects & {"документ", "отчет", "файл", "презентация", "договор",
+                               "счет", "заявка", "заказ", "задача", "пароль", "доступ"}
+                )
+                prepositional_only = False
+                if direct and objects and not work_leak:
+                    # A noun only inside a prepositional phrase ("отметь на истории")
+                    # has no direct deliverable object.
+                    tokens = re.findall(r"[а-яa-z]+", t)
+                    noun_heads = {word for word in tokens if (forms := morphology(word))
+                                  and forms[0][1] == "NOUN"}
+                    if noun_heads and not any(
+                        tokens[i] in noun_heads and (i == 0 or tokens[i - 1] not in PREPOSITIONS)
+                        for i in range(len(tokens))
+                    ):
+                        prepositional_only = True
+                if (objects and (allowed is None or objects <= allowed)
+                        and not work_leak
+                        and not re.search(r"\d|[,;]\s*\w+\s+\w+|(?:^| )(?:до|через|на|для|затем) ", t.replace("на минутку", ""))):
+                    return Decision(reason="IMMEDIATE_LOCAL_REQUEST")
+                if prepositional_only and not re.search(r"\b(?:мне|нам|ему|ей|им)\b", t):
+                    return Decision(reason="IMMEDIATE_LOCAL_REQUEST")
         return decision
-    if role not in ("owner", "peer") or mode not in ("strict", "balanced", "extended") or decision.decision != "ignore":
+    if role not in ("owner", "peer") or decision.decision != "ignore":
         return decision
     match = (COMMIT if role == "owner" else REQUEST).fullmatch(t)
     if not match:

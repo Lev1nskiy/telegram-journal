@@ -122,6 +122,16 @@ class JournalUI:
         callback = lambda action: self.cb(token, state, action)
         owner = state['owner']; memory = self.store.memory
         zone = memory.zone(owner)
+        if state.get('confirm_clear'):
+            active = [i for i in memory.rows(owner, active=True) if self.task_allowed(owner, i)]
+            return Card(
+                '<b>Очистить все задачи?</b>\n'
+                f'Активных задач: {len(active)}. Напоминания и очередь будут отменены.\n'
+                'Архив, настройки, Story Insights, согласия и утренние приветствия сохранятся.\n'
+                'Действие нельзя отменить.',
+                [[button('Очистить все задачи', callback('clear.confirm')),
+                  button('Отмена', callback('clear.cancel'))]],
+            )
         if state['kind']=='digest':
             return self.store.briefing.render(owner,page=state['page'],nav=callback) or Card('Открытых задач нет.',[])
         if state['kind'] in ('edit', 'deleted'):
@@ -189,17 +199,31 @@ class JournalUI:
             if not item or not self.task_allowed(owner,item):return Card('Задача недоступна.',[])
             from journal_renderer import task_notification
             from memory_tasks import LABELS, ACTIVE
-            prefix=state.get('prefix','📌 Задача')
-            if item['status']=='COMPLETED':prefix='✓ Задача выполнена'
+            prefix=state.get('prefix','Задача сохранена')
+            if item['status']=='COMPLETED':prefix='Задача выполнена'
             elif item['status']=='CANCELLED':prefix='Задача отменена'
             text=escape(task_notification(item,prefix,LABELS))
             actions=[]
             if item['status'] in ACTIVE:
-                available=[('done','✓ Выполнено'),('cancel','Отменить'),('due','Изменить срок'),('snooze','Отложить на час'),
-                           ('correct','Верно'),('false_positive','Это не задача')]
-                if item['status']=='NEEDS_CONFIRMATION':available=[('confirm','Подтвердить'),('false_positive','Это не задача'),('cancel','Отменить')]
-                for start in range(0,len(available),2):
-                    actions.append([button(label,callback(action+'.'+item['id']+'.'+str(item['revision']))) for action,label in available[start:start+2]])
+                ident=item['id']; rev=str(item['revision'])
+                if item['status']=='NEEDS_CONFIRMATION':
+                    actions.append([button('Подтвердить',callback('confirm.'+ident+'.'+rev)),
+                                    button('Это не задача',callback('false_positive.'+ident+'.'+rev))])
+                    actions.append([button('Подробнее' if not state.get('expanded') else 'Свернуть',
+                                           callback('more.'+ident+'.'+rev))])
+                    if state.get('expanded'):
+                        actions.append([button('Отменить',callback('cancel.'+ident+'.'+rev))])
+                else:
+                    actions.append([button('Выполнено',callback('done.'+ident+'.'+rev)),
+                                    button('Изменить',callback('edit.'+ident+'.'+rev))])
+                    actions.append([button('Подробнее' if not state.get('expanded') else 'Свернуть',
+                                           callback('more.'+ident+'.'+rev)),
+                                    button('Это не задача',callback('false_positive.'+ident+'.'+rev))])
+                    if state.get('expanded'):
+                        actions.append([button('Отложить на час',callback('snooze.'+ident+'.'+rev)),
+                                        button('Отменить',callback('cancel.'+ident+'.'+rev))])
+                        actions.append([button('Изменить срок',callback('due.'+ident+'.'+rev)),
+                                        button('Верно',callback('correct.'+ident+'.'+rev))])
             actions.append([button('Мои задачи',callback('nav.tasks'))])
             if getattr(self.store.search,'deep',False):
                 actions.append([button('Источник',callback('nav.source')),
@@ -218,8 +242,43 @@ class JournalUI:
         if state['kind'] == 'tasks':
             items = [item for item in memory.rows(owner) if self.task_allowed(owner, item)]
             state['source_chats'] = sorted({item['chat'] for item in items if item['status'] in ('PENDING','SCHEDULED','NEEDS_CONFIRMATION')})
-            return task_manager(items, view=state.get('view','all'), page=state['page'], selected=state.get('selected'),
+            if state.get('view') == 'bulk':
+                selected_ids = set(state.get('bulk') or [])
+                lines = ['<b>Массовые действия</b>', f'Выбрано: {len(selected_ids)}']
+                keys = []
+                for index, item in enumerate(items[:5], 1):
+                    mark = '✓' if item['id'] in selected_ids else '○'
+                    lines.append(f'\n{mark} {escape(item["body"][:120])}')
+                    keys.append([button(f'{mark} Задача · {index}', callback('bulk.toggle.' + item['id']))])
+                if not items:
+                    lines.append('\nПока нет задач.')
+                keys += [
+                    [button('Выполнить выбранные', callback('bulk.done')),
+                     button('Отменить выбранные', callback('bulk.cancel'))],
+                    [button('Удалить выбранные', callback('bulk.delete')),
+                     button('Назад', callback('view.all'))],
+                ]
+                return Card('\n'.join(lines), keys)
+            if state.get('view') == 'cleanup':
+                candidates = memory.cleanup_candidates(owner, int(time.time()), limit=10)
+                lines = ['<b>Помощник очистки</b>',
+                         'Вероятно ошибочные старые задачи. Автоматически ничего не удаляется.']
+                keys = []
+                if not candidates:
+                    lines.append('\nКандидатов нет.')
+                for index, item in enumerate(candidates, 1):
+                    lines.append(f'\n{index}. {escape(item["body"][:140])}')
+                    keys.append([
+                        button('Это не задача', callback('cleanup.reject.' + item['id'])),
+                        button('Оставить', callback('cleanup.keep.' + item['id'])),
+                    ])
+                keys.append([button('Назад', callback('view.all'))])
+                return Card('\n'.join(lines), keys)
+            card = task_manager(items, view=state.get('view','all'), page=state['page'], selected=state.get('selected'),
                                 zone=zone, now=int(time.time()), callback=callback)
+            if state.get('notice'):
+                card = Card(escape(state['notice']) + '\n\n' + card.text, card.keyboard, card.pages, card.page)
+            return card
         if state['kind'] == 'prompt':
             return Card(state['prompt'], [[button('К задачам', callback('nav.tasks')),button('Настройки',callback('nav.settings'))]])
         raise ValueError('Unsupported UI card')
@@ -230,11 +289,15 @@ class JournalUI:
 
     def command(self, owner, text):
         if self.store.get('owner') != owner: return False
-        if text.strip() not in ('/settings','/tasks','/reminders','/briefing'): return False
+        command = text.strip()
+        if command not in ('/settings','/tasks','/reminders','/briefing','/tasks_clear'): return False
         self.store.forget('ds_input',owner)
         self.store.forget('ui_input',owner)
-        kind = 'briefing' if text.strip()=='/briefing' else 'settings' if text.strip() == '/settings' else 'tasks'
-        token,state = self.new(owner,kind,view='scheduled' if text.strip()=='/reminders' else 'all')
+        kind = 'briefing' if command=='/briefing' else 'settings' if command == '/settings' else 'tasks'
+        token,state = self.new(owner,kind,view='scheduled' if command=='/reminders' else 'all')
+        if command == '/tasks_clear':
+            if len(command.split()) == 1:
+                state['confirm_clear'] = True
         card = self.render(token,state); self.save(token,state); self.send(owner,card,state=state); return True
 
     def ack(self, owner, query, text):
@@ -281,7 +344,50 @@ class JournalUI:
             project=preferences(self.store);project[category]=not project[category]
             self.store.put(project,'broadcast_preferences',owner)
         elif action.startswith('view.') and state['kind']=='tasks' and action[5:] in ('all','today','overdue','summary','scheduled'):
-            state.update(view=action[5:],page=0,selected=None)
+            state.update(view=action[5:],page=0,selected=None,confirm_clear=False)
+        elif action == 'clear.ask' and state['kind'] == 'tasks':
+            state['confirm_clear'] = True
+        elif action == 'clear.cancel' and state['kind'] == 'tasks':
+            state['confirm_clear'] = False
+        elif action == 'clear.confirm' and state['kind'] == 'tasks':
+            result = self.store.memory.clear_all_tasks(state['owner'], int(time.time()))
+            state.update(confirm_clear=False, selected=None, view='all', page=0, bulk=[],
+                         notice='Активные задачи очищены. Архив, настройки, согласия и утренние приветствия сохранены.')
+            response = f"Очищено задач: {result.get('cleared', 0)}."
+        elif action == 'bulk.open' and state['kind'] == 'tasks':
+            state.update(view='bulk', selected=None, page=0, confirm_clear=False)
+        elif action.startswith('bulk.toggle.') and state['kind'] == 'tasks' and state.get('view') == 'bulk':
+            ident = action[12:]
+            item = self.store.memory.get_task(owner, ident)
+            if not item or not self.task_allowed(owner, item):
+                self.ack(owner, query, 'Задача недоступна.'); return True
+            selected = set(state.get('bulk') or [])
+            selected.symmetric_difference_update({ident})
+            state['bulk'] = sorted(selected)
+        elif action.startswith('bulk.') and state['kind'] == 'tasks' and state.get('view') == 'bulk' and action in ('bulk.done','bulk.cancel','bulk.delete'):
+            selected = set(state.get('bulk') or [])
+            done = 0
+            for ident in list(selected):
+                item = self.store.memory.get_task(owner, ident)
+                if not item or not self.task_allowed(owner, item):
+                    continue
+                if action == 'bulk.delete':
+                    self.store.memory.reject_task(owner, item, reason='bulk_delete', now=int(time.time()))
+                else:
+                    status = 'COMPLETED' if action == 'bulk.done' else 'CANCELLED'
+                    self.store.memory.update_task(item, status=status, notify=False)
+                done += 1
+            state['bulk'] = []
+            response = f'Обработано задач: {done}.'
+        elif action == 'cleanup.open' and state['kind'] == 'tasks':
+            state.update(view='cleanup', selected=None, page=0, confirm_clear=False)
+        elif action.startswith('cleanup.') and state['kind'] == 'tasks' and state.get('view') == 'cleanup':
+            kind_action, _, ident = action.partition('.')
+            _, _, ident = action.partition('.reject.') if '.reject.' in action else action.partition('.keep.')
+            if not ident:
+                self.ack(owner, query, 'Задача недоступна.'); return True
+            ok = self.store.memory.apply_cleanup(owner, ident, accept=('.reject.' in action), now=int(time.time()))
+            response = 'Задача удалена как не задача.' if '.reject.' in action and ok else 'Задача оставлена.' if ok else 'Задача недоступна.'
         elif action.startswith('select.') and state['kind']=='tasks':
             ident=action[7:]; item=self.store.memory.get_task(owner,ident)
             if not item or not self.task_allowed(owner,item):
@@ -344,10 +450,13 @@ class JournalUI:
         self.ack(owner,query,response);return True
 
     def task_action(self,owner,action,state,token):
-        match=re.fullmatch(r'(done|cancel|snooze|edit|confirm|due|false_positive|correct)\.([0-9a-f]{12})\.(\d{1,8})',action)
+        match=re.fullmatch(r'(done|cancel|snooze|edit|confirm|due|false_positive|correct|more)\.([0-9a-f]{12})\.(\d{1,8})',action)
         if not match:return 'Действие недоступно.'
         action,ident,revision=match.groups();memory=self.store.memory;item=memory.get_task(owner,ident)
         if not item or not self.task_allowed(owner,item) or item['status'] not in ('PENDING','SCHEDULED','NEEDS_CONFIRMATION') or item['revision']!=int(revision):return 'Задача уже изменена.'
+        if action == 'more':
+            state['expanded'] = not state.get('expanded', False)
+            return 'Подробнее открыто.'
         if action in ('edit','due'):
             self.store.put(dict(token=token,ident=ident,revision=item['revision'],field='edit' if action=='edit' else 'due'),
                            'ui_input',owner,expires_at=min(item['deadline'],int(time.time())+600))
@@ -364,14 +473,17 @@ class JournalUI:
         elif action=='correct':
             item['feedback']='correct_by_user'
             memory.update_task(item,notify=False)
+        elif action=='false_positive':
+            memory.reject_task(owner,item,reason='misclassified',now=time.time())
+            state['selected']=None
+            state['expanded']=False
+            return 'Задача удалена и отмечена как не задача.'
         else:
-            if action=='false_positive':
-                item['feedback']='misclassified'
-                self.store.put((self.store.get('memory_false_positives',owner) or 0)+1,'memory_false_positives',owner)
-            else:item['feedback']={'done':'completed_by_user','cancel':'cancelled_by_user','confirm':'confirmed_by_user'}.get(action,action)
-            status={'done':'COMPLETED','cancel':'CANCELLED','false_positive':'CANCELLED','confirm':'SCHEDULED' if item.get('due') else 'PENDING'}[action]
+            item['feedback']={'done':'completed_by_user','cancel':'cancelled_by_user','confirm':'confirmed_by_user'}.get(action,action)
+            status={'done':'COMPLETED','cancel':'CANCELLED','confirm':'SCHEDULED' if item.get('due') else 'PENDING'}[action]
             memory.update_task(item,status=status,notify=False)
         state['selected']=None
+        state['expanded']=False
         return 'Задача обновлена.'
 
     def result_rows(self,state):
@@ -439,7 +551,12 @@ class JournalUI:
                 assignee={'я':'owner','мы':'joint','собеседник':'peer'}.get(text.split(':',1)[1].strip().casefold())
                 if not assignee:
                     self.store.say(owner,'Исполнитель: я, мы или собеседник. /cancel');return True
-                item.update(assignee=assignee,feedback='assignee_corrected_by_user')
+                item.update(
+                    assignee=assignee,
+                    executor={'owner':'OWNER','joint':'JOINT','peer':'COUNTERPART'}.get(assignee,'UNKNOWN'),
+                    user_corrected=True,
+                    feedback='assignee_corrected_by_user',
+                )
                 memory.update_task(item,notify=False)
             elif text.lower().startswith('категория:'):
                 category=text.split(':',1)[1].strip()

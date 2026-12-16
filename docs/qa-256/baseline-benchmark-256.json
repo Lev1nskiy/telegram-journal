@@ -1,0 +1,136 @@
+{
+  "backend": "baseline-2.5.5.2@6bfc861",
+  "source": "C:\\Users\\nemow\\AppData\\Local\\Temp\\opencode\\tj-base-256",
+  "labeled": {
+    "rows": 4016,
+    "per_split": {
+      "development": {
+        "tp": 425,
+        "fp": 83,
+        "fn": 0,
+        "tn": 563,
+        "precision": 0.836614,
+        "recall": 1.0,
+        "f1": 0.91104,
+        "false_positive_rate": 0.128483,
+        "sample": 1071,
+        "deferred_recall": 1.0,
+        "decision_accuracy": 0.915966,
+        "casual_fp_rate": 0.166
+      },
+      "calibration": {
+        "tp": 425,
+        "fp": 78,
+        "fn": 0,
+        "tn": 568,
+        "precision": 0.84493,
+        "recall": 1.0,
+        "f1": 0.915948,
+        "false_positive_rate": 0.120743,
+        "sample": 1071,
+        "deferred_recall": 1.0,
+        "decision_accuracy": 0.923436,
+        "casual_fp_rate": 0.156
+      },
+      "validation": {
+        "tp": 425,
+        "fp": 55,
+        "fn": 0,
+        "tn": 457,
+        "precision": 0.885417,
+        "recall": 1.0,
+        "f1": 0.939227,
+        "false_positive_rate": 0.107422,
+        "sample": 937,
+        "deferred_recall": 1.0,
+        "decision_accuracy": 0.931697,
+        "casual_fp_rate": 0.133495
+      },
+      "held-out": {
+        "tp": 412,
+        "fp": 57,
+        "fn": 13,
+        "tn": 455,
+        "precision": 0.878465,
+        "recall": 0.969412,
+        "f1": 0.9217,
+        "false_positive_rate": 0.111328,
+        "sample": 937,
+        "deferred_recall": 1.0,
+        "decision_accuracy": 0.914621,
+        "casual_fp_rate": 0.13835
+      }
+    },
+    "held_out": {
+      "tp": 412,
+      "fp": 57,
+      "fn": 13,
+      "tn": 455,
+      "precision": 0.878465,
+      "recall": 0.969412,
+      "f1": 0.9217,
+      "false_positive_rate": 0.111328,
+      "sample": 937,
+      "deferred_recall": 1.0,
+      "decision_accuracy": 0.914621,
+      "casual_fp_rate": 0.13835
+    }
+  },
+  "contrast": {
+    "rows": 300,
+    "metrics": {
+      "tp": 300,
+      "fp": 120,
+      "fn": 0,
+      "tn": 180,
+      "precision": 0.714286,
+      "recall": 1.0,
+      "f1": 0.833333,
+      "false_positive_rate": 0.4,
+      "sample": 600
+    },
+    "accuracy": 0.8
+  },
+  "executor": {
+    "rows": 300,
+    "correct": 267,
+    "accuracy": 0.89,
+    "per_class": {
+      "OWNER": {
+        "n": 60,
+        "correct": 60
+      },
+      "COUNTERPART": {
+        "n": 60,
+        "correct": 60
+      },
+      "JOINT": {
+        "n": 60,
+        "correct": 60
+      },
+      "THIRD_PARTY": {
+        "n": 60,
+        "correct": 27
+      },
+      "UNKNOWN": {
+        "n": 60,
+        "correct": 60
+      }
+    }
+  },
+  "temporal": {
+    "rows": 300,
+    "correct": 258,
+    "accuracy": 0.86
+  },
+  "multitask": {
+    "rows": 200,
+    "accuracy": 1.0,
+    "precision": 1.0,
+    "recall": 1.0,
+    "f1": 1.0,
+    "tp": 596,
+    "fp": 0,
+    "fn": 0
+  }
+}

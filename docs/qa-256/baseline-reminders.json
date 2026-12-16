@@ -1,0 +1,690 @@
+{
+  "screenshot_examples": {
+    "peer": {
+      "total": 30,
+      "false_positives": 20,
+      "details": [
+        {
+          "text": "я открою историю",
+          "decision": "ignore",
+          "intent": "commitment",
+          "assignee": "peer",
+          "reason": ""
+        },
+        {
+          "text": "я возьму на заметку друзей любимыми называть)",
+          "decision": "ignore",
+          "intent": "commitment",
+          "assignee": "peer",
+          "reason": ""
+        },
+        {
+          "text": "ща я ему напишу",
+          "decision": "ignore",
+          "intent": "commitment",
+          "assignee": "peer",
+          "reason": ""
+        },
+        {
+          "text": "Я тогда реп нейронка скормлю",
+          "decision": "ignore",
+          "intent": "commitment",
+          "assignee": "peer",
+          "reason": ""
+        },
+        {
+          "text": "дай ссылку",
+          "decision": "create",
+          "intent": "instruction",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_INSTRUCTION"
+        },
+        {
+          "text": "Но тут надо понимать ради чего ты бежишь",
+          "decision": "suggest",
+          "intent": "obligation",
+          "assignee": "unknown",
+          "reason": "ACTIONABLE_OBLIGATION"
+        },
+        {
+          "text": "доброе утро!! люблю",
+          "decision": "ignore",
+          "intent": "conversation",
+          "assignee": "unknown",
+          "reason": "COURTESY_WITHOUT_DELIVERABLE"
+        },
+        {
+          "text": "ща я у калашниковой уточню короче",
+          "decision": "ignore",
+          "intent": "commitment",
+          "assignee": "peer",
+          "reason": ""
+        },
+        {
+          "text": "выздоравливай брат",
+          "decision": "create",
+          "intent": "instruction",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_INSTRUCTION"
+        },
+        {
+          "text": "отметь на истории",
+          "decision": "create",
+          "intent": "instruction",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_INSTRUCTION"
+        },
+        {
+          "text": "го по этому сюжету сделаем игру прям",
+          "decision": "suggest",
+          "intent": "joint_plan",
+          "assignee": "joint",
+          "reason": "ACTIONABLE_JOINT_PLAN"
+        },
+        {
+          "text": "го художник ии",
+          "decision": "suggest",
+          "intent": "joint_plan",
+          "assignee": "joint",
+          "reason": "ACTIONABLE_JOINT_PLAN"
+        },
+        {
+          "text": "давай я те",
+          "decision": "suggest",
+          "intent": "joint_plan",
+          "assignee": "joint",
+          "reason": "ACTIONABLE_JOINT_PLAN"
+        },
+        {
+          "text": "ну давай ток 6 пожалуйста край",
+          "decision": "suggest",
+          "intent": "joint_plan",
+          "assignee": "joint",
+          "reason": "ACTIONABLE_JOINT_PLAN"
+        },
+        {
+          "text": "давай",
+          "decision": "suggest",
+          "intent": "joint_plan",
+          "assignee": "joint",
+          "reason": "ACTIONABLE_JOINT_PLAN"
+        },
+        {
+          "text": "Брось все",
+          "decision": "create",
+          "intent": "instruction",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_INSTRUCTION"
+        },
+        {
+          "text": "Поёшь пойди",
+          "decision": "create",
+          "intent": "instruction",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_INSTRUCTION"
+        },
+        {
+          "text": "Дай наушники",
+          "decision": "create",
+          "intent": "instruction",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_INSTRUCTION"
+        },
+        {
+          "text": "я пока презу начну переделывать",
+          "decision": "ignore",
+          "intent": "commitment",
+          "assignee": "peer",
+          "reason": ""
+        },
+        {
+          "text": "Езжай домой",
+          "decision": "create",
+          "intent": "instruction",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_INSTRUCTION"
+        },
+        {
+          "text": "но скажите скок скинуть",
+          "decision": "create",
+          "intent": "instruction",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_INSTRUCTION"
+        },
+        {
+          "text": "Ты мне напиши сколько скинуть и куда",
+          "decision": "create",
+          "intent": "instruction",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_INSTRUCTION"
+        },
+        {
+          "text": "Дай номер и на какой банк кидать",
+          "decision": "create",
+          "intent": "instruction",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_INSTRUCTION"
+        },
+        {
+          "text": "Стельки вынямывай",
+          "decision": "create",
+          "intent": "instruction",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_INSTRUCTION"
+        },
+        {
+          "text": "пытаюсь попасть хоть в какую-нибудь поликлинику",
+          "decision": "create",
+          "intent": "instruction",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_INSTRUCTION"
+        },
+        {
+          "text": "Секс и рок-н-ролл. Цалуй в носик",
+          "decision": "create",
+          "intent": "instruction",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_INSTRUCTION"
+        },
+        {
+          "text": "ну я займусь этим вопросом",
+          "decision": "ignore",
+          "intent": "commitment",
+          "assignee": "peer",
+          "reason": ""
+        },
+        {
+          "text": "Ну закинь что как делать",
+          "decision": "create",
+          "intent": "instruction",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_INSTRUCTION"
+        },
+        {
+          "text": "я когда буду деплоить все на vps, они мне понадобятся",
+          "decision": "ignore",
+          "intent": "commitment",
+          "assignee": "peer",
+          "reason": ""
+        },
+        {
+          "text": "ща я ему напишу",
+          "decision": "ignore",
+          "intent": "commitment",
+          "assignee": "peer",
+          "reason": ""
+        }
+      ]
+    },
+    "owner": {
+      "total": 30,
+      "false_positives": 15,
+      "details": [
+        {
+          "text": "я открою историю",
+          "decision": "create",
+          "intent": "commitment",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_COMMITMENT"
+        },
+        {
+          "text": "я возьму на заметку друзей любимыми называть)",
+          "decision": "create",
+          "intent": "commitment",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_COMMITMENT"
+        },
+        {
+          "text": "ща я ему напишу",
+          "decision": "create",
+          "intent": "commitment",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_COMMITMENT"
+        },
+        {
+          "text": "Я тогда реп нейронка скормлю",
+          "decision": "create",
+          "intent": "commitment",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_COMMITMENT"
+        },
+        {
+          "text": "дай ссылку",
+          "decision": "ignore",
+          "intent": "delegation",
+          "assignee": "peer",
+          "reason": ""
+        },
+        {
+          "text": "Но тут надо понимать ради чего ты бежишь",
+          "decision": "create",
+          "intent": "obligation",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_OBLIGATION"
+        },
+        {
+          "text": "доброе утро!! люблю",
+          "decision": "ignore",
+          "intent": "conversation",
+          "assignee": "unknown",
+          "reason": "COURTESY_WITHOUT_DELIVERABLE"
+        },
+        {
+          "text": "ща я у калашниковой уточню короче",
+          "decision": "create",
+          "intent": "commitment",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_COMMITMENT"
+        },
+        {
+          "text": "выздоравливай брат",
+          "decision": "ignore",
+          "intent": "delegation",
+          "assignee": "peer",
+          "reason": ""
+        },
+        {
+          "text": "отметь на истории",
+          "decision": "ignore",
+          "intent": "delegation",
+          "assignee": "peer",
+          "reason": ""
+        },
+        {
+          "text": "го по этому сюжету сделаем игру прям",
+          "decision": "suggest",
+          "intent": "joint_plan",
+          "assignee": "joint",
+          "reason": "ACTIONABLE_JOINT_PLAN"
+        },
+        {
+          "text": "го художник ии",
+          "decision": "suggest",
+          "intent": "joint_plan",
+          "assignee": "joint",
+          "reason": "ACTIONABLE_JOINT_PLAN"
+        },
+        {
+          "text": "давай я те",
+          "decision": "suggest",
+          "intent": "joint_plan",
+          "assignee": "joint",
+          "reason": "ACTIONABLE_JOINT_PLAN"
+        },
+        {
+          "text": "ну давай ток 6 пожалуйста край",
+          "decision": "suggest",
+          "intent": "joint_plan",
+          "assignee": "joint",
+          "reason": "ACTIONABLE_JOINT_PLAN"
+        },
+        {
+          "text": "давай",
+          "decision": "suggest",
+          "intent": "joint_plan",
+          "assignee": "joint",
+          "reason": "ACTIONABLE_JOINT_PLAN"
+        },
+        {
+          "text": "Брось все",
+          "decision": "ignore",
+          "intent": "delegation",
+          "assignee": "peer",
+          "reason": ""
+        },
+        {
+          "text": "Поёшь пойди",
+          "decision": "ignore",
+          "intent": "delegation",
+          "assignee": "peer",
+          "reason": ""
+        },
+        {
+          "text": "Дай наушники",
+          "decision": "ignore",
+          "intent": "delegation",
+          "assignee": "peer",
+          "reason": ""
+        },
+        {
+          "text": "я пока презу начну переделывать",
+          "decision": "create",
+          "intent": "commitment",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_COMMITMENT"
+        },
+        {
+          "text": "Езжай домой",
+          "decision": "ignore",
+          "intent": "delegation",
+          "assignee": "peer",
+          "reason": ""
+        },
+        {
+          "text": "но скажите скок скинуть",
+          "decision": "ignore",
+          "intent": "delegation",
+          "assignee": "peer",
+          "reason": ""
+        },
+        {
+          "text": "Ты мне напиши сколько скинуть и куда",
+          "decision": "ignore",
+          "intent": "delegation",
+          "assignee": "peer",
+          "reason": ""
+        },
+        {
+          "text": "Дай номер и на какой банк кидать",
+          "decision": "ignore",
+          "intent": "delegation",
+          "assignee": "peer",
+          "reason": ""
+        },
+        {
+          "text": "Стельки вынямывай",
+          "decision": "ignore",
+          "intent": "delegation",
+          "assignee": "peer",
+          "reason": ""
+        },
+        {
+          "text": "пытаюсь попасть хоть в какую-нибудь поликлинику",
+          "decision": "ignore",
+          "intent": "delegation",
+          "assignee": "peer",
+          "reason": ""
+        },
+        {
+          "text": "Секс и рок-н-ролл. Цалуй в носик",
+          "decision": "ignore",
+          "intent": "delegation",
+          "assignee": "peer",
+          "reason": ""
+        },
+        {
+          "text": "ну я займусь этим вопросом",
+          "decision": "create",
+          "intent": "commitment",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_COMMITMENT"
+        },
+        {
+          "text": "Ну закинь что как делать",
+          "decision": "ignore",
+          "intent": "delegation",
+          "assignee": "peer",
+          "reason": ""
+        },
+        {
+          "text": "я когда буду деплоить все на vps, они мне понадобятся",
+          "decision": "create",
+          "intent": "commitment",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_COMMITMENT"
+        },
+        {
+          "text": "ща я ему напишу",
+          "decision": "create",
+          "intent": "commitment",
+          "assignee": "owner",
+          "reason": "ACTIONABLE_COMMITMENT"
+        }
+      ]
+    }
+  },
+  "contrast": [
+    {
+      "text": "Дай ссылку",
+      "expected_task": false,
+      "peer": {
+        "decision": "create",
+        "assignee": "owner",
+        "intent": "instruction"
+      },
+      "owner": {
+        "decision": "ignore",
+        "assignee": "peer",
+        "intent": "delegation"
+      }
+    },
+    {
+      "text": "Завтра до 12 пришли мне ссылку на готовый отчёт",
+      "expected_task": true,
+      "peer": {
+        "decision": "create",
+        "assignee": "owner",
+        "intent": "instruction"
+      },
+      "owner": {
+        "decision": "ignore",
+        "assignee": "peer",
+        "intent": "delegation"
+      }
+    },
+    {
+      "text": "Давай",
+      "expected_task": false,
+      "peer": {
+        "decision": "suggest",
+        "assignee": "joint",
+        "intent": "joint_plan"
+      },
+      "owner": {
+        "decision": "suggest",
+        "assignee": "joint",
+        "intent": "joint_plan"
+      }
+    },
+    {
+      "text": "Не забудь завтра написать преподавателю",
+      "expected_task": true,
+      "peer": {
+        "decision": "create",
+        "assignee": "owner",
+        "intent": "request"
+      },
+      "owner": {
+        "decision": "ignore",
+        "assignee": "peer",
+        "intent": "delegation"
+      }
+    },
+    {
+      "text": "Я займусь этим вопросом",
+      "expected_task": false,
+      "peer": {
+        "decision": "ignore",
+        "assignee": "peer",
+        "intent": "commitment"
+      },
+      "owner": {
+        "decision": "create",
+        "assignee": "owner",
+        "intent": "commitment"
+      }
+    },
+    {
+      "text": "Я подготовлю договор и отправлю его до пятницы",
+      "expected_task": true,
+      "peer": {
+        "decision": "ignore",
+        "assignee": "peer",
+        "intent": "commitment"
+      },
+      "owner": {
+        "decision": "create",
+        "assignee": "owner",
+        "intent": "commitment"
+      }
+    },
+    {
+      "text": "Я завтра отправлю документы",
+      "expected_task": true,
+      "peer": {
+        "decision": "ignore",
+        "assignee": "peer",
+        "intent": "commitment"
+      },
+      "owner": {
+        "decision": "create",
+        "assignee": "owner",
+        "intent": "commitment"
+      }
+    },
+    {
+      "text": "Пришли документы завтра",
+      "expected_task": true,
+      "peer": {
+        "decision": "create",
+        "assignee": "owner",
+        "intent": "instruction"
+      },
+      "owner": {
+        "decision": "ignore",
+        "assignee": "peer",
+        "intent": "delegation"
+      }
+    },
+    {
+      "text": "Я завтра пришлю документы",
+      "expected_task": null,
+      "peer": {
+        "decision": "ignore",
+        "assignee": "peer",
+        "intent": "commitment"
+      },
+      "owner": {
+        "decision": "create",
+        "assignee": "owner",
+        "intent": "commitment"
+      }
+    },
+    {
+      "text": "Пришли мне документы завтра",
+      "expected_task": true,
+      "peer": {
+        "decision": "create",
+        "assignee": "owner",
+        "intent": "instruction"
+      },
+      "owner": {
+        "decision": "ignore",
+        "assignee": "peer",
+        "intent": "delegation"
+      }
+    },
+    {
+      "text": "Мы завтра обсудим проект",
+      "expected_task": null,
+      "peer": {
+        "decision": "suggest",
+        "assignee": "joint",
+        "intent": "joint_plan"
+      },
+      "owner": {
+        "decision": "suggest",
+        "assignee": "joint",
+        "intent": "joint_plan"
+      }
+    },
+    {
+      "text": "Он должен отправить документы",
+      "expected_task": false,
+      "peer": {
+        "decision": "ignore",
+        "assignee": "unknown",
+        "intent": "conversation"
+      },
+      "owner": {
+        "decision": "ignore",
+        "assignee": "unknown",
+        "intent": "conversation"
+      }
+    },
+    {
+      "text": "Бля, не забудь завтра до пяти отправить этот ебаный отчёт",
+      "expected_task": true,
+      "peer": {
+        "decision": "create",
+        "assignee": "owner",
+        "intent": "request"
+      },
+      "owner": {
+        "decision": "ignore",
+        "assignee": "peer",
+        "intent": "delegation"
+      }
+    },
+    {
+      "text": "Да пошло оно нахуй.",
+      "expected_task": false,
+      "peer": {
+        "decision": "ignore",
+        "assignee": "unknown",
+        "intent": "conversation"
+      },
+      "owner": {
+        "decision": "ignore",
+        "assignee": "unknown",
+        "intent": "conversation"
+      }
+    },
+    {
+      "text": "Убей меня этим отчётом.",
+      "expected_task": false,
+      "peer": {
+        "decision": "create",
+        "assignee": "owner",
+        "intent": "instruction"
+      },
+      "owner": {
+        "decision": "ignore",
+        "assignee": "peer",
+        "intent": "delegation"
+      }
+    },
+    {
+      "text": "Да конечно, щас всё брошу и побегу.",
+      "expected_task": false,
+      "peer": {
+        "decision": "context",
+        "assignee": "unknown",
+        "intent": "confirmation"
+      },
+      "owner": {
+        "decision": "context",
+        "assignee": "unknown",
+        "intent": "confirmation"
+      }
+    },
+    {
+      "text": "Не надо завтра звонить.",
+      "expected_task": false,
+      "peer": {
+        "decision": "context",
+        "assignee": "unknown",
+        "intent": "cancel"
+      },
+      "owner": {
+        "decision": "context",
+        "assignee": "unknown",
+        "intent": "cancel"
+      }
+    },
+    {
+      "text": "Я бы сделал, если бы было время.",
+      "expected_task": false,
+      "peer": {
+        "decision": "ignore",
+        "assignee": "unknown",
+        "intent": "conversation"
+      },
+      "owner": {
+        "decision": "ignore",
+        "assignee": "unknown",
+        "intent": "conversation"
+      }
+    }
+  ]
+}

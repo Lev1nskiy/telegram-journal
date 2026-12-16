@@ -235,7 +235,25 @@ class Temporal:
 def temporal(text, stamp, zone="Europe/Moscow"):
     from dataclasses import replace
     from russian_time import rewrite
-    value = rewrite(normalize(text))
+    original = text if isinstance(text, str) else ""
+    normalized = normalize(original)
+    conditional = re.search(
+        r"\b(?:если|при условии|как получится|если успею|если сможешь|"
+        r"если будет возможность|если не против|если выйдет|если получится)\b",
+        normalized,
+    )
+    if conditional and re.search(
+        r"\b(?:сегодня|завтра|послезавтра|через|утр\w*|вечер\w*|днем|дня|ночи|"
+        r"понедельник\w*|вторник\w*|сред[уы]|четверг\w*|пятниц\w*|суббот\w*|"
+        r"воскресень\w*|недел\w*|месяц\w*|час\w*|минут\w*|\d{1,2}:\d{2})\b",
+        normalized,
+    ):
+        return Temporal(
+            precision="conditional",
+            expression=conditional[0],
+            label="Условный срок — уточни дату и время",
+        )
+    value = rewrite(normalized)
     if value.reason:
         return Temporal(precision=value.reason, expression='  '.join(value.expressions),
                         label='Уточни время: ' + ', '.join(value.expressions))
@@ -255,6 +273,25 @@ def _temporal(text, stamp, zone="Europe/Moscow"):
     period_days = 0
     next_week = "на следующей неделе" in t
     number = r"(?:\d{1,3}|" + "|".join(sorted(NUMBERS, key=len, reverse=True)) + ")"
+    within = re.search(
+        r"\bв течение\s+(получаса|часа|дня|недели|"
+        + number
+        + r"\s+(?:минут\w*|мин|час\w*|ч|дн\w*|день|недел\w*))",
+        t,
+    )
+    if within:
+        v = within[1]
+        if v in ("получаса", "часа", "дня", "недели"):
+            delta = {"получаса": 1800, "часа": 3600, "дня": 86400, "недели": 604800}[v]
+        else:
+            amount, unit = v.rsplit(maxsplit=1)
+            n = int(amount) if amount.isdigit() else NUMBERS[amount]
+            delta = n * (60 if unit.startswith("мин") else 3600 if unit.startswith(("час", "ч"))
+                         else 604800 if unit.startswith("недел") else 86400)
+        return Temporal(
+            int(stamp + delta), precision="approximate",
+            expression=within[0], label=within[0] + " (примерно)",
+        )
     relative = re.search(
         r"через\s+(полчаса|неделю|час|минуту|несколько дней|"
         + number
@@ -337,7 +374,77 @@ def _temporal(text, stamp, zone="Europe/Moscow"):
     if "в начале следующего месяца" in t:
         target = (now.date().replace(day=28) + timedelta(days=4)).replace(day=1)
         hits.append("в начале следующего месяца")
+    end_week = re.search(r"\b(?:до|к) конца (?:этой )?недели\b", t)
+    if end_week:
+        target = now.date() + timedelta(days=(6 - now.weekday()) % 7)
+        hits.append(end_week[0])
     calendar_day = bool(hits)
+    # Explicit ranges («с 10:00 до 12:00», «между 14 и 16») must not be
+    # rejected as two competing deadlines.
+    range_match = re.search(
+        r"\b(?:с|со|между)\s+([0-2]?\d(?::[0-5]\d)?|" + number + r")"
+        r"(?:\s+(утра|дня|вечера|ночи))?\s+(?:до|по|и|[-–])\s+"
+        r"([0-2]?\d(?::[0-5]\d)?|" + number + r")"
+        r"(?:\s+(утра|дня|вечера|ночи))?\b",
+        t,
+    )
+    if range_match:
+        global_periods = set(re.findall(r"\b(утра|дня|вечера|ночи)\b", t))
+        global_period = next(iter(global_periods)) if len(global_periods) == 1 else None
+
+        def endpoint(raw, period):
+            explicit_clock = ":" in raw
+            if explicit_clock:
+                hh, mm = map(int, raw.split(":"))
+            else:
+                hh = int(raw) if raw.isdigit() else NUMBERS.get(raw)
+                mm = 0
+            if hh is None or not 0 <= hh <= 23 or not 0 <= mm < 60:
+                return None
+            p = period or global_period
+            if p in ("дня", "вечера") and hh < 12:
+                hh += 12
+            if p == "ночи" and hh == 12:
+                hh = 0
+            # Morning/evening is not guessed from a day alone for spoken
+            # hours; an explicit HH:MM already carries its own clock.
+            if not p and not explicit_clock and 1 <= hh <= 11:
+                return None
+            return hh, mm
+
+        start_hm = endpoint(range_match[1], range_match[2])
+        end_hm = endpoint(range_match[3], range_match[4])
+        if start_hm is None or end_hm is None:
+            return Temporal(precision="unknown", expression=range_match[0],
+                            label=range_match[0] + " — уточни время")
+        try:
+            tzinfo = ZoneInfo(zone)
+            start_local = datetime.combine(target, datetime.min.time(), tzinfo).replace(
+                hour=start_hm[0], minute=start_hm[1])
+            end_local = datetime.combine(target, datetime.min.time(), tzinfo).replace(
+                hour=end_hm[0], minute=end_hm[1])
+            if not calendar_day and int(start_local.timestamp()) <= stamp:
+                start_local += timedelta(days=1)
+                end_local += timedelta(days=1)
+            if int(end_local.timestamp()) <= int(start_local.timestamp()):
+                if end_hm[0] <= start_hm[0]:
+                    end_local += timedelta(days=1)
+                else:
+                    return Temporal(precision="invalid", expression=range_match[0],
+                                    label="Некорректный диапазон времени")
+            if (datetime.fromtimestamp(start_local.timestamp(), tzinfo).replace(tzinfo=None)
+                    != start_local.replace(tzinfo=None)
+                    or datetime.fromtimestamp(end_local.timestamp(), tzinfo).replace(tzinfo=None)
+                    != end_local.replace(tzinfo=None)):
+                return Temporal(precision="invalid", label="Время отсутствует в выбранном часовом поясе")
+        except (OverflowError, ValueError, OSError):
+            return Temporal(precision="invalid", expression=range_match[0],
+                            label="Некорректный диапазон времени")
+        label = (start_local.strftime("%d.%m.%Y %H:%M") + "–"
+                 + (end_local.strftime("%H:%M") if end_local.date() == start_local.date()
+                    else end_local.strftime("%d.%m.%Y %H:%M")) + " (диапазон)")
+        return Temporal(int(start_local.timestamp()), int(end_local.timestamp()),
+                        "interval", range_match[0], label)
     clocks = list(re.finditer(r"(?<!\d)([0-2]?\d):([0-5]\d)(?!\d)", t))
     if re.search(r"\b\d{1,2}:\d{2}\b", t) and not clocks:
         return Temporal(precision="invalid", label="Некорректное время")
@@ -484,6 +591,14 @@ QUESTION_WORDS = {
     "откуда",
     "как",
     "сколько",
+    "скок",
+    "какой",
+    "какая",
+    "какое",
+    "какие",
+    "какую",
+    "каком",
+    "чего",
     "кто",
     "что",
     "разве",
@@ -634,6 +749,12 @@ def classify_rules(text, role, confirmed=False):
         return Decision(
             intent="question", reason="asking about status, not changing it"
         )
+    if re.search(
+        r"\bне\s+(?:надо|нужно)\b(?:\s+[а-яa-z0-9]+){0,3}\s+"
+        r"(?:отменять|переносить|делать|звонить|писать|отправлять|идти|ехать|покупать|платить)\b",
+        t,
+    ):
+        return Decision(intent="negation", reason="negative instruction")
     if CANCEL.search(t):
         return Decision("cancel", confidence=0.95, decision="context")
     if DONE.search(t):
@@ -665,10 +786,12 @@ def classify_rules(text, role, confirmed=False):
     if re.search(r"\bне\s+(?!забудь|забыть|позднее)", negative_text):
         return Decision(intent="negation", reason="negative")
     if re.search(
-        r"\b(?:он|она|они|ему|ей|петя|вася)\s+(?:долж\w*|будет|сделает|отправит)", t
+        r"\b(?:он|она|они|ему|ей|им|петя|вася)\b(?:\s+[а-яa-z-]+){0,2}\s+"
+        r"(?:долж\w*|обязан\w*|нужно|надо|необходимо|будет|сделает|отправит|позвонит)",
+        t,
     ):
         return Decision(intent="third_party", assignee="third_party")
-    tokens = re.findall(r"[а-яa-z]+", t)[:80]
+    tokens = re.findall(r"[а-яa-z]+(?:-(?:нибудь|либо|то))?", t)[:80]
     content_tokens=[v for v in tokens if v not in FILLERS and v not in ('ну','короче')]
     if content_tokens and content_tokens[0] in QUESTION_WORDS:
         return Decision(intent='question',reason='WH_QUESTION_NOT_ASSIGNMENT')
@@ -797,6 +920,14 @@ def action_text(text, when):
         t,
         flags=re.I,
     )
+    # Remove a date preposition left after expression stripping («до пятницы»
+    # -> «до» + action). This never touches a verb prefix.
+    t = re.sub(
+        r"^\s*(?:до|к|ко|в|во|на|через|после|перед|около|не\s+раньше|не\s+позднее)\s+",
+        "",
+        t,
+        flags=re.I,
+    )
     return re.sub(r"\s+", " ", t).strip(" ,.!?;:-")[:400] or text.strip()[:400]
 
 
@@ -855,8 +986,13 @@ def _classify_candidate(text, role, confirmed=False):
 
 
 def classify(text, role, confirmed=False, mode="balanced"):
+    """2.5.6: user-facing sensitivity modes are removed; behaviour is uniform.
+
+    The ``mode`` argument stays accepted for API/backward compatibility only and
+    never changes admission.  Unknown values cannot widen or narrow the gate.
+    """
     from memory_eligibility import eligibility
 
     from memory_v5 import refine
-    decision = eligibility(text, role, _classify_candidate(text, role, confirmed), mode, confirmed)
-    return refine(text, role, decision, mode, confirmed)
+    decision = eligibility(text, role, _classify_candidate(text, role, confirmed), "uniform", confirmed)
+    return refine(text, role, decision, "uniform", confirmed)

@@ -1,0 +1,100 @@
+{"group": "antispam:0", "id": "ASP-0001", "kind": "replay_same_mid", "replays": 3, "split": "development", "text": "Купи молоко"}
+{"group": "antispam:1", "id": "ASP-0002", "kind": "restart_replay", "split": "development", "text": "Проверь сервер"}
+{"group": "antispam:2", "id": "ASP-0003", "kind": "multi_action_replay", "split": "development", "text": "Купи молоко; проверь сервер; отправь отчёт"}
+{"group": "antispam:3", "id": "ASP-0004", "kind": "silent_candidate", "split": "development", "text": "Давай завтра созвонимся"}
+{"group": "antispam:4", "id": "ASP-0005", "kind": "overdue_once", "split": "development", "text": "Оплати интернет через минуту"}
+{"group": "antispam:5", "id": "ASP-0006", "kind": "protected_ignored", "split": "development", "text": "Позвони врачу"}
+{"group": "antispam:6", "id": "ASP-0007", "kind": "uncertain_ignored", "split": "development", "text": "Может, завтра сделаю"}
+{"group": "antispam:7", "id": "ASP-0008", "kind": "group_key", "split": "development", "text": "Купи молоко; проверь сервер"}
+{"group": "antispam:8", "id": "ASP-0009", "kind": "duplicate_text_different_mid", "split": "development", "text": "Сделай презентацию"}
+{"group": "antispam:9", "id": "ASP-0010", "kind": "voice_replay", "split": "development", "text": "Загрузи таблицу"}
+{"group": "antispam:0", "id": "ASP-0011", "kind": "replay_same_mid", "replays": 3, "split": "development", "text": "Купи молоко"}
+{"group": "antispam:1", "id": "ASP-0012", "kind": "restart_replay", "split": "development", "text": "Проверь сервер"}
+{"group": "antispam:2", "id": "ASP-0013", "kind": "multi_action_replay", "split": "calibration", "text": "Купи молоко; проверь сервер; отправь отчёт"}
+{"group": "antispam:3", "id": "ASP-0014", "kind": "silent_candidate", "split": "calibration", "text": "Давай завтра созвонимся"}
+{"group": "antispam:4", "id": "ASP-0015", "kind": "overdue_once", "split": "calibration", "text": "Оплати интернет через минуту"}
+{"group": "antispam:5", "id": "ASP-0016", "kind": "protected_ignored", "split": "calibration", "text": "Позвони врачу"}
+{"group": "antispam:6", "id": "ASP-0017", "kind": "uncertain_ignored", "split": "calibration", "text": "Может, завтра сделаю"}
+{"group": "antispam:7", "id": "ASP-0018", "kind": "group_key", "split": "calibration", "text": "Купи молоко; проверь сервер"}
+{"group": "antispam:8", "id": "ASP-0019", "kind": "duplicate_text_different_mid", "split": "calibration", "text": "Сделай презентацию"}
+{"group": "antispam:9", "id": "ASP-0020", "kind": "voice_replay", "split": "calibration", "text": "Загрузи таблицу"}
+{"group": "antispam:0", "id": "ASP-0021", "kind": "replay_same_mid", "replays": 3, "split": "calibration", "text": "Купи молоко"}
+{"group": "antispam:1", "id": "ASP-0022", "kind": "restart_replay", "split": "calibration", "text": "Проверь сервер"}
+{"group": "antispam:2", "id": "ASP-0023", "kind": "multi_action_replay", "split": "calibration", "text": "Купи молоко; проверь сервер; отправь отчёт"}
+{"group": "antispam:3", "id": "ASP-0024", "kind": "silent_candidate", "split": "calibration", "text": "Давай завтра созвонимся"}
+{"group": "antispam:4", "id": "ASP-0025", "kind": "overdue_once", "split": "validation", "text": "Оплати интернет через минуту"}
+{"group": "antispam:5", "id": "ASP-0026", "kind": "protected_ignored", "split": "validation", "text": "Позвони врачу"}
+{"group": "antispam:6", "id": "ASP-0027", "kind": "uncertain_ignored", "split": "validation", "text": "Может, завтра сделаю"}
+{"group": "antispam:7", "id": "ASP-0028", "kind": "group_key", "split": "validation", "text": "Купи молоко; проверь сервер"}
+{"group": "antispam:8", "id": "ASP-0029", "kind": "duplicate_text_different_mid", "split": "validation", "text": "Сделай презентацию"}
+{"group": "antispam:9", "id": "ASP-0030", "kind": "voice_replay", "split": "validation", "text": "Загрузи таблицу"}
+{"group": "antispam:0", "id": "ASP-0031", "kind": "replay_same_mid", "replays": 3, "split": "validation", "text": "Купи молоко"}
+{"group": "antispam:1", "id": "ASP-0032", "kind": "restart_replay", "split": "validation", "text": "Проверь сервер"}
+{"group": "antispam:2", "id": "ASP-0033", "kind": "multi_action_replay", "split": "validation", "text": "Купи молоко; проверь сервер; отправь отчёт"}
+{"group": "antispam:3", "id": "ASP-0034", "kind": "silent_candidate", "split": "validation", "text": "Давай завтра созвонимся"}
+{"group": "antispam:4", "id": "ASP-0035", "kind": "overdue_once", "split": "validation", "text": "Оплати интернет через минуту"}
+{"group": "antispam:5", "id": "ASP-0036", "kind": "protected_ignored", "split": "validation", "text": "Позвони врачу"}
+{"group": "antispam:6", "id": "ASP-0037", "kind": "uncertain_ignored", "split": "held-out", "text": "Может, завтра сделаю"}
+{"group": "antispam:7", "id": "ASP-0038", "kind": "group_key", "split": "held-out", "text": "Купи молоко; проверь сервер"}
+{"group": "antispam:8", "id": "ASP-0039", "kind": "duplicate_text_different_mid", "split": "held-out", "text": "Сделай презентацию"}
+{"group": "antispam:9", "id": "ASP-0040", "kind": "voice_replay", "split": "held-out", "text": "Загрузи таблицу"}
+{"group": "antispam:0", "id": "ASP-0041", "kind": "replay_same_mid", "replays": 3, "split": "held-out", "text": "Купи молоко"}
+{"group": "antispam:1", "id": "ASP-0042", "kind": "restart_replay", "split": "held-out", "text": "Проверь сервер"}
+{"group": "antispam:2", "id": "ASP-0043", "kind": "multi_action_replay", "split": "held-out", "text": "Купи молоко; проверь сервер; отправь отчёт"}
+{"group": "antispam:3", "id": "ASP-0044", "kind": "silent_candidate", "split": "held-out", "text": "Давай завтра созвонимся"}
+{"group": "antispam:4", "id": "ASP-0045", "kind": "overdue_once", "split": "held-out", "text": "Оплати интернет через минуту"}
+{"group": "antispam:5", "id": "ASP-0046", "kind": "protected_ignored", "split": "held-out", "text": "Позвони врачу"}
+{"group": "antispam:6", "id": "ASP-0047", "kind": "uncertain_ignored", "split": "held-out", "text": "Может, завтра сделаю"}
+{"group": "antispam:7", "id": "ASP-0048", "kind": "group_key", "split": "held-out", "text": "Купи молоко; проверь сервер"}
+{"group": "antispam:8", "id": "ASP-0049", "kind": "duplicate_text_different_mid", "split": "development", "text": "Сделай презентацию"}
+{"group": "antispam:9", "id": "ASP-0050", "kind": "voice_replay", "split": "development", "text": "Загрузи таблицу"}
+{"group": "antispam:0", "id": "ASP-0051", "kind": "replay_same_mid", "replays": 3, "split": "development", "text": "Купи молоко"}
+{"group": "antispam:1", "id": "ASP-0052", "kind": "restart_replay", "split": "development", "text": "Проверь сервер"}
+{"group": "antispam:2", "id": "ASP-0053", "kind": "multi_action_replay", "split": "development", "text": "Купи молоко; проверь сервер; отправь отчёт"}
+{"group": "antispam:3", "id": "ASP-0054", "kind": "silent_candidate", "split": "development", "text": "Давай завтра созвонимся"}
+{"group": "antispam:4", "id": "ASP-0055", "kind": "overdue_once", "split": "development", "text": "Оплати интернет через минуту"}
+{"group": "antispam:5", "id": "ASP-0056", "kind": "protected_ignored", "split": "development", "text": "Позвони врачу"}
+{"group": "antispam:6", "id": "ASP-0057", "kind": "uncertain_ignored", "split": "development", "text": "Может, завтра сделаю"}
+{"group": "antispam:7", "id": "ASP-0058", "kind": "group_key", "split": "development", "text": "Купи молоко; проверь сервер"}
+{"group": "antispam:8", "id": "ASP-0059", "kind": "duplicate_text_different_mid", "split": "development", "text": "Сделай презентацию"}
+{"group": "antispam:9", "id": "ASP-0060", "kind": "voice_replay", "split": "development", "text": "Загрузи таблицу"}
+{"group": "antispam:0", "id": "ASP-0061", "kind": "replay_same_mid", "replays": 3, "split": "calibration", "text": "Купи молоко"}
+{"group": "antispam:1", "id": "ASP-0062", "kind": "restart_replay", "split": "calibration", "text": "Проверь сервер"}
+{"group": "antispam:2", "id": "ASP-0063", "kind": "multi_action_replay", "split": "calibration", "text": "Купи молоко; проверь сервер; отправь отчёт"}
+{"group": "antispam:3", "id": "ASP-0064", "kind": "silent_candidate", "split": "calibration", "text": "Давай завтра созвонимся"}
+{"group": "antispam:4", "id": "ASP-0065", "kind": "overdue_once", "split": "calibration", "text": "Оплати интернет через минуту"}
+{"group": "antispam:5", "id": "ASP-0066", "kind": "protected_ignored", "split": "calibration", "text": "Позвони врачу"}
+{"group": "antispam:6", "id": "ASP-0067", "kind": "uncertain_ignored", "split": "calibration", "text": "Может, завтра сделаю"}
+{"group": "antispam:7", "id": "ASP-0068", "kind": "group_key", "split": "calibration", "text": "Купи молоко; проверь сервер"}
+{"group": "antispam:8", "id": "ASP-0069", "kind": "duplicate_text_different_mid", "split": "calibration", "text": "Сделай презентацию"}
+{"group": "antispam:9", "id": "ASP-0070", "kind": "voice_replay", "split": "calibration", "text": "Загрузи таблицу"}
+{"group": "antispam:0", "id": "ASP-0071", "kind": "replay_same_mid", "replays": 3, "split": "calibration", "text": "Купи молоко"}
+{"group": "antispam:1", "id": "ASP-0072", "kind": "restart_replay", "split": "calibration", "text": "Проверь сервер"}
+{"group": "antispam:2", "id": "ASP-0073", "kind": "multi_action_replay", "split": "validation", "text": "Купи молоко; проверь сервер; отправь отчёт"}
+{"group": "antispam:3", "id": "ASP-0074", "kind": "silent_candidate", "split": "validation", "text": "Давай завтра созвонимся"}
+{"group": "antispam:4", "id": "ASP-0075", "kind": "overdue_once", "split": "validation", "text": "Оплати интернет через минуту"}
+{"group": "antispam:5", "id": "ASP-0076", "kind": "protected_ignored", "split": "validation", "text": "Позвони врачу"}
+{"group": "antispam:6", "id": "ASP-0077", "kind": "uncertain_ignored", "split": "validation", "text": "Может, завтра сделаю"}
+{"group": "antispam:7", "id": "ASP-0078", "kind": "group_key", "split": "validation", "text": "Купи молоко; проверь сервер"}
+{"group": "antispam:8", "id": "ASP-0079", "kind": "duplicate_text_different_mid", "split": "validation", "text": "Сделай презентацию"}
+{"group": "antispam:9", "id": "ASP-0080", "kind": "voice_replay", "split": "validation", "text": "Загрузи таблицу"}
+{"group": "antispam:0", "id": "ASP-0081", "kind": "replay_same_mid", "replays": 3, "split": "validation", "text": "Купи молоко"}
+{"group": "antispam:1", "id": "ASP-0082", "kind": "restart_replay", "split": "validation", "text": "Проверь сервер"}
+{"group": "antispam:2", "id": "ASP-0083", "kind": "multi_action_replay", "split": "validation", "text": "Купи молоко; проверь сервер; отправь отчёт"}
+{"group": "antispam:3", "id": "ASP-0084", "kind": "silent_candidate", "split": "validation", "text": "Давай завтра созвонимся"}
+{"group": "antispam:4", "id": "ASP-0085", "kind": "overdue_once", "split": "held-out", "text": "Оплати интернет через минуту"}
+{"group": "antispam:5", "id": "ASP-0086", "kind": "protected_ignored", "split": "held-out", "text": "Позвони врачу"}
+{"group": "antispam:6", "id": "ASP-0087", "kind": "uncertain_ignored", "split": "held-out", "text": "Может, завтра сделаю"}
+{"group": "antispam:7", "id": "ASP-0088", "kind": "group_key", "split": "held-out", "text": "Купи молоко; проверь сервер"}
+{"group": "antispam:8", "id": "ASP-0089", "kind": "duplicate_text_different_mid", "split": "held-out", "text": "Сделай презентацию"}
+{"group": "antispam:9", "id": "ASP-0090", "kind": "voice_replay", "split": "held-out", "text": "Загрузи таблицу"}
+{"group": "antispam:0", "id": "ASP-0091", "kind": "replay_same_mid", "replays": 3, "split": "held-out", "text": "Купи молоко"}
+{"group": "antispam:1", "id": "ASP-0092", "kind": "restart_replay", "split": "held-out", "text": "Проверь сервер"}
+{"group": "antispam:2", "id": "ASP-0093", "kind": "multi_action_replay", "split": "held-out", "text": "Купи молоко; проверь сервер; отправь отчёт"}
+{"group": "antispam:3", "id": "ASP-0094", "kind": "silent_candidate", "split": "held-out", "text": "Давай завтра созвонимся"}
+{"group": "antispam:4", "id": "ASP-0095", "kind": "overdue_once", "split": "held-out", "text": "Оплати интернет через минуту"}
+{"group": "antispam:5", "id": "ASP-0096", "kind": "protected_ignored", "split": "held-out", "text": "Позвони врачу"}
+{"group": "antispam:6", "id": "ASP-0097", "kind": "uncertain_ignored", "split": "development", "text": "Может, завтра сделаю"}
+{"group": "antispam:7", "id": "ASP-0098", "kind": "group_key", "split": "development", "text": "Купи молоко; проверь сервер"}
+{"group": "antispam:8", "id": "ASP-0099", "kind": "duplicate_text_different_mid", "split": "development", "text": "Сделай презентацию"}
+{"group": "antispam:9", "id": "ASP-0100", "kind": "voice_replay", "split": "development", "text": "Загрузи таблицу"}

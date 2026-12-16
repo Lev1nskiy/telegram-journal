@@ -96,7 +96,9 @@ class CrossMessageContext:
 
  def record(self,kind,pending=False):
   mid=self.msg['message_id'];self.state['events']=[e for e in self.state['events'] if e['mid']!=mid]
-  event={'mid':mid,'date':self.msg['date'],'author':self.msg['from']['id'],'kind':kind}
+  author=self.msg['from']['id']
+  event={'mid':mid,'date':self.msg['date'],'author':author,'kind':kind,
+         'recipient':self.owner if author!=self.owner else self.chat}
   if pending:
    event['message']={k:self.msg[k] for k in ('message_id','date','text','chat','from','business_connection_id','source_type','reply_to_message','audio_duration') if k in self.msg}
    if self.msg.get('reply_to_message'):

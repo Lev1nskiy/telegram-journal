@@ -83,7 +83,8 @@ class AutomaticCoreTest(unittest.TestCase):
     def test_command_menu_does_not_require_module_toggles(self):
         names={c.name for c in COMMANDS}
         self.assertFalse(names & {'memory_on','memory_off','voice_on','voice_off'})
-        self.assertTrue({'start','voice_status','memory_mode','tasks','reminders'} <= names)
+        self.assertTrue({'start','voice_status','tasks','tasks_clear','reminders'} <= names)
+        self.assertNotIn('memory_mode', names)
         self.f.command('/start')
         self.assertFalse(any(p.get('reply_markup') for _,p in self.f.jobs()))
 

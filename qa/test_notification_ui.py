@@ -124,37 +124,37 @@ class UIIntegrationTest(unittest.TestCase):
         self.assertEqual(f.store.ui.mode(11),'inline');self.assertEqual([m for m,p in f.jobs()],['answerCallbackQuery'])
     def test_revoke_purges_card_and_multi_dialog_task_queue(self):
         f=self.fixture();f.send('Купи молоко');f.send('Оплати счёт',chat=33,sender=33);f.clear();f.command('/tasks')
-        data=self.key(f,'Действия');self.assertIn('Купи',repr(f.jobs()));f.command('/archive_delete 22')
+        data=self.key(f,'Подробнее');self.assertIn('Купи',repr(f.jobs()));f.command('/archive_delete 22')
         self.assertNotIn('Купи',repr(f.jobs()));f.clear();self.query(f,data)
         self.assertNotIn('Купи',repr(f.jobs()))
     def test_task_action_preserves_id_updates_counters_and_no_duplicate(self):
         f=self.fixture();f.send('Купи молоко');ident=f.tasks()[0]['id'];f.clear();f.command('/tasks')
-        data=self.key(f,'Действия');f.clear();self.query(f,data);done=self.key(f,'Выполнить');f.clear();self.query(f,done)
+        data=self.key(f,'Подробнее');f.clear();self.query(f,data);done=self.key(f,'Выполнено');f.clear();self.query(f,done)
         self.assertEqual(f.tasks()[0]['id'],ident);self.assertEqual(f.tasks()[0]['status'],'COMPLETED')
         self.assertIn('Активных: 0',f.jobs()[0][1]['text']);self.assertEqual([m for m,p in f.jobs()],['editMessageText','answerCallbackQuery'])
         f.clear();self.query(f,done);self.assertEqual(f.tasks()[0]['status'],'COMPLETED');self.assertEqual(len(f.jobs()),1)
     def test_snooze_changes_scheduler_once(self):
-        f=self.fixture();f.send('Купи молоко');f.clear();f.command('/tasks');self.query(f,self.key(f,'Действия'))
+        f=self.fixture();f.send('Купи молоко');f.clear();f.command('/tasks');self.query(f,self.key(f,'Подробнее'))
         action=self.key(f,'Отложить');f.clear();self.query(f,action);due=f.tasks()[0]['due']
         self.assertEqual(due,f.now+3600);self.assertEqual(f.store.get('memory_pending',11)[0]['due'],due)
         self.query(f,action);self.assertEqual(f.tasks()[0]['due'],due)
     def test_edit_flow_edits_existing_card_and_preserves_task_identity(self):
         f=self.fixture();f.send('Купи молоко');ident=f.tasks()[0]['id'];f.clear();f.command('/tasks')
-        self.query(f,self.key(f,'Действия'));self.query(f,self.key(f,'Изменить'));f.clear();f.command('Купи молоко и хлеб')
+        self.query(f,self.key(f,'Подробнее'));self.query(f,self.key(f,'Изменить'));f.clear();f.command('Купи молоко и хлеб')
         self.assertEqual(f.tasks()[0]['body'],'Купи молоко и хлеб');self.assertEqual(f.tasks()[0]['id'],ident)
         self.assertEqual([m for m,p in f.jobs()],['editMessageText'])
     def test_due_input_without_prefix_preserves_body_and_scheduler(self):
-        f=self.fixture();f.send('Купи молоко');body=f.tasks()[0]['body'];self.query(f,self.key(f,'Изменить срок'));f.clear()
+        f=self.fixture();f.send('Купи молоко');body=f.tasks()[0]['body'];self.query(f,self.key(f,'Подробнее'));self.query(f,self.key(f,'Изменить срок'));f.clear()
         f.command('завтра в 17:00');self.assertEqual(f.tasks()[0]['body'],body);self.assertTrue(f.tasks()[0]['due'])
         self.assertEqual(f.store.get('memory_pending',11)[0]['due'],f.tasks()[0]['due'])
     def test_priority_and_category_are_explicit_user_fields(self):
-        f=self.fixture();f.send('Купи молоко');f.command('/tasks');self.query(f,self.key(f,'Действия'));self.query(f,self.key(f,'Изменить'))
+        f=self.fixture();f.send('Купи молоко');f.command('/tasks');self.query(f,self.key(f,'Подробнее'));self.query(f,self.key(f,'Изменить'))
         f.command('приоритет: высокий');self.assertEqual(f.tasks()[0]['priority'],'high');self.assertIn('🔴',f.jobs()[-1][1]['text'])
-        self.query(f,self.key(f,'Действия'));self.query(f,self.key(f,'Изменить'));f.command('категория: Быт')
+        self.query(f,self.key(f,'Подробнее'));self.query(f,self.key(f,'Изменить'));f.command('категория: Быт')
         self.assertEqual(f.tasks()[0]['category'],'Быт');self.assertIn('Быт',f.jobs()[-1][1]['text'])
     def test_owner_can_correct_assignee_without_altering_the_task_or_due(self):
         f=self.fixture();f.send('Купи молоко завтра');before=f.tasks()[0];f.command('/tasks')
-        self.query(f,self.key(f,'Действия'));self.query(f,self.key(f,'Изменить'))
+        self.query(f,self.key(f,'Подробнее'));self.query(f,self.key(f,'Изменить'))
         f.command('исполнитель: неизвестный')
         self.assertEqual(f.tasks()[0],before)
         f.clear();f.command('Исполнитель: собеседник');after=f.tasks()[0]
@@ -162,18 +162,18 @@ class UIIntegrationTest(unittest.TestCase):
         self.assertEqual((after['assignee'],after['feedback']),('peer','assignee_corrected_by_user'))
         self.assertEqual(after['revision'],before['revision']+1)
         self.assertEqual([method for method,_ in f.jobs()],['editMessageText'])
-        self.query(f,self.key(f,'Действия'));self.assertIn('Исполнитель: собеседник',f.jobs()[-2][1]['text'])
+        self.query(f,self.key(f,'Подробнее'));self.assertIn('Исполнитель: собеседник',f.jobs()[-2][1]['text'])
     def test_explicit_feedback_cannot_be_replayed_or_submitted_by_a_peer(self):
         f=self.fixture();f.send('Купи молоко');f.command('/tasks')
-        self.query(f,self.key(f,'Действия'));correct=self.key(f,'Верно')
+        self.query(f,self.key(f,'Подробнее'));correct=self.key(f,'Верно')
         self.query(f,correct,owner=22);self.assertIsNone(f.tasks()[0].get('feedback'))
         self.query(f,correct)
         self.assertEqual(f.tasks()[0]['feedback'],'correct_by_user')
-        self.query(f,self.key(f,'Действия'));wrong=self.key(f,'Это не задача')
+        self.query(f,self.key(f,'Подробнее'));wrong=self.key(f,'Это не задача')
         self.query(f,wrong);self.query(f,wrong)
-        self.assertEqual(f.tasks()[0]['status'],'CANCELLED')
-        self.assertEqual(f.tasks()[0]['feedback'],'misclassified')
+        self.assertEqual(f.tasks(),[])
         self.assertEqual(f.store.get('memory_false_positives',11),1)
+        self.assertIn('deleted_false_positive',f.store.memory.diagnostics(11))
     def test_queued_ui_metadata_removed_in_async_build_and_invalid_after_disconnect(self):
         from journal_runtime import Runtime, Metrics
         from types import SimpleNamespace
@@ -232,7 +232,7 @@ class UIIntegrationTest(unittest.TestCase):
         f.command('/archive_delete 22');f.clear();f.command('/tasks');self.query(f,self.key(f,'Файлы'))
         self.assertNotIn('Тестовое вложение',repr(f.jobs()))
     def test_callback_bytes_and_help_registry(self):
-        f=self.fixture();f.send('Купи молоко');f.command('/tasks');self.query(f,self.key(f,'Действия'))
+        f=self.fixture();f.send('Купи молоко');f.command('/tasks');self.query(f,self.key(f,'Подробнее'))
         for method,payload in f.jobs():
             for row in payload.get('reply_markup',{}).get('inline_keyboard',[]):
                 for item in row:self.assertLessEqual(len(item['callback_data'].encode()),64)

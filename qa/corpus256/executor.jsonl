@@ -1,0 +1,300 @@
+{"expected_executor": "OWNER", "group": "executor:OWNER:0", "id": "EXE-0001", "role": "owner", "split": "development", "text": "Я завтра отправлю отчёт"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:0", "id": "EXE-0002", "role": "peer", "split": "development", "text": "Я завтра отправлю отчёт"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:0", "id": "EXE-0003", "role": "peer", "split": "development", "text": "Давай завтра созвонимся"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:0", "id": "EXE-0004", "role": "peer", "split": "development", "text": "Он должен отправить документы"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:0", "id": "EXE-0005", "role": "peer", "split": "development", "text": "Завтра нужно отправить презентацию"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:1", "id": "EXE-0006", "role": "peer", "split": "development", "text": "Напомни мне завтра оплатить счёт"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:1", "id": "EXE-0007", "role": "owner", "split": "development", "text": "Завтра отправь документы"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:1", "id": "EXE-0008", "role": "peer", "split": "development", "text": "Давай завтра созвонимся в 18:00"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:1", "id": "EXE-0009", "role": "peer", "split": "development", "text": "Она должна проверить сервер"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:1", "id": "EXE-0010", "role": "peer", "split": "development", "text": "В пятницу надо подготовить отчёт"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:2", "id": "EXE-0011", "role": "peer", "split": "development", "text": "Завтра подготовь отчёт"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:2", "id": "EXE-0012", "role": "peer", "split": "development", "text": "Я завтра проверю сервер"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:2", "id": "EXE-0013", "role": "peer", "split": "development", "text": "Встретимся в пятницу в 18:00"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:2", "id": "EXE-0014", "role": "peer", "split": "development", "text": "Они должны подготовить отчёт"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:2", "id": "EXE-0015", "role": "peer", "split": "development", "text": "Завтра необходимо проверить сервер"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:3", "id": "EXE-0016", "role": "peer", "split": "development", "text": "Купи молоко завтра"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:3", "id": "EXE-0017", "role": "owner", "split": "development", "text": "Завтра купи молоко"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:3", "id": "EXE-0018", "role": "peer", "split": "development", "text": "Давай закажем билеты на субботу"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:3", "id": "EXE-0019", "role": "peer", "split": "development", "text": "Ему нужно оплатить счёт"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:3", "id": "EXE-0020", "role": "peer", "split": "development", "text": "Вечером нужно оплатить интернет"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:4", "id": "EXE-0021", "role": "owner", "split": "development", "text": "Я завтра позвоню преподавателю"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:4", "id": "EXE-0022", "role": "peer", "split": "development", "text": "Я завтра позвоню преподавателю"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:4", "id": "EXE-0023", "role": "peer", "split": "development", "text": "Нам нужно подготовить презентацию до среды"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:4", "id": "EXE-0024", "role": "peer", "split": "development", "text": "Ей необходимо передать документы завтра"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:4", "id": "EXE-0025", "role": "peer", "split": "development", "text": "До пятницы нужно подписать договор"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:5", "id": "EXE-0026", "role": "peer", "split": "calibration", "text": "Напомни мне завтра забрать заказ"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:5", "id": "EXE-0027", "role": "owner", "split": "calibration", "text": "Завтра забери посылку"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:5", "id": "EXE-0028", "role": "peer", "split": "calibration", "text": "Мы договорились вместе проверить смету завтра"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:5", "id": "EXE-0029", "role": "peer", "split": "calibration", "text": "Им надо закончить отчёт вечером"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:5", "id": "EXE-0030", "role": "peer", "split": "calibration", "text": "Через час надо позвонить врачу"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:0", "id": "EXE-0031", "role": "peer", "split": "calibration", "text": "Завтра позвони преподавателю"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:0", "id": "EXE-0032", "role": "peer", "split": "calibration", "text": "Я завтра отправлю отчёт"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:0", "id": "EXE-0033", "role": "peer", "split": "calibration", "text": "Слушай, давай завтра созвонимся"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:0", "id": "EXE-0034", "role": "peer", "split": "calibration", "text": "Петя должен забрать заказ"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:0", "id": "EXE-0035", "role": "peer", "split": "calibration", "text": "Короче, завтра нужно отправить презентацию"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:1", "id": "EXE-0036", "role": "peer", "split": "calibration", "text": "Напиши коллеге завтра"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:1", "id": "EXE-0037", "role": "owner", "split": "calibration", "text": "Завтра напиши коллеге"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:1", "id": "EXE-0038", "role": "peer", "split": "calibration", "text": "Слушай, давай завтра созвонимся в 18:00"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:1", "id": "EXE-0039", "role": "peer", "split": "calibration", "text": "Вася обязан подписать договор"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:1", "id": "EXE-0040", "role": "peer", "split": "calibration", "text": "Короче, в пятницу надо подготовить отчёт"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:2", "id": "EXE-0041", "role": "owner", "split": "calibration", "text": "Я завтра проверю сервер"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:2", "id": "EXE-0042", "role": "peer", "split": "calibration", "text": "Я завтра проверю сервер"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:2", "id": "EXE-0043", "role": "peer", "split": "calibration", "text": "Слушай, встретимся в пятницу в 18:00"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:2", "id": "EXE-0044", "role": "peer", "split": "calibration", "text": "Кстати, он должен отправить документы"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:2", "id": "EXE-0045", "role": "peer", "split": "calibration", "text": "Короче, завтра необходимо проверить сервер"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:3", "id": "EXE-0046", "role": "peer", "split": "calibration", "text": "Напомни мне завтра проверить смету"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:3", "id": "EXE-0047", "role": "owner", "split": "calibration", "text": "Завтра подпиши акт"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:3", "id": "EXE-0048", "role": "peer", "split": "calibration", "text": "Слушай, давай закажем билеты на субботу"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:3", "id": "EXE-0049", "role": "peer", "split": "calibration", "text": "Кстати, она должна проверить сервер"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:3", "id": "EXE-0050", "role": "peer", "split": "calibration", "text": "Короче, вечером нужно оплатить интернет"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:4", "id": "EXE-0051", "role": "peer", "split": "validation", "text": "Завтра проверь сервер"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:4", "id": "EXE-0052", "role": "peer", "split": "validation", "text": "Я завтра позвоню преподавателю"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:4", "id": "EXE-0053", "role": "peer", "split": "validation", "text": "Слушай, нам нужно подготовить презентацию до среды"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:4", "id": "EXE-0054", "role": "peer", "split": "validation", "text": "Кстати, они должны подготовить отчёт"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:4", "id": "EXE-0055", "role": "peer", "split": "validation", "text": "Короче, до пятницы нужно подписать договор"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:5", "id": "EXE-0056", "role": "peer", "split": "validation", "text": "Отправь документы завтра"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:5", "id": "EXE-0057", "role": "owner", "split": "validation", "text": "Завтра отправь документы"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:5", "id": "EXE-0058", "role": "peer", "split": "validation", "text": "Слушай, мы договорились вместе проверить смету завтра"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:5", "id": "EXE-0059", "role": "peer", "split": "validation", "text": "Кстати, ему нужно оплатить счёт"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:5", "id": "EXE-0060", "role": "peer", "split": "validation", "text": "Короче, через час надо позвонить врачу"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:0", "id": "EXE-0061", "role": "owner", "split": "validation", "text": "Я завтра отправлю отчёт"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:0", "id": "EXE-0062", "role": "peer", "split": "validation", "text": "Я завтра отправлю отчёт"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:0", "id": "EXE-0063", "role": "peer", "split": "validation", "text": "Слушай, давай завтра созвонимся"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:0", "id": "EXE-0064", "role": "peer", "split": "validation", "text": "Кстати, ей необходимо передать документы завтра"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:0", "id": "EXE-0065", "role": "peer", "split": "validation", "text": "Короче, завтра нужно отправить презентацию"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:1", "id": "EXE-0066", "role": "peer", "split": "validation", "text": "Напомни мне завтра подготовить отчёт"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:1", "id": "EXE-0067", "role": "owner", "split": "validation", "text": "Завтра купи молоко"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:1", "id": "EXE-0068", "role": "peer", "split": "validation", "text": "Слушай, давай завтра созвонимся в 18:00"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:1", "id": "EXE-0069", "role": "peer", "split": "validation", "text": "Кстати, им надо закончить отчёт вечером"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:1", "id": "EXE-0070", "role": "peer", "split": "validation", "text": "Короче, в пятницу надо подготовить отчёт"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:2", "id": "EXE-0071", "role": "peer", "split": "validation", "text": "Завтра оплати интернет"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:2", "id": "EXE-0072", "role": "peer", "split": "validation", "text": "Я завтра проверю сервер"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:2", "id": "EXE-0073", "role": "peer", "split": "validation", "text": "Слушай, встретимся в пятницу в 18:00"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:2", "id": "EXE-0074", "role": "peer", "split": "validation", "text": "Кстати, петя должен забрать заказ"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:2", "id": "EXE-0075", "role": "peer", "split": "validation", "text": "Короче, завтра необходимо проверить сервер"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:3", "id": "EXE-0076", "role": "peer", "split": "held-out", "text": "Забери посылку завтра"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:3", "id": "EXE-0077", "role": "owner", "split": "held-out", "text": "Завтра забери посылку"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:3", "id": "EXE-0078", "role": "peer", "split": "held-out", "text": "Слушай, давай закажем билеты на субботу"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:3", "id": "EXE-0079", "role": "peer", "split": "held-out", "text": "Кстати, вася обязан подписать договор"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:3", "id": "EXE-0080", "role": "peer", "split": "held-out", "text": "Короче, вечером нужно оплатить интернет"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:4", "id": "EXE-0081", "role": "owner", "split": "held-out", "text": "Я завтра позвоню преподавателю"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:4", "id": "EXE-0082", "role": "peer", "split": "held-out", "text": "Я завтра позвоню преподавателю"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:4", "id": "EXE-0083", "role": "peer", "split": "held-out", "text": "Слушай, нам нужно подготовить презентацию до среды"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:4", "id": "EXE-0084", "role": "peer", "split": "held-out", "text": "Кстати, он должен отправить документы"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:4", "id": "EXE-0085", "role": "peer", "split": "held-out", "text": "Короче, до пятницы нужно подписать договор"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:5", "id": "EXE-0086", "role": "peer", "split": "held-out", "text": "Напомни мне завтра сделать презентацию"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:5", "id": "EXE-0087", "role": "owner", "split": "held-out", "text": "Завтра напиши коллеге"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:5", "id": "EXE-0088", "role": "peer", "split": "held-out", "text": "Слушай, мы договорились вместе проверить смету завтра"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:5", "id": "EXE-0089", "role": "peer", "split": "held-out", "text": "Кстати, она должна проверить сервер"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:5", "id": "EXE-0090", "role": "peer", "split": "held-out", "text": "Короче, через час надо позвонить врачу"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:0", "id": "EXE-0091", "role": "peer", "split": "held-out", "text": "Завтра пришли файл"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:0", "id": "EXE-0092", "role": "peer", "split": "held-out", "text": "Я завтра отправлю отчёт"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:0", "id": "EXE-0093", "role": "peer", "split": "held-out", "text": "Слушай, давай завтра созвонимся"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:0", "id": "EXE-0094", "role": "peer", "split": "held-out", "text": "Кстати, они должны подготовить отчёт"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:0", "id": "EXE-0095", "role": "peer", "split": "held-out", "text": "Короче, завтра нужно отправить презентацию"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:1", "id": "EXE-0096", "role": "peer", "split": "held-out", "text": "Подпиши акт завтра"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:1", "id": "EXE-0097", "role": "owner", "split": "held-out", "text": "Завтра подпиши акт"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:1", "id": "EXE-0098", "role": "peer", "split": "held-out", "text": "Слушай, давай завтра созвонимся в 18:00"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:1", "id": "EXE-0099", "role": "peer", "split": "held-out", "text": "Кстати, ему нужно оплатить счёт"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:1", "id": "EXE-0100", "role": "peer", "split": "held-out", "text": "Короче, в пятницу надо подготовить отчёт"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:2", "id": "EXE-0101", "role": "owner", "split": "development", "text": "Я завтра проверю сервер"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:2", "id": "EXE-0102", "role": "peer", "split": "development", "text": "Я завтра проверю сервер"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:2", "id": "EXE-0103", "role": "peer", "split": "development", "text": "Слушай, встретимся в пятницу в 18:00"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:2", "id": "EXE-0104", "role": "peer", "split": "development", "text": "Кстати, ей необходимо передать документы завтра"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:2", "id": "EXE-0105", "role": "peer", "split": "development", "text": "Короче, завтра необходимо проверить сервер"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:3", "id": "EXE-0106", "role": "peer", "split": "development", "text": "Напомни мне завтра оплатить счёт"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:3", "id": "EXE-0107", "role": "owner", "split": "development", "text": "Завтра отправь документы"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:3", "id": "EXE-0108", "role": "peer", "split": "development", "text": "Слушай, давай закажем билеты на субботу"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:3", "id": "EXE-0109", "role": "peer", "split": "development", "text": "Кстати, им надо закончить отчёт вечером"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:3", "id": "EXE-0110", "role": "peer", "split": "development", "text": "Короче, вечером нужно оплатить интернет"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:4", "id": "EXE-0111", "role": "peer", "split": "development", "text": "Завтра подготовь отчёт"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:4", "id": "EXE-0112", "role": "peer", "split": "development", "text": "Я завтра позвоню преподавателю"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:4", "id": "EXE-0113", "role": "peer", "split": "development", "text": "Слушай, нам нужно подготовить презентацию до среды"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:4", "id": "EXE-0114", "role": "peer", "split": "development", "text": "Кстати, петя должен забрать заказ"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:4", "id": "EXE-0115", "role": "peer", "split": "development", "text": "Короче, до пятницы нужно подписать договор"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:5", "id": "EXE-0116", "role": "peer", "split": "development", "text": "Купи молоко завтра"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:5", "id": "EXE-0117", "role": "owner", "split": "development", "text": "Завтра купи молоко"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:5", "id": "EXE-0118", "role": "peer", "split": "development", "text": "Слушай, мы договорились вместе проверить смету завтра"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:5", "id": "EXE-0119", "role": "peer", "split": "development", "text": "Кстати, вася обязан подписать договор"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:5", "id": "EXE-0120", "role": "peer", "split": "development", "text": "Короче, через час надо позвонить врачу"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:0", "id": "EXE-0121", "role": "owner", "split": "development", "text": "Я завтра отправлю отчёт"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:0", "id": "EXE-0122", "role": "peer", "split": "development", "text": "Я завтра отправлю отчёт"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:0", "id": "EXE-0123", "role": "peer", "split": "development", "text": "Слушай, давай завтра созвонимся"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:0", "id": "EXE-0124", "role": "peer", "split": "development", "text": "Кстати, он должен отправить документы"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:0", "id": "EXE-0125", "role": "peer", "split": "development", "text": "Короче, завтра нужно отправить презентацию"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:1", "id": "EXE-0126", "role": "peer", "split": "calibration", "text": "Напомни мне завтра забрать заказ"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:1", "id": "EXE-0127", "role": "owner", "split": "calibration", "text": "Завтра забери посылку"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:1", "id": "EXE-0128", "role": "peer", "split": "calibration", "text": "Слушай, давай завтра созвонимся в 18:00"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:1", "id": "EXE-0129", "role": "peer", "split": "calibration", "text": "Кстати, она должна проверить сервер"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:1", "id": "EXE-0130", "role": "peer", "split": "calibration", "text": "Короче, в пятницу надо подготовить отчёт"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:2", "id": "EXE-0131", "role": "peer", "split": "calibration", "text": "Завтра позвони преподавателю"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:2", "id": "EXE-0132", "role": "peer", "split": "calibration", "text": "Я завтра проверю сервер"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:2", "id": "EXE-0133", "role": "peer", "split": "calibration", "text": "Слушай, встретимся в пятницу в 18:00"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:2", "id": "EXE-0134", "role": "peer", "split": "calibration", "text": "Кстати, они должны подготовить отчёт"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:2", "id": "EXE-0135", "role": "peer", "split": "calibration", "text": "Короче, завтра необходимо проверить сервер"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:3", "id": "EXE-0136", "role": "peer", "split": "calibration", "text": "Напиши коллеге завтра"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:3", "id": "EXE-0137", "role": "owner", "split": "calibration", "text": "Завтра напиши коллеге"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:3", "id": "EXE-0138", "role": "peer", "split": "calibration", "text": "Слушай, давай закажем билеты на субботу"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:3", "id": "EXE-0139", "role": "peer", "split": "calibration", "text": "Кстати, ему нужно оплатить счёт"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:3", "id": "EXE-0140", "role": "peer", "split": "calibration", "text": "Короче, вечером нужно оплатить интернет"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:4", "id": "EXE-0141", "role": "owner", "split": "calibration", "text": "Я завтра позвоню преподавателю"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:4", "id": "EXE-0142", "role": "peer", "split": "calibration", "text": "Я завтра позвоню преподавателю"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:4", "id": "EXE-0143", "role": "peer", "split": "calibration", "text": "Слушай, нам нужно подготовить презентацию до среды"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:4", "id": "EXE-0144", "role": "peer", "split": "calibration", "text": "Кстати, ей необходимо передать документы завтра"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:4", "id": "EXE-0145", "role": "peer", "split": "calibration", "text": "Короче, до пятницы нужно подписать договор"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:5", "id": "EXE-0146", "role": "peer", "split": "calibration", "text": "Напомни мне завтра проверить смету"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:5", "id": "EXE-0147", "role": "owner", "split": "calibration", "text": "Завтра подпиши акт"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:5", "id": "EXE-0148", "role": "peer", "split": "calibration", "text": "Слушай, мы договорились вместе проверить смету завтра"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:5", "id": "EXE-0149", "role": "peer", "split": "calibration", "text": "Кстати, им надо закончить отчёт вечером"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:5", "id": "EXE-0150", "role": "peer", "split": "calibration", "text": "Короче, через час надо позвонить врачу"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:0", "id": "EXE-0151", "role": "peer", "split": "validation", "text": "Завтра проверь сервер"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:0", "id": "EXE-0152", "role": "peer", "split": "validation", "text": "Я завтра отправлю отчёт"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:0", "id": "EXE-0153", "role": "peer", "split": "validation", "text": "Слушай, давай завтра созвонимся"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:0", "id": "EXE-0154", "role": "peer", "split": "validation", "text": "Кстати, петя должен забрать заказ"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:0", "id": "EXE-0155", "role": "peer", "split": "validation", "text": "Короче, завтра нужно отправить презентацию"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:1", "id": "EXE-0156", "role": "peer", "split": "validation", "text": "Отправь документы завтра"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:1", "id": "EXE-0157", "role": "owner", "split": "validation", "text": "Завтра отправь документы"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:1", "id": "EXE-0158", "role": "peer", "split": "validation", "text": "Слушай, давай завтра созвонимся в 18:00"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:1", "id": "EXE-0159", "role": "peer", "split": "validation", "text": "Кстати, вася обязан подписать договор"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:1", "id": "EXE-0160", "role": "peer", "split": "validation", "text": "Короче, в пятницу надо подготовить отчёт"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:2", "id": "EXE-0161", "role": "owner", "split": "validation", "text": "Я завтра проверю сервер"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:2", "id": "EXE-0162", "role": "peer", "split": "validation", "text": "Я завтра проверю сервер"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:2", "id": "EXE-0163", "role": "peer", "split": "validation", "text": "Слушай, встретимся в пятницу в 18:00"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:2", "id": "EXE-0164", "role": "peer", "split": "validation", "text": "Кстати, он должен отправить документы"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:2", "id": "EXE-0165", "role": "peer", "split": "validation", "text": "Короче, завтра необходимо проверить сервер"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:3", "id": "EXE-0166", "role": "peer", "split": "validation", "text": "Напомни мне завтра подготовить отчёт"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:3", "id": "EXE-0167", "role": "owner", "split": "validation", "text": "Завтра купи молоко"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:3", "id": "EXE-0168", "role": "peer", "split": "validation", "text": "Слушай, давай закажем билеты на субботу"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:3", "id": "EXE-0169", "role": "peer", "split": "validation", "text": "Кстати, она должна проверить сервер"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:3", "id": "EXE-0170", "role": "peer", "split": "validation", "text": "Короче, вечером нужно оплатить интернет"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:4", "id": "EXE-0171", "role": "peer", "split": "validation", "text": "Завтра оплати интернет"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:4", "id": "EXE-0172", "role": "peer", "split": "validation", "text": "Я завтра позвоню преподавателю"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:4", "id": "EXE-0173", "role": "peer", "split": "validation", "text": "Слушай, нам нужно подготовить презентацию до среды"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:4", "id": "EXE-0174", "role": "peer", "split": "validation", "text": "Кстати, они должны подготовить отчёт"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:4", "id": "EXE-0175", "role": "peer", "split": "validation", "text": "Короче, до пятницы нужно подписать договор"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:5", "id": "EXE-0176", "role": "peer", "split": "held-out", "text": "Забери посылку завтра"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:5", "id": "EXE-0177", "role": "owner", "split": "held-out", "text": "Завтра забери посылку"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:5", "id": "EXE-0178", "role": "peer", "split": "held-out", "text": "Слушай, мы договорились вместе проверить смету завтра"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:5", "id": "EXE-0179", "role": "peer", "split": "held-out", "text": "Кстати, ему нужно оплатить счёт"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:5", "id": "EXE-0180", "role": "peer", "split": "held-out", "text": "Короче, через час надо позвонить врачу"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:0", "id": "EXE-0181", "role": "owner", "split": "held-out", "text": "Я завтра отправлю отчёт"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:0", "id": "EXE-0182", "role": "peer", "split": "held-out", "text": "Я завтра отправлю отчёт"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:0", "id": "EXE-0183", "role": "peer", "split": "held-out", "text": "Слушай, давай завтра созвонимся"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:0", "id": "EXE-0184", "role": "peer", "split": "held-out", "text": "Кстати, ей необходимо передать документы завтра"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:0", "id": "EXE-0185", "role": "peer", "split": "held-out", "text": "Короче, завтра нужно отправить презентацию"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:1", "id": "EXE-0186", "role": "peer", "split": "held-out", "text": "Напомни мне завтра сделать презентацию"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:1", "id": "EXE-0187", "role": "owner", "split": "held-out", "text": "Завтра напиши коллеге"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:1", "id": "EXE-0188", "role": "peer", "split": "held-out", "text": "Слушай, давай завтра созвонимся в 18:00"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:1", "id": "EXE-0189", "role": "peer", "split": "held-out", "text": "Кстати, им надо закончить отчёт вечером"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:1", "id": "EXE-0190", "role": "peer", "split": "held-out", "text": "Короче, в пятницу надо подготовить отчёт"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:2", "id": "EXE-0191", "role": "peer", "split": "held-out", "text": "Завтра пришли файл"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:2", "id": "EXE-0192", "role": "peer", "split": "held-out", "text": "Я завтра проверю сервер"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:2", "id": "EXE-0193", "role": "peer", "split": "held-out", "text": "Слушай, встретимся в пятницу в 18:00"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:2", "id": "EXE-0194", "role": "peer", "split": "held-out", "text": "Кстати, петя должен забрать заказ"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:2", "id": "EXE-0195", "role": "peer", "split": "held-out", "text": "Короче, завтра необходимо проверить сервер"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:3", "id": "EXE-0196", "role": "peer", "split": "held-out", "text": "Подпиши акт завтра"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:3", "id": "EXE-0197", "role": "owner", "split": "held-out", "text": "Завтра подпиши акт"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:3", "id": "EXE-0198", "role": "peer", "split": "held-out", "text": "Слушай, давай закажем билеты на субботу"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:3", "id": "EXE-0199", "role": "peer", "split": "held-out", "text": "Кстати, вася обязан подписать договор"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:3", "id": "EXE-0200", "role": "peer", "split": "held-out", "text": "Короче, вечером нужно оплатить интернет"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:4", "id": "EXE-0201", "role": "owner", "split": "development", "text": "Я завтра позвоню преподавателю"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:4", "id": "EXE-0202", "role": "peer", "split": "development", "text": "Я завтра позвоню преподавателю"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:4", "id": "EXE-0203", "role": "peer", "split": "development", "text": "Слушай, нам нужно подготовить презентацию до среды"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:4", "id": "EXE-0204", "role": "peer", "split": "development", "text": "Кстати, он должен отправить документы"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:4", "id": "EXE-0205", "role": "peer", "split": "development", "text": "Короче, до пятницы нужно подписать договор"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:5", "id": "EXE-0206", "role": "peer", "split": "development", "text": "Напомни мне завтра оплатить счёт"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:5", "id": "EXE-0207", "role": "owner", "split": "development", "text": "Завтра отправь документы"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:5", "id": "EXE-0208", "role": "peer", "split": "development", "text": "Слушай, мы договорились вместе проверить смету завтра"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:5", "id": "EXE-0209", "role": "peer", "split": "development", "text": "Кстати, она должна проверить сервер"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:5", "id": "EXE-0210", "role": "peer", "split": "development", "text": "Короче, через час надо позвонить врачу"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:0", "id": "EXE-0211", "role": "peer", "split": "development", "text": "Завтра подготовь отчёт"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:0", "id": "EXE-0212", "role": "peer", "split": "development", "text": "Я завтра отправлю отчёт"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:0", "id": "EXE-0213", "role": "peer", "split": "development", "text": "Слушай, давай завтра созвонимся"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:0", "id": "EXE-0214", "role": "peer", "split": "development", "text": "Кстати, они должны подготовить отчёт"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:0", "id": "EXE-0215", "role": "peer", "split": "development", "text": "Короче, завтра нужно отправить презентацию"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:1", "id": "EXE-0216", "role": "peer", "split": "development", "text": "Купи молоко завтра"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:1", "id": "EXE-0217", "role": "owner", "split": "development", "text": "Завтра купи молоко"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:1", "id": "EXE-0218", "role": "peer", "split": "development", "text": "Слушай, давай завтра созвонимся в 18:00"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:1", "id": "EXE-0219", "role": "peer", "split": "development", "text": "Кстати, ему нужно оплатить счёт"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:1", "id": "EXE-0220", "role": "peer", "split": "development", "text": "Короче, в пятницу надо подготовить отчёт"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:2", "id": "EXE-0221", "role": "owner", "split": "development", "text": "Я завтра проверю сервер"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:2", "id": "EXE-0222", "role": "peer", "split": "development", "text": "Я завтра проверю сервер"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:2", "id": "EXE-0223", "role": "peer", "split": "development", "text": "Слушай, встретимся в пятницу в 18:00"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:2", "id": "EXE-0224", "role": "peer", "split": "development", "text": "Кстати, ей необходимо передать документы завтра"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:2", "id": "EXE-0225", "role": "peer", "split": "development", "text": "Короче, завтра необходимо проверить сервер"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:3", "id": "EXE-0226", "role": "peer", "split": "calibration", "text": "Напомни мне завтра забрать заказ"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:3", "id": "EXE-0227", "role": "owner", "split": "calibration", "text": "Завтра забери посылку"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:3", "id": "EXE-0228", "role": "peer", "split": "calibration", "text": "Слушай, давай закажем билеты на субботу"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:3", "id": "EXE-0229", "role": "peer", "split": "calibration", "text": "Кстати, им надо закончить отчёт вечером"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:3", "id": "EXE-0230", "role": "peer", "split": "calibration", "text": "Короче, вечером нужно оплатить интернет"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:4", "id": "EXE-0231", "role": "peer", "split": "calibration", "text": "Завтра позвони преподавателю"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:4", "id": "EXE-0232", "role": "peer", "split": "calibration", "text": "Я завтра позвоню преподавателю"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:4", "id": "EXE-0233", "role": "peer", "split": "calibration", "text": "Слушай, нам нужно подготовить презентацию до среды"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:4", "id": "EXE-0234", "role": "peer", "split": "calibration", "text": "Кстати, петя должен забрать заказ"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:4", "id": "EXE-0235", "role": "peer", "split": "calibration", "text": "Короче, до пятницы нужно подписать договор"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:5", "id": "EXE-0236", "role": "peer", "split": "calibration", "text": "Напиши коллеге завтра"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:5", "id": "EXE-0237", "role": "owner", "split": "calibration", "text": "Завтра напиши коллеге"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:5", "id": "EXE-0238", "role": "peer", "split": "calibration", "text": "Слушай, мы договорились вместе проверить смету завтра"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:5", "id": "EXE-0239", "role": "peer", "split": "calibration", "text": "Кстати, вася обязан подписать договор"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:5", "id": "EXE-0240", "role": "peer", "split": "calibration", "text": "Короче, через час надо позвонить врачу"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:0", "id": "EXE-0241", "role": "owner", "split": "calibration", "text": "Я завтра отправлю отчёт"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:0", "id": "EXE-0242", "role": "peer", "split": "calibration", "text": "Я завтра отправлю отчёт"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:0", "id": "EXE-0243", "role": "peer", "split": "calibration", "text": "Слушай, давай завтра созвонимся"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:0", "id": "EXE-0244", "role": "peer", "split": "calibration", "text": "Кстати, он должен отправить документы"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:0", "id": "EXE-0245", "role": "peer", "split": "calibration", "text": "Короче, завтра нужно отправить презентацию"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:1", "id": "EXE-0246", "role": "peer", "split": "calibration", "text": "Напомни мне завтра проверить смету"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:1", "id": "EXE-0247", "role": "owner", "split": "calibration", "text": "Завтра подпиши акт"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:1", "id": "EXE-0248", "role": "peer", "split": "calibration", "text": "Слушай, давай завтра созвонимся в 18:00"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:1", "id": "EXE-0249", "role": "peer", "split": "calibration", "text": "Кстати, она должна проверить сервер"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:1", "id": "EXE-0250", "role": "peer", "split": "calibration", "text": "Короче, в пятницу надо подготовить отчёт"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:2", "id": "EXE-0251", "role": "peer", "split": "validation", "text": "Завтра проверь сервер"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:2", "id": "EXE-0252", "role": "peer", "split": "validation", "text": "Я завтра проверю сервер"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:2", "id": "EXE-0253", "role": "peer", "split": "validation", "text": "Слушай, встретимся в пятницу в 18:00"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:2", "id": "EXE-0254", "role": "peer", "split": "validation", "text": "Кстати, они должны подготовить отчёт"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:2", "id": "EXE-0255", "role": "peer", "split": "validation", "text": "Короче, завтра необходимо проверить сервер"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:3", "id": "EXE-0256", "role": "peer", "split": "validation", "text": "Отправь документы завтра"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:3", "id": "EXE-0257", "role": "owner", "split": "validation", "text": "Завтра отправь документы"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:3", "id": "EXE-0258", "role": "peer", "split": "validation", "text": "Слушай, давай закажем билеты на субботу"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:3", "id": "EXE-0259", "role": "peer", "split": "validation", "text": "Кстати, ему нужно оплатить счёт"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:3", "id": "EXE-0260", "role": "peer", "split": "validation", "text": "Короче, вечером нужно оплатить интернет"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:4", "id": "EXE-0261", "role": "owner", "split": "validation", "text": "Я завтра позвоню преподавателю"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:4", "id": "EXE-0262", "role": "peer", "split": "validation", "text": "Я завтра позвоню преподавателю"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:4", "id": "EXE-0263", "role": "peer", "split": "validation", "text": "Слушай, нам нужно подготовить презентацию до среды"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:4", "id": "EXE-0264", "role": "peer", "split": "validation", "text": "Кстати, ей необходимо передать документы завтра"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:4", "id": "EXE-0265", "role": "peer", "split": "validation", "text": "Короче, до пятницы нужно подписать договор"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:5", "id": "EXE-0266", "role": "peer", "split": "validation", "text": "Напомни мне завтра подготовить отчёт"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:5", "id": "EXE-0267", "role": "owner", "split": "validation", "text": "Завтра купи молоко"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:5", "id": "EXE-0268", "role": "peer", "split": "validation", "text": "Слушай, мы договорились вместе проверить смету завтра"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:5", "id": "EXE-0269", "role": "peer", "split": "validation", "text": "Кстати, им надо закончить отчёт вечером"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:5", "id": "EXE-0270", "role": "peer", "split": "validation", "text": "Короче, через час надо позвонить врачу"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:0", "id": "EXE-0271", "role": "peer", "split": "validation", "text": "Завтра оплати интернет"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:0", "id": "EXE-0272", "role": "peer", "split": "validation", "text": "Я завтра отправлю отчёт"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:0", "id": "EXE-0273", "role": "peer", "split": "validation", "text": "Слушай, давай завтра созвонимся"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:0", "id": "EXE-0274", "role": "peer", "split": "validation", "text": "Кстати, петя должен забрать заказ"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:0", "id": "EXE-0275", "role": "peer", "split": "validation", "text": "Короче, завтра нужно отправить презентацию"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:1", "id": "EXE-0276", "role": "peer", "split": "held-out", "text": "Забери посылку завтра"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:1", "id": "EXE-0277", "role": "owner", "split": "held-out", "text": "Завтра забери посылку"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:1", "id": "EXE-0278", "role": "peer", "split": "held-out", "text": "Слушай, давай завтра созвонимся в 18:00"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:1", "id": "EXE-0279", "role": "peer", "split": "held-out", "text": "Кстати, вася обязан подписать договор"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:1", "id": "EXE-0280", "role": "peer", "split": "held-out", "text": "Короче, в пятницу надо подготовить отчёт"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:2", "id": "EXE-0281", "role": "owner", "split": "held-out", "text": "Я завтра проверю сервер"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:2", "id": "EXE-0282", "role": "peer", "split": "held-out", "text": "Я завтра проверю сервер"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:2", "id": "EXE-0283", "role": "peer", "split": "held-out", "text": "Слушай, встретимся в пятницу в 18:00"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:2", "id": "EXE-0284", "role": "peer", "split": "held-out", "text": "Кстати, он должен отправить документы"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:2", "id": "EXE-0285", "role": "peer", "split": "held-out", "text": "Короче, завтра необходимо проверить сервер"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:3", "id": "EXE-0286", "role": "peer", "split": "held-out", "text": "Напомни мне завтра сделать презентацию"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:3", "id": "EXE-0287", "role": "owner", "split": "held-out", "text": "Завтра напиши коллеге"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:3", "id": "EXE-0288", "role": "peer", "split": "held-out", "text": "Слушай, давай закажем билеты на субботу"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:3", "id": "EXE-0289", "role": "peer", "split": "held-out", "text": "Кстати, она должна проверить сервер"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:3", "id": "EXE-0290", "role": "peer", "split": "held-out", "text": "Короче, вечером нужно оплатить интернет"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:4", "id": "EXE-0291", "role": "peer", "split": "held-out", "text": "Завтра пришли файл"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:4", "id": "EXE-0292", "role": "peer", "split": "held-out", "text": "Я завтра позвоню преподавателю"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:4", "id": "EXE-0293", "role": "peer", "split": "held-out", "text": "Слушай, нам нужно подготовить презентацию до среды"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:4", "id": "EXE-0294", "role": "peer", "split": "held-out", "text": "Кстати, они должны подготовить отчёт"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:4", "id": "EXE-0295", "role": "peer", "split": "held-out", "text": "Короче, до пятницы нужно подписать договор"}
+{"expected_executor": "OWNER", "group": "executor:OWNER:5", "id": "EXE-0296", "role": "peer", "split": "held-out", "text": "Подпиши акт завтра"}
+{"expected_executor": "COUNTERPART", "group": "executor:COUNTERPART:5", "id": "EXE-0297", "role": "owner", "split": "held-out", "text": "Завтра подпиши акт"}
+{"expected_executor": "JOINT", "group": "executor:JOINT:5", "id": "EXE-0298", "role": "peer", "split": "held-out", "text": "Слушай, мы договорились вместе проверить смету завтра"}
+{"expected_executor": "THIRD_PARTY", "group": "executor:THIRD_PARTY:5", "id": "EXE-0299", "role": "peer", "split": "held-out", "text": "Кстати, ему нужно оплатить счёт"}
+{"expected_executor": "UNKNOWN", "group": "executor:UNKNOWN:5", "id": "EXE-0300", "role": "peer", "split": "held-out", "text": "Короче, через час надо позвонить врачу"}

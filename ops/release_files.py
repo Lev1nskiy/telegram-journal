@@ -48,6 +48,14 @@ def manifest(root):
     rc255='VERSION = "2.5.5 RC"' in version_source
     rc2551='VERSION = "2.5.5.1 RC"' in version_source
     rc2552='VERSION = "2.5.5.2 RC"' in version_source
+    rc256='VERSION = "2.5.6 RC"' in version_source
+    if rc256 and not {'reminders_engine.py','reminders_llm.py','reminders_shadow.py',
+                      'ops/migrate_256.py','qa/build_reminders_benchmark_256.py',
+                      'qa/benchmark_reminders_256.py','qa/clear_scenarios_256.py',
+                      'qa/test_reminders_256.py','docs/REMINDERS_BASELINE_AUDIT_256.md',
+                      'docs/REMINDERS_ARCHITECTURE_256.md','docs/RELEASE_256.md',
+                      'docs/QA_256.md','docs/LIVE_QA_256.md'}<=files.keys():
+        raise ValueError('Неполный релиз 2.5.6')
     if rc255 and not {'ops/install_255.sh','story_service.py','story_bridge.py','story_schedule.py','morning_wishes.py','morning_briefing.py','ios_icons.json','voice_intelligence.py','qa/audit_context_254.py','archive_media.py','memory_context_v3.py'}<=files.keys():
         raise ValueError('Неполный релиз 2.5.5')
     if rc2551 and not {'ops/install_2551.sh','story_service.py','story_bridge.py','journal_icons.py','journal_transport.py','qa/test_icons_2551.py'}<=files.keys():
@@ -58,7 +66,7 @@ def manifest(root):
                        'qa/test_legal_2552.py','qa/test_story_notifications_2552.py',
                        'qa/test_broadcast_custom_emoji_2552.py'}<=files.keys():
         raise ValueError('Неполный релиз 2.5.5.2')
-    candidate_next=rc2552 or rc2551 or rc255 or rc254 or 'VERSION = "2.5.3 RC"' in version_source
+    candidate_next=rc256 or rc2552 or rc2551 or rc255 or rc254 or 'VERSION = "2.5.3 RC"' in version_source
     if rc254 and not {'ops/install_254.sh','story_service.py','story_bridge.py','qa/audit_context_254.py','archive_media.py','memory_context_v3.py'}<=files.keys():
         raise ValueError('Неполный релиз 2.5.4')
     candidate_252=candidate_next or 'VERSION = "2.5.2 RC"' in version_source
