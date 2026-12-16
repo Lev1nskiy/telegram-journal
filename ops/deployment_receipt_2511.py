@@ -26,6 +26,19 @@ from ops.check_health import check
 from ops.release_files import manifest
 from release_announcements import load_notes, version_key
 
+SUPPORTED_VERSIONS = (
+    "2.5.2 RC", "2.5.3 RC", "2.5.4 RC", "2.5.5 RC", "2.5.5.1 RC",
+    "2.5.5.2 RC", "2.5.6 RC",
+)
+
+
+def release_runtime(version):
+    return f"/opt/journal-runtime-{version.removesuffix(' RC')}/bin/python"
+
+
+def process_arguments(pid):
+    return Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+
 
 def root_path(path, directory=False):
     path = Path(path)
@@ -102,20 +115,20 @@ def create_receipt(app, backup, commit, previous, environment="production", enab
     versions = [node.value.value for node in source.body if isinstance(node, ast.Assign)
                 and any(isinstance(t, ast.Name) and t.id == "VERSION" for t in node.targets)
                 and isinstance(node.value, ast.Constant)]
-    if versions not in (["2.5.2 RC"], ["2.5.3 RC"], ["2.5.4 RC"], ["2.5.5 RC"], ["2.5.5.1 RC"], ["2.5.5.2 RC"]):
+    if len(versions) != 1 or versions[0] not in SUPPORTED_VERSIONS:
         raise ValueError("Установленная версия не поддерживается этим установщиком")
     if check(app / ".journal-health.json") != 0:
         raise ValueError("Health не подтверждён")
     unit = "telegram-journal.service"
     version = versions[0]
-    expected_runtime = f"/opt/journal-runtime-{version.removesuffix(' RC')}/bin/python"
+    expected_runtime = release_runtime(version)
     if (systemd(unit, "ActiveState") != "active" or systemd(unit, "User") != "journal"
             or systemd(unit, "WorkingDirectory") != str(app)
             or "path=" + expected_runtime + " ;" not in systemd(unit, "ExecStart")
             or systemd(unit, "Description") != f"Telegram Journal {version}"):
         raise ValueError("Systemd выбрал другую службу/версию/runtime")
     pid = int(systemd(unit, "MainPID"))
-    args = Path(f"/proc/{pid}/cmdline").read_bytes().split(b"\0")
+    args = process_arguments(pid)
     if args[:2] != [expected_runtime.encode(), str(app / "bot_22_experimental.py").encode()]:
         raise ValueError("Процесс не соответствует установленной версии")
     verify_encrypted_backup(backup)

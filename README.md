@@ -18,7 +18,7 @@ generation ID/watermark/tombstones, сохранение архива/настр
 Ветка: `opencode/2.5.6` от `6bfc861935fdf96cf27e2ce03a4bb41660963674`.
 Production не изменялся и остаётся на 2.5.5.2 RC (`77b4933`, `DEPLOYMENT_VERIFIED`
 создан ранее). Техническая готовность комплекта 2.5.6 RC — **`READY_TO_DEPLOY`**:
-Windows portable regression 766/766 PASS, Linux CI `regression` 800/800 + `memory`
+Windows portable regression 770/770 PASS, Linux CI `regression` 804/804 + `memory`
 + `lifecycle` PASS на точном финальном SHA, manifest/archive/kit integrity PASS,
 benchmark/независимый корпус/CLEAR-001..030/clear mass/LLM-mock/digest/voice/UX —
 PASS. `READY_TO_DEPLOY` — не разрешение на деплой: Live QA владельцем в реальных

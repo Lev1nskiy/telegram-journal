@@ -170,6 +170,48 @@ print(json.dumps(result, ensure_ascii=False))
 """
 
 
+RECEIPT = """
+import json, sys, types
+from pathlib import Path
+from unittest.mock import patch
+stage, app, backup, commit, previous, directory, key_path = sys.argv[1:8]
+sys.path.insert(0, stage)
+from ops import deployment_receipt_2511 as receipt
+from deployment_events import verify_envelope
+fake_model = types.ModuleType("search_model")
+fake_model.default_encoder = lambda: types.SimpleNamespace(encode=lambda *args, **kwargs: None)
+expected_runtime = receipt.release_runtime("2.5.6 RC")
+props = {
+    "ActiveState": "active",
+    "User": "journal",
+    "WorkingDirectory": app,
+    "ExecStart": "{ path=" + expected_runtime + " ; argv[]=" + expected_runtime + " " + app + "/bot_22_experimental.py ; ignore_errors=no }",
+    "Description": "Telegram Journal 2.5.6 RC",
+    "MainPID": "424242",
+}
+def fake_systemd(unit, prop):
+    return props[prop]
+with patch.dict(sys.modules, {"search_model": fake_model}), patch.object(receipt, "check", return_value=0), patch.object(receipt, "systemd", side_effect=fake_systemd), patch.object(receipt, "process_arguments", return_value=[expected_runtime.encode(), (app + "/bot_22_experimental.py").encode(), b""]):
+    ident = receipt.create_receipt(Path(app), Path(backup), commit, previous, environment="test", enabled=False,
+                                   directory=Path(directory), key_path=Path(key_path))
+out = Path(directory)
+identity = json.loads((out / "installed.json").read_bytes())
+events = sorted(out.glob("event-*.json"))
+if len(events) != 1:
+    raise RuntimeError("receipt event count mismatch")
+envelope = json.loads(events[0].read_bytes())
+public = (out / "deployment.pub").read_bytes()
+verified = verify_envelope(envelope, public, identity, "2.5.6 RC", environment="test")
+if verified.data["deployment_id"] != ident or identity["release_version"] != "2.5.6 RC" or identity["release_commit"] != commit:
+    raise RuntimeError("receipt identity binding mismatch")
+if verified.data["announcement_enabled"] is not False or not all(verified.data[k] is True for k in ("manifest_verified", "health_verified", "backup_verified")):
+    raise RuntimeError("receipt flags mismatch")
+if verified.data["previous_version"] != previous:
+    raise RuntimeError("receipt previous version mismatch")
+print(json.dumps({"result": "PASS", "release_version": identity["release_version"], "environment": identity["environment"], "commit": identity["release_commit"]}))
+"""
+
+
 def require(condition, reason):
     if not condition:
         raise RuntimeError(reason)
@@ -274,8 +316,8 @@ def run(work, candidate, commit, archive_hash):
     home.mkdir(mode=0o700)
     restore.mkdir(mode=0o700)
     env = dict(PATH='/usr/sbin:/usr/bin:/sbin:/bin', HOME=str(home), TMPDIR=str(work),
-               LANG='C.UTF-8', PYTHONUTF8='1', VOICE_ENABLED='0', OPENBLAS_NUM_THREADS='1',
-               JOURNAL_SEARCH_MODEL_DIR=str(work / 'models'))
+               LANG='C.UTF-8', PYTHONUTF8='1', PYTHONDONTWRITEBYTECODE='1', VOICE_ENABLED='0',
+               OPENBLAS_NUM_THREADS='1', JOURNAL_SEARCH_MODEL_DIR=str(work / 'models'))
 
     def step(name, command, *, cwd=app, expected_error=None, timeout=120):
         result = subprocess.run([str(value) for value in command], cwd=cwd, env=env,
@@ -362,6 +404,8 @@ def run(work, candidate, commit, archive_hash):
         step('baseline_bytes', ['sha256sum', '--strict', '--quiet', '-c', baseline_manifest])
         step('candidate_manifest', [python, '-I', controller, 'validate', '--source', stage])
         step('dependencies', [python, '-I', '-m', 'pip', 'check'])
+        step('deployment_smoke', [python, '-I', stage / 'ops/deployment_smoke.py',
+                                  '--output', work / 'deployment-smoke-256.json'], cwd=stage, timeout=180)
         stage.chmod(0o775)
         try:
             step('writable_stage_refused', ['bash', stage / 'ops/install_candidate.sh'],
@@ -433,6 +477,16 @@ def run(work, candidate, commit, archive_hash):
         step('reinstall_migration', [python, '-I', stage / 'ops/migrate_256.py', '--app', app])
         step('reinstall_fixture', [python, '-I', '-c', FIXTURE, 'probe', new_version])
         ready('reinstall_runtime', new_version)
+        # Synthetic isolated receipt: environment=test, temp directory/key; no production path.
+        receipt_dir = work / 'synthetic-receipts'
+        receipt_key = work / 'synthetic-receipt-key' / 'deployment.key'
+        smoke_output = work / 'deployment-smoke-256.json'
+        require(smoke_output.is_file() and json.loads(smoke_output.read_text(encoding='utf-8')).get('result') == 'PASS',
+                'deployment smoke report not PASS')
+        step('deployment_receipt', [python, '-I', '-c', RECEIPT, str(stage), str(app), str(snapshot), commit,
+                                    old_version, str(receipt_dir), str(receipt_key)])
+        shutil.rmtree(receipt_dir, ignore_errors=True)
+        shutil.rmtree(receipt_key.parent, ignore_errors=True)
         require(digest(key) == original_key, 'Ключ профиля изменился')
         report['checks']['original_key'] = 'PASS'
         report['storage'] = {
