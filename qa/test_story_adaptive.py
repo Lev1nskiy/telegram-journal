@@ -110,10 +110,16 @@ class Schedule(unittest.TestCase):
     def test_cost(self):
         d=dict(active=1,calls=5)
         self.assertLess(interval(d,1,0,0),180)
-        self.assertLess(interval(dict(d,event=True),1,0,0),interval(d,1,0,0))
+        self.assertLessEqual(interval(dict(d,event=True),1,0,0),interval(d,1,0,0))
         self.assertGreater(interval(d,50,0,0),interval(d,1,0,0))
         self.assertGreater(retry(1,540),540)
         self.assertGreater(retry(4),retry(1))
+    def test_minimal_active_pause(self):
+        for flags in (dict(active=1),dict(active=1,event=True),
+                      dict(active=1,pending=True),dict(active=1,quiet=3)):
+            self.assertEqual(interval(dict(calls=1,**flags),1,0,0),1)
+        self.assertEqual(interval(dict(active=1,calls=5,quiet=3),1,0,0),4)
+        self.assertEqual(interval(dict(calls=1,quiet=3),1,0,0),360)
 
     def test_policy(self):
         root = Path(__file__).resolve().parents[1]

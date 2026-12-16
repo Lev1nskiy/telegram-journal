@@ -24,9 +24,9 @@ def interval(data, profiles, backlog, load):
     fair=math.ceil(cost*profiles/1.6-data.get("spent",0))
     active=data.get("active",0)
     quiet=min(3,data.get("quiet",0))
-    base=(8 if data.get("event") or data.get("pending") else
-          12+min(18,2*active) if active else 45)
-    if data.get("pending") or data.get("event"):
+    urgent=bool(data.get("event") or data.get("pending") or active)
+    base=1 if urgent else 45
+    if urgent:
         quiet=0
     if data.get("pending"):
         # Продолжение начатого обхода не запускает новый массовый опрос.

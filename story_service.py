@@ -124,8 +124,7 @@ async def inspect_stories(client, data, allowed):
     remaining = set(data.get("resume", []))
     visited = set(data.get("visited", []))
     # При длинном архиве активные истории получают отдельный срок повторного чтения.
-    refresh = {i for i,(_,kind) in found.items() if kind=="active" and
-               i in visited and now-cache.get(str(i),{}).get("at",now)>=30}
+    refresh = {i for i,(_,kind) in found.items() if kind=="active" and i in visited}
     ordered = sorted(found.keys()-visited, key=lambda i: (i not in remaining, found[i][1] != "active", -i))
     # Продвижение старой очереди обязательно даже при постоянном потоке новых публикаций.
     if ordered:
