@@ -392,7 +392,7 @@ def owner_command(store, owner, text):
         from journal_commands import help_text
         store.say(owner,help_text())
     elif text.strip() == "/version":
-        store.say(owner, f"Journal {VERSION}.\n"
+        store.say(owner, f"Журнал {VERSION}.\n"
                   "Уведомления о правках и удалениях. Обычные входящие сохраняются тихо, новые архивы — 30 дней. "
                   "Memory и распознавание голосовых включены постоянно. /help")
     elif text.split(maxsplit=1)[:1] == ["/timer"]:

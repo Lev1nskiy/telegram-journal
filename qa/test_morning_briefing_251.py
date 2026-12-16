@@ -48,7 +48,7 @@ class MorningTest(unittest.TestCase):
 
     def test_MB04_empty_greeting_without_empty_groups(self):
         card=self.b.render(11,self.now)
-        self.assertIn('нет невыполненных',card.text);self.assertNotIn('Просроченные — 0',card.text)
+        self.assertIn('Невыполненных задач нет',card.text);self.assertNotIn('Просроченные — 0',card.text)
         self.assertGreaterEqual(len(set(WISHES)),40)
 
     def test_MB05_MB06_MB07_MB08_group_order_and_sort(self):
@@ -59,7 +59,7 @@ class MorningTest(unittest.TestCase):
 
     def test_MB09_MB10_completed_cancelled_and_candidates_excluded(self):
         for n,status in enumerate(('COMPLETED','CANCELLED','NEEDS_CONFIRMATION'),1):self.task(n,status=status)
-        self.assertIn('нет невыполненных',self.b.render(11,self.now).text)
+        self.assertIn('Невыполненных задач нет',self.b.render(11,self.now).text)
 
     def test_MB11_large_list_compact_and_honest_remaining(self):
         for n in range(1,101):self.task(n)
@@ -115,7 +115,7 @@ class MorningTest(unittest.TestCase):
         item=self.task();self.b.schedule(11,self.now);marker=self.jobs()[0][1]['_morning_briefing']
         with self.s.db:item['status']='COMPLETED';self.s.memory.write(item)
         with patch('morning_briefing.time.time',return_value=self.now):built=self.b.build(11,marker)
-        self.assertIn('нет невыполненных',built[1]['text']);self.assertNotIn(item['body'],built[1]['text'])
+        self.assertIn('Невыполненных задач нет',built[1]['text']);self.assertNotIn(item['body'],built[1]['text'])
 
     def test_MB24_old_days_do_not_accumulate(self):
         self.b.schedule(11,self.now-3*86400);self.b.schedule(11,self.now)
