@@ -1,47 +1,45 @@
-# Telegram Journal · 2.5.6 RC
+# Telegram Journal · 2.5.6.1 RC
 
-[Релиз 2.5.6](docs/RELEASE_256.md) · [Ручная установка](docs/DEPLOYMENT_GUIDE.md) · [Откат](docs/ROLLBACK_GUIDE.md) · [QA](docs/QA_256.md) · [Live QA](docs/LIVE_QA_256.md) · [Архитектура Reminders](docs/REMINDERS_ARCHITECTURE_256.md) · [Benchmark](docs/REMINDERS_BENCHMARK_256.md) · [Shadow Report](docs/REMINDERS_SHADOW_REPORT_256.md) · [Юридический отчёт](docs/LEGAL_COMPLIANCE_REPORT.md) · [Story Insights](docs/STORY_INSIGHTS.md)
+[Релиз 2.5.6.1](docs/RELEASE_2561.md) · [Пользовательское объявление](docs/ANNOUNCEMENT_2561.md) · [Восстановление голосовых](docs/VOICE_RECOVERY_GUIDE.md) · [Ручная установка](docs/DEPLOYMENT_GUIDE.md) · [Откат](docs/ROLLBACK_GUIDE.md) · [QA](docs/QA_2561.md) · [Live QA](docs/LIVE_QA_2561.md) · [Юридический отчёт](docs/LEGAL_COMPLIANCE_REPORT.md) · [Story Insights](docs/STORY_INSIGHTS.md)
 
-Reminders Intelligence Overhaul: единый Reminders Engine 2.0 с решениями
-`IGNORE/CREATE_TASK/UPDATE_TASK/COMPLETE_TASK/CANCEL_TASK/DEFER_DECISION`,
-явный исполнитель `OWNER/COUNTERPART/JOINT/THIRD_PARTY/UNKNOWN`, Temporal
-Intelligence 2.0 (диапазоны, условные сроки, `Europe/Moscow` по умолчанию),
-Context Engine 2.0, Voice Task Intelligence, read-only LLM-советник со строгим
-JSON Schema и безопасным fallback, anti-spam/идемпотентность, компактная
-карточка задачи с кнопками `[Выполнено] [Изменить] [Подробнее] [Это не задача]`,
-`/tasks` с группировкой/пагинацией/массовыми действиями/помощником очистки,
-P0-кнопка «Очистить все задачи» и команда `/tasks_clear`, атомарная очистка с
-generation ID/watermark/tombstones, сохранение архива/настроек/Story/согласий
-и утреннего приветствия 07:00 МСК. Пользовательские режимы
-`strict/balanced/extended` и `/memory_mode` удалены — поведение единообразно.
+**2.5.6.1 RC — Voice Recovery & Task Consistency Hotfix** поверх production
+baseline 2.5.6 RC (3c16574977740fe870be5c12ec802b8aec743c02).
+Ветка: opencode/2.5.6.1.
 
-Ветка: `opencode/2.5.6` от `6bfc861935fdf96cf27e2ce03a4bb41660963674`.
-Production не изменялся и остаётся на 2.5.5.2 RC (`77b4933`, `DEPLOYMENT_VERIFIED`
-создан ранее). Техническая готовность комплекта 2.5.6 RC — **`READY_TO_DEPLOY`**:
-Windows portable regression 770/770 PASS, Linux CI `regression` 804/804 + `memory`
-+ `lifecycle` PASS на точном финальном SHA, manifest/archive/kit integrity PASS,
-benchmark/независимый корпус/CLEAR-001..030/clear mass/LLM-mock/digest/voice/UX —
-PASS. `READY_TO_DEPLOY` — не разрешение на деплой: Live QA владельцем в реальных
-клиентах Telegram не выполнялась (`NOT_VERIFIED`), внешний LLM и живой Groq ASR
-по умолчанию отключены и не проверялись (`NOT_VERIFIED`), юридические вопросы
-открыты. Установка 2.5.6 не выполнялась: `INSTALLED_PENDING_LIVE_QA` не
-присваивался, `DEPLOYMENT_VERIFIED` для 2.5.6 не создавался; production не
-изменён. Синтетический benchmark 2.5.6 (исходный корпус 4016 labeled):
-held-out precision 1.0 (TP 425/FP 0/FN 0/TN 512), recall 1.0,
-отложенные поручения 1.0, casual FP 0/412, contrast 1.0, executor 1.0,
-temporal 1.0, multi-task F1 1.0, scenarios 500/500, clarifications 200/200,
-voice 200/200, anti-spam 100/100 (0 дублей/утечек), cleanup 50/50,
-CLEAR-001..030 30/30. Свежий независимый `qa/corpus256_final` (1353 labeled +
-suite-файлы, 0 нормализованных дублей и 0 пересечений с исходным/discovery):
-precision/recall 1.0, deferred recall 300/300, casual FP 0/533, executor 760/760,
-temporal 420/420 + suite 100/100, multi-task F1 1.0, clarifications 60/60,
-scenarios 40/40, voice 60/60 parity 1.0, anti-spam 40/40, cleanup 30/30,
-leakage 0; baseline 2.5.5.2 на том же корпусе — precision 0.850602 / recall
-0.678846 / casual FP 0.116323 / executor 0.656579 / temporal suite 0.79 /
-multi-task F1 0.89375. Комплект и точные SHA фиксируются в
-`dist/2.5.6/evidence.json` и `review.json`.
+- Голосовые сообщения снова распознаются: единый Voice Availability Manager
+  (oice_availability.py), понятные состояния и объяснения, штатная
+  operator-attestation (ops/voice_attestation.py), уведомления 7д/3д/24ч/
+  expired только primary owner, классификация ошибок Groq, bounded retry/backoff,
+  circuit breaker, квоты с эффективными Free limits 10/100/1800/7200 и
+  зажимом старых значений oice.env (18/1800/6480/25920). Privacy-гейты и
+  TTL 7 суток не ослаблены; успешный ASR не доказывает ZDR/Free Plan.
+- Деградация Voice больше не скрыта: /voice_status, subsystem_status.voice
+  и degraded_subsystems в /runtime_status/Health; основные функции Journal
+  (текст, архив, задачи, напоминания) продолжают работать.
+- Task Manager State Consistency: единый источник активных задач
+  (is_active_status()/ctive_tasks()) для /tasks, /reminders, массовых
+  действий, помощника очистки, напоминаний, сводки и memory_pending;
+  очищенные задачи больше не отображаются в массовых действиях; старые кнопки
+  отвечают «Эта задача больше не активна.»; ops/migrate_2561.py исправляет
+  уже затронутые аккаунты без повторной очистки и удаления задач.
+- 612 новых синтетических тестов (включая обязательные группы Voice Recovery и
+  TMSC-00..25); TMSC_00 воспроизводит production-дефект: FAIL на 3c16574,
+  PASS после исправления.
+- Статусы: production остаётся на 2.5.6 RC (3c16574,
+  INSTALLED_PENDING_LIVE_QA, installed.json baseline 2.5.5.2 RC не
+  перезаписывается) до отдельного разрешения владельца на точный SHA 2.5.6.1.
+  DEPLOYMENT_VERIFIED для 2.5.6.1 не создавался, массовые объявления не
+  отправлялись. Реальный Groq ASR 2.5.6.1 и Live QA владельцем —
+  NOT_VERIFIED. Linux CI/lifecycle и финальные отчёты фиксируются в
+  dist/2.5.6.1/; Windows portable — только PORTABLE_FUNCTIONAL.
+- Ограничения: голосовые работают при действующем подтверждении условий
+  бесплатного тарифа и ZDR Groq; внешний LLM и платные сервисы отключены;
+  локальный offline Whisper не реализован (оценка — в
+  [VOICE_PROVIDER_POLICY_2561.md](docs/VOICE_PROVIDER_POLICY_2561.md)).
 
-[Предыдущая версия 2.5.5.2 RC](docs/RELEASE_2552.md) · [Предыдущая версия 2.5.5.1 RC](docs/RELEASE_2551.md) · [Подключение](docs/START_254.md) · [Нагрузка Story Insights](docs/STORY_RATE_255.md) · [Объявление](docs/STORY_ANNOUNCEMENT.md)
+[Предыдущая версия 2.5.6 RC](docs/RELEASE_256.md) · [Предыдущая версия 2.5.5.2 RC](docs/RELEASE_2552.md) · [Простой процесс](docs/SIMPLE_RELEASE_PROCESS.md) · [Изменения](CHANGELOG.md) · [Безопасность](SECURITY.md) · [Данные](PRIVACY.md)
+
+## История прежних версий
 
 ## Предыдущая версия 2.5.2 RC
 

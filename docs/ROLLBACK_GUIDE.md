@@ -1,71 +1,103 @@
-# Руководство по откату Telegram Journal 2.5.6 RC
+# Руководство по откату Telegram Journal 2.5.6.1 RC → 2.5.6 RC
 
-Дата: 2026-12-16. Ветка: `opencode/2.5.6`.
+Дата: 2026-12-17. Ветка: `opencode/2.5.6.1`. Baseline отката: production
+`2.5.6 RC` (`3c16574977740fe870be5c12ec802b8aec743c02`).
 
-Откат возвращает код, systemd-конфигурацию и `installed.json` предыдущей версии, сохраняя новые базы и пользовательские данные. Не восстанавливайте старый полный снимок VPS поверх новых сообщений без отдельного решения владельца: это может потерять сообщения, полученные после снимка. Откат применим и до создания `DEPLOYMENT_VERIFIED`, и после него.
+Откат возвращает код, systemd-конфигурацию и `installed.json`/rollback-каталог
+предыдущей версии, сохраняя новые базы и пользовательские данные. Не
+восстанавливайте старый полный снимок VPS поверх новых сообщений без отдельного
+решения владельца: это может потерять сообщения после снимка. Откат применим из
+`INSTALLED_PENDING_LIVE_QA` и после `DEPLOYMENT_VERIFIED`.
 
 ## 1. Перед откатом
 
-Статусы: `READY_TO_DEPLOY` — только техническая готовность комплекта (для 2.5.6 автоматические gates PASS на точном SHA); `INSTALLED_PENDING_LIVE_QA` — контролируемая установка выполнена, Live QA ещё не завершена; `DEPLOYMENT_VERIFIED` — только после успешного Live QA и отдельного решения владельца. Откат применяется и из `INSTALLED_PENDING_LIVE_QA`, и после `DEPLOYMENT_VERIFIED`. Для 2.5.6 production не изменялся, установка не выполнялась, `DEPLOYMENT_VERIFIED` не создавался.
+1. Зафиксируйте состояние: версию/SHA, `systemctl show
+   telegram-journal.service`, `.journal-health.json`, `/runtime_status`,
+   `installed.json`, путь к `RC2561_ROLLBACK_DIR`, путь к age-копии, журналы.
+2. Если Story Insights подключён, отзовите сеанс: `/stories_off` или Telegram →
+   **Настройки → Устройства** → завершить **Journal Story Insights**. При аварии
+   завершите сеанс через «Устройства» в любом случае.
+3. Проверьте `$work/code/rollback.json` и `$work/installed.json`. Не удаляйте их
+   до завершения отката. Если сработала защита от неоднозначной доставки
+   (`ROLLBACK_BLOCKED_UNKNOWN_DELIVERY`), не обходите её: зафиксируйте
+   `BLOCKED`, сохраните данные/журналы и разберитесь с доставкой.
+4. Read-only guard:
+   ```bash
+   runuser -u journal -- /opt/journal-runtime-2.5.6.1/bin/python -IB \
+     /opt/telegram-journal-releases/2.5.6.1/ops/prepare_rollback_2511.py \
+     --app /opt/telegram-journal/app --previous-version "2.5.6 RC"
+   ```
+   Он допускает `2.5.6 RC` и `2.5.6.1 RC`, проверяет отсутствие
+   `SENDING`/`UNKNOWN` в `jr_sends`/`jr_control` и не меняет данные.
 
-1. Зафиксируйте текущее состояние: версию/SHA, `systemctl show telegram-journal.service`, `.journal-health.json`, `installed.json`, путь к `RC256_ROLLBACK_DIR`, путь к age-резервной копии и журналы.
-2. Если Story Insights подключён, отзовите его сеанс: `/stories_off` в чате с ботом или вручную в Telegram → **Настройки → Устройства**, завершив сеанс **Journal Story Insights**. При аварии завершите сеанс через «Устройства» в любом случае.
-3. Проверьте `$work/code/rollback.json` и `$work/installed.json`, сохранённые при установке. Не удаляйте их до завершения отката. Если откат заблокирован проверкой неоднозначной доставки (`ROLLBACK_BLOCKED_UNKNOWN_DELIVERY`), не обходите защиту: зафиксируйте `BLOCKED` и разберитесь с доставкой, сохраняя данные и журналы.
+## 2. Откат кода
 
-## 2. Откат кода 2.5.6 → baseline 2.5.5.2 RC
-
-Замените `/opt/telegram-journal-releases/2.5.6` на фактический stage, а `$work` — на сохранённый `RC256_ROLLBACK_DIR`. Команды выполняются из защищённой root-сессии или через `sudo`.
+Команды выполняются из защищённой root-сессии или через `sudo` (пароль вводит
+только владелец). Замените `$work` на фактический `RC2561_ROLLBACK_DIR`.
 
 ```bash
 set -euo pipefail
 umask 077
-stage=/opt/telegram-journal-releases/2.5.6
-runtime=/opt/journal-runtime-2.5.6
+stage=/opt/telegram-journal-releases/2.5.6.1
+runtime_old=/opt/journal-runtime-2.5.6
+runtime_new=/opt/journal-runtime-2.5.6.1
 app=/opt/telegram-journal/app
 unit=telegram-journal.service
-work=/var/backups/telegram-journal-code/rc256-XXXXXXXX
+work=/var/backups/telegram-journal-code/rc2561-XXXXXXXX
 receipt=/var/lib/telegram-journal-deployments/installed.json
 
 test -f "$work/code/rollback.json"
 test -f "$work/installed.json"
 
-systemctl stop "$unit"
-[[ $(systemctl show "$unit" -p MainPID --value) == 0 ]]
+sudo systemctl stop "$unit"
+test "$(systemctl show "$unit" -p MainPID --value)" = 0
 
 # Read-only guard: не пропускает откат при неоднозначной доставке.
-runuser -u journal -- "$runtime/bin/python" -IB \
-  "$stage/ops/prepare_rollback_2511.py" --app "$app" --previous-version '2.5.5.2 RC'
+runuser -u journal -- "$runtime_new/bin/python" -IB \
+  "$stage/ops/prepare_rollback_2511.py" --app "$app" --previous-version "2.5.6 RC"
 
-/usr/bin/python3 -I "$stage/ops/release_files.py" rollback \
+# Восстановление кода по rollback.json (новые файлы удаляются, изменённые
+# возвращаются, базы/ключи/секреты не затрагиваются).
+"$runtime_new/bin/python" -I "$stage/ops/release_files.py" rollback \
   --app "$app" --previous "$work/code"
-/usr/bin/python3 -I "$stage/ops/release_files.py" validate --source "$app"
+"$runtime_new/bin/python" -I "$stage/ops/release_files.py" validate --source "$app"
 
-drop=/etc/systemd/system/telegram-journal.service.d/zzz-2.5.6.conf
-if [[ -f $drop ]]; then
-  rm -f "$drop"
-  systemctl daemon-reload
-fi
-
-install -m 644 "$work/installed.json" "$receipt.rc256-tmp"
-mv -T "$receipt.rc256-tmp" "$receipt"
-
+# Вернуть drop-in 2.5.6 RC и убрать drop-in 2.5.6.1.
+dropin_dir=/etc/systemd/system/telegram-journal.service.d
+rm -f "$dropin_dir/zzz-2.5.6.1.conf"
+# Убедитесь, что zzz-2.5.6.conf (или предыдущий drop-in) на месте и указывает
+# на /opt/journal-runtime-2.5.6/bin/python.
+test -f "$dropin_dir/zzz-2.5.6.conf"
+systemctl daemon-reload
 systemctl start "$unit"
-systemctl show "$unit" --no-pager \
-  -p Description -p ActiveState -p SubState -p NRestarts -p MainPID -p ExecStart
-/usr/bin/python3 -IB "$stage/ops/recovery_gate_2503.py" \
-  --app "$app" --unit "$unit" --output "$work/health-restored.json"
-/usr/bin/python3 -I -c 'import json,sys; sys.exit(json.load(open(sys.argv[1])).get("fully_recovered") is not True)' "$work/health-restored.json"
-/usr/bin/python3 -I "$app/ops/check_health.py" "$app/.journal-health.json"
 ```
 
-Ожидается `active/running`, `NRestarts=0`, Health `HEALTHY/READY`, пустые `reasons`, описание службы baseline (`Telegram Journal 2.5.5.2 RC`), `installed.json` с baseline 2.5.5.2 RC и отсутствие сеанса **Journal Story Insights** в Telegram → Устройства. Проверьте Journal, Memory, задачи и напоминания. Если откат или Health не удался, не запускайте повторную установку до разбора журналов; при необходимости обратитесь к сохранённому age-backup, но не перетирайте новые данные старым снимком автоматически.
+Примечание: если откат выполняется через штатный установщик/скрипт hotfix,
+используйте его проверенную процедуру `rollback`, которая уже реализует эти
+шаги; команды выше приведены для ручного контроля.
 
-## 3. Данные и совместимость
+## 3. Проверка после отката
 
-- Миграция 2.5.6 аддитивна и идемпотентна; при откате старые задачи, архив, настройки, Story Insights и согласия сохраняются. Удалённые кнопкой/командой `/tasks_clear` задачи и отменённые напоминания не восстанавливаются: строки `jm_tasks` отсутствуют, очередь удалена, а `memory_seen`/tombstones блокируют повторное создание старым `LegacyMemory`. Новые служебные таблицы (`jm_tombstones`, `jm_diagnostics`, `jm_clear_log`, `jm_feedback`) старый код игнорирует.
+1. `systemctl show "$unit" -p ActiveState -p SubState -p NRestarts` —
+   `active/running`, `NRestarts=0`.
+2. `sudo /usr/bin/python3 -I /opt/telegram-journal/app/ops/check_health.py
+   /opt/telegram-journal/app/.journal-health.json` — exit 0, `HEALTHY/READY`,
+   `reasons=[]`, `inbox=0`.
+3. `/version` показывает `2.5.6 RC`; `/runtime_status` отвечает, в журнале нет
+   ошибок запуска.
+4. Проверьте, что новые сообщения/задачи/база и ключи сохранены; миграция
+   2.5.6.1 аддитивна и не удаляет задачи, сервер 2.5.6 RC продолжает читать
+   данные.
+5. Зафиксируйте обезличенный отчёт об откате: причина, точный SHA до/после,
+   backup, `RC2561_ROLLBACK_DIR`, Health/Recovery. Секреты и пользовательские
+   данные в отчёт не включайте. Статус отката — не `DEPLOYMENT_VERIFIED` для
+   2.5.6.1.
 
-- Таблица согласий `consents` в `/var/lib/telegram-journal-stories/profiles.sqlite` не удаляется: старый код 2.5.5.2 RC её игнорирует, а повторное обновление сможет снова использовать совместимую схему. Не откатывайте `profiles.sqlite` к старой копии без отдельного решения владельца.
-- Профили `watch` без согласия при запуске 2.5.6 переводились в паузу и не обрабатывались; при откате старый код может снова обрабатывать сохранённые `watch`-профили. Если владелец не хочет обработки, до отката или сразу после него отзовите сеансы Story Insights через «Устройства» и выполните `/stories_off` (либо удалите профиль штатной процедурой). Не оставляйте активный сеанс Journal Story Insights без необходимости.
-- Откат применим к ручной установке по [DEPLOYMENT_GUIDE.md](DEPLOYMENT_GUIDE.md). Если до этого в production оставался незавершённый controlled-режим 2.5.5.1, его откат выполняется отдельно по [CONTROLLED_DEPLOY_2551.md](CONTROLLED_DEPLOY_2551.md) командой `install_2551.sh rollback`; не используйте для 2.5.5.1 скрипт `prepare_rollback_2511.py` с `--previous-version '2.5.5.1 RC'` — этот baseline им не поддерживается.
-- Полный снимок VPS может потерять сообщения и изменения, полученные после снимка; восстановление старого снимка — отдельная операция с решением владельца, а не обычный откат кода.
-- После отката не создавайте `DEPLOYMENT_VERIFIED` для неустановленной/откатанной версии и не отправляйте массовые уведомления; зафиксируйте фактические версию/SHA, Health/Recovery, сохранённые `RC256_ROLLBACK_DIR`/`installed.json` и причину отката без секретов и персональных данных.
+## 4. Ограничения
+
+- `installed.json` и события deployment после отката должны соответствовать
+  фактически установленной версии; не подменяйте `DEPLOYMENT_VERIFIED` вручную.
+- Старый age-снимок содержит данные на момент backup; его полное восстановление
+  — отдельная операция с риском потери более новых сообщений.
+- После отката голосовые 2.5.6 RC снова могут быть недоступны из-за истёкшей
+  attestation; это ожидаемое поведение privacy-гейтов, а не повод их обходить.

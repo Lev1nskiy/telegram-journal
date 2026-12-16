@@ -34,6 +34,52 @@ BASELINE_CHECKOUT — отдельный checkout 8e2b0a05ad1534a458f28e1da5236c
 
 На Windows недоступны настоящий Linux ownership, systemd и kernel cgroup. Эти проверки обозначаются NOT_VERIFIED. LLM по умолчанию не выбран и не устанавливается; его включение требует отдельного качества и изоляции. Для дополнительного Linux QA можно вручную использовать уже существующий journal-ci через обычную сессию без sudo либо существующий Linux development host. Привилегированные разрушительные install/rollback rehearsal допустимы только в уже имеющемся отдельном непроизводственном окружении; если его нет, сохраняется NOT_VERIFIED. Новую VM не требуем, production не используем как испытательный полигон.
 
+## Постоянные требования к автоматизированной сборке и развёртыванию (2.5.6.1+)
+
+Эти требования действуют для каждого релиза/хотфикса и не отменяются отсутствием
+GitHub Actions:
+
+1. **Чистый точный SHA.** Все обязательные отчёты (regression, memory,
+   lifecycle, manifest, kit) создаются на точном чистом коммите
+   (`working_tree_dirty=false`, `source_commit == commit`). Правка кода после
+   отчёта требует нового прогона; отчёт предыдущего SHA не переносится.
+2. **Обязательные gates.** Для Linux-кандидата: `regression` (нативная
+   регрессия, 0 fail/errors/skip, все новые группы Voice Recovery/TMSC включены),
+   `memory` (все memory-гейты и synthetic QA), `lifecycle` (install, backup,
+   restore, additive migration, rollback, reinstall, Health/Recovery,
+   `deployment_smoke`, signed test receipt в изолированном стенде),
+   `manifest` (`tools/release_manifest.py verify --archive --root .`, SHA256SUMS
+   из Git blobs, `source.zip` с ZIP comment = commit), kit integrity
+   (`verify_kit.py` + `sha256sum --strict -c SHA256SUMS`).
+3. **Пороги и честность.** Нельзя объявлять PASS для незапущенной, пропущенной
+   или упавшей проверки; Windows-прогон — только `PORTABLE_FUNCTIONAL`, Linux
+   systemd/root/ownership и реальный провайдер остаются `NOT_VERIFIED` без
+   фактического запуска. Нельзя вручную редактировать отчёты/evidence/SHA256SUMS
+   под ожидаемый результат.
+4. **Версии и совместимость.** `bot.VERSION`, `release_notes.json`,
+   `ops/deployment_receipt_2511.SUPPORTED_VERSIONS`, `release_runtime()`,
+   `ops/prepare_rollback_2511`, `ops/release_files.py` (обязательный состав
+   файлов), lifecycle baseline/hash и workflow версии обновляются согласованно
+   в одном коммите.
+5. **Развёртывание.** Только контролируемое, после отдельного разрешения
+   владельца на точный SHA: сначала backup (age) и его проверка, затем
+   остановка службы, установка из защищённого root-owned stage, аддитивная
+   идемпотентная миграция, systemd drop-in, Health/Recovery и отчёт. До Live QA
+   и отдельного решения владельца сохраняется `INSTALLED_PENDING_LIVE_QA`;
+   `installed.json` baseline не перезаписывается, `DEPLOYMENT_VERIFIED` не
+   создаётся, массовые объявления не отправляются. `git clean -fdx`,
+   `git reset --hard`, force-push и установка без backup запрещены.
+6. **Сборка комплекта.** `dist/<версия>/` содержит `source.zip`, `SHA256SUMS`,
+   `evidence.json` (commit/baseline/hashes/checks/reports), `review.json`
+   (readiness/ограничения/статус одобрения), `verify_kit.py` и отчёты с
+   SHA-256. Скрипты сборки не подменяют результаты и запускаются на чистом SHA;
+   секреты, реальные данные и production-пути в комплект не попадают.
+7. **Пользовательские анонсы.** Только простой русский текст без SHA/CI/тестов/
+   техножаргона, на основе `release_notes.json`, с честными ограничениями;
+   автоматическая отправка — только после подписанного `DEPLOYMENT_VERIFIED` и
+   отдельного решения владельца. Подробнее — в
+   [AUTOMATIC_ANNOUNCEMENTS.md](AUTOMATIC_ANNOUNCEMENTS.md) и `AGENTS.md`.
+
 ## Текущее состояние
 
 575/575 regression на journal-ci подтверждены для предыдущего 960800c43269ae4f35e08dec9b29714fe5d710b2, run 47137062427; baseline 515 тестов. Это историческое дополнительное свидетельство, не доказательство финального SHA после упрощения. Повторный preflight run 47136179484 подтвердил cpu.max 200000 100000, memory.max 3984588800, memory.swap.max 0. Новый resource/30-min soak после этого не запускался. Итоговый статус 2.5.1.1 остаётся NO_GO: frozen NLP audit и качество поиска ранее не прошли; автоматического допуска нет.

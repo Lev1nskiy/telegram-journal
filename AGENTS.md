@@ -255,8 +255,100 @@ python qa/load_story_255.py
 python qa/story_matrix_255.py
 ```
 
-Ссылки: [README](README.md), [релиз 2.5.5](docs/RELEASE_255.md),
+## 15. Постоянные требования к автоматизированной сборке и развёртыванию
+
+Эти требования действуют для всех последующих версий (включая hotfix) и не
+зависят от наличия GitHub Actions. Полная процедура —
+[docs/SIMPLE_RELEASE_PROCESS.md](docs/SIMPLE_RELEASE_PROCESS.md).
+
+1. Все обязательные отчёты создаются на точном чистом SHA коммита
+   (`working_tree_dirty=false`, `source_commit == commit`). Правка после отчёта
+   требует повторного прогона; отчёты другого SHA не переносятся.
+2. Обязательные gates Linux-кандидата: `regression` (нативная, 0
+   fail/errors/skip, включая новые группы Voice Recovery и TMSC), `memory` (все
+   memory-гейты), `lifecycle` (install/backup/restore/migration/rollback/
+   reinstall/Health/Recovery/smoke/signed test receipt), `manifest`
+   (`tools/release_manifest.py verify --archive --root .`, `SHA256SUMS` из Git
+   blobs, `source.zip` с ZIP comment = commit), kit integrity (`verify_kit.py` и
+   `sha256sum --strict -c SHA256SUMS`).
+3. Запрещено объявлять PASS для незапущенной/пропущенной/упавшей проверки,
+   подменять Linux-прогон Windows-прогоном (`PORTABLE_FUNCTIONAL`), вручную
+   править отчёты/`evidence.json`/`SHA256SUMS` и выдавать собственный JSON за
+   одобрение владельца.
+4. Версия (`bot.VERSION`), `release_notes.json`, `SUPPORTED_VERSIONS` и
+   `release_runtime()` в `ops/deployment_receipt_2511.py`,
+   `ops/prepare_rollback_2511.py`, `ops/release_files.py`, baseline/hash в
+   lifecycle и workflow обновляются согласованно.
+5. Развёртывание — только контролируемое и после отдельного разрешения
+   владельца на точный SHA: backup (age) и его проверка до остановки службы,
+   защищённый root-owned stage, установка с rollback-каталогом, аддитивная
+   идемпотентная миграция, systemd drop-in, Health/Recovery, обезличенный отчёт.
+   До Live QA и отдельного решения владельца: `INSTALLED_PENDING_LIVE_QA`,
+   `installed.json` baseline не перезаписывается, `DEPLOYMENT_VERIFIED` не
+   создаётся, массовые объявления не отправляются.
+6. `dist/<версия>/` содержит `source.zip`, `SHA256SUMS`, `evidence.json`,
+   `review.json`, `verify_kit.py` и отчёты с SHA-256; секреты, реальные данные и
+   production-пути в комплект не попадают.
+7. `git clean -fdx`, `git reset --hard`, force-push, прямая запись в `main` и
+   установка без backup запрещены.
+
+## 16. Постоянные требования к пользовательским анонсам
+
+Полные требования — [docs/AUTOMATIC_ANNOUNCEMENTS.md](docs/AUTOMATIC_ANNOUNCEMENTS.md).
+
+1. Пользовательский анонс пишется простым русским языком: что изменилось, как
+   пользоваться, что делать при ограничении. Запрещены SHA, CI/jobs, номера
+   тестов, внутренние пути, имена файлов/модулей, `evidence.json`,
+   `DEPLOYMENT_VERIFIED` и прочий технический жаргон.
+2. Нельзя включать реальные ID, имена, тексты переписки, ключи, токены, IP,
+   сырые журналы и персональные данные; допустимы только обезличенные агрегаты.
+3. Источник текста — `release_notes.json` строгой структуры
+   (`version/title/date/features/changes/fixes/limitations/actions`), без
+   внешнего LLM; генератор локальный, детерминированный, с HTML-экранированием
+   и контролем лимита Telegram UTF-16.
+4. Формулировки должны быть честными: непроверенное (`NOT_VERIFIED`: реальный
+   Groq ASR, Live QA, доставка в клиенты) не описывается как проверенное.
+5. Автоматическая отправка пользователям — только после подписанного
+   `DEPLOYMENT_VERIFIED` и отдельного решения владельца; до Live QA и одобрения
+   массовые объявления не отправляются, ручной предпросмотр
+   `/announce_update` не утверждает, что установка состоялась.
+6. Черновик и итог проверяются `validate_notes`; `release_notes.json`
+   синхронизируется с `bot.VERSION` до сборки комплекта. Пример —
+   `docs/ANNOUNCEMENT_2561.md`.
+
+## 17. Voice Recovery и Task Manager 2.5.6.1
+
+- Голосовые: единый `voice_availability.py`; состояния, Free caps
+  `10/100/1800/7200` с зажимом старых значений `voice.env`; TTL attestation
+  7 суток и privacy-гейты не ослаблять; уведомления 7д/3д/24ч/expired
+  дедуплицируются и идут только primary owner; деградация Voice не ломает
+  основной Health/Recovery и не скрывается (видны `subsystem_status.voice`,
+  `degraded_subsystems`, понятный `/voice_status`).
+- Attestation обновляется только владельцем через `ops/voice_attestation.py`
+  после фактической проверки `console.groq.com` (Free Plan без payment method,
+  ZDR включён, лимиты/модель доступны). Успешный ASR не доказывает ZDR/Free.
+  Ключ не печатать, не копировать, не коммитить; файл `voice.env` вручную не
+  исправлять.
+- Task Manager: единый источник `TaskMemoryMixin.is_active_status()`/
+  `active_tasks()` для `/tasks`, `/reminders`, bulk, cleanup, reminders, дайджеста
+  и `memory_pending`; `active(owner,item)` — только доступ, не статус; старые
+  callback-кнопки отвечают «Эта задача больше не активна.» и не меняют
+  состояние; ошибка транзакции очистки не показывается как успех.
+- `ops/migrate_2561.py` — аддитивная идемпотентная сверка для уже затронутых
+  аккаунтов без повторной очистки и удаления задач. Production-дефект
+  воспроизводится `TMSC_00` FAIL на `3c16574` и PASS после исправления.
+- Обязательные группы Voice QA: Attestation lifecycle ≥30, Availability ≥30,
+  Provider errors ≥40, Queue recovery ≥40, Deduplication ≥30, Voice/Text parity
+  ≥100, Reminders integration ≥100, Account isolation ≥30, Privacy/security ≥40,
+  Operator notifications ≥30, Runtime resilience ≥30, Restart/recovery ≥30;
+  TMSC-00..25. Документы: `docs/VOICE_ROOT_CAUSE_2561.md`,
+  `docs/VOICE_ARCHITECTURE_2561.md`, `docs/VOICE_PROVIDER_POLICY_2561.md`,
+  `docs/VOICE_REAL_PROVIDER_QA_2561.md`, `docs/VOICE_RECOVERY_GUIDE.md`,
+  `docs/RELEASE_2561.md`, `docs/QA_2561.md`, `docs/LIVE_QA_2561.md`.
+
+Ссылки: [README](README.md), [релиз 2.5.6.1](docs/RELEASE_2561.md),
+[Voice Recovery](docs/VOICE_RECOVERY_GUIDE.md),
 [Story Insights](docs/STORY_INSIGHTS.md), [нагрузка](docs/STORY_RATE_255.md),
 [простой процесс](docs/SIMPLE_RELEASE_PROCESS.md),
-[локальный деплой](docs/LOCAL_DEPLOYMENT.md),
+[локальный деплой](docs/DEPLOYMENT_GUIDE.md),
 [безопасность](SECURITY.md), [данные](PRIVACY.md).
