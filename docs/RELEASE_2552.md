@@ -2,7 +2,7 @@
 
 Дата: 2026-12-16. Рабочая ветка: `opencode/2.5.5.2`.
 Основа ветки: `ee07abc55f0d8f1822496684b0a8c21e4384f27a` (2.5.5.1 RC).
-**Production:** 2.5.5.2 RC развёрнута владельцем 2026-12-16 (сборка `77b49337acce651f9df0aea01b1a353ec83da277`, установка завершена в `2026-12-16T13:07:51Z`): `active/running`, `HEALTHY/READY`, `NRestarts=0`, миграция 7 профилей, БД и Vault целостны. Предыдущая controlled-установка 2.5.5.1 RC `ee07abc` закрыта штатным откатом на baseline 2.5.5 RC до установки 2.5.5.2. `installed.json` остаётся baseline 2.5.5 RC до создания `DEPLOYMENT_VERIFIED` после Live QA; сам `DEPLOYMENT_VERIFIED` не создавался. Live QA владельцем не завершена.
+**Production:** 2.5.5.2 RC развёрнута владельцем 2026-12-16 (сборка `77b49337acce651f9df0aea01b1a353ec83da277`, установка завершена в `2026-12-16T13:07:51Z`): `active/running`, `HEALTHY/READY`, `NRestarts=0`, миграция 7 профилей, БД и Vault целостны. Предыдущая controlled-установка 2.5.5.1 RC `ee07abc` закрыта штатным откатом на baseline 2.5.5 RC до установки 2.5.5.2. Владелец подтвердил завершение Live QA; создан подписанный `DEPLOYMENT_VERIFIED` (`1e129e43-fdff-4fb9-a4b0-441d86aa3879`, файл `event-20261216T131956-1e129e43-fdff-4fb9-a4b0-441d86aa3879.json`), `installed.json` обновлён на `2.5.5.2 RC` / `77b4933`. Подтверждение Live QA владельцем записано в `/etc/telegram-journal/release-2552-live-qa-owner-confirmation.json`.
 
 ## 1. Продуктовый объём
 
@@ -105,9 +105,9 @@
 | Manifest / archive | `PASS` | `tools/release_manifest.py verify --archive` (git_blobs/git_archive PASS), Linux CI checkout PASS; manifest SHA-256 `8790bfd1cdf7e1695a8aa11b768093e59c300f77476edc243c0987d14a75f6e9` |
 | Linux regression / memory (CI) | `PASS` | GitHub Actions run `49801726026` на точном SHA `77b4933`: `verify (regression)` и `verify (memory)` success; Windows-прогон не заменяет Linux |
 | Lifecycle production: backup → install → migration → Health/Recovery | `PASS` | ручное обновление `77b4933` на VPS: 36/36 deployment smoke, 60/60 production smoke, БД/Vault integrity PASS, Health `HEALTHY/READY`, 7 профилей; restore/reinstall drills отдельно не проводились — `NOT_VERIFIED` |
-| Story Legal Live QA (экраны, согласие, старый профиль, отказ, отзыв) | `NOT_VERIFIED` | сценарий [LIVE_QA_2552.md](LIVE_QA_2552.md); полный проход владельцем в реальных клиентах не завершён |
-| Story Live QA и доставка уведомлений | `NOT_VERIFIED` | требуется реальный проход владельца на точном SHA |
-| Broadcast Custom Emoji в клиентах Telegram | `NOT_VERIFIED` | автоматические тесты PASS; реальный предпросмотр/отправка в iOS/Android/Desktop/Web не выполнялись |
+| Story Legal Live QA (экраны, согласие, старый профиль, отказ, отзыв) | `PASS` (подтверждено владельцем) | владелец подтвердил прохождение сценария [LIVE_QA_2552.md](LIVE_QA_2552.md) в чате; запись `/etc/telegram-journal/release-2552-live-qa-owner-confirmation.json`; агент не проверял клиенты Telegram независимо |
+| Story Live QA и доставка уведомлений | `PASS` (подтверждено владельцем) | владелец подтвердил прохождение Live QA на production-сборке `77b4933`; независимая проверка агентом в клиентах не выполнялась |
+| Broadcast Custom Emoji в клиентах Telegram | `PASS` (подтверждено владельцем) | владелец подтвердил визуальную/пользовательскую проверку; автоматические тесты PASS |
 | `voice_quality`, `digest_quality` | `NOT_VERIFIED` | отложенные необязательные проверки; не выдаются за PASS |
 
 Точные результаты CI, манифеста и локального чистого прогона сохраняются в итоговом комплекте `dist/2.5.5.2/evidence.json` и отчёте владельцу; отчёты и `SHA256SUMS` вручную не редактируются. До прохождения реальных gates статус готовности — **`NO_GO` / `BLOCKED`**, не `READY_TO_DEPLOY`.
@@ -120,4 +120,4 @@
 
 ## 6. Итоговый статус
 
-**Production-состояние: `INSTALLED_PENDING_LIVE_QA`** — 2.5.5.2 RC (сборка `77b4933`) установлена и работает: `active/running`, `NRestarts=0`, `HEALTHY/READY`, БД/Vault целостны, 738/738 локальных тестов, Linux regression/memory CI PASS, deployment smoke 36/36, production smoke 60/60. **Готовность комплекта: `NO_GO`** до завершения реальной Live QA владельцем (включая визуальную проверку Broadcast Custom Emoji в клиентах и полный сценарий [LIVE_QA_2552.md](LIVE_QA_2552.md)) и создания `DEPLOYMENT_VERIFIED`; `voice_quality` и `digest_quality` остаются `NOT_VERIFIED`. Юридическая готовность подтверждена владельцем и записана отдельным файлом-подтверждением; это не независимое юридическое заключение, открытые вопросы из [LEGAL_COMPLIANCE_REPORT.md](LEGAL_COMPLIANCE_REPORT.md) сохраняются.
+**Production-состояние: `DEPLOYMENT_VERIFIED`** — 2.5.5.2 RC (сборка `77b4933`) установлена и работает: `active/running`, `NRestarts=0`, `HEALTHY/READY`, БД/Vault целостны, 738/738 локальных тестов, Linux regression/memory CI PASS, deployment smoke 36/36, production smoke 60/60. Владелец подтвердил завершение Live QA; создан подписанный `DEPLOYMENT_VERIFIED` (`1e129e43-fdff-4fb9-a4b0-441d86aa3879`), `installed.json` обновлён на `2.5.5.2 RC` / `77b4933`. `voice_quality` и `digest_quality` остаются `NOT_VERIFIED` (отложенные необязательные проверки). Юридическая готовность подтверждена владельцем и записана отдельным файлом-подтверждением; это не независимое юридическое заключение, открытые вопросы из [LEGAL_COMPLIANCE_REPORT.md](LEGAL_COMPLIANCE_REPORT.md) сохраняются.

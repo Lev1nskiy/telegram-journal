@@ -8,10 +8,13 @@ Legal & UX Update: отдельные Политика и Согласие Story
 команды `/privacy`, `/consent`, `/archive_privacy` и сохранение Custom Emoji и
 сущностей в Broadcast Manager. Reminders функционально не изменялись.
 Production обновлён владельцем до 2.5.5.2 RC (сборка `77b4933`, 2026-12-16):
-`active/running`, `HEALTHY/READY`, `NRestarts=0`, БД/Vault целостны. Live QA
-владельцем не завершена, `DEPLOYMENT_VERIFIED` не создавался; статус
-`INSTALLED_PENDING_LIVE_QA` / `NO_GO`. Юридическая готовность подтверждена
-владельцем отдельной записью, не являющейся независимым юридическим заключением.
+`active/running`, `HEALTHY/READY`, `NRestarts=0`, БД/Vault целостны. Владелец
+подтвердил прохождение Live QA; создан подписанный `DEPLOYMENT_VERIFIED`
+(`1e129e43-fdff-4fb9-a4b0-441d86aa3879`), `installed.json` обновлён на
+`2.5.5.2 RC`. Юридическая готовность подтверждена владельцем отдельной записью,
+не являющейся независимым юридическим заключением; открытые юридические
+вопросы из отчёта сохраняются. `voice_quality` и `digest_quality` — `NOT_VERIFIED`
+(отложены).
 
 [Предыдущая версия 2.5.5.1 RC](docs/RELEASE_2551.md) · [Предыдущая версия 2.5.5 RC](docs/RELEASE_255.md) · [Подключение](docs/START_254.md) · [Нагрузка Story Insights](docs/STORY_RATE_255.md) · [Объявление](docs/STORY_ANNOUNCEMENT.md)
 
