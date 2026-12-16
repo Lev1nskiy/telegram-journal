@@ -1,0 +1,2144 @@
+{
+  "format": 1,
+  "retrieved": "2026-12-16",
+  "sources": {
+    "telegram_web_k_repo": "https://github.com/TelegramOrg/Telegram-web-k",
+    "telegram_web_k_commit": "9d427e76a688569596e495ab43873bf05513c45e",
+    "schema_url": "https://raw.githubusercontent.com/TelegramOrg/Telegram-web-k/9d427e76a688569596e495ab43873bf05513c45e/src/scripts/out/schema.json",
+    "schema_sha256": "aec7d7ed66ce21a75aa36606327ecc709a82085f104b7202fa318d29873ae7d5",
+    "api_layer": 233,
+    "bot_api_url": "https://core.telegram.org/bots/api",
+    "bot_api_html_sha256": "623e468132570c4550643dd80f8a9477f50c94e6cacd942a766e2534afd20450",
+    "official_docs": {
+      "auth": "https://core.telegram.org/api/auth",
+      "qr_login": "https://core.telegram.org/api/qr-login",
+      "passkeys": "https://core.telegram.org/api/passkeys",
+      "srp": "https://core.telegram.org/api/srp",
+      "url_authorization": "https://core.telegram.org/api/url-authorization",
+      "webapps": "https://core.telegram.org/bots/webapps",
+      "telegram_login": "https://core.telegram.org/bots/telegram-login",
+      "method_get_story_views_list": "https://core.telegram.org/method/stories.getStoryViewsList",
+      "method_get_stories_views": "https://core.telegram.org/method/stories.getStoriesViews",
+      "method_import_web_token": "https://core.telegram.org/method/auth.importWebTokenAuthorization",
+      "config": "https://core.telegram.org/api/config",
+      "telegram_desktop_fix": "https://github.com/telegramdesktop/tdesktop/commit/e2bbd07c99f0675793e95684e63dbfeb146500ad"
+    }
+  },
+  "auth_methods": [
+    {
+      "id": "a677244f",
+      "method": "auth.sendCode",
+      "params": [
+        {
+          "name": "phone_number",
+          "type": "string"
+        },
+        {
+          "name": "api_id",
+          "type": "int"
+        },
+        {
+          "name": "api_hash",
+          "type": "string"
+        },
+        {
+          "name": "settings",
+          "type": "CodeSettings"
+        }
+      ],
+      "type": "auth.SentCode"
+    },
+    {
+      "id": "aac7b717",
+      "method": "auth.signUp",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "no_joined_notifications",
+          "type": "flags.0?true"
+        },
+        {
+          "name": "phone_number",
+          "type": "string"
+        },
+        {
+          "name": "phone_code_hash",
+          "type": "string"
+        },
+        {
+          "name": "first_name",
+          "type": "string"
+        },
+        {
+          "name": "last_name",
+          "type": "string"
+        }
+      ],
+      "type": "auth.Authorization"
+    },
+    {
+      "id": "8d52a951",
+      "method": "auth.signIn",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "phone_number",
+          "type": "string"
+        },
+        {
+          "name": "phone_code_hash",
+          "type": "string"
+        },
+        {
+          "name": "phone_code",
+          "type": "flags.0?string"
+        },
+        {
+          "name": "email_verification",
+          "type": "flags.1?EmailVerification"
+        }
+      ],
+      "type": "auth.Authorization"
+    },
+    {
+      "id": "3e72ba19",
+      "method": "auth.logOut",
+      "params": [],
+      "type": "auth.LoggedOut"
+    },
+    {
+      "id": "9fab0d1a",
+      "method": "auth.resetAuthorizations",
+      "params": [],
+      "type": "Bool"
+    },
+    {
+      "id": "e5bfffcd",
+      "method": "auth.exportAuthorization",
+      "params": [
+        {
+          "name": "dc_id",
+          "type": "int"
+        }
+      ],
+      "type": "auth.ExportedAuthorization"
+    },
+    {
+      "id": "a57a7dad",
+      "method": "auth.importAuthorization",
+      "params": [
+        {
+          "name": "id",
+          "type": "long"
+        },
+        {
+          "name": "bytes",
+          "type": "bytes"
+        }
+      ],
+      "type": "auth.Authorization"
+    },
+    {
+      "id": "cdd42a05",
+      "method": "auth.bindTempAuthKey",
+      "params": [
+        {
+          "name": "perm_auth_key_id",
+          "type": "long"
+        },
+        {
+          "name": "nonce",
+          "type": "long"
+        },
+        {
+          "name": "expires_at",
+          "type": "int"
+        },
+        {
+          "name": "encrypted_message",
+          "type": "bytes"
+        }
+      ],
+      "type": "Bool"
+    },
+    {
+      "id": "67a3ff2c",
+      "method": "auth.importBotAuthorization",
+      "params": [
+        {
+          "name": "flags",
+          "type": "int"
+        },
+        {
+          "name": "api_id",
+          "type": "int"
+        },
+        {
+          "name": "api_hash",
+          "type": "string"
+        },
+        {
+          "name": "bot_auth_token",
+          "type": "string"
+        }
+      ],
+      "type": "auth.Authorization"
+    },
+    {
+      "id": "d18b4d16",
+      "method": "auth.checkPassword",
+      "params": [
+        {
+          "name": "password",
+          "type": "InputCheckPasswordSRP"
+        }
+      ],
+      "type": "auth.Authorization"
+    },
+    {
+      "id": "d897bc66",
+      "method": "auth.requestPasswordRecovery",
+      "params": [],
+      "type": "auth.PasswordRecovery"
+    },
+    {
+      "id": "37096c70",
+      "method": "auth.recoverPassword",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "code",
+          "type": "string"
+        },
+        {
+          "name": "new_settings",
+          "type": "flags.0?account.PasswordInputSettings"
+        }
+      ],
+      "type": "auth.Authorization"
+    },
+    {
+      "id": "cae47523",
+      "method": "auth.resendCode",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "phone_number",
+          "type": "string"
+        },
+        {
+          "name": "phone_code_hash",
+          "type": "string"
+        },
+        {
+          "name": "reason",
+          "type": "flags.0?string"
+        }
+      ],
+      "type": "auth.SentCode"
+    },
+    {
+      "id": "1f040578",
+      "method": "auth.cancelCode",
+      "params": [
+        {
+          "name": "phone_number",
+          "type": "string"
+        },
+        {
+          "name": "phone_code_hash",
+          "type": "string"
+        }
+      ],
+      "type": "Bool"
+    },
+    {
+      "id": "8e48a188",
+      "method": "auth.dropTempAuthKeys",
+      "params": [
+        {
+          "name": "except_auth_keys",
+          "type": "Vector<long>"
+        }
+      ],
+      "type": "Bool"
+    },
+    {
+      "id": "b7e085fe",
+      "method": "auth.exportLoginToken",
+      "params": [
+        {
+          "name": "api_id",
+          "type": "int"
+        },
+        {
+          "name": "api_hash",
+          "type": "string"
+        },
+        {
+          "name": "except_ids",
+          "type": "Vector<long>"
+        }
+      ],
+      "type": "auth.LoginToken"
+    },
+    {
+      "id": "95ac5ce4",
+      "method": "auth.importLoginToken",
+      "params": [
+        {
+          "name": "token",
+          "type": "bytes"
+        }
+      ],
+      "type": "auth.LoginToken"
+    },
+    {
+      "id": "e894ad4d",
+      "method": "auth.acceptLoginToken",
+      "params": [
+        {
+          "name": "token",
+          "type": "bytes"
+        }
+      ],
+      "type": "Authorization"
+    },
+    {
+      "id": "0d36bf79",
+      "method": "auth.checkRecoveryPassword",
+      "params": [
+        {
+          "name": "code",
+          "type": "string"
+        }
+      ],
+      "type": "Bool"
+    },
+    {
+      "id": "2db873a9",
+      "method": "auth.importWebTokenAuthorization",
+      "params": [
+        {
+          "name": "api_id",
+          "type": "int"
+        },
+        {
+          "name": "api_hash",
+          "type": "string"
+        },
+        {
+          "name": "web_auth_token",
+          "type": "string"
+        }
+      ],
+      "type": "auth.Authorization"
+    },
+    {
+      "id": "8e39261e",
+      "method": "auth.requestFirebaseSms",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "phone_number",
+          "type": "string"
+        },
+        {
+          "name": "phone_code_hash",
+          "type": "string"
+        },
+        {
+          "name": "safety_net_token",
+          "type": "flags.0?string"
+        },
+        {
+          "name": "play_integrity_token",
+          "type": "flags.2?string"
+        },
+        {
+          "name": "ios_push_secret",
+          "type": "flags.1?string"
+        }
+      ],
+      "type": "Bool"
+    },
+    {
+      "id": "7e960193",
+      "method": "auth.resetLoginEmail",
+      "params": [
+        {
+          "name": "phone_number",
+          "type": "string"
+        },
+        {
+          "name": "phone_code_hash",
+          "type": "string"
+        }
+      ],
+      "type": "auth.SentCode"
+    },
+    {
+      "id": "cb9deff6",
+      "method": "auth.reportMissingCode",
+      "params": [
+        {
+          "name": "phone_number",
+          "type": "string"
+        },
+        {
+          "name": "phone_code_hash",
+          "type": "string"
+        },
+        {
+          "name": "mnc",
+          "type": "string"
+        }
+      ],
+      "type": "Bool"
+    },
+    {
+      "id": "56e59f9c",
+      "method": "auth.checkPaidAuth",
+      "params": [
+        {
+          "name": "phone_number",
+          "type": "string"
+        },
+        {
+          "name": "phone_code_hash",
+          "type": "string"
+        },
+        {
+          "name": "form_id",
+          "type": "long"
+        }
+      ],
+      "type": "auth.SentCode"
+    },
+    {
+      "id": "518ad0b7",
+      "method": "auth.initPasskeyLogin",
+      "params": [
+        {
+          "name": "api_id",
+          "type": "int"
+        },
+        {
+          "name": "api_hash",
+          "type": "string"
+        }
+      ],
+      "type": "auth.PasskeyLoginOptions"
+    },
+    {
+      "id": "9857ad07",
+      "method": "auth.finishPasskeyLogin",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "credential",
+          "type": "InputPasskeyCredential"
+        },
+        {
+          "name": "from_dc_id",
+          "type": "flags.0?int"
+        },
+        {
+          "name": "from_auth_key_id",
+          "type": "flags.0?long"
+        }
+      ],
+      "type": "auth.Authorization"
+    },
+    {
+      "id": "490dada1",
+      "method": "auth.cancelWebTokenAuthorization",
+      "params": [
+        {
+          "name": "web_auth_token",
+          "type": "string"
+        }
+      ],
+      "type": "Bool"
+    },
+    {
+      "id": "644f15c0",
+      "method": "auth.initFirebasePnvLogin",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "except_ids",
+          "type": "flags.0?Vector<long>"
+        },
+        {
+          "name": "api_id",
+          "type": "int"
+        },
+        {
+          "name": "api_hash",
+          "type": "string"
+        }
+      ],
+      "type": "auth.FirebasePnvIntent"
+    },
+    {
+      "id": "2c85094c",
+      "method": "auth.finishFirebasePnvLogin",
+      "params": [
+        {
+          "name": "google_token",
+          "type": "string"
+        }
+      ],
+      "type": "auth.Authorization"
+    },
+    {
+      "id": "783f6b56",
+      "method": "auth.firebasePnvSignUp",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "no_joined_notifications",
+          "type": "flags.0?true"
+        },
+        {
+          "name": "first_name",
+          "type": "string"
+        },
+        {
+          "name": "last_name",
+          "type": "string"
+        }
+      ],
+      "type": "auth.Authorization"
+    }
+  ],
+  "constructors": [
+    {
+      "id": "5e002502",
+      "predicate": "auth.sentCode",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "type",
+          "type": "auth.SentCodeType"
+        },
+        {
+          "name": "phone_code_hash",
+          "type": "string"
+        },
+        {
+          "name": "next_type",
+          "type": "flags.1?auth.CodeType"
+        },
+        {
+          "name": "timeout",
+          "type": "flags.2?int"
+        }
+      ],
+      "type": "auth.SentCode"
+    },
+    {
+      "id": "2ea2c0d4",
+      "predicate": "auth.authorization",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "setup_password_required",
+          "type": "flags.1?true"
+        },
+        {
+          "name": "otherwise_relogin_days",
+          "type": "flags.1?int"
+        },
+        {
+          "name": "tmp_sessions",
+          "type": "flags.0?int"
+        },
+        {
+          "name": "future_auth_token",
+          "type": "flags.2?bytes"
+        },
+        {
+          "name": "user",
+          "type": "User"
+        }
+      ],
+      "type": "auth.Authorization"
+    },
+    {
+      "id": "b434e2b8",
+      "predicate": "auth.exportedAuthorization",
+      "params": [
+        {
+          "name": "id",
+          "type": "long"
+        },
+        {
+          "name": "bytes",
+          "type": "bytes"
+        }
+      ],
+      "type": "auth.ExportedAuthorization"
+    },
+    {
+      "id": "ad01d61d",
+      "predicate": "authorization",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "current",
+          "type": "flags.0?true"
+        },
+        {
+          "name": "official_app",
+          "type": "flags.1?true"
+        },
+        {
+          "name": "password_pending",
+          "type": "flags.2?true"
+        },
+        {
+          "name": "encrypted_requests_disabled",
+          "type": "flags.3?true"
+        },
+        {
+          "name": "call_requests_disabled",
+          "type": "flags.4?true"
+        },
+        {
+          "name": "unconfirmed",
+          "type": "flags.5?true"
+        },
+        {
+          "name": "hash",
+          "type": "long"
+        },
+        {
+          "name": "device_model",
+          "type": "string"
+        },
+        {
+          "name": "platform",
+          "type": "string"
+        },
+        {
+          "name": "system_version",
+          "type": "string"
+        },
+        {
+          "name": "api_id",
+          "type": "int"
+        },
+        {
+          "name": "app_name",
+          "type": "string"
+        },
+        {
+          "name": "app_version",
+          "type": "string"
+        },
+        {
+          "name": "date_created",
+          "type": "int"
+        },
+        {
+          "name": "date_active",
+          "type": "int"
+        },
+        {
+          "name": "ip",
+          "type": "string"
+        },
+        {
+          "name": "country",
+          "type": "string"
+        },
+        {
+          "name": "region",
+          "type": "string"
+        }
+      ],
+      "type": "Authorization"
+    },
+    {
+      "id": "4bff8ea0",
+      "predicate": "account.authorizations",
+      "params": [
+        {
+          "name": "authorization_ttl_days",
+          "type": "int"
+        },
+        {
+          "name": "authorizations",
+          "type": "Vector<Authorization>"
+        }
+      ],
+      "type": "account.Authorizations"
+    },
+    {
+      "id": "3dbb5986",
+      "predicate": "auth.sentCodeTypeApp",
+      "params": [
+        {
+          "name": "length",
+          "type": "int"
+        }
+      ],
+      "type": "auth.SentCodeType"
+    },
+    {
+      "id": "a6f8f452",
+      "predicate": "webAuthorization",
+      "params": [
+        {
+          "name": "hash",
+          "type": "long"
+        },
+        {
+          "name": "bot_id",
+          "type": "long"
+        },
+        {
+          "name": "domain",
+          "type": "string"
+        },
+        {
+          "name": "browser",
+          "type": "string"
+        },
+        {
+          "name": "platform",
+          "type": "string"
+        },
+        {
+          "name": "date_created",
+          "type": "int"
+        },
+        {
+          "name": "date_active",
+          "type": "int"
+        },
+        {
+          "name": "ip",
+          "type": "string"
+        },
+        {
+          "name": "region",
+          "type": "string"
+        }
+      ],
+      "type": "WebAuthorization"
+    },
+    {
+      "id": "9880f658",
+      "predicate": "inputCheckPasswordEmpty",
+      "params": [],
+      "type": "InputCheckPasswordSRP"
+    },
+    {
+      "id": "d27ff082",
+      "predicate": "inputCheckPasswordSRP",
+      "params": [
+        {
+          "name": "srp_id",
+          "type": "long"
+        },
+        {
+          "name": "A",
+          "type": "bytes"
+        },
+        {
+          "name": "M1",
+          "type": "bytes"
+        }
+      ],
+      "type": "InputCheckPasswordSRP"
+    },
+    {
+      "id": "44747e9a",
+      "predicate": "auth.authorizationSignUpRequired",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "terms_of_service",
+          "type": "flags.0?help.TermsOfService"
+        }
+      ],
+      "type": "auth.Authorization"
+    },
+    {
+      "id": "629f1980",
+      "predicate": "auth.loginToken",
+      "params": [
+        {
+          "name": "expires",
+          "type": "int"
+        },
+        {
+          "name": "token",
+          "type": "bytes"
+        }
+      ],
+      "type": "auth.LoginToken"
+    },
+    {
+      "id": "068e9916",
+      "predicate": "auth.loginTokenMigrateTo",
+      "params": [
+        {
+          "name": "dc_id",
+          "type": "int"
+        },
+        {
+          "name": "token",
+          "type": "bytes"
+        }
+      ],
+      "type": "auth.LoginToken"
+    },
+    {
+      "id": "390d5c5e",
+      "predicate": "auth.loginTokenSuccess",
+      "params": [
+        {
+          "name": "authorization",
+          "type": "auth.Authorization"
+        }
+      ],
+      "type": "auth.LoginToken"
+    },
+    {
+      "id": "4d22ff98",
+      "predicate": "webViewResultUrl",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "fullsize",
+          "type": "flags.1?true"
+        },
+        {
+          "name": "fullscreen",
+          "type": "flags.2?true"
+        },
+        {
+          "name": "same_origin",
+          "type": "flags.3?true"
+        },
+        {
+          "name": "query_id",
+          "type": "flags.0?long"
+        },
+        {
+          "name": "url",
+          "type": "string"
+        }
+      ],
+      "type": "WebViewResult"
+    },
+    {
+      "id": "2390fe44",
+      "predicate": "auth.sentCodeSuccess",
+      "params": [
+        {
+          "name": "authorization",
+          "type": "auth.Authorization"
+        }
+      ],
+      "type": "auth.SentCode"
+    },
+    {
+      "id": "009fd736",
+      "predicate": "auth.sentCodeTypeFirebaseSms",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "nonce",
+          "type": "flags.0?bytes"
+        },
+        {
+          "name": "play_integrity_project_id",
+          "type": "flags.2?long"
+        },
+        {
+          "name": "play_integrity_nonce",
+          "type": "flags.2?bytes"
+        },
+        {
+          "name": "receipt",
+          "type": "flags.1?string"
+        },
+        {
+          "name": "push_timeout",
+          "type": "flags.1?int"
+        },
+        {
+          "name": "length",
+          "type": "int"
+        }
+      ],
+      "type": "auth.SentCodeType"
+    },
+    {
+      "id": "98613ebf",
+      "predicate": "passkey",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "name",
+          "type": "string"
+        },
+        {
+          "name": "date",
+          "type": "int"
+        },
+        {
+          "name": "software_emoji_id",
+          "type": "flags.0?long"
+        },
+        {
+          "name": "last_usage_date",
+          "type": "flags.1?int"
+        }
+      ],
+      "type": "Passkey"
+    },
+    {
+      "id": "f8e0aa1c",
+      "predicate": "account.passkeys",
+      "params": [
+        {
+          "name": "passkeys",
+          "type": "Vector<Passkey>"
+        }
+      ],
+      "type": "account.Passkeys"
+    },
+    {
+      "id": "e16b5ce1",
+      "predicate": "account.passkeyRegistrationOptions",
+      "params": [
+        {
+          "name": "options",
+          "type": "DataJSON"
+        }
+      ],
+      "type": "account.PasskeyRegistrationOptions"
+    },
+    {
+      "id": "e2037789",
+      "predicate": "auth.passkeyLoginOptions",
+      "params": [
+        {
+          "name": "options",
+          "type": "DataJSON"
+        }
+      ],
+      "type": "auth.PasskeyLoginOptions"
+    },
+    {
+      "id": "3e63935c",
+      "predicate": "inputPasskeyResponseRegister",
+      "params": [
+        {
+          "name": "client_data",
+          "type": "DataJSON"
+        },
+        {
+          "name": "attestation_data",
+          "type": "bytes"
+        }
+      ],
+      "type": "InputPasskeyResponse"
+    },
+    {
+      "id": "c31fc14a",
+      "predicate": "inputPasskeyResponseLogin",
+      "params": [
+        {
+          "name": "client_data",
+          "type": "DataJSON"
+        },
+        {
+          "name": "authenticator_data",
+          "type": "bytes"
+        },
+        {
+          "name": "signature",
+          "type": "bytes"
+        },
+        {
+          "name": "user_handle",
+          "type": "string"
+        }
+      ],
+      "type": "InputPasskeyResponse"
+    },
+    {
+      "id": "3c27b78f",
+      "predicate": "inputPasskeyCredentialPublicKey",
+      "params": [
+        {
+          "name": "id",
+          "type": "string"
+        },
+        {
+          "name": "raw_id",
+          "type": "string"
+        },
+        {
+          "name": "response",
+          "type": "InputPasskeyResponse"
+        }
+      ],
+      "type": "InputPasskeyCredential"
+    },
+    {
+      "id": "df5ac00c",
+      "predicate": "auth.firebasePnvIntent",
+      "params": [
+        {
+          "name": "nonce",
+          "type": "string"
+        },
+        {
+          "name": "digital_credential_payload",
+          "type": "string"
+        }
+      ],
+      "type": "auth.FirebasePnvIntent"
+    }
+  ],
+  "story_methods": [
+    {
+      "id": "30eb63f0",
+      "method": "stories.canSendStory",
+      "params": [
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        }
+      ],
+      "type": "stories.CanSendStoryCount"
+    },
+    {
+      "id": "8f9e6898",
+      "method": "stories.sendStory",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "pinned",
+          "type": "flags.2?true"
+        },
+        {
+          "name": "noforwards",
+          "type": "flags.4?true"
+        },
+        {
+          "name": "fwd_modified",
+          "type": "flags.7?true"
+        },
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "media",
+          "type": "InputMedia"
+        },
+        {
+          "name": "media_areas",
+          "type": "flags.5?Vector<MediaArea>"
+        },
+        {
+          "name": "caption",
+          "type": "flags.0?string"
+        },
+        {
+          "name": "entities",
+          "type": "flags.1?Vector<MessageEntity>"
+        },
+        {
+          "name": "privacy_rules",
+          "type": "Vector<InputPrivacyRule>"
+        },
+        {
+          "name": "random_id",
+          "type": "long"
+        },
+        {
+          "name": "period",
+          "type": "flags.3?int"
+        },
+        {
+          "name": "fwd_from_id",
+          "type": "flags.6?InputPeer"
+        },
+        {
+          "name": "fwd_from_story",
+          "type": "flags.6?int"
+        },
+        {
+          "name": "albums",
+          "type": "flags.8?Vector<int>"
+        },
+        {
+          "name": "music",
+          "type": "flags.9?InputDocument"
+        }
+      ],
+      "type": "Updates"
+    },
+    {
+      "id": "2c63a72b",
+      "method": "stories.editStory",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "id",
+          "type": "int"
+        },
+        {
+          "name": "media",
+          "type": "flags.0?InputMedia"
+        },
+        {
+          "name": "media_areas",
+          "type": "flags.3?Vector<MediaArea>"
+        },
+        {
+          "name": "caption",
+          "type": "flags.1?string"
+        },
+        {
+          "name": "entities",
+          "type": "flags.1?Vector<MessageEntity>"
+        },
+        {
+          "name": "privacy_rules",
+          "type": "flags.2?Vector<InputPrivacyRule>"
+        },
+        {
+          "name": "music",
+          "type": "flags.4?InputDocument"
+        }
+      ],
+      "type": "Updates"
+    },
+    {
+      "id": "ae59db5f",
+      "method": "stories.deleteStories",
+      "params": [
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "id",
+          "type": "Vector<int>"
+        }
+      ],
+      "type": "Vector<int>"
+    },
+    {
+      "id": "9a75a1ef",
+      "method": "stories.togglePinned",
+      "params": [
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "id",
+          "type": "Vector<int>"
+        },
+        {
+          "name": "pinned",
+          "type": "Bool"
+        }
+      ],
+      "type": "Vector<int>"
+    },
+    {
+      "id": "eeb0d625",
+      "method": "stories.getAllStories",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "next",
+          "type": "flags.1?true"
+        },
+        {
+          "name": "hidden",
+          "type": "flags.2?true"
+        },
+        {
+          "name": "state",
+          "type": "flags.0?string"
+        }
+      ],
+      "type": "stories.AllStories"
+    },
+    {
+      "id": "5821a5dc",
+      "method": "stories.getPinnedStories",
+      "params": [
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "offset_id",
+          "type": "int"
+        },
+        {
+          "name": "limit",
+          "type": "int"
+        }
+      ],
+      "type": "stories.Stories"
+    },
+    {
+      "id": "b4352016",
+      "method": "stories.getStoriesArchive",
+      "params": [
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "offset_id",
+          "type": "int"
+        },
+        {
+          "name": "limit",
+          "type": "int"
+        }
+      ],
+      "type": "stories.Stories"
+    },
+    {
+      "id": "5774ca74",
+      "method": "stories.getStoriesByID",
+      "params": [
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "id",
+          "type": "Vector<int>"
+        }
+      ],
+      "type": "stories.Stories"
+    },
+    {
+      "id": "7c2557c4",
+      "method": "stories.toggleAllStoriesHidden",
+      "params": [
+        {
+          "name": "hidden",
+          "type": "Bool"
+        }
+      ],
+      "type": "Bool"
+    },
+    {
+      "id": "a556dac8",
+      "method": "stories.readStories",
+      "params": [
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "max_id",
+          "type": "int"
+        }
+      ],
+      "type": "Vector<int>"
+    },
+    {
+      "id": "b2028afb",
+      "method": "stories.incrementStoryViews",
+      "params": [
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "id",
+          "type": "Vector<int>"
+        }
+      ],
+      "type": "Bool"
+    },
+    {
+      "id": "7ed23c57",
+      "method": "stories.getStoryViewsList",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "just_contacts",
+          "type": "flags.0?true"
+        },
+        {
+          "name": "reactions_first",
+          "type": "flags.2?true"
+        },
+        {
+          "name": "forwards_first",
+          "type": "flags.3?true"
+        },
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "q",
+          "type": "flags.1?string"
+        },
+        {
+          "name": "id",
+          "type": "int"
+        },
+        {
+          "name": "offset",
+          "type": "string"
+        },
+        {
+          "name": "limit",
+          "type": "int"
+        }
+      ],
+      "type": "stories.StoryViewsList"
+    },
+    {
+      "id": "28e16cc8",
+      "method": "stories.getStoriesViews",
+      "params": [
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "id",
+          "type": "Vector<int>"
+        }
+      ],
+      "type": "stories.StoryViews"
+    },
+    {
+      "id": "7b8def20",
+      "method": "stories.exportStoryLink",
+      "params": [
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "id",
+          "type": "int"
+        }
+      ],
+      "type": "ExportedStoryLink"
+    },
+    {
+      "id": "19d8eb45",
+      "method": "stories.report",
+      "params": [
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "id",
+          "type": "Vector<int>"
+        },
+        {
+          "name": "option",
+          "type": "bytes"
+        },
+        {
+          "name": "message",
+          "type": "string"
+        }
+      ],
+      "type": "ReportResult"
+    },
+    {
+      "id": "57bbd166",
+      "method": "stories.activateStealthMode",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "past",
+          "type": "flags.0?true"
+        },
+        {
+          "name": "future",
+          "type": "flags.1?true"
+        }
+      ],
+      "type": "Updates"
+    },
+    {
+      "id": "7fd736b2",
+      "method": "stories.sendReaction",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "add_to_recent",
+          "type": "flags.0?true"
+        },
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "story_id",
+          "type": "int"
+        },
+        {
+          "name": "reaction",
+          "type": "Reaction"
+        }
+      ],
+      "type": "Updates"
+    },
+    {
+      "id": "2c4ada50",
+      "method": "stories.getPeerStories",
+      "params": [
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        }
+      ],
+      "type": "stories.PeerStories"
+    },
+    {
+      "id": "9b5ae7f9",
+      "method": "stories.getAllReadPeerStories",
+      "params": [],
+      "type": "Updates"
+    },
+    {
+      "id": "78499170",
+      "method": "stories.getPeerMaxIDs",
+      "params": [
+        {
+          "name": "id",
+          "type": "Vector<InputPeer>"
+        }
+      ],
+      "type": "Vector<RecentStory>"
+    },
+    {
+      "id": "a56a8b60",
+      "method": "stories.getChatsToSend",
+      "params": [],
+      "type": "messages.Chats"
+    },
+    {
+      "id": "bd0415c4",
+      "method": "stories.togglePeerStoriesHidden",
+      "params": [
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "hidden",
+          "type": "Bool"
+        }
+      ],
+      "type": "Bool"
+    },
+    {
+      "id": "b9b2881f",
+      "method": "stories.getStoryReactionsList",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "forwards_first",
+          "type": "flags.2?true"
+        },
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "id",
+          "type": "int"
+        },
+        {
+          "name": "reaction",
+          "type": "flags.0?Reaction"
+        },
+        {
+          "name": "offset",
+          "type": "flags.1?string"
+        },
+        {
+          "name": "limit",
+          "type": "int"
+        }
+      ],
+      "type": "stories.StoryReactionsList"
+    },
+    {
+      "id": "0b297e9b",
+      "method": "stories.togglePinnedToTop",
+      "params": [
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "id",
+          "type": "Vector<int>"
+        }
+      ],
+      "type": "Bool"
+    },
+    {
+      "id": "d1810907",
+      "method": "stories.searchPosts",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "hashtag",
+          "type": "flags.0?string"
+        },
+        {
+          "name": "area",
+          "type": "flags.1?MediaArea"
+        },
+        {
+          "name": "peer",
+          "type": "flags.2?InputPeer"
+        },
+        {
+          "name": "offset",
+          "type": "string"
+        },
+        {
+          "name": "limit",
+          "type": "int"
+        }
+      ],
+      "type": "stories.FoundStories"
+    },
+    {
+      "id": "a36396e5",
+      "method": "stories.createAlbum",
+      "params": [
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "title",
+          "type": "string"
+        },
+        {
+          "name": "stories",
+          "type": "Vector<int>"
+        }
+      ],
+      "type": "StoryAlbum"
+    },
+    {
+      "id": "5e5259b6",
+      "method": "stories.updateAlbum",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "album_id",
+          "type": "int"
+        },
+        {
+          "name": "title",
+          "type": "flags.0?string"
+        },
+        {
+          "name": "delete_stories",
+          "type": "flags.1?Vector<int>"
+        },
+        {
+          "name": "add_stories",
+          "type": "flags.2?Vector<int>"
+        },
+        {
+          "name": "order",
+          "type": "flags.3?Vector<int>"
+        }
+      ],
+      "type": "StoryAlbum"
+    },
+    {
+      "id": "8535fbd9",
+      "method": "stories.reorderAlbums",
+      "params": [
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "order",
+          "type": "Vector<int>"
+        }
+      ],
+      "type": "Bool"
+    },
+    {
+      "id": "8d3456d0",
+      "method": "stories.deleteAlbum",
+      "params": [
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "album_id",
+          "type": "int"
+        }
+      ],
+      "type": "Bool"
+    },
+    {
+      "id": "25b3eac7",
+      "method": "stories.getAlbums",
+      "params": [
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "hash",
+          "type": "long"
+        }
+      ],
+      "type": "stories.Albums"
+    },
+    {
+      "id": "ac806d61",
+      "method": "stories.getAlbumStories",
+      "params": [
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "album_id",
+          "type": "int"
+        },
+        {
+          "name": "offset",
+          "type": "int"
+        },
+        {
+          "name": "limit",
+          "type": "int"
+        }
+      ],
+      "type": "stories.Stories"
+    },
+    {
+      "id": "d069ccde",
+      "method": "stories.startLive",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "pinned",
+          "type": "flags.2?true"
+        },
+        {
+          "name": "noforwards",
+          "type": "flags.4?true"
+        },
+        {
+          "name": "rtmp_stream",
+          "type": "flags.5?true"
+        },
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "caption",
+          "type": "flags.0?string"
+        },
+        {
+          "name": "entities",
+          "type": "flags.1?Vector<MessageEntity>"
+        },
+        {
+          "name": "privacy_rules",
+          "type": "Vector<InputPrivacyRule>"
+        },
+        {
+          "name": "random_id",
+          "type": "long"
+        },
+        {
+          "name": "messages_enabled",
+          "type": "flags.6?Bool"
+        },
+        {
+          "name": "send_paid_messages_stars",
+          "type": "flags.7?long"
+        }
+      ],
+      "type": "Updates"
+    }
+  ],
+  "webview_methods": [
+    {
+      "id": "269dc2c1",
+      "method": "messages.requestWebView",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "from_bot_menu",
+          "type": "flags.4?true"
+        },
+        {
+          "name": "silent",
+          "type": "flags.5?true"
+        },
+        {
+          "name": "compact",
+          "type": "flags.7?true"
+        },
+        {
+          "name": "fullscreen",
+          "type": "flags.8?true"
+        },
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "bot",
+          "type": "InputUser"
+        },
+        {
+          "name": "url",
+          "type": "flags.1?string"
+        },
+        {
+          "name": "start_param",
+          "type": "flags.3?string"
+        },
+        {
+          "name": "theme_params",
+          "type": "flags.2?DataJSON"
+        },
+        {
+          "name": "platform",
+          "type": "string"
+        },
+        {
+          "name": "reply_to",
+          "type": "flags.0?InputReplyTo"
+        },
+        {
+          "name": "send_as",
+          "type": "flags.13?InputPeer"
+        }
+      ],
+      "type": "WebViewResult"
+    },
+    {
+      "id": "413a3e73",
+      "method": "messages.requestSimpleWebView",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "from_switch_webview",
+          "type": "flags.1?true"
+        },
+        {
+          "name": "from_side_menu",
+          "type": "flags.2?true"
+        },
+        {
+          "name": "compact",
+          "type": "flags.7?true"
+        },
+        {
+          "name": "fullscreen",
+          "type": "flags.8?true"
+        },
+        {
+          "name": "bot",
+          "type": "InputUser"
+        },
+        {
+          "name": "url",
+          "type": "flags.3?string"
+        },
+        {
+          "name": "start_param",
+          "type": "flags.4?string"
+        },
+        {
+          "name": "theme_params",
+          "type": "flags.0?DataJSON"
+        },
+        {
+          "name": "platform",
+          "type": "string"
+        }
+      ],
+      "type": "WebViewResult"
+    },
+    {
+      "id": "0a4314f5",
+      "method": "messages.sendWebViewResultMessage",
+      "params": [
+        {
+          "name": "bot_query_id",
+          "type": "string"
+        },
+        {
+          "name": "result",
+          "type": "InputBotInlineResult"
+        }
+      ],
+      "type": "WebViewMessageSent"
+    },
+    {
+      "id": "dc0242c8",
+      "method": "messages.sendWebViewData",
+      "params": [
+        {
+          "name": "bot",
+          "type": "InputUser"
+        },
+        {
+          "name": "random_id",
+          "type": "long"
+        },
+        {
+          "name": "button_text",
+          "type": "string"
+        },
+        {
+          "name": "data",
+          "type": "string"
+        }
+      ],
+      "type": "Updates"
+    },
+    {
+      "id": "53618bce",
+      "method": "messages.requestAppWebView",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "write_allowed",
+          "type": "flags.0?true"
+        },
+        {
+          "name": "compact",
+          "type": "flags.7?true"
+        },
+        {
+          "name": "fullscreen",
+          "type": "flags.8?true"
+        },
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "app",
+          "type": "InputBotApp"
+        },
+        {
+          "name": "start_param",
+          "type": "flags.1?string"
+        },
+        {
+          "name": "theme_params",
+          "type": "flags.2?DataJSON"
+        },
+        {
+          "name": "platform",
+          "type": "string"
+        }
+      ],
+      "type": "WebViewResult"
+    },
+    {
+      "id": "087fc5e7",
+      "method": "bots.invokeWebViewCustomMethod",
+      "params": [
+        {
+          "name": "bot",
+          "type": "InputUser"
+        },
+        {
+          "name": "custom_method",
+          "type": "string"
+        },
+        {
+          "name": "params",
+          "type": "DataJSON"
+        }
+      ],
+      "type": "DataJSON"
+    },
+    {
+      "id": "c9e01e7b",
+      "method": "messages.requestMainWebView",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "compact",
+          "type": "flags.7?true"
+        },
+        {
+          "name": "fullscreen",
+          "type": "flags.8?true"
+        },
+        {
+          "name": "peer",
+          "type": "InputPeer"
+        },
+        {
+          "name": "bot",
+          "type": "InputUser"
+        },
+        {
+          "name": "start_param",
+          "type": "flags.1?string"
+        },
+        {
+          "name": "theme_params",
+          "type": "flags.0?DataJSON"
+        },
+        {
+          "name": "platform",
+          "type": "string"
+        }
+      ],
+      "type": "WebViewResult"
+    },
+    {
+      "id": "31a2a35e",
+      "method": "bots.requestWebViewButton",
+      "params": [
+        {
+          "name": "user_id",
+          "type": "InputUser"
+        },
+        {
+          "name": "button",
+          "type": "KeyboardButton"
+        }
+      ],
+      "type": "bots.RequestedButton"
+    },
+    {
+      "id": "ba9ee679",
+      "method": "messages.requestChatJoinWebView",
+      "params": [
+        {
+          "name": "flags",
+          "type": "#"
+        },
+        {
+          "name": "query_id",
+          "type": "long"
+        },
+        {
+          "name": "theme_params",
+          "type": "flags.0?DataJSON"
+        },
+        {
+          "name": "platform",
+          "type": "string"
+        }
+      ],
+      "type": "WebViewResult"
+    }
+  ],
+  "bot_api": {
+    "story_anchors": [
+      "deletestory",
+      "editstory",
+      "inputstorycontent",
+      "inputstorycontentphoto",
+      "inputstorycontentvideo",
+      "poststory",
+      "repoststory",
+      "story",
+      "storyarea",
+      "storyareatype",
+      "storyareatypelink",
+      "storyareatypelocation",
+      "storyareatypesuggestedreaction",
+      "storyareatypeuniquegift",
+      "storyareatypeweather"
+    ],
+    "has_get_story_views": false,
+    "story_object_fields": [
+      "chat",
+      "id"
+    ],
+    "can_manage_stories": true
+  },
+  "documented_constraints": [
+    {
+      "id": "qr_token_has_no_srp",
+      "source": "https://core.telegram.org/api/qr-login",
+      "fact": "auth.acceptLoginToken принимает только token:bytes и возвращает Authorization; поля пароля/SRP у метода нет."
+    },
+    {
+      "id": "check_password_requires_srp",
+      "source": "https://core.telegram.org/api/auth",
+      "fact": "При 2FA клиент с ожидающим auth_key должен выполнить auth.checkPassword с InputCheckPasswordSRP; код/пароль проверяет SRP.",
+      "quote": "instructions for SRP 2FA authentication must be followed"
+    },
+    {
+      "id": "future_auth_token_still_2fa",
+      "source": "https://core.telegram.org/api/auth",
+      "fact": "Даже future_auth_token при включённой 2FA возвращает SESSION_PASSWORD_NEEDED.",
+      "quote": "If 2FA is enabled, auth.sendCode will return a SESSION_PASSWORD_NEEDED RPC error"
+    },
+    {
+      "id": "passkey_rp_and_2fa",
+      "source": "https://core.telegram.org/api/passkeys",
+      "fact": "Passkey сторонних приложений запрещён (RP ID только telegram.org), и при 2FA всё равно требуется пароль.",
+      "quote": "Note that if the user configured a 2FA password, they will still have to enter it when logging in with a passkey."
+    },
+    {
+      "id": "oidc_claims_only",
+      "source": "https://core.telegram.org/bots/telegram-login",
+      "fact": "Telegram Login/OIDC возвращает id_token JWT с claims и access_token; scopes: openid, phone, profile, telegram:bot_access, ton:wallet. MTProto auth_key не выдаётся."
+    },
+    {
+      "id": "mini_app_events_no_session",
+      "source": "https://core.telegram.org/bots/webapps",
+      "fact": "JS API Mini App (initData и события web_app_*) не содержит метода получения MTProto-сессии или ввода 2FA; OAuth из Mini App — только OIDC."
+    },
+    {
+      "id": "stories_views_user_only",
+      "source": "https://core.telegram.org/method/stories.getStoriesViews",
+      "fact": "stories.getStoriesViews/getStoryViewsList доступны только пользователям (Only users can use this method); bot API не имеет метода списка просмотров."
+    },
+    {
+      "id": "bot_api_story_methods",
+      "source": "https://core.telegram.org/bots/api",
+      "fact": "Bot API имеет только postStory/editStory/deleteStory/repostStory для business-аккаунта; Story содержит только chat и id; методов просмотров/статистики нет."
+    },
+    {
+      "id": "web_token_issued_for_web_domains",
+      "source": "https://core.telegram.org/method/auth.importWebTokenAuthorization",
+      "fact": "auth.importWebTokenAuthorization импортирует web_auth_token, но в схеме нет auth.exportWebTokenAuthorization; токен — web-only login от официальных Telegram-сайтов (url_auth_domains: web.telegram.org, web.t.me, k.t.me, z.t.me, a.t.me), не выдача сессии стороннему серверу."
+    }
+  ]
+}

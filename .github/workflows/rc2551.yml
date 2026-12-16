@@ -29,6 +29,7 @@ jobs:
           mkdir "$RUNNER_TEMP/results"
           bash -n ops/install_2551.sh
           python tools/release_manifest.py verify --archive --root . --output "$RUNNER_TEMP/results/manifest.json"
+          python qa/verify_auth_limits_2551.py --offline --output "$RUNNER_TEMP/results/auth-limits.json"
       - name: Linux isolated lifecycle rehearsal (install/backup/migration/restore/rollback/reinstall)
         if: matrix.suite == 'lifecycle'
         run: |

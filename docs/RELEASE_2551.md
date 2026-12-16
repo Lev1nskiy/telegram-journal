@@ -13,6 +13,28 @@
 
 Поэтому небезопасная страница, HTTP-сервер подтверждения и связанные endpoints **удалены из 2.5.5.1 RC**. В релизе нет сбора паролей, кодов или сессий через сторонний интерфейс.
 
+### Исследование владельца: этап A (официальные механизмы) и этап B (Mini App)
+
+По отдельному требованию владельца выполнено расширенное исследование всех
+применимых официальных механизмов Telegram: MTProto QR, TDLib, OAuth/OIDC и
+Telegram Login, Passkeys, Business API, Stories API, подтверждение доверенным
+устройством, `auth.importWebTokenAuthorization`, future auth tokens, Firebase
+SMS/PNV, восстановление пароля, а также Telegram Mini App (`initData`, OAuth
+Mini App, JS-мост, passkeys, `same_origin`, HTTPS-инфраструктура).
+
+Результат: **безопасного официального делегирования 2FA стороннему серверу
+нет**; OIDC/Telegram Login и Mini App подтверждают личность, но не выдают
+пользовательскую MTProto-сессию и не дают доступа к `stories.getStoryViewsList`;
+passkey при 2FA всё равно требует пароль и запрещён для сторонних RP ID;
+`tgWebAuthToken` — web-only login официальных Telegram-доменов, а не API выдачи
+сессии стороннему серверу; Business API позволяет только публиковать/править
+истории, но не читать просмотры. Mini App без официального механизма
+авторизации был бы декоративной оболочкой и не реализовывался. Полная матрица,
+сигнатуры официальной схемы слоя 233, воспроизводимое доказательство
+(`qa/verify_auth_limits_2551.py`, снимок `qa/fixtures/telegram_auth_limits_2551.json`)
+и перечень необходимых продуктовых изменений — в
+[AUTH_ALTERNATIVES_2551.md](AUTH_ALTERNATIVES_2551.md).
+
 ### Реализованное безопасное поведение
 
 - `/login` по-прежнему использует официальный QR-вход Telegram для аккаунтов без 2FA; пароль в Journal не вводится.
@@ -51,9 +73,11 @@ Read-only проверка production VPS: публично слушают то�
 
 ## 5. Проверки и статус готовности
 
-- Локальный переносимый прогон `qa/local_qa_2511.py`: PASS в области `PORTABLE_FUNCTIONAL` (Windows), **684/684**, 0 fail/errors/skip, чистый checkout точного коммита. Windows-прогон не заменяет Linux gates.
-- GitHub Actions workflow **Journal 2.5.5.1 RC** (`.github/workflows/rc2551.yml`) на Ubuntu 24.04 выполнен на точном SHA ветки `opencode/2.5.5.1`: jobs `verify (regression)`, `verify (memory)`, `verify (lifecycle)` — `success`. В каждом job прошли `bash -n ops/install_2551.sh` и `tools/release_manifest.py verify --archive --root .`. Regression на Linux прошёл `qa/local_qa_2511.py` с проверкой `working_tree_dirty=false`, `skip=0`; memory gates прошли `qa/gates_254.py`; lifecycle прошёл `qa/run_hosted_release_255.sh ... 2551` с baseline 2.5.5 RC (изоляция профилей, backup, backup verification/restore, migration, candidate runtime/restart, ambiguous delivery guard, rollback, automatic rollback on error, reinstall, original key). Публичные check-runs и run/artifacts привязаны к точному SHA и сохранены в GitHub.
-- Real Live QA авторизации с 2FA **не проводится**: небезопасная архитектура отклонена и удалена. Безопасная альтернатива для 2FA требует отдельного решения и локального доверенного клиента; поэтому `story_live_2fa` имеет статус `NOT_VERIFIED`/`BLOCKED`, а исходная цель «серверная самостоятельная авторизация с 2FA» не достигнута.
+- Локальный переносимый прогон `qa/local_qa_2511.py`: PASS в области `PORTABLE_FUNCTIONAL` (Windows), **689/689**, 0 fail/errors/skip, чистый checkout точного коммита. Windows-прогон не заменяет Linux gates.
+- Воспроизводимое доказательство ограничений Telegram: `python qa/verify_auth_limits_2551.py --offline` — PASS 20/20 проверок; онлайн-сверка с закреплённым коммитом официальной схемы Telegram Web K и сохранённой официальной страницей Bot API — PASS 22/22 проверок (слой 233). Регрессия `qa/test_auth_policy_2551.py` включена в общий прогон.
+- GitHub Actions workflow **Journal 2.5.5.1 RC** (`.github/workflows/rc2551.yml`) на Ubuntu 24.04 выполнен на точном SHA ветки `opencode/2.5.5.1`: jobs `verify (regression)`, `verify (memory)`, `verify (lifecycle)` — `success`. В каждом job прошли `bash -n ops/install_2551.sh`, `tools/release_manifest.py verify --archive --root .` и офлайн-проверка `qa/verify_auth_limits_2551.py`. Regression на Linux прошёл `qa/local_qa_2511.py` с проверкой `working_tree_dirty=false`, `skip=0`; memory gates прошли `qa/gates_254.py`; lifecycle прошёл `qa/run_hosted_release_255.sh ... 2551` с baseline 2.5.5 RC (изоляция профилей, backup, backup verification/restore, migration, candidate runtime/restart, ambiguous delivery guard, rollback, automatic rollback on error, reinstall, original key). Точный run ID, check-runs, артефакты и их привязка к финальному SHA сохранены в `dist/2.5.5.1/reports/ci-run.json` и `evidence.json`.
+- Real Live QA авторизации с 2FA **не проводится**: небезопасная архитектура отклонена и удалена, а официального безопасного делегирования 2FA нет (см. [AUTH_ALTERNATIVES_2551.md](AUTH_ALTERNATIVES_2551.md)). Безопасная альтернатива для 2FA требует отдельного решения и локального доверенного клиента; поэтому `story_live_2fa` имеет статус `NOT_VERIFIED`/`BLOCKED`, а исходная цель «серверная самостоятельная авторизация с 2FA» не достигнута.
+- Telegram Mini App (этап B) исследован, но не реализован: без официального делегирования MTProto-сессии он не решает 2FA, а имитация авторизации запрещена постановкой.
 - Визуальная проверка Custom Emoji (`emoji_clients`) требует реального просмотра в Telegram; `voice_quality` и `digest_quality` остаются `NOT_VERIFIED` согласно согласованному `deferred_noncritical`.
 - Инфраструктурный аудит выполнен read-only; новых публичных сервисов, доменов, сертификатов и изменений production нет.
 

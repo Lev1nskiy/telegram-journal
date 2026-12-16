@@ -1,8 +1,8 @@
 # Telegram Journal · 2.5.5.1 RC
 
-[Аудит безопасности, Custom Emoji и установка](docs/RELEASE_2551.md) · [Нагрузка Story Insights](docs/STORY_RATE_255.md) · [PR №26](https://github.com/Lev1nskiy/telegram-journal/pull/26)
+[Аудит безопасности, Custom Emoji и установка](docs/RELEASE_2551.md) · [Исследование 2FA и Mini App](docs/AUTH_ALTERNATIVES_2551.md) · [Нагрузка Story Insights](docs/STORY_RATE_255.md) · [PR №26](https://github.com/Lev1nskiy/telegram-journal/pull/26)
 
-Хотфикс к установленной 2.5.5 RC (`3266e29099a6873053cc36ed3e444fcc79c2ecc9`): единые Custom Emoji из `tgiosicons` без дублирования Unicode. Независимый аудит отклонил стороннюю веб-страницу ввода пароля 2FA как небезопасную; она удалена, серверный Story Insights с 2FA не включён. Production не изменён. [Аудит безопасности, ограничения и порядок проверки](docs/RELEASE_2551.md) · [SECURITY_AUDIT](docs/SECURITY_AUDIT_2551.md).
+Хотфикс к установленной 2.5.5 RC (`3266e29099a6873053cc36ed3e444fcc79c2ecc9`): единые Custom Emoji из `tgiosicons` без дублирования Unicode. Независимый аудит отклонил стороннюю веб-страницу ввода пароля 2FA как небезопасную; она удалена, серверный Story Insights с 2FA не включён. Дополнительное исследование официальных механизмов Telegram и Telegram Mini App подтвердило отсутствие безопасного делегирования 2FA/MTProto-сессии; воспроизводимое доказательство и перечень продуктовых изменений — в [AUTH_ALTERNATIVES](docs/AUTH_ALTERNATIVES_2551.md). Production не изменён. [Аудит безопасности, ограничения и порядок проверки](docs/RELEASE_2551.md) · [SECURITY_AUDIT](docs/SECURITY_AUDIT_2551.md).
 
 [Установленная версия 2.5.5 RC](docs/RELEASE_255.md) · [Подключение](docs/START_254.md) · [Статус Story Insights](docs/STORY_INSIGHTS.md)
 
