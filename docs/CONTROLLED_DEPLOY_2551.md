@@ -291,16 +291,26 @@ systemctl show telegram-journal.service --no-pager \
 
 1. Агент обновляет `evidence.json`, `review.json` и `SHA256SUMS` только по
    фактическим результатам, пересобирает kit и повторно проверяет его.
+   `verify_kit.py` из pre-Live-QA комплекта для финального комплекта не
+   переиспользуется: он намеренно требует `NO_GO` и `NOT_VERIFIED`.
 2. Владелец загружает финальный `evidence.json`/`review.json`/`SHA256SUMS`/
-   `verify_kit.py` в review-каталог и проверяет kit.
-3. Только после этого создаётся подписанное событие `DEPLOYMENT_VERIFIED`:
+   `verify_kit.py` в review-каталог и проверяет kit. Если в финальном
+   `evidence.json` все обязательные gates уже `PASS`, `verify_kit.py` должен
+   требовать `READY_TO_DEPLOY` и не должен принимать старые `NOT_VERIFIED`.
+3. Только после этого создаётся подписанное событие `DEPLOYMENT_VERIFIED`.
+   Коммит берётся из финального `evidence.json`, а не вписывается в документ
+   вручную: документ входит в тот же коммит и не может содержать собственный
+   SHA:
 
 ```bash
+RC2551_COMMIT=$(/usr/bin/python3 -I -c \
+  'import json,sys; print(json.load(open(sys.argv[1]))["commit"])' \
+  /opt/telegram-journal-releases/2.5.5.1-review/evidence.json)
 sudo /opt/journal-runtime-2.5.5.1/bin/python -I \
   /opt/telegram-journal-releases/2.5.5.1/ops/deployment_receipt_2511.py \
   --app /opt/telegram-journal/app \
   --backup "${RC2551_BACKUP:?путь backup}" \
-  --commit 2a4e54b676aa07dbd8ecbeac78a3f9c68930f4ac \
+  --commit "${RC2551_COMMIT:?точный SHA из evidence}" \
   --previous-version '2.5.5 RC' --environment production --no-announcement
 ```
 
