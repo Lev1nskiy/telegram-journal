@@ -102,11 +102,13 @@ class Story(unittest.IsolatedAsyncioTestCase):
         self.assertEqual({v['boundary'][1] for v in data['snapshots'].values()},{'active','archive','profile','pinned'})
         data['snapshots']['2']['missing']=[[91,'test','',1]]
         data['premium']=False
+        data['last']=0
         self.assertEqual(await inspect_stories(rpc,data,lambda:True),[])
         async def broken(req):
             if isinstance(req,functions.stories.GetStoryViewsListRequest):
                 return NS(count=1,views=[],users=[],next_offset='bad')
             return await rpc(req)
+        data['last']=0
         self.assertEqual(await inspect_stories(broken,data,lambda:True),[])
         self.assertFalse(data['snapshots'])
         self.assertTrue(data['pause'])

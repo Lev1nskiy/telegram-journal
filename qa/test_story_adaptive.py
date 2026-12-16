@@ -88,6 +88,50 @@ class Pages(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(sorted(seen),list(range(1,26)))
         self.assertFalse(state["pause"])
 
+    async def test_fast_catalog_and_archive_interval(self):
+        from story_service import inspect_stories
+        from story_schedule import ARCHIVE_PAUSE
+        from telethon import functions
+        from datetime import datetime, timezone, timedelta
+        now=time.time()
+        data=dict(owner=31,premium=True,last=int(now),snapshots={
+            "9":{"at":int(now)-10,"expiry":int(now)+300,
+                 "boundary":[int(now)-1000,"archive",True,False],"seen":[],"missing":[]}})
+        active=[None]
+        events=[]
+        async def rpc(req):
+            if isinstance(req,functions.stories.GetPeerStoriesRequest):
+                events.append("peer")
+                return N(stories=N(peer=t.PeerUser(31),stories=[active[0]] if active[0] else []))
+            if isinstance(req,functions.stories.GetPinnedStoriesRequest):
+                events.append("pinned")
+                return N(count=0,stories=[],pinned_to_top=[])
+            if isinstance(req,functions.stories.GetStoriesArchiveRequest):
+                events.append("archive")
+                return N(count=0,stories=[],pinned_to_top=[])
+            events.append("views")
+            return N(count=0,views=[],users=[],next_offset=None)
+        self.assertEqual(await inspect_stories(rpc,data,lambda:True),[])
+        self.assertEqual(events,["peer"])
+        self.assertIn("9",data["snapshots"])
+        self.assertEqual(data["active"],0)
+        events.clear()
+        stamp=datetime.now(timezone.utc)
+        active[0]=t.StoryItem(5,stamp-timedelta(minutes=5),stamp+timedelta(hours=23),
+                              None,out=True,views=None)
+        self.assertEqual(await inspect_stories(rpc,data,lambda:True),[])
+        self.assertEqual(events,["peer","views"])
+        self.assertIn("5",data["snapshots"])
+        self.assertIn("9",data["snapshots"])
+        self.assertEqual(data["active"],1)
+        events.clear()
+        active[0]=None
+        data["last"]=int(time.time())-ARCHIVE_PAUSE-1
+        self.assertEqual(await inspect_stories(rpc,data,lambda:True),[])
+        self.assertEqual(events,["peer","pinned","archive"])
+        self.assertNotIn("9",data["snapshots"])
+        self.assertGreaterEqual(data["last"],int(now))
+
     async def test_partial_cannot_confirm_disappearance(self):
         from datetime import timedelta
         from story_service import inspect_stories
@@ -119,7 +163,7 @@ class Schedule(unittest.TestCase):
                       dict(active=1,pending=True),dict(active=1,quiet=3)):
             self.assertEqual(interval(dict(calls=1,**flags),1,0,0),1)
         self.assertEqual(interval(dict(active=1,calls=5,quiet=3),1,0,0),4)
-        self.assertEqual(interval(dict(calls=1,quiet=3),1,0,0),360)
+        self.assertEqual(interval(dict(calls=1,quiet=3),1,0,0),5)
 
     def test_policy(self):
         root = Path(__file__).resolve().parents[1]

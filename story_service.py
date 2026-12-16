@@ -111,20 +111,26 @@ async def read_views(fetch, valid, metadata=None):
 
 async def inspect_stories(client, data, allowed):
     from telethon import functions, types
-    from story_schedule import catalog
+    from story_schedule import ARCHIVE_PAUSE, catalog
     peer = types.InputPeerSelf()
     keys = [kind+"_"+field for kind in ("archive","profile") for field in ("cursor","total","done")]
-    cursors = {k: data.get(k, 0) for k in keys}
-    found = await catalog(client, data, allowed, time.time())
+    now = int(time.time())
+    full = bool(data.get("pending") or not data.get("last") or now - data.get("last", 0) >= ARCHIVE_PAUSE)
+    cursors = {k: data.get(k, 0) for k in keys} if full else {}
+    found = await catalog(client, data, allowed, time.time(), full=full)
     now = int(time.time())
     previous = data.get("snapshots", {})
     cache = {k: v for k, v in previous.items()
              if v["expiry"] > now and 0 <= now-v["at"] <= 360}
+    if not full:
+        active_ids = {str(i) for i,(_,kind) in found.items() if kind=="active"}
+        cache = {k: v for k, v in cache.items()
+                 if ((v.get("boundary") or [None, None])[1] != "active" or k in active_ids)}
     notices = []
     remaining = set(data.get("resume", []))
-    visited = set(data.get("visited", []))
+    visited = set(data.get("visited", [])) if full else set()
     # При длинном архиве активные истории получают отдельный срок повторного чтения.
-    refresh = {i for i,(_,kind) in found.items() if kind=="active" and i in visited}
+    refresh = {i for i,(_,kind) in found.items() if kind=="active" and i in visited} if full else set()
     ordered = sorted(found.keys()-visited, key=lambda i: (i not in remaining, found[i][1] != "active", -i))
     # Продвижение старой очереди обязательно даже при постоянном потоке новых публикаций.
     if ordered:
@@ -215,21 +221,24 @@ async def inspect_stories(client, data, allowed):
         else:
             failed += 1
     pending = bool(data["resume"] or data.get("more_catalog"))
-    data["visited"] = sorted(visited) if pending else []
-    data["cycle_failed"] = data.get("cycle_failed",0)+failed
-    data["processed"] = len(visited)
-    if not pending:
-        # После конца каталога удаляем устаревшие данные недоступных историй.
-        kept={sid:v for sid,v in kept.items() if int(sid) in visited}
-        for key in keys:
-            data.pop(key,None)
-        data["cycle_size"] = len(visited)
-        data["cycle_partial"] = data.pop("cycle_failed")
+    if full or pending:
+        data["visited"] = sorted(visited) if pending else []
+        data["cycle_failed"] = data.get("cycle_failed",0)+failed
+        data["processed"] = len(visited)
+        if not pending:
+            # После конца каталога удаляем устаревшие данные недоступных историй.
+            kept={sid:v for sid,v in kept.items() if int(sid) in visited}
+            for key in keys:
+                data.pop(key,None)
+            data["cycle_size"] = len(visited)
+            data["cycle_partial"] = data.pop("cycle_failed")
+    else:
+        data["visited"] = []
     same = kept.keys() == previous.keys() and all(
         v["seen"] == previous[k]["seen"] and not v["missing"] for k,v in kept.items())
     data["quiet"] = min(3, data.get("quiet",0)+1) if same and not failed and not notices else 0
     data.update(issues=issues,unavailable=unavailable,snapshots=kept, pending=pending, pause=bool(failed), partial=failed, pages=pages)
-    if not pending and not data["cycle_partial"]:
+    if full and not pending and not data.get("cycle_partial"):
         data["last"] = now
     return [n for n in notices if n[0] in kept]
 

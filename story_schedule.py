@@ -4,6 +4,9 @@ import math
 import time
 
 
+ARCHIVE_PAUSE = 60
+
+
 class Pacer:
     def __init__(self):
         self.lock=asyncio.Lock()
@@ -23,23 +26,20 @@ def interval(data, profiles, backlog, load):
     cost=max(1,data.get("calls",1))
     fair=math.ceil(cost*profiles/1.6-data.get("spent",0))
     active=data.get("active",0)
-    quiet=min(3,data.get("quiet",0))
     urgent=bool(data.get("event") or data.get("pending") or active)
-    base=1 if urgent else 45
-    if urgent:
-        quiet=0
+    base=1 if urgent else 5
     if data.get("pending"):
         # Продолжение начатого обхода не запускает новый массовый опрос.
         fair=min(fair,8+math.ceil(math.sqrt(profiles)))
     pressure=max(1,load/2,1+backlog/profiles)
-    return math.ceil(max(fair,base*2**quiet)*min(4,pressure))
+    return math.ceil(max(fair,base)*min(4,pressure))
 
 
 def retry(failures,wait=0):
     return max(15*2**min(6,max(0,failures-1)),math.ceil(wait)+2)
 
 
-async def catalog(client, data, allowed, now):
+async def catalog(client, data, allowed, now, full=True):
     from telethon import functions, types
     from tools.story_insights import Incomplete
     peer=types.InputPeerSelf()
@@ -59,6 +59,8 @@ async def catalog(client, data, allowed, now):
         items.setdefault(s.id,(s,kind))
     for s in response.stories.stories:add(s,'active')
     data['active']=len(items)
+    if not full:
+        return items
     data['more_catalog']=False
     # Старые записи допускаются только после проверки типа аккаунта через get_me.
     if 'premium' in data:
