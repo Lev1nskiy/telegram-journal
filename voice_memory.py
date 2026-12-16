@@ -2,7 +2,7 @@
 
 import secrets
 import time
-from voice_asr import VoiceConfig, FreeTierQuotaManager
+from voice_asr import VoiceConfig, FreeTierQuotaManager, MAX_ATTEMPTS
 
 ACTIVE_VOICE = ("PENDING", "PROCESSING", "WAITING_FOR_QUOTA", "TRANSCRIBED")
 
@@ -38,21 +38,58 @@ class VoiceProfile:
         if text.split()[:1] != ["/voice_status"]:
             return False
         import os
-
-        reason = (
-            getattr(self, "provider_state", None)
-            or self.config.unavailable(os.environ.get("GROQ_API_KEY", ""))
-            or "READY"
+        from voice_availability import (
+            AUTH_FAILED, MODEL_UNAVAILABLE, PROVIDER_UNAVAILABLE, QUOTA_EXHAUSTED,
+            RATE_LIMITED, format_timestamp_utc, operator_action, operator_explanation,
+            public_availability,
         )
+
+        av = self.config.availability(os.environ.get("GROQ_API_KEY", ""), time.time())
+        provider = getattr(self, "provider_state", None)
+        if av.ready and provider:
+            # Runtime failure latch (auth/rate/provider) overrides static READY.
+            provider_states = {
+                "CREDENTIALS": (AUTH_FAILED, "Голосовой контур временно недоступен. Причина: ошибка авторизации Groq API.",
+                                "Проверьте действующий ключ Groq API в защищённом voice.env; не отправляйте ключ в чат."),
+                "QUOTA": (RATE_LIMITED, "Обработка голосовых временно ограничена лимитом провайдера.",
+                          "Повторные попытки ограничены; основные функции Journal продолжают работать."),
+                "TEMPORARY": (PROVIDER_UNAVAILABLE, "Голосовой контур временно недоступен. Причина: провайдер распознавания временно не отвечает.",
+                              "Основные функции работают; голосовые восстановятся автоматически после паузы."),
+                "MODEL_UNAVAILABLE": (MODEL_UNAVAILABLE, "Голосовой контур временно недоступен. Причина: выбранная модель распознавания недоступна.",
+                                      "Проверьте доступность whisper-large-v3-turbo в консоли Groq."),
+            }
+            state, explanation, action = provider_states.get(
+                str(provider),
+                (RATE_LIMITED, "Голосовой контур временно недоступен из-за состояния провайдера.",
+                 "Основные функции Journal продолжают работать."),
+            )
+            status_block = explanation + "\nДействие: " + action
+        else:
+            status_block = operator_explanation(av)
+            if not av.ready:
+                status_block += "\nДействие: " + operator_action(av)
         counts = dict(
             self.store.db.execute("SELECT state,count(*) FROM jv_jobs GROUP BY state")
         )
-        self.store.say(owner, "Voice · Groq / " + self.config.model + " · " + reason
-                       + "\nВаши задания: " + ", ".join(k+": "+str(v) for k,v in counts.items())
-                       + "\nMemory и Voice работают автоматически в доступных диалогах. "
-                         "Распознавание новых обычных голосовых зависит от доступа Telegram, "
-                         "ключа, проверки Free/ZDR и квот. Отдельные команды включения не нужны. "
-                         "Прекратить обработку чата: /archive_delete ID или убрать доступ бота в Telegram.")
+        claims = ", ".join(k + ": " + str(v) for k, v in sorted(counts.items())) or "нет"
+        details = []
+        if av.expires_at:
+            details.append("Подтверждение действует до: " + format_timestamp_utc(av.expires_at) + ".")
+        local = self.store.memory.diagnostics(owner) if getattr(self.store, "memory", None) else {}
+        accepted = sum(v for k, v in local.items() if k.startswith("voice_enqueued"))
+        rejected = sum(v for k, v in local.items() if k.startswith("voice_rejected"))
+        if accepted or rejected:
+            details.append(f"Принято в этом профиле: {accepted}; отклонено: {rejected}.")
+        self.store.say(
+            owner,
+            "Голосовые · Groq / " + self.config.model + "\n"
+            + status_block + "\n"
+            + ("\n".join(details) + "\n" if details else "")
+            + "Ваши задания: " + claims + "\n"
+            + "Memory и голосовые обрабатываются автоматически только в доступных диалогах. "
+              "Причина недоступности и срок подтверждения видны в этом сообщении и в /runtime_status. "
+              "Прекратить обработку чата: /archive_delete ID или убрать доступ бота в Telegram."
+        )
         return True
 
     def cancel(self, chat):
@@ -63,7 +100,8 @@ class VoiceProfile:
                 "SELECT id FROM jv_jobs WHERE scope=?", (scope,)
             )
         ]
-        self.store.db.execute("DELETE FROM jv_jobs WHERE scope=?", (scope,))
+        with self.store.db:
+            self.store.db.execute("DELETE FROM jv_jobs WHERE scope=?", (scope,))
         if keys:
             quota = FreeTierQuotaManager(
                 self.root / "voice-control.sqlite3", self.config
@@ -73,7 +111,8 @@ class VoiceProfile:
                     quota.release(key)
             finally:
                 quota.close()
-        self.store.forget("voice_context", self.owner(), chat)
+        with self.store.db:
+            self.store.forget("voice_context", self.owner(), chat)
 
     def allowed(self, message, now):
         owner = self.owner()
@@ -165,11 +204,10 @@ class VoiceProfile:
                     expires_at=int(now) + 3600,
                 )
         voice = message.get("voice")
-        if (
-            not isinstance(voice, dict)
-            or not voice.get("file_id")
-            or self.store.memory.restricted(message)
-        ):
+        if not isinstance(voice, dict) or not voice.get("file_id"):
+            return
+        if self.store.memory.restricted(message):
+            self.store.memory.diag_increment(owner, "voice_rejected_privacy", 1, now)
             return
         boundary = self.store.get("voice_processing_epoch_2451", owner)
         if type(boundary) is not int:
@@ -178,12 +216,20 @@ class VoiceProfile:
             boundary = min(int(now), message["date"])
             self.store.put(boundary, "voice_processing_epoch_2451", owner)
         if message["date"] < boundary:
+            self.store.memory.diag_increment(owner, "voice_rejected_epoch", 1, now)
             return  # New live admission only; never sweep archived audio.
         import os
+        from voice_availability import AVAILABLE, ATTESTATION_EXPIRING
 
-        if self.config.unavailable(
-            os.environ.get("GROQ_API_KEY", ""), now
-        ) or not self.allowed(message, now):
+        av = self.config.availability(os.environ.get("GROQ_API_KEY", ""), now)
+        if not av.ready:
+            self.store.memory.diag_increment(owner, "voice_rejected_unavailable", 1, now)
+            self.store.memory.diag_increment(
+                owner, "voice_rejected_" + av.state.lower(), 1, now
+            )
+            return
+        if not self.allowed(message, now):
+            self.store.memory.diag_increment(owner, "voice_rejected_access", 1, now)
             return
         duration = voice.get("duration")
         size = voice.get("file_size")
@@ -193,9 +239,11 @@ class VoiceProfile:
             or (size is not None and (type(size) is not int
                                       or not 0 < size <= self.config.max_file_size))
         ):
+            self.store.memory.diag_increment(owner, "voice_rejected_invalid_audio", 1, now)
             return
         key = self.store.index(("voice", owner, cid, chat, message["message_id"]))
         if self.store.db.execute("SELECT 1 FROM jv_jobs WHERE id=?", (key,)).fetchone():
+            self.store.memory.diag_increment(owner, "voice_deduplicated", 1, now)
             return
         if (
             self.store.db.execute(
@@ -203,6 +251,7 @@ class VoiceProfile:
             ).fetchone()[0]
             >= self.config.profile_queue
         ):
+            self.store.memory.diag_increment(owner, "voice_rejected_queue_full", 1, now)
             return
         policy = self.store.archive.policy(owner, chat)
         expires = min(
@@ -211,6 +260,7 @@ class VoiceProfile:
         quota = FreeTierQuotaManager(self.root / "voice-control.sqlite3", self.config)
         try:
             if not quota.slot(key, expires, now):
+                self.store.memory.diag_increment(owner, "voice_rejected_global_queue", 1, now)
                 return
         finally:
             quota.close()
@@ -248,6 +298,7 @@ class VoiceProfile:
                 expires,
             ),
         )
+        self.store.memory.diag_increment(owner, "voice_enqueued", 1, now)
 
     def claim(self, now):
         self.store.db.execute("DELETE FROM jv_jobs WHERE expires<=?", (now,))
@@ -259,8 +310,8 @@ class VoiceProfile:
             return None
         key, blob, expires = row
         data = self.store.unpack(blob)
-        if data.get("attempts", 0) >= 3:
-            self.finish(key, "FAILED")
+        if data.get("attempts", 0) >= MAX_ATTEMPTS:
+            self.finish(key, "FAILED", "ATTEMPTS_EXHAUSTED")
             return None
         if not self.allowed(data["message"], now):
             self.finish(key, "RESTRICTED")
@@ -299,7 +350,18 @@ class VoiceProfile:
 
     def complete(self, key, data, text, quality, now):
         if not self.valid(key, data, now):
-            self.finish(key, "RESTRICTED")
+            # A stale/restarted worker must not clobber a newer lease or a
+            # task that is still being processed by another worker.
+            row = self.store.db.execute(
+                "SELECT data,state FROM jv_jobs WHERE id=?", (key,)
+            ).fetchone()
+            if row:
+                try:
+                    current = self.store.unpack(row[0])
+                except Exception:
+                    current = {}
+                if current.get("lease_id") == data.get("lease_id"):
+                    self.finish(key, "RESTRICTED")
             return False
         from voice_normalize import normalize_transcript
         normalized = normalize_transcript(text)
@@ -308,7 +370,7 @@ class VoiceProfile:
             "text": normalized,
             "source_type": "voice",
             "audio_duration": data["duration"],
-            "asr_provider": "groq",
+            "asr_provider": self.config.provider,
             "asr_model": self.config.model,
             "transcript_status": quality,
         }

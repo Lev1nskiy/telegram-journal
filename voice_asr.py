@@ -1,11 +1,19 @@
-"""Groq-only async ASR. No translations, URL uploads, paid fallback or private prompts."""
+"""Groq-only async ASR. No translations, URL uploads, paid fallback or private prompts.
+
+2.5.6.1 adds explicit error classification, bounded retries with exponential
+backoff and jitter, a circuit breaker, stale-availability diagnostics and
+published Free Plan quota caps.  The legacy ``unavailable()`` codes are kept
+for backward compatibility; ``availability()`` provides the detailed state.
+"""
 
 import asyncio
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
+import json
 import math
 import os
+import random
 import re
 import sqlite3
 import time
@@ -13,6 +21,7 @@ import httpx
 
 ENDPOINT = "https://api.groq.com/openai/v1/audio/transcriptions"
 MODELS = ("whisper-large-v3-turbo", "whisper-large-v3")
+MAX_ATTEMPTS = 3
 
 
 @dataclass(frozen=True)
@@ -23,10 +32,10 @@ class VoiceConfig:
     language: str = "ru"
     max_duration: int = 300
     max_file_size: int = 20_000_000
-    daily_audio_limit: int = 25920
-    hourly_audio_limit: int = 6480
-    requests_minute: int = 18
-    requests_day: int = 1800
+    daily_audio_limit: int = 7200
+    hourly_audio_limit: int = 1800
+    requests_minute: int = 10
+    requests_day: int = 100
     concurrent: int = 2
     profile_queue: int = 20
     global_queue: int = 200
@@ -64,10 +73,10 @@ class VoiceConfig:
             if not (
                 1 <= c.max_duration <= 300
                 and 1024 <= c.max_file_size <= 20_000_000
-                and 1 <= c.daily_audio_limit <= 25920
-                and 1 <= c.hourly_audio_limit <= 6480
-                and 1 <= c.requests_minute <= 18
-                and 1 <= c.requests_day <= 1800
+                and 1 <= c.daily_audio_limit <= 144000
+                and 1 <= c.hourly_audio_limit <= 36000
+                and 1 <= c.requests_minute <= 120
+                and 1 <= c.requests_day <= 12000
                 and 1 <= c.concurrent <= 2
                 and 1 <= c.profile_queue <= 20
                 and 1 <= c.global_queue <= 200
@@ -78,23 +87,32 @@ class VoiceConfig:
         except (ValueError, TypeError):
             return cls()
 
+    def effective_limit(self, name):
+        """Clamp operator values to the published Groq Free Plan caps."""
+        from voice_availability import PROVIDER_FREE_LIMITS
+        value = int(getattr(self, name))
+        cap = PROVIDER_FREE_LIMITS.get(name)
+        return min(value, cap) if cap is not None else value
+
+    def effective_limits(self):
+        names = ("requests_minute", "requests_day", "hourly_audio_limit", "daily_audio_limit")
+        return {name: self.effective_limit(name) for name in names}
+
+    def availability(self, key, now=None):
+        from voice_availability import evaluate_voice_availability
+        return evaluate_voice_availability(self, key, now)
+
     def unavailable(self, key, now=None):
-        now = time.time() if now is None else now
-        if not self.enabled:
-            return "DISABLED"
-        if self.provider != "groq" or self.model not in MODELS or self.language != "ru":
-            return "UNSUPPORTED_CONFIGURATION"
-        if not key:
-            return "MISSING_KEY"
-        # Operator attestation is necessary, not proof of the provider's billing state.
-        if not self.zdr_verified or not 0 <= now - self.verified_at < 7 * 86400:
-            return "FREE_TIER_AND_ZDR_CHECK_REQUIRED"
-        return None
+        # Backward-compatible machine status; privacy gates are unchanged.
+        return self.availability(key, now).legacy_reason
 
 
 class ASRError(Exception):
-    def __init__(self, code, retry=0):
+    def __init__(self, code, retry=0, *, state=None, retry_after=None, detail=None):
         self.code, self.retry = code, retry
+        self.state = state
+        self.retry_after = retry_after
+        self.detail = detail
         super().__init__(code)
 
 
@@ -110,6 +128,104 @@ def retry_delay(headers, now=None):
     return min(86400, max(1, delay)) if math.isfinite(delay) else 60
 
 
+def backoff_delay(attempt, *, base=2.0, cap=300.0, retry_after=None, jitter=None):
+    """Bounded exponential backoff with jitter; honours Retry-After as floor."""
+    attempt = max(1, int(attempt))
+    delay = min(float(cap), max(0.0, float(base)) * (2 ** min(attempt - 1, 8)))
+    floor = 0.0
+    if isinstance(retry_after, (int, float)) and not isinstance(retry_after, bool) and math.isfinite(retry_after):
+        floor = max(0.0, float(retry_after))
+    delay = max(delay, floor)
+    if jitter is None:
+        jitter = random.uniform(0.0, min(2.0, delay * 0.1 + 0.1))
+    return min(86400.0, max(1.0, delay + max(0.0, float(jitter))))
+
+
+class VoiceCircuitBreaker:
+    """Per-runtime breaker for provider 5xx/timeout/network failures."""
+
+    def __init__(self, threshold=3, base_cooldown=30.0, max_cooldown=300.0, clock=None):
+        self.threshold = max(1, int(threshold))
+        self.base_cooldown = float(base_cooldown)
+        self.max_cooldown = float(max_cooldown)
+        self.clock = clock or time.time
+        self.failures = 0
+        self.open_until = 0.0
+        self.opened_count = 0
+        self.last_failure_at = 0.0
+        self.last_success_at = 0.0
+        self.half_open = False
+
+    def state(self, now=None):
+        now = self.clock() if now is None else float(now)
+        if self.open_until <= 0:
+            return "CLOSED"
+        if now < self.open_until:
+            return "OPEN"
+        return "HALF_OPEN"
+
+    def allow(self, now=None):
+        now = self.clock() if now is None else float(now)
+        if self.open_until <= 0:
+            return True
+        if now < self.open_until:
+            return False
+        # HALF_OPEN: allow one bounded probe; concurrent callers remain blocked
+        # until it finishes.
+        if self.half_open:
+            return False
+        self.half_open = True
+        return True
+
+    def record_success(self, now=None):
+        now = self.clock() if now is None else float(now)
+        self.failures = 0
+        self.open_until = 0.0
+        self.half_open = False
+        self.last_success_at = now
+
+    def record_failure(self, now=None):
+        now = self.clock() if now is None else float(now)
+        self.failures += 1
+        self.last_failure_at = now
+        if self.half_open or self.failures >= self.threshold:
+            self.opened_count += 1
+            cooldown = min(self.max_cooldown, self.base_cooldown * (2 ** min(self.opened_count - 1, 4)))
+            self.open_until = now + cooldown
+            self.half_open = False
+        return self.open_until
+
+    def reset(self):
+        self.failures = 0
+        self.open_until = 0.0
+        self.half_open = False
+
+    def snapshot(self, now=None):
+        now = self.clock() if now is None else float(now)
+        return {
+            "state": self.state(now),
+            "failures": self.failures,
+            "open_until": self.open_until,
+            "cooldown_remaining": max(0.0, round(self.open_until - now, 3)),
+            "opened_count": self.opened_count,
+            "last_failure_at": self.last_failure_at or None,
+            "last_success_at": self.last_success_at or None,
+        }
+
+
+def _classify_429(headers, info, retry_after):
+    text = " ".join(str(v) for v in (info or {}).values()).lower()
+    if any(token in text for token in (
+        "per day", "requests per day", "tokens per day", "rpd", "tpd",
+        "daily limit", "daily quota", "quota", "billing", "spend limit",
+        "blocked_api_access", "insufficient_quota",
+    )):
+        return "QUOTA_EXHAUSTED"
+    if retry_after >= 3600:
+        return "QUOTA_EXHAUSTED"
+    return "RATE_LIMITED"
+
+
 class GroqASRProvider:
     def __init__(self, key, config, transport=None):
         self._key, self.config = key, config
@@ -120,12 +236,40 @@ class GroqASRProvider:
             transport=transport,
         )
 
+    @staticmethod
+    async def _error_info(response):
+        """Read a bounded, sanitized error classification; never log payloads."""
+        info = {}
+        try:
+            raw = bytearray()
+            async for part in response.aiter_bytes(1024):
+                if len(raw) + len(part) > 8192:
+                    raw.extend(part[: max(0, 8192 - len(raw))])
+                    break
+                raw.extend(part)
+            if not raw:
+                return info
+            value = json.loads(raw)
+            if isinstance(value, dict) and isinstance(value.get("error"), dict):
+                error = value["error"]
+                for field in ("code", "type", "message"):
+                    item = error.get(field)
+                    if isinstance(item, (str, int)) and not isinstance(item, bool):
+                        info[field] = str(item)[:240]
+        except (ValueError, TypeError, httpx.HTTPError):
+            return {}
+        return info
+
     async def transcribe(self, audio):
-        reason = self.config.unavailable(self._key)
-        if reason:
-            raise ASRError(reason)
-        if not audio or len(audio) > self.config.max_file_size:
-            raise ASRError("FILE_SIZE")
+        availability = self.config.availability(self._key)
+        if not availability.ready:
+            raise ASRError(
+                availability.legacy_reason or availability.reason,
+                state=availability.state,
+                detail=availability.reason,
+            )
+        if not audio or len(audio) > min(self.config.max_file_size, 25 * 1024 * 1024):
+            raise ASRError("FILE_SIZE", state="REJECTED")
         try:
             # Filename is constant: no Telegram IDs, message names or file URLs.
             async with (
@@ -143,31 +287,51 @@ class GroqASRProvider:
                     files={"file": ("audio.ogg", audio, "audio/ogg")},
                 ) as r,
             ):
-                if r.status_code == 429:
-                    raise ASRError("QUOTA", retry_delay(r.headers))
-                if r.status_code in (401, 403):
-                    raise ASRError("CREDENTIALS")
-                if r.status_code >= 500:
-                    raise ASRError("TEMPORARY", 10)
-                if r.status_code != 200:
-                    raise ASRError("REJECTED")
+                status = r.status_code
+                if status in (401, 403):
+                    raise ASRError("CREDENTIALS", state="AUTH_FAILED")
+                if status == 429:
+                    delay = retry_delay(r.headers)
+                    info = await self._error_info(r)
+                    state = _classify_429(r.headers, info, delay)
+                    code = "QUOTA"  # legacy code preserved for existing consumers
+                    raise ASRError(code, delay, state=state, retry_after=delay)
+                if status == 404:
+                    info = await self._error_info(r)
+                    raise ASRError("MODEL_UNAVAILABLE", state="MODEL_UNAVAILABLE",
+                                   detail="HTTP_404")
+                if status >= 500:
+                    header_delay = retry_delay(r.headers) if "retry-after" in r.headers else None
+                    raise ASRError("TEMPORARY", 10, state="PROVIDER_UNAVAILABLE",
+                                   retry_after=header_delay)
+                if status == 400:
+                    info = await self._error_info(r)
+                    text = " ".join(info.values()).lower()
+                    if "model" in text and any(token in text for token in (
+                        "not found", "does not exist", "unavailable", "decommission", "invalid model",
+                    )):
+                        raise ASRError("MODEL_UNAVAILABLE", state="MODEL_UNAVAILABLE",
+                                       detail="MODEL_REJECTED")
+                    raise ASRError("REJECTED", state="REJECTED")
+                if status != 200:
+                    raise ASRError("REJECTED", state="REJECTED")
                 raw = bytearray()
                 async for part in r.aiter_bytes(16384):
                     if len(raw) + len(part) > 1_000_000:
-                        raise ASRError("INVALID_RESPONSE")
+                        raise ASRError("INVALID_RESPONSE", state="PROVIDER_UNAVAILABLE")
                     raw.extend(part)
-                import json
-
                 value = json.loads(raw)
                 if not isinstance(value, dict):
                     raise ValueError()
                 return value
+        except ASRError:
+            raise
         except (httpx.TimeoutException, asyncio.TimeoutError):
-            raise ASRError("TIMEOUT", 15) from None
+            raise ASRError("TIMEOUT", 15, state="PROVIDER_UNAVAILABLE") from None
         except httpx.HTTPError:
-            raise ASRError("NETWORK", 15) from None
+            raise ASRError("NETWORK", 15, state="PROVIDER_UNAVAILABLE") from None
         except (ValueError, TypeError):
-            raise ASRError("INVALID_RESPONSE") from None
+            raise ASRError("INVALID_RESPONSE", state="PROVIDER_UNAVAILABLE") from None
 
     async def close(self):
         await self.client.aclose()
@@ -182,8 +346,40 @@ class FreeTierQuotaManager:
         self.db.executescript("""CREATE TABLE IF NOT EXISTS vq_reservations(id INTEGER PRIMARY KEY,at REAL NOT NULL,seconds INTEGER NOT NULL);
         CREATE INDEX IF NOT EXISTS vq_time ON vq_reservations(at);
         CREATE TABLE IF NOT EXISTS vq_control(name TEXT PRIMARY KEY,value REAL NOT NULL);
-        CREATE TABLE IF NOT EXISTS vq_slots(id BLOB PRIMARY KEY,expires REAL NOT NULL);""")
+        CREATE TABLE IF NOT EXISTS vq_slots(id BLOB PRIMARY KEY,expires REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS vq_metrics(name TEXT PRIMARY KEY,value REAL NOT NULL);
+        CREATE TABLE IF NOT EXISTS vq_meta(name TEXT PRIMARY KEY,value TEXT NOT NULL);""")
         self.config = config
+
+    def metric_add(self, name, amount=1.0):
+        with self.db:
+            self.db.execute(
+                "INSERT INTO vq_metrics VALUES (?,?) ON CONFLICT(name) DO UPDATE SET value=value+excluded.value",
+                (str(name)[:80], float(amount)),
+            )
+
+    def metric_set_max(self, name, value):
+        with self.db:
+            self.db.execute(
+                "INSERT INTO vq_metrics VALUES (?,?) ON CONFLICT(name) DO UPDATE SET value=MAX(value,excluded.value)",
+                (str(name)[:80], float(value)),
+            )
+
+    def meta_set(self, name, value):
+        with self.db:
+            self.db.execute(
+                "INSERT INTO vq_meta VALUES (?,?) ON CONFLICT(name) DO UPDATE SET value=excluded.value",
+                (str(name)[:80], str(value)[:240]),
+            )
+
+    def meta_get(self, name, default=None):
+        row = self.db.execute("SELECT value FROM vq_meta WHERE name=?", (str(name)[:80],)).fetchone()
+        return row[0] if row else default
+
+    def metrics(self):
+        values = {row[0]: row[1] for row in self.db.execute("SELECT name,value FROM vq_metrics")}
+        meta = {row[0]: row[1] for row in self.db.execute("SELECT name,value FROM vq_meta")}
+        return values, meta
 
     def reserve(self, duration, now=None):
         now = time.time() if now is None else now
@@ -210,11 +406,12 @@ class FreeTierQuotaManager:
                 "SELECT at,seconds FROM vq_reservations ORDER BY at"
             ).fetchall()
             waits = [block[0]] if block and block[0] > now else []
+            limits = c.effective_limits()
             for window, limit, audio in (
-                (60, c.requests_minute, False),
-                (86400, c.requests_day, False),
-                (3600, c.hourly_audio_limit, True),
-                (86400, c.daily_audio_limit, True),
+                (60, limits["requests_minute"], False),
+                (86400, limits["requests_day"], False),
+                (3600, limits["hourly_audio_limit"], True),
+                (86400, limits["daily_audio_limit"], True),
             ):
                 active = [r for r in rows if r[0] > now - window]
                 used = sum(r[1] if audio else 1 for r in active)
@@ -247,6 +444,11 @@ class FreeTierQuotaManager:
                 (until,),
             )
 
+    def blocked_until(self, now=None):
+        now = time.time() if now is None else now
+        row = self.db.execute("SELECT value FROM vq_control WHERE name='block'").fetchone()
+        return row[0] if row and row[0] > now else 0.0
+
     def slot(self, key, expires, now):
         self.db.execute("BEGIN IMMEDIATE")
         with self.db:
@@ -273,15 +475,37 @@ class FreeTierQuotaManager:
             "SELECT count(*),coalesce(sum(seconds),0) FROM vq_reservations WHERE at>?",
             (now - 86400,),
         ).fetchone()
+        limits = self.config.effective_limits()
         return {
             "reserved_requests_day": r[0],
             "reserved_audio_seconds_day": r[1],
-            "remaining_requests_estimate": max(0, self.config.requests_day - r[0]),
-            "remaining_seconds_estimate": max(0, self.config.daily_audio_limit - r[1]),
+            "remaining_requests_estimate": max(0, limits["requests_day"] - r[0]),
+            "remaining_seconds_estimate": max(0, limits["daily_audio_limit"] - r[1]),
+            "requests_minute_limit": limits["requests_minute"],
+            "requests_day_limit": limits["requests_day"],
+            "hourly_audio_limit": limits["hourly_audio_limit"],
+            "daily_audio_limit": limits["daily_audio_limit"],
+            "blocked_until": self.blocked_until(now),
         }
 
     def close(self):
         self.db.close()
+
+
+SERVICE_TRANSCRIPT = re.compile(
+    r"^\s*(?:"
+    r"продолжение\s+следует|"
+    r"спасибо\s+за\s+просмотр(?:!|\.)?|"
+    r"субтитры\s+(?:сделал|создавал|подготовил|отредактировал)\b.*|"
+    r"редактор\s+субтитров\b.*|"
+    r"корректор\s+субтитров\b.*|"
+    r"продолжение\s+в\s+следующей\s+серии|"
+    r"подписывайтесь\s+на\s+канал\b.*|"
+    r"спасибо\s+за\s+внимание\s*[.!]?|"
+    r"всем\s+спасибо\s*[.!]?"
+    r")\s*[.!?…]*\s*$",
+    re.IGNORECASE,
+)
 
 
 def transcript_quality(value, duration):
@@ -292,6 +516,8 @@ def transcript_quality(value, duration):
     if not isinstance(text, str) or not text.strip() or len(text) > 6000:
         return None, "EMPTY_OR_LONG"
     text = re.sub(r"\s+", " ", text).strip()
+    if SERVICE_TRANSCRIPT.fullmatch(text):
+        return None, "SERVICE_TRANSCRIPT"
     letters = re.findall(r"[а-яёa-z]", text.lower())
     if (
         not letters

@@ -7,7 +7,7 @@ reports=${2:?Требуется каталог результатов}
 [[ $sha =~ ^[a-f0-9]{40}$ && $(git rev-parse HEAD) == "$sha" ]]
 test ! -e /opt/telegram-journal
 test ! -e /etc/telegram-journal
-baseline=77b49337acce651f9df0aea01b1a353ec83da277
+baseline=3c16574977740fe870be5c12ec802b8aec743c02
 mode=--rehearsal-256
 mkdir -p "$reports"
 sudo apt-get update -qq
@@ -27,7 +27,7 @@ sudo install -o "$(id -u)" -g "$(id -g)" -m 600 "$work/source.zip" "$reports/sou
 git archive --format=zip "$baseline" | sudo tee "$work/baseline.zip" >/dev/null
 git show "$baseline:SHA256SUMS" > "$reports/baseline.sha256"
 manifest_hash=$(sha256sum "$reports/baseline.sha256" | cut -d ' ' -f1)
-[[ $manifest_hash == 8790bfd1cdf7e1695a8aa11b768093e59c300f77476edc243c0987d14a75f6e9 ]]
+[[ $manifest_hash == b2afd35c65e31ccfb3b4609033d326696ff9327b818e759796fc4255f00ca0d3 ]]
 printf '%s  SHA256SUMS\n' "$manifest_hash" >> "$reports/baseline.sha256"
 sudo install -m 600 "$reports/baseline.sha256" "$work/baseline.sha256"
 sudo install -m 600 qa/linux_release_256.py "$work/rehearse.py"

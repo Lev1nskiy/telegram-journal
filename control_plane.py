@@ -31,15 +31,55 @@ class ControlPlane:
 
     def render(self, name):
         if name == '/version':
+            voice = self.r.voice.short_status_text() if getattr(self.r, 'voice', None) else ''
             return ('Журнал ' + self.r.bot.VERSION + '. Уведомления о правках и удалениях. '
                     'Обычные входящие сохраняются тихо в доступных диалогах Telegram. '
                     'Новые архивы — 30 дней; прежние сроки и явные запреты сохранены. '
-                    'Memory и распознавание голосовых включены постоянно. /help')
+                    'Memory работает постоянно. ' + (voice + ' ' if voice else '') + '/help')
         if name == '/help':
             from journal_commands import help_text
             return help_text()
+        voice = self.r.voice if getattr(self.r, 'voice', None) else None
+        if voice is not None:
+            snap = voice.snapshot()
+            lines = [
+                'Journal ' + self.r.bot.VERSION + '. Управление доступно.',
+                'Состояние очереди: ' + self.r.recovery.readiness() + '.',
+                snap.get('explanation', 'Голосовой контур: состояние недоступно.'),
+                'Очередь голосовых: ' + str(snap.get('queue_size', 0)) + '.',
+            ]
+            if snap.get('action'):
+                lines.append('Действие: ' + str(snap['action']))
+            return '\n'.join(lines)
         return ('Journal ' + self.r.bot.VERSION + '. Управление доступно. '
                 'Состояние очереди: ' + self.r.recovery.readiness() + '.')
+
+    def notify_operator(self, text, icon='info'):
+        """Queue one deduplicated operator message in the bounded control plane."""
+        owner = getattr(self.r, 'primary_owner', None)
+        if not owner or not isinstance(text, str) or not text.strip() or len(text) > 3500:
+            return False
+        try:
+            payload = self.r.central.pack({
+                'chat_id': owner, 'text': text, '_journal_icon': icon,
+            })
+            with self.r.db:
+                row = self.r.db.execute('SELECT min(id) FROM jr_control').fetchone()
+                current = row[0] if row and isinstance(row[0], int) else 0
+                new_id = min(-1, current - 1) if current < 0 else -1
+                count, size = self.r.db.execute(
+                    "SELECT count(*),COALESCE(sum(length(data)),0) FROM jr_control "
+                    "WHERE state IN ('PENDING','SENDING')"
+                ).fetchone()
+                if count >= 64 or size + len(payload) > 512 * 1024:
+                    return False
+                self.r.db.execute(
+                    "INSERT INTO jr_control VALUES (?,?,?,'PENDING',0,?)",
+                    (new_id, payload, time.time() + 86400, owner),
+                )
+            return True
+        except Exception:
+            return False
 
     def enqueue(self, row, update):
         owner = Accounts.private_sender(update['message'])

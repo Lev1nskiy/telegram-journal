@@ -107,13 +107,11 @@ class MorningBriefing:
 
     def items(self,owner,now):
         memory=self.store.memory
-        # Расшифровываем потоково, доступ проверяется при каждом открытии.
-        rows=self.store.db.execute('SELECT data FROM jm_tasks WHERE active=1 AND deadline>? ORDER BY deadline,identity',(now,))
-        partial=False;items=[]
-        for (blob,) in rows:
-            item=self.store.unpack(blob)
-            if (item.get('owner')==owner and item.get('status') in ('PENDING','SCHEDULED','ACTIVE','CONFIRMED','RESCHEDULED','WAITING')
-                and item.get('deadline',0)>now and memory.active(owner,item) and self.store.archive.access.allowed(owner,item['chat'])):items.append(item)
+        # Единый источник активных задач: статус, срок, доступ и архив.
+        # Тихие кандидаты NEEDS_CONFIRMATION в утреннюю сводку не попадают.
+        partial=False
+        items=[item for item in memory.active_tasks(owner, include_other=True, now=now)
+               if item.get('status')!='NEEDS_CONFIRMATION']
         return items,partial
 
     def links(self,owner,date,preview=False):

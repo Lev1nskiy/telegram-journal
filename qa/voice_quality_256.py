@@ -1,4 +1,4 @@
-"""Automated voice-quality checks for Telegram Journal 2.5.6 RC.
+"""Automated voice-quality checks for Telegram Journal 2.5.6.1 RC.
 
 Exercises the real voice pipeline with synthetic GOOD transcripts and the real
 OGG duration fixture: transcript quality gates, normalization, text/voice
@@ -263,7 +263,7 @@ def run():
     passed = all(s.get("all_passed", s.get("passed", False)) for s in suites.values())
     return {
         "format": 1,
-        "release": "2.5.6 RC",
+        "release": "2.5.6.1 RC",
         "suite": "voice_quality_256",
         "synthetic_only": True,
         "scope": "Automated synthetic voice quality: transcript quality gates, OGG duration fixture, transcript normalization, text/voice decision parity, owner/peer executor and deadline accuracy, text<->voice clarifications, silent low-confidence candidate, replay dedupe and profile isolation. External Groq ASR acoustic/live Telegram voice quality is NOT_VERIFIED without owner provider consent/key and real recordings.",

@@ -245,6 +245,7 @@ class Runtime:
         self.boot = time.time()
         self.fatal = None
         self.next_health = 0
+        self.next_voice_notice = 0.0
         self.connection_checked = {}
         from ingress_recovery import Recovery
         self.recovery=Recovery(self);self.next_reconcile=0;self.canary_task=None;self.reconcile_task=None
@@ -927,6 +928,8 @@ class Runtime:
             self.cleanup_after[owner] = now+3600
         with account.store.db:
             account.store.voice.cleanup(now)
+            voice_queue = dict(account.store.db.execute("SELECT state,count(*) FROM jv_jobs GROUP BY state"))
+        self.voice.record_owner_state(owner, voice_queue, account.store.memory.diagnostics(owner))
         wait = account.store.memory.step(now)
         account.store.briefing.schedule(owner,now)
         self.intelligence.queues[owner]=account.store.intelligence.stats()
@@ -965,7 +968,8 @@ class Runtime:
         unknown=sum(v.get('UNKNOWN',0) for v in self.outbox_states.values())+self.control.snapshot()['states'].get('UNKNOWN',0)
         if unknown:reasons.append('OUTBOX_UNKNOWN_DELIVERY')
         if report['outbox']['count'] and now-self.last_outbox_progress>120:reasons.append('OUTBOX_STALLED')
-        if self.search.failures or self.voice.unavailable:reasons.append('BACKGROUND_WORKER_FAILED')
+        if self.search.failures:reasons.append('BACKGROUND_WORKER_FAILED')
+        voice_report=self._final_voice if hasattr(self,'_final_voice') else self.voice.snapshot()
         if self.requires_hard_exit:reasons.append('SHUTDOWN_TIMEOUT')
         internal=now-self.heartbeat>=10 or any(r not in ('EXTERNAL_API_UNAVAILABLE','OUTBOX_UNKNOWN_DELIVERY','BACKGROUND_WORKER_FAILED') and not (r in ('INGRESS_TERMINAL','INGRESS_UNKNOWN','INGRESS_STALLED') and recovery['isolated'] and now-self.control.probe_at<10) for r in reasons)
         if count and report['oldest_age']>=120 and recovery['progressing'] and not recovery['blocked_lanes']:
@@ -984,7 +988,13 @@ class Runtime:
             external_api_status='STALE' if report['external_api_stale'] else 'AVAILABLE',shutdown_status=self.shutdown_status,
             thread_count=threading.active_count(),file_descriptors=len(list(Path('/proc/self/fd').iterdir())) if Path('/proc/self/fd').exists() else None)
         if not count:self.recovering=False
-        report['voice']=self._final_voice if hasattr(self,'_final_voice') else self.voice.snapshot()
+        report['voice']=voice_report
+        report['subsystem_status']={'voice':voice_report.get('subsystem_status','DEGRADED')}
+        report['degraded_subsystems']=['voice'] if voice_report.get('degraded') else []
+        if voice_report.get('degraded'):
+            report['voice_health']='DEGRADED'
+        else:
+            report['voice_health']='HEALTHY'
         report['search']=self.search.snapshot()
         report['story_insights'] = self.story.health() if self.story else {"enabled":False}
         report['intelligence']=self.intelligence.snapshot()
@@ -1044,6 +1054,12 @@ class Runtime:
             owners = [r[0] for r in self.db.execute('SELECT user_id FROM journal_accounts a WHERE NOT EXISTS(SELECT 1 FROM jr_profile_bootstrap b WHERE b.owner=a.user_id) ORDER BY next_tick,user_id')]
             available=[o for o in owners if not any(v['owner']==o and not v['export'] for v in self.pending_work.values())]
             self.voice.schedule_many(available)
+            if time.time()>=self.next_voice_notice:
+                try:
+                    self.voice.check_notifications()
+                except Exception:
+                    self.metrics.count('voice_notice_errors')
+                self.next_voice_notice=time.time()+15
             self.intelligence.schedule_many([o for o in available if o not in self.handling_owners])
             self.search.schedule_many([o for o in available if o not in self.handling_owners])
             self.broadcast.schedule_tick()

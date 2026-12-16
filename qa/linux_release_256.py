@@ -1,7 +1,7 @@
-"""Isolated Linux lifecycle rehearsal for Telegram Journal 2.5.6 RC.
+"""Isolated Linux lifecycle rehearsal for Telegram Journal 2.5.6.1 RC.
 
 Runs inside a dedicated transient systemd unit with no network/root capabilities:
-baseline 2.5.5.2 install/backup/restore -> 2.5.6 install/migration -> runtime
+baseline 2.5.6 RC install/backup/restore -> 2.5.6.1 install/migration -> runtime
 Health/Recovery Gate -> graceful restart -> crash recovery -> resource/latency
 measurement (mock LLM only) -> rollback guard/rollback -> reinstall.  All data
 is synthetic; production paths and services are inaccessible by construction.
@@ -27,9 +27,9 @@ from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parents[1]
 QA_ROOT = Path('/var/lib/telegram-journal-qa')
-BASELINE = '77b49337acce651f9df0aea01b1a353ec83da277'  # production 2.5.5.2 RC
-OLD_VERSION = '2.5.5.2 RC'
-NEW_VERSION = '2.5.6 RC'
+BASELINE = '3c16574977740fe870be5c12ec802b8aec743c02'  # production 2.5.6 RC
+OLD_VERSION = '2.5.6 RC'
+NEW_VERSION = '2.5.6.1 RC'
 FIXTURE = """
 import sys, time
 from pathlib import Path
@@ -60,7 +60,7 @@ try:
         raise RuntimeError('Задача или источник потеряны либо продублированы')
     if store.db.execute('PRAGMA integrity_check').fetchone() != ('ok',) or store.db.execute('PRAGMA foreign_key_check').fetchall():
         raise RuntimeError('Нарушена целостность SQLite')
-    if bot.VERSION == '2.5.6 RC':
+    if bot.VERSION in ('2.5.6 RC', '2.5.6.1 RC'):
         if store.memory.mode(11) != 'uniform':
             raise RuntimeError('Не uniform режим 2.5.6')
         if not store.db.execute("SELECT 1 FROM jm_meta WHERE name='engine2'").fetchone():
@@ -70,6 +70,12 @@ try:
                 raise RuntimeError('Нет аддитивной таблицы ' + table)
         if len(store.memory.rows(11)) != 1:
             raise RuntimeError('Миграция 2.5.6 не должна очищать старые задачи')
+    if bot.VERSION == '2.5.6.1 RC':
+        active = store.memory.active_tasks(11)
+        if len(active) != 1 or not active[0].get('body'):
+            raise RuntimeError('2.5.6.1 reconciliation потерял или продублировал активную задачу')
+        if store.db.execute("SELECT count(*) FROM sqlite_master WHERE type='table' AND name='jm_meta'").fetchone()[0] != 1:
+            raise RuntimeError('2.5.6.1 потерял аддитивные таблицы 2.5.6')
 finally:
     account.close()
 """
@@ -180,13 +186,13 @@ from ops import deployment_receipt_2511 as receipt
 from deployment_events import verify_envelope
 fake_model = types.ModuleType("search_model")
 fake_model.default_encoder = lambda: types.SimpleNamespace(encode=lambda *args, **kwargs: None)
-expected_runtime = receipt.release_runtime("2.5.6 RC")
+expected_runtime = receipt.release_runtime("2.5.6.1 RC")
 props = {
     "ActiveState": "active",
     "User": "journal",
     "WorkingDirectory": app,
     "ExecStart": "{ path=" + expected_runtime + " ; argv[]=" + expected_runtime + " " + app + "/bot_22_experimental.py ; ignore_errors=no }",
-    "Description": "Telegram Journal 2.5.6 RC",
+    "Description": "Telegram Journal 2.5.6.1 RC",
     "MainPID": "424242",
 }
 def fake_systemd(unit, prop):
@@ -201,8 +207,8 @@ if len(events) != 1:
     raise RuntimeError("receipt event count mismatch")
 envelope = json.loads(events[0].read_bytes())
 public = (out / "deployment.pub").read_bytes()
-verified = verify_envelope(envelope, public, identity, "2.5.6 RC", environment="test")
-if verified.data["deployment_id"] != ident or identity["release_version"] != "2.5.6 RC" or identity["release_commit"] != commit:
+verified = verify_envelope(envelope, public, identity, "2.5.6.1 RC", environment="test")
+if verified.data["deployment_id"] != ident or identity["release_version"] != "2.5.6.1 RC" or identity["release_commit"] != commit:
     raise RuntimeError("receipt identity binding mismatch")
 if verified.data["announcement_enabled"] is not False or not all(verified.data[k] is True for k in ("manifest_verified", "health_verified", "backup_verified")):
     raise RuntimeError("receipt flags mismatch")
@@ -304,7 +310,7 @@ def run(work, candidate, commit, archive_hash):
     baseline = BASELINE
     old_version, new_version = OLD_VERSION, NEW_VERSION
     report = dict(format=2, result='FAIL', source_commit=commit, baseline=baseline,
-                  archive_sha256=archive_hash, scope='ISOLATED_LINUX_INSTALL_ROLLBACK_256',
+                  archive_sha256=archive_hash, scope='ISOLATED_LINUX_INSTALL_ROLLBACK_2561',
                   synthetic_only=True, cgroup=cgroup, checks={})
     stage = work / 'candidate'
     app = work / 'app'
@@ -443,8 +449,8 @@ def run(work, candidate, commit, archive_hash):
         report['checks']['backup_restore'] = 'PASS'
         step('install', [python, '-I', controller, 'install', '--source', stage, '--app', app, '--previous', previous])
         step('installed_bytes', [python, '-I', controller, 'validate', '--source', app])
-        step('migration', [python, '-I', stage / 'ops/migrate_256.py', '--app', app])
-        step('migration_idempotent', [python, '-I', stage / 'ops/migrate_256.py', '--app', app])
+        step('migration', [python, '-I', stage / 'ops/migrate_2561.py', '--app', app])
+        step('migration_idempotent', [python, '-I', stage / 'ops/migrate_2561.py', '--app', app])
         step('candidate_fixture', [python, '-I', '-c', FIXTURE, 'probe', new_version])
         ready('candidate_runtime', new_version)
         ready('candidate_restart', new_version)
@@ -474,7 +480,7 @@ def run(work, candidate, commit, archive_hash):
         step('reinstall', [python, '-I', controller, 'install', '--source', stage, '--app', app,
                            '--previous', work / 'reinstall-rollback' / 'code'])
         step('reinstall_validate', [python, '-I', controller, 'validate', '--source', app])
-        step('reinstall_migration', [python, '-I', stage / 'ops/migrate_256.py', '--app', app])
+        step('reinstall_migration', [python, '-I', stage / 'ops/migrate_2561.py', '--app', app])
         step('reinstall_fixture', [python, '-I', '-c', FIXTURE, 'probe', new_version])
         ready('reinstall_runtime', new_version)
         # Synthetic isolated receipt: environment=test, temp directory/key; no production path.

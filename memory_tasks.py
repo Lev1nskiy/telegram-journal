@@ -190,6 +190,35 @@ class TaskMemoryMixin:
             ]
         return values
 
+    @staticmethod
+    def is_active_status(item, now=None):
+        """Single definition of an active task status/deadline for every UI."""
+        if not isinstance(item, dict):
+            return False
+        stamp = int(time.time() if now is None else now)
+        deadline = item.get("deadline", 0)
+        return (
+            item.get("status") in ACTIVE
+            and isinstance(deadline, (int, float))
+            and not isinstance(deadline, bool)
+            and deadline == deadline
+            and deadline not in (float("inf"), float("-inf"))
+            and deadline > stamp
+        )
+
+    def active_tasks(self, owner, chat=None, *, include_other=False, now=None):
+        """Authoritative list for Tasks, bulk actions, cleanup, reminders and digest."""
+        stamp = int(time.time() if now is None else now)
+        result = []
+        for item in self.rows(owner, chat, include_other=include_other):
+            if (
+                self.is_active_status(item, stamp)
+                and self.active(owner, item)
+                and self.archive.access.allowed(owner, item["chat"])
+            ):
+                result.append(item)
+        return result
+
     # --- 2.5.6 diagnostics (aggregate counters only, never message text) ---
     def _diag_scope(self, owner):
         return self.store.index(("memory_diag", owner))
@@ -340,10 +369,7 @@ class TaskMemoryMixin:
         cleared = []
         chats = set()
         with self.store.db:
-            active = [
-                item for item in self.rows(owner, include_other=True)
-                if item.get("status") in ACTIVE and self.active(owner, item)
-            ]
+            active = self.active_tasks(owner, include_other=True, now=time.time())
             for item in active:
                 self.discard_delivery(item)
                 self.tombstone_item(item, reason="tasks_clear", now=stamp)
@@ -373,12 +399,12 @@ class TaskMemoryMixin:
         return {"cleared": len(cleared), "generation": generation, "watermark": stamp, "chats": len(chats)}
 
     def cleanup_candidates(self, owner, now=None, limit=20):
-        """Return probably erroneous legacy tasks without deleting them."""
+        """Return probably erroneous active tasks without deleting them."""
         from reminders_engine import decide
 
         stamp = int(time.time() if now is None else now)
         result = []
-        for item in self.rows(owner, active=True):
+        for item in self.active_tasks(owner, now=time.time()):
             role = "owner" if item.get("source_author_id", item.get("source_sender")) == owner else "peer"
             decision = decide(
                 item.get("body", ""), role, item.get("source_message_time", item.get("created_at", stamp)),
@@ -500,7 +526,7 @@ class TaskMemoryMixin:
     def pending(self, owner):
         return [
             item
-            for item in self.rows(owner, active=True)
+            for item in self.active_tasks(owner)
             if item["status"] == "SCHEDULED"
         ]
 
@@ -601,6 +627,26 @@ class TaskMemoryMixin:
                     (row[0], self.archive.scope(owner, chat)),
                 )
         self.projection(owner)
+
+    def reconcile_task_state(self, owner, now=None):
+        """Idempotent additive reconciliation for accounts cleared in 2.5.6 RC.
+
+        Never deletes tasks, never recreates cleared tasks and never guesses
+        ownership: active views derive only from encrypted task status plus
+        the existing tombstones/watermark. Only the legacy pending projection
+        is rebuilt from the authoritative active list.
+        """
+        stamp = int(time.time() if now is None else now)
+        active = self.active_tasks(owner, include_other=True, now=stamp)
+        before = self.store.get("memory_pending", owner)
+        self.projection(owner)
+        after = self.store.get("memory_pending", owner)
+        self.diag_increment(owner, "task_state_reconciled", 1, stamp)
+        return {
+            "active": len(active),
+            "projection_changed": before != after,
+            "cleared_generation": self.clear_generation(owner),
+        }
 
     def mode(self, owner, chat=None):
         # 2.5.6: one uniform behaviour for every profile; old stored values are
@@ -710,9 +756,8 @@ class TaskMemoryMixin:
         if command in ("/tasks", "/reminders"):
             items = [
                 i
-                for i in self.rows(owner)
-                if self.active(owner, i)
-                and (
+                for i in self.active_tasks(owner)
+                if (
                     i["status"] == "SCHEDULED"
                     if command == "/reminders"
                     else i["status"] in ("PENDING", "NEEDS_CONFIRMATION")
@@ -844,16 +889,14 @@ class TaskMemoryMixin:
             r"jm:(done|cancel|due|snooze|confirm|false_positive|more|edit):([0-9a-f]{12}):(\d{1,8})",
             query.get("data", ""),
         )
-        response = "Кнопка устарела или задача недоступна."
+        response = "Эта задача больше не активна."
         if match:
             action, ident, revision = match.groups()
             item = self.get_task(owner, ident)
-            if (
-                item
-                and self.active(owner, item)
-                and item["status"] in ACTIVE
-                and item["revision"] == int(revision)
-            ):
+            active_item = bool(item and self.active(owner, item) and self.is_active_status(item))
+            if active_item and item["revision"] != int(revision):
+                response = "Задача уже изменена. Открой /tasks."
+            elif active_item:
                 if action == "due":
                     self.store.say(owner, f"Отправь /task_due {ident} завтра в 17:00")
                     response = "Укажи новый срок в команде."

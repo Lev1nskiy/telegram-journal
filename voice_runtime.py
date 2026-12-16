@@ -1,16 +1,49 @@
-"""Independent bounded async voice lane. No account lock crosses an HTTP await."""
+"""Independent bounded async voice lane with rich availability and diagnostics.
 
-import os
+No account lock crosses an HTTP await. The primary Journal runtime remains
+healthy when Voice is degraded; Voice exposes its own subsystem status.
+"""
+
 import asyncio
+from collections import Counter, deque
+from dataclasses import replace
+import os
 import time
-from collections import Counter
+
 from voice_asr import (
-    VoiceConfig,
-    GroqASRProvider,
-    FreeTierQuotaManager,
     ASRError,
+    FreeTierQuotaManager,
+    GroqASRProvider,
+    MAX_ATTEMPTS,
+    VoiceCircuitBreaker,
+    VoiceConfig,
+    backoff_delay,
+    ogg_duration,
     transcript_quality,
 )
+from voice_availability import (
+    ATTESTATION_EXPIRED,
+    ATTESTATION_EXPIRING,
+    ATTESTATION_REQUIRED,
+    AUTH_FAILED,
+    AVAILABLE,
+    MODEL_UNAVAILABLE,
+    PRIVACY_BLOCKED,
+    PROVIDER_UNAVAILABLE,
+    QUOTA_EXHAUSTED,
+    RATE_LIMITED,
+    READY,
+    RECOVERING,
+    attestation_notice_due,
+    format_duration_ru,
+    format_timestamp_utc,
+    operator_action,
+    operator_explanation,
+    public_availability,
+)
+
+ACTIVE_STATES = ("PENDING", "PROCESSING", "WAITING_FOR_QUOTA", "TRANSCRIBED")
+NOTICE_INTERVAL = 15.0
 
 
 class VoiceRuntime:
@@ -26,11 +59,130 @@ class VoiceRuntime:
         self.checked = {}
         self.queue_counts = {}
         self.counts = Counter()
-        self.unavailable = None
+        self.unavailable = None  # legacy CREDENTIALS latch kept for compatibility
+        self.auth_failed = False
+        self.model_unavailable = False
+        self.rate_kind = None
         self.active_requests = 0
+        self.breaker = VoiceCircuitBreaker()
+        self.latency_samples = deque(maxlen=512)
+        self.profile_diagnostics = {}
+        self.started_at = time.time()
+        self.last_success_at = self._meta_float("last_success_at")
+        self.last_error_at = self._meta_float("last_error_at")
+        self.last_error_code = self.quota.meta_get("last_error_code")
+        self.rate_blocked_until = float(self.quota.blocked_until())
+        self.last_notice_check = 0.0
+        self._load_persisted_counts()
+
+    # -- persistence helpers (no message text, identifiers or secrets) ----
+    def _meta_float(self, name):
+        value = self.quota.meta_get(name)
+        try:
+            return float(value) if value is not None else None
+        except (TypeError, ValueError):
+            return None
+
+    def _count(self, name, amount=1):
+        self.counts[name] += amount
+        self.quota.metric_add("count_" + str(name), amount)
+
+    def _load_persisted_counts(self):
+        try:
+            metrics, _meta = self.quota.metrics()
+        except Exception:
+            return
+        for name, value in metrics.items():
+            if name.startswith("count_") and isinstance(value, (int, float)):
+                self.counts[name[6:]] = int(value)
+
+    def record_owner_state(self, owner, queue, diagnostics):
+        """Called from profile maintenance; aggregate only counters, no text."""
+        self.queue_counts[owner] = dict(queue or {})
+        if isinstance(diagnostics, dict):
+            self.profile_diagnostics[owner] = {
+                str(k): int(v)
+                for k, v in diagnostics.items()
+                if isinstance(k, str) and k.startswith("voice_") and isinstance(v, (int, float))
+            }
+
+    # -- availability ------------------------------------------------------
+    def availability(self, now=None):
+        now = time.time() if now is None else float(now)
+        base = self.config.availability(self.key, now)
+        if not base.ready:
+            if base.state in (ATTESTATION_EXPIRED, ATTESTATION_REQUIRED, PRIVACY_BLOCKED):
+                self.rate_kind = None
+            return base
+        if self.auth_failed or self.unavailable == "CREDENTIALS":
+            return replace(
+                base,
+                state=AUTH_FAILED,
+                ready=False,
+                reason="CREDENTIALS",
+                legacy_reason="CREDENTIALS",
+                detail="Groq API отклонил ключ авторизации.",
+                degraded=True,
+                subsystem_status="DEGRADED",
+            )
+        if self.model_unavailable:
+            return replace(
+                base,
+                state=MODEL_UNAVAILABLE,
+                ready=False,
+                reason="MODEL_UNAVAILABLE",
+                legacy_reason="MODEL_UNAVAILABLE",
+                detail="Выбранная модель распознавания недоступна у провайдера.",
+                degraded=True,
+                subsystem_status="DEGRADED",
+            )
+        breaker_state = self.breaker.state(now)
+        if breaker_state == "OPEN":
+            return replace(
+                base,
+                state=PROVIDER_UNAVAILABLE,
+                ready=False,
+                reason="CIRCUIT_OPEN",
+                legacy_reason="TEMPORARY",
+                detail="Провайдер распознавания временно недоступен; действует защитная пауза.",
+                degraded=True,
+                subsystem_status="DEGRADED",
+            )
+        if breaker_state == "HALF_OPEN":
+            return replace(
+                base,
+                state=RECOVERING,
+                ready=True,
+                reason="CIRCUIT_HALF_OPEN",
+                legacy_reason=None,
+                detail="Голосовой контур восстанавливается после временной ошибки провайдера.",
+                degraded=True,
+                subsystem_status="RECOVERING",
+            )
+        blocked = self.rate_blocked_until
+        if blocked > now:
+            state = self.rate_kind if self.rate_kind in (RATE_LIMITED, QUOTA_EXHAUSTED) else RATE_LIMITED
+            return replace(
+                base,
+                state=state,
+                ready=False,
+                reason=state,
+                legacy_reason="QUOTA",
+                detail=(
+                    "Исчерпана квота распознавания Groq."
+                    if state == QUOTA_EXHAUSTED
+                    else "Превышен временный лимит запросов распознавания Groq."
+                ),
+                degraded=True,
+                subsystem_status="DEGRADED",
+            )
+        return base
 
     def ready(self):
-        return self.unavailable or self.config.unavailable(self.key)
+        av = self.availability()
+        if av.ready:
+            return None
+        return av.legacy_reason or av.reason
 
     def schedule_many(self, owners):
         for owner in sorted(owners, key=lambda o: self.checked.get(o, 0)):
@@ -38,7 +190,7 @@ class VoiceRuntime:
 
     def schedule(self, owner):
         if (
-            self.ready()
+            not self.availability().ready
             or owner in self.running
             or len(self.running) >= self.config.concurrent
             or self.checked.get(owner, 0) > time.time()
@@ -59,11 +211,15 @@ class VoiceRuntime:
 
             return await self.r.work(owner, apply)
 
+    @staticmethod
+    def _job_counts(voice):
+        return dict(
+            voice.store.db.execute("SELECT state,count(*) FROM jv_jobs GROUP BY state")
+        )
+
     async def process(self, owner):
         def claim(v):
-            self.queue_counts[owner] = dict(
-                v.store.db.execute("SELECT state,count(*) FROM jv_jobs GROUP BY state")
-            )
+            self.queue_counts[owner] = self._job_counts(v)
             return v.claim(time.time())
 
         job = await self.work(owner, claim)
@@ -82,29 +238,37 @@ class VoiceRuntime:
             raw, suffix = await asyncio.wait_for(
                 self.r.api.fetch(data["file_id"], self.config.max_file_size), timeout=20
             )
-            if suffix.lower() not in ("ogg", "oga", "opus") or not raw.startswith(
-                b"OggS"
-            ):
-                raise ASRError("UNSUPPORTED_AUDIO")
-            from voice_asr import ogg_duration
-
+            if suffix.lower() not in ("ogg", "oga", "opus") or not raw.startswith(b"OggS"):
+                raise ASRError("UNSUPPORTED_AUDIO", state="REJECTED")
             duration = ogg_duration(raw)
             if (
                 not duration
                 or duration > self.config.max_duration
                 or abs(duration - data["duration"]) > 2
             ):
-                raise ASRError("DURATION_MISMATCH")
+                raise ASRError("DURATION_MISMATCH", state="REJECTED")
             if not await self.work(owner, lambda v: v.valid(key, data, time.time())):
                 return
             allowed, due = self.quota.reserve(max(duration, data["duration"]))
             if not allowed:
-                data["attempts"] -= 1
+                data["attempts"] = max(0, data["attempts"] - 1)
                 await self.work(owner, lambda v: v.defer(key, data, due))
-                self.counts["waiting_for_quota"] += 1
+                self._count("waiting_for_quota")
                 return
-            if self.ready():
-                raise ASRError("PREFLIGHT_EXPIRED")
+            av = self.availability()
+            if not av.ready:
+                raise ASRError(
+                    av.legacy_reason or av.reason,
+                    state=av.state,
+                    detail=av.reason,
+                )
+            now = time.time()
+            if not self.breaker.allow(now):
+                data["attempts"] = max(0, data["attempts"] - 1)
+                until = max(now + 1, self.breaker.open_until)
+                await self.work(owner, lambda v: v.defer(key, data, until))
+                self._count("waiting_for_provider")
+                return
             request_started = time.monotonic()
             self.active_requests += 1
             try:
@@ -114,39 +278,106 @@ class VoiceRuntime:
                 self.r.metrics.sample(
                     "voice_api_seconds", time.monotonic() - request_started
                 )
+            self.breaker.record_success()
+            elapsed = time.monotonic() - request_started
+            self.latency_samples.append(elapsed)
+            self.last_success_at = time.time()
+            self.quota.metric_add("latency_count", 1)
+            self.quota.metric_add("latency_seconds_total", elapsed)
+            self.quota.meta_set("last_success_at", str(self.last_success_at))
             del raw
             text, quality = transcript_quality(response, duration)
             if text is None:
-                raise ASRError(quality)
+                raise ASRError(quality, state="REJECTED", detail=quality)
             completed = await self.work(
                 owner, lambda v: v.complete(key, data, text, quality, time.time())
             )
-            self.counts["completed" if completed else "cancelled"] += 1
-            self.counts["audio_seconds"] += duration
+            self._count("completed" if completed else "cancelled")
+            self._count("audio_seconds", int(duration))
         except ASRError as e:
-            if e.code == "CREDENTIALS":
+            self._record_error(e)
+            now = time.time()
+            if e.code == "CREDENTIALS" or e.state == AUTH_FAILED:
                 self.unavailable = "CREDENTIALS"
-            if e.code == "QUOTA":
-                self.quota.block(time.time() + e.retry)
-            if e.retry and time.time() + e.retry < expires and data["attempts"] < 3:
+                self.auth_failed = True
                 await self.work(
-                    owner,
-                    lambda v, retry=e.retry: v.defer(key, data, time.time() + retry),
+                    owner, lambda v: v.finish(key, "FAILED", "CREDENTIALS")
                 )
+            elif e.code == "MODEL_UNAVAILABLE" or e.state == MODEL_UNAVAILABLE:
+                self.model_unavailable = True
+                await self.work(
+                    owner, lambda v: v.finish(key, "FAILED", "MODEL_UNAVAILABLE")
+                )
+            elif e.code == "QUOTA":
+                self.rate_kind = e.state if e.state in (RATE_LIMITED, QUOTA_EXHAUSTED) else RATE_LIMITED
+                self.rate_blocked_until = max(self.rate_blocked_until, now + float(e.retry))
+                self.quota.block(self.rate_blocked_until)
+                self.quota.meta_set("last_rate_kind", self.rate_kind)
+                delay = backoff_delay(
+                    data.get("attempts", 1),
+                    base=max(1.0, float(e.retry)),
+                    cap=86400.0,
+                    retry_after=e.retry,
+                )
+                if e.retry and now + delay < expires and data["attempts"] < MAX_ATTEMPTS:
+                    await self.work(
+                        owner,
+                        lambda v, delay=delay: v.defer(key, data, now + delay),
+                    )
+                    self._count("retries")
+                else:
+                    await self.work(
+                        owner, lambda v, code=e.code: v.finish(key, "FAILED", code)
+                    )
+            elif e.state == PROVIDER_UNAVAILABLE or e.code in (
+                "TEMPORARY", "TIMEOUT", "NETWORK", "INVALID_RESPONSE"
+            ):
+                self.breaker.record_failure(now)
+                delay = backoff_delay(
+                    data.get("attempts", 1),
+                    base=max(2.0, float(e.retry or 10)),
+                    cap=300.0,
+                    retry_after=e.retry_after,
+                )
+                if (
+                    e.retry
+                    and now + delay < expires
+                    and data["attempts"] < MAX_ATTEMPTS
+                ):
+                    await self.work(
+                        owner,
+                        lambda v, delay=delay: v.defer(key, data, now + delay),
+                    )
+                    self._count("retries")
+                else:
+                    await self.work(
+                        owner, lambda v, code=e.code: v.finish(key, "FAILED", code)
+                    )
             else:
                 await self.work(
                     owner, lambda v, code=e.code: v.finish(key, "FAILED", code)
                 )
-            self.counts["failed_attempts"] += 1
+            self._count("failed_attempts")
         except Exception:
             # Never log httpx errors, URLs, response bodies, transcript or file identifiers.
-            if data["attempts"] < 3 and time.time() + 15 < expires:
-                await self.work(owner, lambda v: v.defer(key, data, time.time() + 15))
+            now = time.time()
+            self.last_error_at = now
+            self.last_error_code = "DOWNLOAD_OR_INTERNAL"
+            self.quota.meta_set("last_error_at", str(now))
+            self.quota.meta_set("last_error_code", "DOWNLOAD_OR_INTERNAL")
+            self._count("internal_errors")
+            if data["attempts"] < MAX_ATTEMPTS and now + 15 < expires:
+                delay = backoff_delay(data["attempts"], base=15.0, cap=120.0)
+                await self.work(
+                    owner,
+                    lambda v, delay=delay: v.defer(key, data, now + delay),
+                )
+                self._count("retries")
             else:
                 await self.work(
                     owner, lambda v: v.finish(key, "FAILED", "DOWNLOAD_OR_INTERNAL")
                 )
-            self.counts["failed_attempts"] += 1
+            self._count("failed_attempts")
         finally:
             self.r.metrics.sample("voice_processing_seconds", time.monotonic() - start)
             self.r.metrics.sample(
@@ -162,34 +393,297 @@ class VoiceRuntime:
                     - (time.monotonic() - start),
                 ),
             )
-            active = await self.work(
-                owner,
-                lambda v: v.store.db.execute(
+
+            def queue_status(v):
+                counts = self._job_counts(v)
+                active = v.store.db.execute(
                     "SELECT 1 FROM jv_jobs WHERE id=? AND state IN ('PENDING','PROCESSING','WAITING_FOR_QUOTA','TRANSCRIBED')",
                     (key,),
-                ).fetchone(),
-            )
+                ).fetchone()
+                return counts, bool(active)
+
+            counts, active = await self.work(owner, queue_status)
+            self.queue_counts[owner] = counts
             if not active:
                 self.quota.release(key)
 
-    def snapshot(self):
+    def _record_error(self, error):
+        now = time.time()
+        code = str(getattr(error, "code", "ERROR"))[:40]
+        self.last_error_at = now
+        self.last_error_code = code
+        self.quota.meta_set("last_error_at", str(now))
+        self.quota.meta_set("last_error_code", code)
+        self._count("errors")
+        if getattr(error, "state", None) in (RATE_LIMITED, QUOTA_EXHAUSTED):
+            self._count("rate_limits" if error.state == RATE_LIMITED else "quota_exhausted")
+
+    # -- diagnostics and notifications ------------------------------------
+    def _latencies(self):
+        if not self.latency_samples:
+            return {"samples": 0, "mean": None, "p50": None, "p95": None, "p99": None}
+        values = sorted(self.latency_samples)
+        def pct(p):
+            idx = min(len(values) - 1, max(0, int(round((len(values) - 1) * p))))
+            return round(values[idx], 4)
         return {
-            "availability": self.ready() or "READY",
-            "active_requests": self.active_requests,
-            "active_voice_workers": len(self.running),
-            "counts": dict(self.counts),
-            "queue_size": sum(
-                sum(
-                    n
-                    for state, n in values.items()
-                    if state
-                    in ("PENDING", "PROCESSING", "WAITING_FOR_QUOTA", "TRANSCRIBED")
-                )
-                for values in self.queue_counts.values()
-            ),
-            "quota": self.quota.snapshot(),
-            "temporary_disk_bytes": 0,
+            "samples": len(values),
+            "mean": round(sum(values) / len(values), 4),
+            "p50": pct(0.50),
+            "p95": pct(0.95),
+            "p99": pct(0.99),
         }
+
+    def _aggregate_queue(self):
+        by_state = Counter()
+        for values in self.queue_counts.values():
+            for state, count in values.items():
+                if state in ACTIVE_STATES:
+                    by_state[state] += int(count)
+        return sum(by_state.values()), dict(by_state)
+
+    def snapshot(self):
+        av = self.availability()
+        queue_size, by_state = self._aggregate_queue()
+        persisted_metrics, meta = self.quota.metrics()
+        quota_snapshot = self.quota.snapshot()
+        quota_snapshot["blocked_until"] = max(
+            float(quota_snapshot.get("blocked_until") or 0.0),
+            float(self.rate_blocked_until or 0.0),
+        )
+        diagnostics_counts = Counter()
+        for values in self.profile_diagnostics.values():
+            for key, value in values.items():
+                diagnostics_counts[key] += value
+        return {
+            "availability": av.state,
+            "legacy_availability": av.legacy_reason or READY,
+            "ready": av.ready,
+            "reason": av.reason,
+            "detail": av.detail,
+            "explanation": operator_explanation(av),
+            "action": operator_action(av),
+            "provider": av.provider,
+            "model": av.model,
+            "verified_at": av.verified_at,
+            "verified_at_utc": format_timestamp_utc(av.verified_at) if av.verified_at else None,
+            "expires_at": av.expires_at,
+            "expires_at_utc": format_timestamp_utc(av.expires_at) if av.expires_at else None,
+            "remaining_seconds": av.remaining_seconds,
+            "remaining_human": format_duration_ru(av.remaining_seconds),
+            "attestation_fresh": av.attestation_fresh,
+            "degraded": av.degraded,
+            "subsystem_status": av.subsystem_status,
+            "worker": {
+                "status": "RUNNING" if not self.r.stopping.is_set() else "STOPPING",
+                "active_workers": len(self.running),
+                "active_requests": self.active_requests,
+                "started_at": self.started_at,
+            },
+            "provider_status": {
+                "endpoint": "groq",
+                "model": self.config.model,
+                "auth_failed": self.auth_failed,
+                "model_unavailable": self.model_unavailable,
+                "rate_kind": self.rate_kind,
+                "circuit_breaker": self.breaker.snapshot(),
+                "last_success_at": self.last_success_at,
+                "last_error_at": self.last_error_at,
+                "last_error_code": self.last_error_code,
+                "latency_seconds": self._latencies(),
+                "persisted_latency_seconds_total": persisted_metrics.get("latency_seconds_total"),
+                "persisted_latency_count": persisted_metrics.get("latency_count"),
+            },
+            "queue_size": queue_size,
+            "queue_by_state": by_state,
+            "counts": {**dict(self.counts), **{
+                key: value for key, value in diagnostics_counts.items()
+            }},
+            "rejected": {
+                key: value
+                for key, value in diagnostics_counts.items()
+                if key.startswith("voice_rejected")
+            },
+            "accepted": {
+                key: value
+                for key, value in diagnostics_counts.items()
+                if key.startswith("voice_enqueued")
+            },
+            "quota": quota_snapshot,
+            "temporary_disk_bytes": 0,
+            "persisted_metrics": {
+                key[len("count_"):]: int(value)
+                for key, value in persisted_metrics.items()
+                if key.startswith("count_")
+            },
+            "operator_notices": {
+                "last_checked_at": self.last_notice_check or None,
+                "only_primary_owner": True,
+            },
+        }
+
+    def short_status_text(self):
+        av = self.availability()
+        if av.ready:
+            label = "доступны" if av.state == AVAILABLE else "работают, скоро истекает подтверждение"
+            return f"Голосовые: {label}."
+        return f"Голосовые: временно недоступны ({operator_explanation(av)})"
+
+    def _notice_get(self, *args):
+        try:
+            return self.r.central.get(*args)
+        except Exception:
+            return None
+
+    def _notice_put(self, value, *args, expires_at=None):
+        try:
+            with self.r.db:
+                self.r.central.put(value, *args, expires_at=expires_at)
+            return True
+        except Exception:
+            return False
+
+    def _notice_forget(self, *args):
+        try:
+            with self.r.db:
+                self.r.central.forget(*args)
+        except Exception:
+            pass
+
+    def _send_notice(self, text, icon="warning"):
+        control = getattr(self.r, "control", None)
+        if control is None or not hasattr(control, "notify_operator"):
+            return False
+        return bool(control.notify_operator(text, icon=icon))
+
+    def check_notifications(self, now=None):
+        """Send deduplicated operator-only notices. Never notifies other users."""
+        now = time.time() if now is None else float(now)
+        self.last_notice_check = now
+        primary = getattr(self.r, "primary_owner", None)
+        if not primary:
+            return False
+        sent_any = False
+        av = self.availability(now)
+        verified = getattr(self.config, "verified_at", 0)
+        if (
+            self.config.enabled
+            and av.state in (AVAILABLE, ATTESTATION_EXPIRING, ATTESTATION_EXPIRED)
+            and isinstance(verified, int)
+            and verified > 0
+        ):
+            # Missing/invalid/future timestamps use explicit state notices below.
+            last_rank = 0
+            try:
+                value = self._notice_get("voice_attestation_rank", primary, verified)
+                last_rank = int(value or 0)
+            except (TypeError, ValueError):
+                last_rank = 0
+            rank, key, remaining = attestation_notice_due(verified, now, last_rank=last_rank)
+            if rank:
+                expires = format_timestamp_utc(int(verified) + 7 * 86400)
+                if key == "expired":
+                    text = (
+                        "<b>Голосовой контур временно недоступен</b>\n"
+                        "Причина: истёк срок подтверждения условий обработки данных Groq.\n"
+                        f"Срок истёк: {expires}.\n"
+                        "Действие: необходимо обновить подтверждение условий Free tier, ZDR и "
+                        "отсутствия платного тарифа Groq. Основные функции Journal продолжают работать."
+                    )
+                    icon = "alert"
+                else:
+                    left = format_duration_ru(remaining)
+                    text = (
+                        "<b>Срок подтверждения голосовых скоро истекает</b>\n"
+                        f"Действует до: {expires} (осталось {left}).\n"
+                        "Чтобы голосовые не перестали работать, заранее проверьте условия Groq "
+                        "и обновите подтверждение по инструкции VOICE_RECOVERY_GUIDE.md."
+                    )
+                    icon = "warning"
+                if self._send_notice(text, icon=icon):
+                    self._notice_put(
+                        rank, "voice_attestation_rank", primary, verified,
+                        expires_at=int(now + 40 * 86400),
+                    )
+                    sent_any = True
+        # Explicit state notices for missing/invalid privacy config.
+        if av.state in (ATTESTATION_REQUIRED, PRIVACY_BLOCKED):
+            if not self._notice_get("voice_state_notice", primary, av.state, av.reason):
+                text = (
+                    "<b>Голосовой контур временно недоступен</b>\n"
+                    f"Причина: {av.detail}\n"
+                    "Действие: проверьте подтверждение условий Groq и настройки приватности по "
+                    "инструкции VOICE_RECOVERY_GUIDE.md. Обход проверок запрещён."
+                )
+                if self._send_notice(text, icon="warning"):
+                    self._notice_put(
+                        True, "voice_state_notice", primary, av.state, av.reason,
+                        expires_at=int(now + 30 * 86400),
+                    )
+                    sent_any = True
+        # Provider failure notices (deduplicated per block window/state).
+        if av.state in (RATE_LIMITED, QUOTA_EXHAUSTED):
+            bucket = int(max(now + 1, self.rate_blocked_until) // 60)
+            if not self._notice_get("voice_provider_notice", primary, av.state, bucket):
+                text = (
+                    "<b>Достигнут лимит распознавания</b>\n"
+                    "Обработка голосовых временно ограничена провайдером. "
+                    "Основные функции Telegram Journal продолжают работать."
+                )
+                if self._send_notice(text, icon="warning"):
+                    self._notice_put(
+                        True, "voice_provider_notice", primary, av.state, bucket,
+                        expires_at=int(now + 3600),
+                    )
+                    sent_any = True
+        elif av.state in (AUTH_FAILED, MODEL_UNAVAILABLE, PROVIDER_UNAVAILABLE):
+            if not self._notice_get("voice_provider_notice", primary, av.state):
+                if av.state == AUTH_FAILED:
+                    text = (
+                        "<b>Голосовой контур временно недоступен</b>\n"
+                        "Причина: ошибка авторизации Groq API. Проверьте действующий ключ "
+                        "в защищённом voice.env; не отправляйте ключ в чат."
+                    )
+                elif av.state == MODEL_UNAVAILABLE:
+                    text = (
+                        "<b>Голосовой контур временно недоступен</b>\n"
+                        "Причина: выбранная модель распознавания недоступна у провайдера. "
+                        "Основные функции Journal продолжают работать."
+                    )
+                else:
+                    text = (
+                        "<b>Голосовой контур временно недоступен</b>\n"
+                        "Причина: провайдер распознавания временно не отвечает. "
+                        "Основные функции Journal продолжают работать."
+                    )
+                if self._send_notice(text, icon="warning"):
+                    self._notice_put(
+                        True, "voice_provider_notice", primary, av.state,
+                        expires_at=int(now + 3600),
+                    )
+                    sent_any = True
+        # Restoration notice after a blocking state clears (once).
+        blocking = av.state in (
+            ATTESTATION_EXPIRED, ATTESTATION_REQUIRED, PRIVACY_BLOCKED,
+            AUTH_FAILED, MODEL_UNAVAILABLE, PROVIDER_UNAVAILABLE,
+        )
+        previous = self._notice_get("voice_blocked_state", primary)
+        if blocking and previous != av.state:
+            self._notice_put(
+                av.state, "voice_blocked_state", primary,
+                expires_at=int(now + 30 * 86400),
+            )
+        elif not blocking and previous:
+            if self._send_notice(
+                "<b>Голосовой контур восстановлен</b>\n"
+                "Распознавание голосовых сообщений снова доступно.",
+                icon="success",
+            ):
+                self._notice_forget("voice_blocked_state", primary)
+                self._notice_put(av.state, "voice_provider_notice", primary, "restored",
+                                 expires_at=int(now + 300))
+                sent_any = True
+        return sent_any
 
     async def close(self):
         await self.provider.close()

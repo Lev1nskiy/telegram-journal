@@ -30,7 +30,7 @@ UPDATES = ["message", "business_connection", "business_message",
            "edited_business_message", "deleted_business_messages"]
 CACHE_SECONDS = 30 * 86400
 MAX_SEND_ATTEMPTS = 5
-VERSION = "2.5.6 RC"
+VERSION = "2.5.6.1 RC"
 DELIVERY_SLICE_SECONDS = 2.0
 MOSCOW = timezone(timedelta(hours=3))
 MESSAGE_CHARS = 1950  # Conservative limit for Telegram's UTF-16 length.
@@ -404,7 +404,7 @@ def owner_command(store, owner, text):
     elif text.strip() == "/version":
         store.say(owner, f"Журнал {VERSION}.\n"
                   "Уведомления о правках и удалениях. Обычные входящие сохраняются тихо, новые архивы — 30 дней. "
-                  "Memory и распознавание голосовых включены постоянно. /help")
+                  "Memory работает постоянно; состояние голосовых — /voice_status. /help")
     elif text.split(maxsplit=1)[:1] == ["/timer"]:
         setting = re.fullmatch(r"/timer\s+([1-9][0-9]{0,15})\s+([0-9]{1,4})", text.strip())
         if not setting:
