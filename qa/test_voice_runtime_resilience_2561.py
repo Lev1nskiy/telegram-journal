@@ -152,7 +152,7 @@ def make_voice_api_test():
             deadline = time.monotonic() + timeout
             while time.monotonic() < deadline:
                 if any(p.get("chat_id") == owner and text.split()[0] in p.get("text", "")
-                       or (text == "/version" and p.get("chat_id") == owner and "2.5.6.1" in p.get("text", ""))
+                       or (text == "/version" and p.get("chat_id") == owner and self.runtime.bot.VERSION in p.get("text", ""))
                        for _, _, p in self.api.sent[-20:]):
                     return
                 await asyncio.sleep(0.02)
@@ -374,6 +374,24 @@ def make_voice_api_test():
             release.set()
             await self.wait_voice_job(11, "COMPLETED")
             await self.wait_voice_job(22, "COMPLETED")
+
+        # 15. Phase II: a half-open probe receiving QUOTA must release the probe.
+        async def test_RR34_half_open_probe_released_after_quota(self):
+            await self.prepare_account()
+            breaker = self.runtime.voice.breaker
+            breaker.threshold = 1
+            breaker.base_cooldown = 10
+            breaker.max_cooldown = 10
+            now = time.time()
+            breaker.record_failure(now - 11)
+            self.assertEqual(breaker.state(now), "HALF_OPEN")
+            provider = await self.configure_provider(
+                lambda n, raw: ASRError("QUOTA", 0, state="QUOTA_EXHAUSTED"))
+            await self.enqueue_voice()
+            await self.wait_voice_job(11, "FAILED")
+            self.assertFalse(breaker.half_open)
+            self.assertNotEqual(breaker.state(time.time()), "HALF_OPEN")
+            self.assertEqual(provider.calls, 1)
 
     return RuntimeResilienceAsyncTest
 

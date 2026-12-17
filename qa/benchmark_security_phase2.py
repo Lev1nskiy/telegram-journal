@@ -1,0 +1,136 @@
+"""Synthetic Phase II performance comparison: baseline vs candidate.
+
+Runs the existing controlled HTTPX-mock concurrency exercise for synthetic
+5/10/25/50/100/250/500-user populations (optionally 1000) in separate
+interpreter processes, so baseline and candidate modules never mix.  No real
+Telegram, Groq or LLM endpoint is contacted.  Results are synthetic engineering
+measurements, not a production capacity guarantee.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+
+ROOT = Path(__file__).resolve().parents[1]
+
+CHILD = r"""
+import asyncio, json, os, sys
+if os.name == 'nt':
+    from qa.local_qa_2511 import windows_import_compat
+    windows_import_compat()
+from qa.benchmark_concurrency import exercise
+users = int(sys.argv[1])
+value = asyncio.run(exercise(users))
+print(json.dumps(value, ensure_ascii=False))
+"""
+
+
+def run_one(source, users, timeout):
+    started = time.monotonic()
+    result = subprocess.run(
+        [sys.executable, "-c", CHILD, str(users)],
+        cwd=str(source), capture_output=True, text=True, timeout=timeout,
+        env={**os.environ, "PYTHONDONTWRITEBYTECODE": "1"},
+    )
+    elapsed = round(time.monotonic() - started, 3)
+    if result.returncode != 0:
+        return {"status": "FAIL", "users": users, "seconds_wall": elapsed,
+                "returncode": result.returncode, "stderr_tail": result.stderr[-1200:]}
+    line = next((line for line in reversed(result.stdout.splitlines()) if line.strip()), "")
+    try:
+        value = json.loads(line)
+    except Exception as error:
+        return {"status": "FAIL", "users": users, "error": f"invalid child JSON: {error}",
+                "stdout_tail": result.stdout[-800:], "stderr_tail": result.stderr[-800:]}
+    value.update(status="PASS", seconds_wall=elapsed)
+    return value
+
+
+def pct_change(baseline, candidate, key):
+    try:
+        a = float(baseline[key])
+        b = float(candidate[key])
+    except (KeyError, TypeError, ValueError):
+        return None
+    if a == 0:
+        return None
+    return round((b - a) / a * 100.0, 2)
+
+
+def compare_pair(users, baseline, candidate):
+    keys = ("seconds", "throughput", "cpu_seconds", "cpu_percent", "peak_rss_mib",
+            "max_inbox", "max_tasks", "database_count", "database_bytes")
+    overhead = {key: pct_change(baseline, candidate, key) for key in keys}
+    for key in ("latency_seconds", "notification_seconds"):
+        if isinstance(baseline.get(key), dict) and isinstance(candidate.get(key), dict):
+            overhead[key] = {sub: pct_change(baseline[key], candidate[key], sub) for sub in candidate[key]}
+    mixed_b = baseline.get("mixed") or {}
+    mixed_c = candidate.get("mixed") or {}
+    overhead["mixed"] = {key: pct_change(mixed_b, mixed_c, key) for key in ("seconds",)} if mixed_c else None
+    return overhead
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--baseline", type=Path, required=True)
+    parser.add_argument("--candidate", type=Path, default=ROOT)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--users", default="5,10,25,50,100,250,500")
+    parser.add_argument("--include-1000", action="store_true")
+    parser.add_argument("--timeout", type=int, default=420)
+    args = parser.parse_args(argv)
+    users = [int(x) for x in args.users.split(",") if x.strip()]
+    if args.include_1000 and 1000 not in users:
+        users.append(1000)
+    report = {
+        "format": 1,
+        "synthetic_only": True,
+        "baseline_sha": "aaeae82b03f7459d23830505e24dd7257c3af161",
+        "candidate_version": "2.5.6.2 RC",
+        "transport": "HTTPX MockTransport; no Telegram/Groq/external LLM network",
+        "users": users,
+        "runs": [],
+        "limitations": [
+            "Synthetic encrypted SQLite profiles on shared CI hardware; not a guarantee of VPS/Free-tier capacity.",
+            "Baseline is production 2.5.6.1 RC; candidate is 2.5.6.2 RC with Phase I+II hardening.",
+            "Search/ONNX latency needs model assets and is reported separately/NOT_VERIFIED when assets are unavailable.",
+            "Recovery/backup/migration timings are covered by isolated Linux lifecycle artifacts.",
+        ],
+    }
+    for users_count in users:
+        baseline = run_one(args.baseline, users_count, args.timeout)
+        candidate = run_one(args.candidate, users_count, args.timeout)
+        item = {"users": users_count, "baseline": baseline, "candidate": candidate}
+        if baseline.get("status") == "PASS" and candidate.get("status") == "PASS":
+            item["overhead_percent"] = compare_pair(users_count, baseline, candidate)
+        else:
+            item["overhead_percent"] = None
+        report["runs"].append(item)
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        print(f"users={users_count} baseline={baseline.get('status')} candidate={candidate.get('status')}", flush=True)
+    all_pass = all(r["baseline"].get("status") == "PASS" and r["candidate"].get("status") == "PASS"
+                   for r in report["runs"])
+    report["result"] = "PASS" if all_pass else "FAIL"
+    # Aggregate overhead for normal-passing runs (candidate vs baseline).
+    ratios = [r["overhead_percent"].get("seconds") for r in report["runs"]
+              if r.get("overhead_percent") and r["overhead_percent"].get("seconds") is not None]
+    report["summary"] = {
+        "all_runs_pass": all_pass,
+        "max_wall_overhead_percent": max(ratios) if ratios else None,
+        "median_wall_overhead_percent": (sorted(ratios)[len(ratios)//2] if ratios else None),
+        "target_overhead_percent": 10.0,
+        "within_target": bool(ratios and max(ratios) <= 10.0) if ratios else None,
+    }
+    args.output.write_text(json.dumps(report, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print(json.dumps(report["summary"], ensure_ascii=False))
+    return 0 if all_pass else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

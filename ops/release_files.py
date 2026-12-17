@@ -50,14 +50,15 @@ def manifest(root):
     rc2552='VERSION = "2.5.5.2 RC"' in version_source
     rc256='VERSION = "2.5.6 RC"' in version_source
     rc2561='VERSION = "2.5.6.1 RC"' in version_source
-    if (rc256 or rc2561) and not {'reminders_engine.py','reminders_llm.py','reminders_shadow.py',
+    rc2562='VERSION = "2.5.6.2 RC"' in version_source
+    if (rc256 or rc2561 or rc2562) and not {'reminders_engine.py','reminders_llm.py','reminders_shadow.py',
                       'ops/migrate_256.py','qa/build_reminders_benchmark_256.py',
                       'qa/benchmark_reminders_256.py','qa/clear_scenarios_256.py',
                       'qa/test_reminders_256.py','docs/REMINDERS_BASELINE_AUDIT_256.md',
                       'docs/REMINDERS_ARCHITECTURE_256.md','docs/RELEASE_256.md',
                       'docs/QA_256.md','docs/LIVE_QA_256.md'}<=files.keys():
         raise ValueError('Неполный релиз 2.5.6')
-    if rc2561 and not {
+    if (rc2561 or rc2562) and not {
         'reminders_engine.py','reminders_llm.py','reminders_shadow.py',
         'ops/migrate_256.py','ops/migrate_2561.py','ops/voice_attestation.py','ops/voice_real_qa.py',
         'voice_asr.py','voice_runtime.py','voice_memory.py','voice_availability.py',
@@ -82,7 +83,7 @@ def manifest(root):
                        'qa/test_legal_2552.py','qa/test_story_notifications_2552.py',
                        'qa/test_broadcast_custom_emoji_2552.py'}<=files.keys():
         raise ValueError('Неполный релиз 2.5.5.2')
-    candidate_next=rc2561 or rc256 or rc2552 or rc2551 or rc255 or rc254 or 'VERSION = "2.5.3 RC"' in version_source
+    candidate_next=rc2562 or rc2561 or rc256 or rc2552 or rc2551 or rc255 or rc254 or 'VERSION = "2.5.3 RC"' in version_source
     if rc254 and not {'ops/install_254.sh','story_service.py','story_bridge.py','qa/audit_context_254.py','archive_media.py','memory_context_v3.py'}<=files.keys():
         raise ValueError('Неполный релиз 2.5.4')
     candidate_252=candidate_next or 'VERSION = "2.5.2 RC"' in version_source

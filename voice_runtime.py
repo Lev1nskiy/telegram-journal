@@ -390,6 +390,16 @@ class VoiceRuntime:
         except ASRError as e:
             self._record_error(e)
             now = time.time()
+            provider_failure = (
+                e.state == PROVIDER_UNAVAILABLE
+                or e.code in ("TEMPORARY", "TIMEOUT", "NETWORK", "INVALID_RESPONSE")
+            )
+            # A half-open probe must always be released. Non-provider outcomes
+            # (quota, rejected transcript, credentials, model) mean the endpoint
+            # answered, so close the breaker and let the dedicated latch handle
+            # the condition; otherwise HALF_OPEN would block voice forever.
+            if self.breaker.half_open and not provider_failure:
+                self.breaker.record_success(now)
             if e.code == "CREDENTIALS" or e.state == AUTH_FAILED:
                 self.unavailable = "CREDENTIALS"
                 self.auth_failed = True
@@ -458,6 +468,8 @@ class VoiceRuntime:
         except Exception:
             # Never log httpx errors, URLs, response bodies, transcript or file identifiers.
             now = time.time()
+            if self.breaker.half_open:
+                self.breaker.record_failure(now)
             self.last_error_at = now
             self.last_error_code = "DOWNLOAD_OR_INTERNAL"
             self.quota.meta_set("last_error_at", str(now))

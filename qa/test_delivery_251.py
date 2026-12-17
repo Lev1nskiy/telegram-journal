@@ -70,7 +70,7 @@ class DeliveryTest(unittest.IsolatedAsyncioTestCase):
             for owner in range(101,151):
                 self.ident+=1;self.submit(fixtures.direct(self.ident,owner,'/start'))
             # Это холодное создание50 SQLite-профилей, не control latency.
-            await self.until(lambda:self.runtime.db.execute('SELECT count(*) FROM jr_inbox').fetchone()[0]==0,timeout=30)
+            await self.runtime.wait_ingress_idle(timeout=120)
             for owner in range(101,151):await self.drain(owner)
             self.api.sent.clear()
             stamp=datetime.now(ZoneInfo('Europe/Moscow')).strftime('%H:%M')

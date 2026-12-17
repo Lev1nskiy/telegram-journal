@@ -70,14 +70,21 @@ class VoiceConfig:
             vals = {
                 k: int(os.environ.get(e, getattr(cls(), k))) for k, e in names.items()
             }
+            policy = int(os.environ.get("VOICE_ATTESTATION_POLICY", "0"))
+            scope = str(os.environ.get("VOICE_ATTESTATION_SCOPE", ""))[:64]
+            # Policy v2 is scope-bound. An env file that claims v2 but has a
+            # missing/malformed scope must not become available silently; fall
+            # back to legacy policy so the normal one-time review latch fires.
+            if policy == CURRENT_ATTESTATION_POLICY and not re.fullmatch(r"[0-9a-f]{32}", scope):
+                policy = 0
             vals.update(
                 enabled=os.environ.get("VOICE_ENABLED") == "1",
                 provider=os.environ.get("VOICE_ASR_PROVIDER", "groq"),
                 model=os.environ.get("VOICE_ASR_MODEL", MODELS[0]),
                 language=os.environ.get("VOICE_ASR_LANGUAGE", "ru"),
                 zdr_verified=os.environ.get("VOICE_ZDR_VERIFIED") == "1",
-                attestation_policy=int(os.environ.get("VOICE_ATTESTATION_POLICY", "0")),
-                attestation_scope=str(os.environ.get("VOICE_ATTESTATION_SCOPE", ""))[:64],
+                attestation_policy=policy,
+                attestation_scope=scope,
             )
             c = cls(**vals)
             if not (

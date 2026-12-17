@@ -95,6 +95,7 @@ def send_one(client,token,chat,text):
     try:
         response=client.post('https://api.telegram.org/bot'+token+'/sendMessage',json=payload,timeout=15)
         result=response.json()
+        if not isinstance(result,dict):raise ValueError('INVALID_RESPONSE')
     except Exception:return 'UNKNOWN_DELIVERY',None
     if response.status_code==200 and result.get('ok') is True:return 'API_ACCEPTED',200
     code=result.get('error_code',response.status_code)

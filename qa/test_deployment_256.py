@@ -26,10 +26,11 @@ COMMIT = "a" * 40
 
 class DeploymentReceipt256Test(unittest.TestCase):
     def test_current_release_version_supported_by_receipt_and_notes(self):
-        self.assertEqual(bot.VERSION, "2.5.6.1 RC")
-        self.assertIn("2.5.6.1 RC", receipt.SUPPORTED_VERSIONS)
-        for legacy in ("2.5.2 RC", "2.5.3 RC", "2.5.4 RC", "2.5.5 RC", "2.5.5.1 RC", "2.5.5.2 RC", "2.5.6 RC"):
+        self.assertEqual(bot.VERSION, "2.5.6.2 RC")
+        self.assertIn("2.5.6.2 RC", receipt.SUPPORTED_VERSIONS)
+        for legacy in ("2.5.2 RC", "2.5.3 RC", "2.5.4 RC", "2.5.5 RC", "2.5.5.1 RC", "2.5.5.2 RC", "2.5.6 RC", "2.5.6.1 RC"):
             self.assertIn(legacy, receipt.SUPPORTED_VERSIONS)
+        self.assertEqual(receipt.release_runtime("2.5.6.2 RC"), "/opt/journal-runtime-2.5.6.2/bin/python")
         self.assertEqual(receipt.release_runtime("2.5.6.1 RC"), "/opt/journal-runtime-2.5.6.1/bin/python")
         self.assertEqual(receipt.release_runtime("2.5.6 RC"), "/opt/journal-runtime-2.5.6/bin/python")
         notes = json.loads((ROOT / "release_notes.json").read_text(encoding="utf-8"))
@@ -41,7 +42,7 @@ class DeploymentReceipt256Test(unittest.TestCase):
             with closing(sqlite3.connect(app / "journal-99.sqlite3")) as db:
                 with db:
                     db.execute("CREATE TABLE state(k TEXT PRIMARY KEY, v BLOB)")
-            for previous in ("2.5.5.2 RC", "2.5.6 RC", "2.5.6.1 RC"):
+            for previous in ("2.5.5.2 RC", "2.5.6 RC", "2.5.6.1 RC", "2.5.6.2 RC"):
                 result = prepare_rollback_2511.prepare(app, previous)
                 self.assertIsInstance(result, tuple)
             with self.assertRaises(ValueError):
@@ -67,13 +68,13 @@ class DeploymentReceipt256Test(unittest.TestCase):
             app = ROOT
             directory = base / "receipts"
             key_path = base / "keys" / "deployment.key"
-            expected_runtime = receipt.release_runtime("2.5.6.1 RC")
+            expected_runtime = receipt.release_runtime(bot.VERSION)
             props = {
                 "ActiveState": "active",
                 "User": "journal",
                 "WorkingDirectory": str(app),
                 "ExecStart": "{ path=" + expected_runtime + " ; argv[]=" + expected_runtime + " " + str(app / "bot_22_experimental.py") + " ; ignore_errors=no }",
-                "Description": "Telegram Journal 2.5.6.1 RC",
+                "Description": "Telegram Journal " + bot.VERSION,
                 "MainPID": "424242",
             }
             def fake_systemd(unit, prop):
@@ -109,8 +110,8 @@ class DeploymentReceipt256Test(unittest.TestCase):
             self.assertEqual(len(events), 1)
             envelope = json.loads(events[0].read_bytes())
             public = (directory / "deployment.pub").read_bytes()
-            verified = verify_envelope(envelope, public, identity, "2.5.6.1 RC", environment="test")
-            self.assertEqual(identity["release_version"], "2.5.6.1 RC")
+            verified = verify_envelope(envelope, public, identity, bot.VERSION, environment="test")
+            self.assertEqual(identity["release_version"], bot.VERSION)
             self.assertEqual(identity["release_commit"], COMMIT)
             self.assertEqual(identity["environment"], "test")
             self.assertEqual(identity["manifest_sha256"], "b" * 64)

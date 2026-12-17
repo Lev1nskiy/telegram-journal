@@ -113,8 +113,15 @@ async def listing(manager, owner, page, offset=0):
              "stats": "1=1"}[page]
     rows = manager.db.execute("SELECT id,state FROM jb_campaigns WHERE " + where + " ORDER BY rowid DESC LIMIT 11 OFFSET ?", (offset,)).fetchall()
     keys = []
-    for ident, state in rows[:10]:
-        campaign = manager.get(owner, ident)
+    visible = 0
+    for ident, state in rows:
+        try:
+            campaign = manager.get(owner, ident)
+        except PermissionError:
+            continue
+        if visible >= 10:
+            break
+        visible += 1
         keys.append([campaign_button(owner, ident + " · " + STATE_LABELS.get(state, state), campaign, "status")])
     nav = []
     if offset:

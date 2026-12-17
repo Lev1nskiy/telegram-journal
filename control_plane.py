@@ -87,10 +87,17 @@ class ControlPlane:
             return False
 
     def enqueue(self, row, update):
-        owner = Accounts.private_sender(update['message'])
-        if not owner or not command(update):
-            raise ValueError('CONTROL_AUTH_FAILED')
-        action=command(update)
+        if not isinstance(update, dict) or not isinstance(update.get('message'), dict):
+            self.r.recovery.resolve(row, 'REJECTED', 'CONTROL_AUTH_FAILED')
+            self.r.metrics.count('control_rejected')
+            return
+        owner = Accounts.private_sender(update.get('message'))
+        action = command(update)
+        if not owner or not action:
+            # A malformed or redacted row must never terminate the scheduler.
+            self.r.recovery.resolve(row, 'REJECTED', 'CONTROL_AUTH_FAILED')
+            self.r.metrics.count('control_rejected')
+            return
         payload = self.r.central.pack({'chat_id': owner, 'text': self.render(action),
                                       '_journal_icon':'journal' if action=='/version' else 'info'})
         count,size=self.r.db.execute("SELECT count(*),COALESCE(sum(length(data)),0) FROM jr_control WHERE state IN ('PENDING','SENDING','UNKNOWN')").fetchone()

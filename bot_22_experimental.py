@@ -14,11 +14,11 @@ from datetime import datetime, timedelta, timezone
 from html import escape
 from pathlib import Path
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import Request
 
 from cryptography.fernet import Fernet
 
-from archive_media import fetch_file, multipart
+from archive_media import fetch_file, hardened_opener, multipart
 from archive_search import ArchiveSearch
 from dialog_archive import DialogArchive, is_ephemeral
 from event_inspector import EventInspector as Diagnostics
@@ -30,7 +30,7 @@ UPDATES = ["message", "business_connection", "business_message",
            "edited_business_message", "deleted_business_messages"]
 CACHE_SECONDS = 30 * 86400
 MAX_SEND_ATTEMPTS = 5
-VERSION = "2.5.6.1 RC"
+VERSION = "2.5.6.2 RC"
 DELIVERY_SLICE_SECONDS = 2.0
 MOSCOW = timezone(timedelta(hours=3))
 MESSAGE_CHARS = 1950  # Conservative limit for Telegram's UTF-16 length.
@@ -49,6 +49,15 @@ class ApiError(Exception):
         super().__init__(f"Telegram API: {code}")
 
 
+def _safe_urlopen(req, timeout=45):
+    return hardened_opener().open(req, timeout=timeout)
+
+
+# Kept as a module attribute for existing monkeypatch-based tests; the default
+# implementation is hardened (no redirects, no ambient proxy environment).
+urlopen = _safe_urlopen
+
+
 def telegram(token):
     def call(method, _upload=None, **params):
         data, content_type = (multipart(params, _upload) if _upload else
@@ -57,12 +66,19 @@ def telegram(token):
                       data=data, headers={"Content-Type": content_type})
         category = "api"
         try:
-            with urlopen(req, timeout=45) as response:
-                result = json.load(response)
+            opener = globals().get("urlopen", _safe_urlopen)
+            with opener(req, timeout=45) as response:
+                raw = response.read(4 * 1024 * 1024 + 1)
+                if len(raw) > 4 * 1024 * 1024:
+                    raise ApiError(503, category="invalid_response")
+                result = json.loads(raw)
         except HTTPError as exc:
             category = "http"
             try:
-                result = json.loads(exc.read())
+                raw = exc.read(256 * 1024 + 1)
+                if len(raw) > 256 * 1024:
+                    raise ValueError()
+                result = json.loads(raw)
             except ValueError:
                 raise ApiError(exc.code, category="http") from None
         except (URLError, OSError) as exc:

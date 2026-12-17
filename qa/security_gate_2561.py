@@ -138,7 +138,13 @@ def check_dependency_pins(root):
             continue
         for lineno, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
             line = raw.split("#", 1)[0].strip()
-            if not line or line.startswith("-"):
+            if not line:
+                continue
+            if line.startswith("-"):
+                # Only local pinned lock inclusion is allowed; index URLs,
+                # find-links, editable/VCS options and remote includes are not.
+                if not re.fullmatch(r"-r requirements(?:-nlp|-search|-story)?\.lock", line):
+                    findings.append(f"{name}:{lineno}: unsupported dependency option")
                 continue
             if not re.match(r"^[A-Za-z0-9_.-]+==[^\s;]+(?:\s+--hash=sha256:[0-9a-f]{64})*$", line):
                 findings.append(f"{name}:{lineno}: unpinned or malformed requirement")

@@ -369,7 +369,15 @@ class TaskMemoryMixin:
         cleared = []
         chats = set()
         with self.store.db:
-            active = self.active_tasks(owner, include_other=True, now=time.time())
+            # Take the write lock before reading the authoritative active set;
+            # otherwise a concurrent profile connection could insert an old
+            # task after the SELECT and survive the clear boundary.
+            if not self.store.db.in_transaction:
+                self.store.db.execute("BEGIN IMMEDIATE")
+            active = [
+                item for item in self.rows(owner, include_other=True)
+                if self.is_active_status(item, time.time())
+            ]
             for item in active:
                 self.discard_delivery(item)
                 self.tombstone_item(item, reason="tasks_clear", now=stamp)

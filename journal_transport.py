@@ -114,9 +114,15 @@ class AsyncTelegram:
                 raise self.error(503, category='timeout') from None
             except httpx.HTTPError:
                 raise self.error(503, category='network') from None
+            except self.error:
+                raise
             except (ValueError, TypeError, AttributeError):
                 code = response.status_code if 'response' in locals() and response.status_code >= 500 else 503
                 raise self.error(code, category='invalid_response') from None
+            except Exception:
+                # Custom transports must never leak URL/token/body through an
+                # unexpected exception message.
+                raise self.error(503, category='network') from None
             finally:
                 self.metrics.sample('http_seconds', time.monotonic() - started)
 

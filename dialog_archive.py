@@ -250,7 +250,8 @@ class DialogArchive:
         sender = msg.get("from") or {}
         if (kind == "business_message" and sender.get("id") == chat and not sender.get("is_bot")
                 and not msg.get("sender_business_bot")):
-            text = (msg.get("text") or "").strip()
+            raw_text = msg.get("text")
+            text = raw_text.strip() if isinstance(raw_text, str) else ""
             offer = self.store.get("ja_offer", owner, chat) if text.startswith("/archive_consent ") else None
             if text == "/archive_revoke":
                 self.revoke(owner, chat)
@@ -319,11 +320,15 @@ class DialogArchive:
         name = " ".join(filter(None, (sender.get("first_name"), sender.get("last_name"))))
         reply = msg.get("reply_to_message")
         reply = reply if isinstance(reply, dict) else {}
+        raw_text = msg.get("text") if isinstance(msg.get("text"), str) else None
+        if raw_text is None:
+            caption = msg.get("caption")
+            raw_text = caption if isinstance(caption, str) else ""
         data = {
             "business_connection_id": cid, "chat_id": chat, "message_id": mid,
             "sender_id": sender["id"], "sender_name": name or str(sender["id"]),
             "sender_username": sender.get("username"), "message_type": medium,
-            "message_text": None if protected else (msg.get("text") or msg.get("caption", "")),
+            "message_text": None if protected else raw_text,
             "media_type": medium if medium != "text" else None, "media_path": None,
             "file_id": file_id, "file_unique_id": media.get("file_unique_id") if not protected else None,
             "reply_to_message_id": reply.get("message_id"),

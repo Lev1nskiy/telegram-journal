@@ -103,6 +103,7 @@ async def exercise(users, duration=0, slow=0, native=False):
             snapshot=r.health()
             r.stopping.set();await task
             db_count=len(list(root.rglob('*.sqlite3')))
+            database_bytes=sum(p.stat().st_size for p in root.rglob('*.sqlite3*') if p.is_file() and not p.is_symlink())
             integrity=[]
             for db_path in root.rglob('*.sqlite3'):
                 with contextlib.closing(sqlite3.connect(db_path)) as db:
@@ -110,7 +111,7 @@ async def exercise(users, duration=0, slow=0, native=False):
             return dict(users=users,seconds=elapsed,samples=len(latency),latency_seconds=percentiles(latency),
                         throughput=len(latency)/elapsed,cpu_seconds=cpu,cpu_percent=100*cpu/elapsed,
                         peak_rss_mib=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024,
-                        max_inbox=max_inbox,max_tasks=max_tasks,database_count=db_count,
+                        max_inbox=max_inbox,max_tasks=max_tasks,database_count=db_count,database_bytes=database_bytes,
                         integrity_ok=all(v=='ok' for v in integrity),metrics=snapshot['counts'],internal_latencies=snapshot['latency'],inbox_remaining=snapshot['inbox'],outbox=snapshot.get('outbox'),
                         observations=observations,mixed=mixed,slow_recipient_seconds=slow, other_response_seconds=next((t-started for t,_,p in api.sent if p.get("chat_id")==12),None))
 

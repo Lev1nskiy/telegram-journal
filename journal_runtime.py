@@ -116,6 +116,13 @@ def valid_update(update):
     """
     if not isinstance(update, dict) or not _is_signed_int(update.get('update_id')):
         return False
+    event_keys = [name for name in (
+        'message', 'callback_query', 'business_connection', 'business_message',
+        'edited_business_message', 'deleted_business_messages') if name in update]
+    if len(event_keys) > 1:
+        # Telegram delivers one update kind per envelope; ambiguous mixed
+        # envelopes are rejected before encryption/routing.
+        return False
     if 'message' in update:
         message = update['message']
         if not isinstance(message, dict):
@@ -324,6 +331,7 @@ class Runtime:
         self.primary_pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix='journal-primary')
         self.export_pools = [ThreadPoolExecutor(max_workers=1, thread_name_prefix='journal-export') for _ in range(self.config.exporters)]
         self.tasks = set()
+        self.ingress_waiters = set()
         self.handling, self.sending, self.downloading = set(), set(), set()
         self.owner_locks = defaultdict(lambda:ProfileLock(self.metrics))
         self.work_gates=defaultdict(lambda:asyncio.Semaphore(1))
@@ -426,7 +434,8 @@ class Runtime:
                 items.append((ident, None, None))
                 continue
             try:
-                blob = self.central.pack(minimize(update))
+                packet = minimize(update)
+                blob = self.central.pack(packet)
             except (TypeError, ValueError, RecursionError):
                 self.metrics.count('invalid_update')
                 items.append((ident, None, None))
@@ -435,7 +444,7 @@ class Runtime:
                 self.metrics.count('invalid_update')
                 items.append((ident, None, None))
                 continue
-            items.append((ident, update, blob))
+            items.append((ident, packet, blob))
             packets.append((ident, blob))
         if count + len(packets) > self.config.inbox_count or size + sum(len(blob) for _, blob in packets) > self.config.inbox_bytes:
             self.metrics.count('backpressure')
@@ -509,6 +518,38 @@ class Runtime:
         if error.code == 401:
             self.fatal = error
             self.stopping.set()
+
+    def _notify_ingress_waiters(self):
+        for waiter in list(getattr(self, 'ingress_waiters', ())):
+            waiter.set()
+
+    async def wait_ingress_idle(self, timeout=120):
+        """Wait for durable ingress to drain using progress events, not polling.
+
+        The timeout is only a deadlock guard; normal completion wakes waiters
+        immediately after every resolved/expired row and surfaces a fatal runtime
+        error instead of hiding it behind a generic timeout.
+        """
+        def has_rows():
+            return self.db.execute('SELECT 1 FROM jr_inbox LIMIT 1').fetchone() is not None
+        if not has_rows():
+            return
+        waiter = asyncio.Event()
+        self.ingress_waiters.add(waiter)
+        deadline = time.monotonic() + timeout
+        try:
+            while has_rows():
+                if self.fatal is not None:
+                    raise self.fatal
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise TimeoutError('INGRESS_IDLE_TIMEOUT')
+                waiter.clear()
+                if not has_rows():
+                    return
+                await asyncio.wait_for(waiter.wait(), timeout=remaining)
+        finally:
+            self.ingress_waiters.discard(waiter)
 
     async def route(self, update):
         if 'callback_query' in update:
@@ -620,6 +661,7 @@ class Runtime:
                             for revoked_row in revoked_rows:self.recovery.resolve(revoked_row,'REVOKED','EXPLICIT_ACCESS_REVOKED')
                     finally:self.handling_owners.discard(owner)
                 self.recovery.resolve(row,'APPLIED' if owner is not None else 'REJECTED','ACCOUNT_COMMIT' if owner is not None else 'ROUTE_REJECTED')
+                self._notify_ingress_waiters()
                 self.last_ingress_progress=time.time();self.metrics.count('processed' if owner is not None else 'rejected_ingress')
                 self.metrics.sample('ingress_wait_seconds',max(0,time.time()-received))
         except asyncio.CancelledError:
@@ -1185,6 +1227,8 @@ class Runtime:
                 for expired_row in expired_rows:self.recovery.resolve(expired_row,'EXPIRED','TTL_EXPIRED')
                 expired=len(expired_rows)
             if expired:
+                self._notify_ingress_waiters()
+            if expired:
                 self.metrics.count('expired_ingress', expired)
                 print('runtime: ingress_retention_exceeded', flush=True)
             rows = self.db.execute('''SELECT q.id,q.data,q.received,q.expires,q.owner,q.due,q.attempts FROM jr_inbox q
@@ -1198,7 +1242,13 @@ class Runtime:
                     known=self.db.execute('SELECT user_id FROM journal_connections WHERE connection=?',(self.central.index(('business_route',connection)),)).fetchone() if connection else None
                     route_owner=known[0] if known else None
                 if self.db.execute('SELECT control FROM jr_inbox WHERE id=?',(row[0],)).fetchone()[0]==2:
-                    self.control.enqueue(row,self.central.unpack(row[1]));continue
+                    try:
+                        self.control.enqueue(row,self.central.unpack(row[1]))
+                    except Exception:
+                        self.metrics.count('control_errors')
+                        try:self.recovery.resolve(row,'REJECTED','CONTROL_AUTH_FAILED')
+                        except Exception:self.metrics.count('control_resolve_errors')
+                    continue
                 if route_owner in self.handling_owners or route_owner is not None and route_owner in self.admitted.values() or any(v['owner']==route_owner and not v['export'] for v in self.pending_work.values()):continue
                 if row[0] in self.handling or len(self.handling) >= self.config.workers:
                     continue

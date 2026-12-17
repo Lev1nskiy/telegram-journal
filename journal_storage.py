@@ -1,5 +1,6 @@
 """Admission budget for new media; never evicts retained user data to free space."""
 from pathlib import Path
+import math
 import shutil
 import threading
 import time
@@ -22,6 +23,9 @@ class MediaBudget:
         return total
 
     def claim(self,raw_bytes):
+        if (isinstance(raw_bytes,bool) or not isinstance(raw_bytes,(int,float))
+                or not math.isfinite(raw_bytes) or raw_bytes<=0):
+            return 0,0
         with self.lock:
             if time.monotonic()-self.last>1:
                 self.used=self.usage();self.last=time.monotonic()

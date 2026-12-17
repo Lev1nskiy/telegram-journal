@@ -53,6 +53,8 @@ class Recovery:
             self.db.execute('DELETE FROM jr_recovery_v4 WHERE id=?',(row[0],))
         if outcome not in ('EXPIRED','ORPHAN'):
             self.last_progress=now;self.r.last_ingress_progress=now
+        notify=getattr(self.r,'_notify_ingress_waiters',None)
+        if notify is not None:notify()
 
     def account_only(self,ident):
         value=self.db.execute('SELECT decision FROM jr_recovery_v4 WHERE id=?',(ident,)).fetchone()

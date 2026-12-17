@@ -92,12 +92,17 @@ class ConcurrentTest(unittest.IsolatedAsyncioTestCase):
     async def until(self, predicate, timeout=5):
         deadline = time.monotonic()+timeout
         while not predicate():
+            if self.task.done():
+                self.task.result()
+                self.fail('Controlled runtime stopped before predicate')
             if time.monotonic() > deadline:
                 self.fail('Timed out waiting for controlled runtime')
             await asyncio.sleep(.01)
 
     async def processed(self):
-        await self.until(lambda: self.runtime.db.execute('SELECT count(*) FROM jr_inbox').fetchone()[0] == 0)
+        await self.runtime.wait_ingress_idle(timeout=120)
+        if self.task.done():
+            self.task.result()
 
     async def register(self, owner):
         self.ident += 1

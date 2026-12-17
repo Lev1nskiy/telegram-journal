@@ -4,7 +4,7 @@ import re
 import secrets
 from urllib.error import HTTPError, URLError
 from urllib.parse import quote
-from urllib.request import HTTPRedirectHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener
 
 MAX_FILE = 20 * 1024 * 1024
 FILE_ROUTE = "https://api.telegram.org/file/bot"
@@ -13,6 +13,11 @@ FILE_ROUTE = "https://api.telegram.org/file/bot"
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
+
+
+def hardened_opener():
+    """Disable ambient proxies and redirects for bot-token URLs."""
+    return build_opener(ProxyHandler({}), NoRedirect())
 
 
 class MediaUnavailable(Exception):
@@ -39,7 +44,7 @@ def fetch_file(call, token, file_id, limit):
     if isinstance(expected, int) and expected > limit:
         raise MediaUnavailable(size_reason(expected, limit))
     address = FILE_ROUTE + token + "/" + quote(path, safe="/")
-    with build_opener(NoRedirect()).open(address, timeout=12) as response:
+    with hardened_opener().open(address, timeout=12) as response:
         data = response.read(limit + 1)
     if len(data) > limit:
         raise MediaUnavailable(size_reason(len(data), limit))

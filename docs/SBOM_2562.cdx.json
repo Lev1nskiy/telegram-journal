@@ -1,0 +1,661 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "serialNumber": "urn:uuid:5f1d0d5e-2562-4c7e-9a24-7c1f0d6c2b62",
+  "version": 1,
+  "metadata": {
+    "timestamp": "2026-12-17T00:00:00Z",
+    "tools": [
+      {
+        "name": "telegram-journal-sbom-generator",
+        "version": "1.0"
+      }
+    ],
+    "component": {
+      "type": "application",
+      "bom-ref": "telegram-journal@2.5.6.2-security-hardening",
+      "name": "Telegram Journal",
+      "version": "2.5.6.2 RC",
+      "description": "Python 3.12 runtime on Ubuntu 24.04; runtime dependencies and pinned GitHub Actions; security hardening Phase II"
+    }
+  },
+  "components": [
+    {
+      "type": "library",
+      "bom-ref": "github-action:actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683",
+      "name": "actions/checkout",
+      "version": "11bd71901bbe5b1630ceea73d27597364c9af683",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": ".github/workflows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "github-action:actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093",
+      "name": "actions/download-artifact",
+      "version": "d3f86a106a0bac45b974a628896c90dbdf5c8093",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": ".github/workflows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "github-action:actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065",
+      "name": "actions/setup-python",
+      "version": "a26af69be951a213d495a4c3e4e4022e16d87065",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": ".github/workflows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "github-action:actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02",
+      "name": "actions/upload-artifact",
+      "version": "ea165f8d65b6e75b540449e92b4886f43607fa02",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": ".github/workflows"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/anyio@4.16.0",
+      "name": "anyio",
+      "version": "4.16.0",
+      "purl": "pkg:pypi/anyio@4.16.0",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/certifi@2026.11.20",
+      "name": "certifi",
+      "version": "2026.11.20",
+      "purl": "pkg:pypi/certifi@2026.11.20",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/cffi@2.1.1",
+      "name": "cffi",
+      "version": "2.1.1",
+      "purl": "pkg:pypi/cffi@2.1.1",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/click@8.5.1",
+      "name": "click",
+      "version": "8.5.1",
+      "purl": "pkg:pypi/click@8.5.1",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-search.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/colorama@0.4.6",
+      "name": "colorama",
+      "version": "0.4.6",
+      "purl": "pkg:pypi/colorama@0.4.6",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-search.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/cryptography@50.0.0",
+      "name": "cryptography",
+      "version": "50.0.0",
+      "purl": "pkg:pypi/cryptography@50.0.0",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/dawg2-python@0.9.0",
+      "name": "dawg2-python",
+      "version": "0.9.0",
+      "purl": "pkg:pypi/dawg2-python@0.9.0",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/filelock@4.3.2",
+      "name": "filelock",
+      "version": "4.3.2",
+      "purl": "pkg:pypi/filelock@4.3.2",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-search.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/flatbuffers@25.12.19",
+      "name": "flatbuffers",
+      "version": "25.12.19",
+      "purl": "pkg:pypi/flatbuffers@25.12.19",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-search.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/fsspec@2026.9.0",
+      "name": "fsspec",
+      "version": "2026.9.0",
+      "purl": "pkg:pypi/fsspec@2026.9.0",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-search.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/h11@0.16.0",
+      "name": "h11",
+      "version": "0.16.0",
+      "purl": "pkg:pypi/h11@0.16.0",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/hf-xet@1.8.0",
+      "name": "hf-xet",
+      "version": "1.8.0",
+      "purl": "pkg:pypi/hf-xet@1.8.0",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-search.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/httpcore2@2.17.0",
+      "name": "httpcore2",
+      "version": "2.17.0",
+      "purl": "pkg:pypi/httpcore2@2.17.0",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-search.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/httpcore@1.0.9",
+      "name": "httpcore",
+      "version": "1.0.9",
+      "purl": "pkg:pypi/httpcore@1.0.9",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/httpx2@2.17.0",
+      "name": "httpx2",
+      "version": "2.17.0",
+      "purl": "pkg:pypi/httpx2@2.17.0",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-search.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/httpx@0.28.1",
+      "name": "httpx",
+      "version": "0.28.1",
+      "purl": "pkg:pypi/httpx@0.28.1",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/huggingface-hub@2.5.0",
+      "name": "huggingface-hub",
+      "version": "2.5.0",
+      "purl": "pkg:pypi/huggingface-hub@2.5.0",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-search.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/idna@3.20",
+      "name": "idna",
+      "version": "3.20",
+      "purl": "pkg:pypi/idna@3.20",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/joblib@1.6.0",
+      "name": "joblib",
+      "version": "1.6.0",
+      "purl": "pkg:pypi/joblib@1.6.0",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-nlp.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/narwhals@2.30.0",
+      "name": "narwhals",
+      "version": "2.30.0",
+      "purl": "pkg:pypi/narwhals@2.30.0",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-nlp.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/numpy@2.5.5",
+      "name": "numpy",
+      "version": "2.5.5",
+      "purl": "pkg:pypi/numpy@2.5.5",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-nlp.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/onnxruntime@1.32.0",
+      "name": "onnxruntime",
+      "version": "1.32.0",
+      "purl": "pkg:pypi/onnxruntime@1.32.0",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-search.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/packaging@26.4",
+      "name": "packaging",
+      "version": "26.4",
+      "purl": "pkg:pypi/packaging@26.4",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-search.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/protobuf@7.36.2",
+      "name": "protobuf",
+      "version": "7.36.2",
+      "purl": "pkg:pypi/protobuf@7.36.2",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-search.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyaes@1.6.1",
+      "name": "pyaes",
+      "version": "1.6.1",
+      "purl": "pkg:pypi/pyaes@1.6.1",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-story.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "02c1b1405c38d3c370b085fb952dd8bea3fadcee6411ad99f312cc129c536d8f"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyasn1@0.6.5",
+      "name": "pyasn1",
+      "version": "0.6.5",
+      "purl": "pkg:pypi/pyasn1@0.6.5",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-story.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "4017b0fce125096b8573b39c989fdb1a4b19cf761e683398184550fea0e66587"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pycparser@3.0",
+      "name": "pycparser",
+      "version": "3.0",
+      "purl": "pkg:pypi/pycparser@3.0",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pymorphy3-dicts-ru@2.4.417150.4580142",
+      "name": "pymorphy3-dicts-ru",
+      "version": "2.4.417150.4580142",
+      "purl": "pkg:pypi/pymorphy3-dicts-ru@2.4.417150.4580142",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pymorphy3@2.0.6",
+      "name": "pymorphy3",
+      "version": "2.0.6",
+      "purl": "pkg:pypi/pymorphy3@2.0.6",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/pyyaml@6.0.4",
+      "name": "pyyaml",
+      "version": "6.0.4",
+      "purl": "pkg:pypi/pyyaml@6.0.4",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-search.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/rapidfuzz@3.14.6",
+      "name": "rapidfuzz",
+      "version": "3.14.6",
+      "purl": "pkg:pypi/rapidfuzz@3.14.6",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/regex@2026.11.30",
+      "name": "regex",
+      "version": "2026.11.30",
+      "purl": "pkg:pypi/regex@2026.11.30",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/rsa@4.9.1",
+      "name": "rsa",
+      "version": "4.9.1",
+      "purl": "pkg:pypi/rsa@4.9.1",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-story.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "68635866661c6836b8d39430f97a996acbd61bfa49406748ea243539fe239762"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/scikit-learn@1.9.1",
+      "name": "scikit-learn",
+      "version": "1.9.1",
+      "purl": "pkg:pypi/scikit-learn@1.9.1",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-nlp.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/scipy@1.18.1",
+      "name": "scipy",
+      "version": "1.18.1",
+      "purl": "pkg:pypi/scipy@1.18.1",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-nlp.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/segno@1.6.6",
+      "name": "segno",
+      "version": "1.6.6",
+      "purl": "pkg:pypi/segno@1.6.6",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-story.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "28c7d081ed0cf935e0411293a465efd4d500704072cdb039778a2ab8736190c7"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/setuptools@84.2.1",
+      "name": "setuptools",
+      "version": "84.2.1",
+      "purl": "pkg:pypi/setuptools@84.2.1",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/telethon@1.46.0",
+      "name": "Telethon",
+      "version": "1.46.0",
+      "purl": "pkg:pypi/telethon@1.46.0",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-story.lock"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "c56e55e4a1f95fde556fe13459a542fc758e8ba501c0bf76f2fc5d8409fa81cb"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/threadpoolctl@3.8.0",
+      "name": "threadpoolctl",
+      "version": "3.8.0",
+      "purl": "pkg:pypi/threadpoolctl@3.8.0",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-nlp.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/tokenizers@0.23.3",
+      "name": "tokenizers",
+      "version": "0.23.3",
+      "purl": "pkg:pypi/tokenizers@0.23.3",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-search.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/tqdm@4.70.1",
+      "name": "tqdm",
+      "version": "4.70.1",
+      "purl": "pkg:pypi/tqdm@4.70.1",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-search.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/truststore@0.10.5",
+      "name": "truststore",
+      "version": "0.10.5",
+      "purl": "pkg:pypi/truststore@0.10.5",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements-search.lock"
+        }
+      ]
+    },
+    {
+      "type": "library",
+      "bom-ref": "pkg:pypi/typing-extensions@4.16.0",
+      "name": "typing-extensions",
+      "version": "4.16.0",
+      "purl": "pkg:pypi/typing-extensions@4.16.0",
+      "properties": [
+        {
+          "name": "telegram-journal:source",
+          "value": "requirements.lock"
+        }
+      ]
+    }
+  ]
+}

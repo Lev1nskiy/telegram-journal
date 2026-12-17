@@ -1,0 +1,66 @@
+name: Journal Phase II stability and performance 2.5.6.2
+on:
+  push:
+    branches: [opencode/security-hardening-phase2]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  flaky30:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Install runtime and test dependencies
+        run: |
+          python -m pip install -r requirements.lock -r requirements-nlp.lock
+          python -m pip install --no-deps --require-hashes -r requirements-story.lock
+      - name: Repeat concurrency/delivery tests 30 times
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/results"
+          python qa/repeat_flaky_phase2.py --iterations 30 --output "$RUNNER_TEMP/results/flaky30.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: phase2-flaky30-2562
+          path: ${{ runner.temp }}/results
+          retention-days: 10
+
+  performance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: '3.12'
+      - name: Install runtime and test dependencies
+        run: |
+          python -m pip install -r requirements.lock -r requirements-nlp.lock
+          python -m pip install --no-deps --require-hashes -r requirements-story.lock
+      - name: Create isolated baseline checkout
+        run: |
+          set -euo pipefail
+          git worktree add --detach "$RUNNER_TEMP/baseline" aaeae82b03f7459d23830505e24dd7257c3af161
+      - name: Compare baseline and candidate users 5..1000
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/results"
+          python qa/benchmark_security_phase2.py --baseline "$RUNNER_TEMP/baseline" \
+            --output "$RUNNER_TEMP/results/performance-2562.json" --include-1000 --timeout 600
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        if: always()
+        with:
+          name: phase2-performance-2562
+          path: ${{ runner.temp }}/results
+          retention-days: 10

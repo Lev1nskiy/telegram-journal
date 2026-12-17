@@ -143,7 +143,13 @@ class BroadcastManager:
         self.admin(owner)
         row=self.db.execute('SELECT state,due,revision,data FROM jb_campaigns WHERE id=?',(ident,)).fetchone()
         if not row:raise ValueError('Кампания не найдена.')
-        return dict(self.store.unpack(row[3]),id=ident,state=row[0],due=row[1],revision=row[2])
+        campaign=dict(self.store.unpack(row[3]),id=ident,state=row[0],due=row[1],revision=row[2])
+        # owner=0 marks server-generated deployment announcements, which any
+        # configured administrator may operate.  Manual campaigns stay bound
+        # to the administrator that created them.
+        if campaign.get('owner') not in (0, owner):
+            raise PermissionError('Эта кнопка принадлежит другому администратору.')
+        return campaign
 
     def save(self,campaign):
         with self.db:
