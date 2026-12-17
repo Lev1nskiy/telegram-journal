@@ -400,10 +400,80 @@ python qa/story_matrix_255.py
    токены, IP и сырые журналы запрещены. Для инцидентов использовать
    [SECURITY_INCIDENT_RESPONSE.md](docs/SECURITY_INCIDENT_RESPONSE.md).
 
-Ссылки: [README](README.md), [релиз 2.5.6.1](docs/RELEASE_2561.md),
+## 19. Phase II security-hardening и 2.5.6.2 RC
+
+Действует для ветки `opencode/security-hardening-phase2` (PR Draft; merge и
+production-деплой — только владелец). Production baseline — `2.5.6.1 RC`
+(`aaeae82b03f7459d23830505e24dd7257c3af161`, manifest
+`f376390a88ebe07616cdfef410d5ad3f2f493b812990717cbd7f4b2a5d44a3cf`);
+Phase I — `d06218ba018ec793213e1df9821548c60222b0e4`.
+
+1. **Security Gate 2.0** обязателен: `python qa/security_gate_2562.py --level
+   fast` на каждое изменение; `release`/`deep` — на чистом коммите (deep
+   проверяет 19 отчётов `docs/SECURITY_PHASE2_*`, coverage 1622+ сценариев,
+   findings register, SBOM `docs/SBOM_2562.cdx.json`, Bandit triage 134/134:
+   133 текущих + 1 историческое устранённое B310).
+   Workflows: `security-gate-2562.yml`, `rc2562.yml`, `phase2-qa-2562.yml`.
+2. **Регрессии**: `python -m unittest qa.test_security_phase2_2562
+   qa.test_security_regression_2561`; полный Linux regression/memory/lifecycle
+   через `rc2562.yml`; flaky30 (`qa/repeat_flaky_phase2.py`) и performance
+   5..1000 (`qa/benchmark_security_phase2.py`) — на точном SHA. Windows —
+   только `PORTABLE_FUNCTIONAL`.
+3. **Новые инварианты Phase II**: `minimize` до control/owner/lane;
+   `valid_update` отклоняет смешанные event envelopes; protected/ephemeral
+   control никогда не вызывает fatal; remote LLM — только public DNS с
+   pinning, bounded streaming, строгий UDS и consent+key (по умолчанию
+   выключен); Voice breaker освобождает half-open probe при non-provider
+   исходе; policy v2 без валидного scope fail-closed; broadcast admin
+   owner-bound (`owner=0` — только системные); `clear_all_tasks` — все
+   active-status задачи владельца в `BEGIN IMMEDIATE`; sync Telegram —
+   `hardened_opener()` без proxy/redirect и с лимитом 4 MiB; `nosec` и
+   подавления сканеров запрещены.
+4. **Attestation policy v2** сохранена: `VOICE_ATTESTATION_POLICY=2`, scope
+   binding, без календарного TTL; privacy-гейты не ослаблять; Groq ZDR/Free/
+   биллинг подтверждает только владелец.
+5. **Установка 2.5.6.2** — только после отдельного разрешения владельца на
+   точный SHA: root-owned stage `/opt/telegram-journal-releases/2.5.6.2` из
+   проверенного `source.zip`, затем
+   `sudo /bin/bash /opt/telegram-journal-releases/2.5.6.2/ops/install_2562.sh
+   install` (recipient из `/etc/journal-backup.recipient` или аргументом).
+   Скрипт создаёт и проверяет age-backup до остановки службы, запускает
+   `migrate_2562.py` дважды, проверяет health/recovery/SQLite/Vault/queues/
+   smoke, делает auto-rollback, не перезаписывает `installed.json` и не
+   создаёт `DEPLOYMENT_VERIFIED`; статус после установки —
+   `INSTALLED_PENDING_LIVE_QA`.
+6. **Systemd**: `ops/telegram-journal-hardened.conf` обновлён на
+   `MemoryHigh=1024M`, `MemoryMax=1536M` (факт production ~608 MiB RSS /
+   ~615 MiB cgroup), `MemorySwapMax=0`, пустой `CapabilityBoundingSet` и др.;
+   на production **не применялся**. Применение, 16 pending `noble-updates`,
+   обновление `installed.json`/`DEPLOYMENT_VERIFIED` и массовые объявления —
+   отдельные решения владельца после Live QA
+   (`docs/SECURITY_PHASE2_LIVE_QA.md`).
+7. **Артефакты**: 20 файлов Phase II в `docs/` (19 отчётов/планов + SBOM),
+   релизный комплект `dist/2.5.6.2/` (`source.zip` с ZIP comment = commit,
+   `manifest.json`, `evidence.json`, `review.json`, `SHA256SUMS`,
+   `verify_kit.py`, отчёты, `INSTALL.md`, `USER_ANNOUNCEMENT.md`). Комплект
+   собирается `tools/build_security_kit_2562.py` только при PASS всех
+   обязательных CI checks на точном SHA и проверяется
+   `python tools/verify_kit_2562.py --kit dist/2.5.6.2`. `review.json` не
+   является разрешением владельца (`owner_approval=PENDING`).
+8. **Честные статусы**: нельзя объявлять PASS/READY_TO_DEPLOY без
+   доказательств на точном SHA; недоступное (Live QA, Groq ZDR/Free,
+   production root-права, systemd hardening, юридические вопросы) остаётся
+   `NOT_VERIFIED`; `DEPLOYMENT_VERIFIED` не создаётся; production не
+   изменяется без отдельного поручения.
+
+Ссылки: [README](README.md), [Phase II summary](docs/SECURITY_PHASE2_EXECUTIVE_SUMMARY.md),
+[Phase II findings](docs/SECURITY_PHASE2_FINDINGS.json),
+[Phase II QA](docs/SECURITY_PHASE2_QA_REPORT.md),
+[Phase II deployment](docs/SECURITY_PHASE2_DEPLOYMENT_PLAN.md),
+[Phase II rollback](docs/SECURITY_PHASE2_ROLLBACK_PLAN.md),
+[Phase II owner actions](docs/SECURITY_PHASE2_OWNER_ACTIONS.md),
+[Phase II live QA](docs/SECURITY_PHASE2_LIVE_QA.md),
+[релиз 2.5.6.1](docs/RELEASE_2561.md),
 [Voice Recovery](docs/VOICE_RECOVERY_GUIDE.md),
 [Story Insights](docs/STORY_INSIGHTS.md), [нагрузка](docs/STORY_RATE_255.md),
 [простой процесс](docs/SIMPLE_RELEASE_PROCESS.md),
 [локальный деплой](docs/DEPLOYMENT_GUIDE.md),
 [безопасность](SECURITY.md), [данные](PRIVACY.md),
-[security-аудит](docs/SECURITY_AUDIT_REPORT.md).
+[security-аудит Phase I](docs/SECURITY_AUDIT_REPORT.md).

@@ -1,3 +1,47 @@
+# Дополнение 2.5.6.2: Phase II security-hardening (2026-12-17)
+
+Проведён Phase II аудит ветки `opencode/security-hardening-phase2` от Phase I
+`d06218ba018ec793213e1df9821548c60222b0e4` / production baseline `2.5.6.1 RC`
+(`aaeae82b03f7459d23830505e24dd7257c3af161`) без изменения production.
+Найдено и исправлено 10 новых проблем (1 High, 5 Medium, 4 Low): fatal DoS
+protected/redacted direct control; смешанные Telegram update envelopes;
+remote LLM DNS/SSRF/unbounded stream/UDS traversal; Voice breaker `HALF_OPEN`
+stuck; broadcast cross-admin ownership; неполная/нетранзакционная очистка задач;
+ambient proxy/redirect/unbounded sync Telegram; fail-open voice policy v2 scope;
+пропуск dependency options в Security Gate; edge-case robustness. Всего в
+реестре `TJ-SEC-2026-001..025`: 18 FIXED, 2 FALSE_POSITIVE (`003`, `010`), 5
+`NOT_VERIFIED` (внешние/инфраструктурные/Live QA). Добавлены 1622 Phase II
+сценария (всего 1683), Security Gate 2.0 (`qa/security_gate_2562.py`,
+fast/release/deep + workflow `security-gate-2562.yml`), Bandit triage 134/134
+(133 текущих + 1 историческое устранённое B310)
+(0 High, без `nosec`), SBOM CycloneDX 1.5 (`SBOM_2562.cdx.json`), установщик
+`ops/install_2562.sh` с backup до stop и auto-rollback, Linux lifecycle
+2.5.6.2, flaky30 и performance workflows. Production не изменялся;
+`installed.json` и `DEPLOYMENT_VERIFIED` не затрагивались. Windows portable
+regression 3083/3083 PASS (`PORTABLE_FUNCTIONAL`); финальные Linux CI статусы
+фиксируются в `evidence.json` на точном SHA. Live QA, Groq ZDR/Free,
+root-права и systemd hardening остаются `NOT_VERIFIED`. Полные отчёты:
+[SECURITY_PHASE2_EXECUTIVE_SUMMARY.md](SECURITY_PHASE2_EXECUTIVE_SUMMARY.md),
+[SECURITY_PHASE2_AUDIT_REPORT.md](SECURITY_PHASE2_AUDIT_REPORT.md),
+[SECURITY_PHASE2_FINDINGS.json](SECURITY_PHASE2_FINDINGS.json),
+[SECURITY_PHASE2_REMEDIATION_REPORT.md](SECURITY_PHASE2_REMEDIATION_REPORT.md),
+[SECURITY_PHASE2_QA_REPORT.md](SECURITY_PHASE2_QA_REPORT.md),
+[SECURITY_PHASE2_COVERAGE_MATRIX.md](SECURITY_PHASE2_COVERAGE_MATRIX.md),
+[SECURITY_PHASE2_BANDIT_TRIAGE.md](SECURITY_PHASE2_BANDIT_TRIAGE.md),
+[SECURITY_PHASE2_INFRASTRUCTURE_REPORT.md](SECURITY_PHASE2_INFRASTRUCTURE_REPORT.md),
+[SECURITY_PHASE2_SYSTEMD_REPORT.md](SECURITY_PHASE2_SYSTEMD_REPORT.md),
+[SECURITY_PHASE2_PERFORMANCE_REPORT.md](SECURITY_PHASE2_PERFORMANCE_REPORT.md),
+[SECURITY_PHASE2_FLAKY_TEST_REPORT.md](SECURITY_PHASE2_FLAKY_TEST_REPORT.md),
+[SECURITY_PHASE2_PRIVACY_REPORT.md](SECURITY_PHASE2_PRIVACY_REPORT.md),
+[SECURITY_PHASE2_COST_ZERO_REPORT.md](SECURITY_PHASE2_COST_ZERO_REPORT.md),
+[SECURITY_PHASE2_RESIDUAL_RISKS.md](SECURITY_PHASE2_RESIDUAL_RISKS.md),
+[SECURITY_PHASE2_DEPLOYMENT_PLAN.md](SECURITY_PHASE2_DEPLOYMENT_PLAN.md),
+[SECURITY_PHASE2_ROLLBACK_PLAN.md](SECURITY_PHASE2_ROLLBACK_PLAN.md),
+[SECURITY_PHASE2_OWNER_ACTIONS.md](SECURITY_PHASE2_OWNER_ACTIONS.md),
+[SECURITY_PHASE2_USER_ANNOUNCEMENT.md](SECURITY_PHASE2_USER_ANNOUNCEMENT.md),
+[SECURITY_PHASE2_LIVE_QA.md](SECURITY_PHASE2_LIVE_QA.md).
+Ниже — сохранённое дополнение 2.5.6.1 и исторические разделы.
+
 # Дополнение 2.5.6.1: security-hardening (2026-12-17)
 
 Проведён ночной security-аудит ветки `opencode/security-hardening` от

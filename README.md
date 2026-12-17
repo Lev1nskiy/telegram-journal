@@ -1,4 +1,44 @@
-# Telegram Journal · 2.5.6.1 RC
+# Telegram Journal · 2.5.6.2 RC
+
+[Phase II Executive Summary](docs/SECURITY_PHASE2_EXECUTIVE_SUMMARY.md) · [Audit Report](docs/SECURITY_PHASE2_AUDIT_REPORT.md) · [Findings](docs/SECURITY_PHASE2_FINDINGS.json) · [QA](docs/SECURITY_PHASE2_QA_REPORT.md) · [План установки](docs/SECURITY_PHASE2_DEPLOYMENT_PLAN.md) · [Откат](docs/SECURITY_PHASE2_ROLLBACK_PLAN.md) · [Действия владельца](docs/SECURITY_PHASE2_OWNER_ACTIONS.md) · [Live QA](docs/SECURITY_PHASE2_LIVE_QA.md) · [Пользовательское объявление](docs/SECURITY_PHASE2_USER_ANNOUNCEMENT.md) · [Остаточные риски](docs/SECURITY_PHASE2_RESIDUAL_RISKS.md) · [SBOM](docs/SBOM_2562.cdx.json)
+
+**2.5.6.2 RC — Security & Reliability Update (Phase II)** поверх production
+baseline `2.5.6.1 RC` (`aaeae82b03f7459d23830505e24dd7257c3af161`) и Phase I
+`d06218ba018ec793213e1df9821548c60222b0e4`. Ветка:
+`opencode/security-hardening-phase2`; PR остаётся Draft, production не
+изменялся, merge/deploy — только владелец.
+
+- Phase II аудит нашёл и исправил 10 новых проблем (1 High, 5 Medium, 4 Low):
+  redacted/protected direct control мог фатально остановить runtime; смешанный
+  Telegram update давал неоднозначный owner/lane; remote LLM получил
+  connection-time DNS public check + pinned backend + bounded streaming +
+  строгий UDS path; Voice breaker больше не застревает в `HALF_OPEN`;
+  broadcast admin видит/меняет только свои кампании; `clear_all_tasks`
+  очищает все активные задачи профиля в `BEGIN IMMEDIATE`; sync Telegram
+  использует hardened opener без ambient proxy/redirect и с лимитом ответа;
+  policy v2 env scope fail-closed; Security Gate отклоняет dependency options;
+  edge-case guard'ы. Всего в реестре 18 FIXED, 2 FALSE_POSITIVE, 5
+  `NOT_VERIFIED` (внешние/инфраструктурные/Live QA).
+- 1622 новых Phase II security-сценария (14 категорий) + 61 Phase I = 1683;
+  Security Gate 2.0 (`fast`/`release`/`deep`), Bandit triage 133/133 (0 High,
+  0 подтверждённых), `pip-audit` без известных уязвимостей, SBOM CycloneDX 1.5
+  (47 компонентов), flaky30 и performance 5..1000 workflows.
+- Автоматизированный `ops/install_2562.sh install`: проверка manifest,
+  backup+verify до остановки службы, идемпотентная `migrate_2562.py` ×2,
+  health/recovery/SQLite/Vault/queues/smoke, auto-rollback, статус
+  `INSTALLED_PENDING_LIVE_QA` (не перезаписывает `installed.json` и не создаёт
+  `DEPLOYMENT_VERIFIED`). Одна команда владельцу — в
+  [SECURITY_PHASE2_OWNER_ACTIONS.md](docs/SECURITY_PHASE2_OWNER_ACTIONS.md) и
+  [SECURITY_PHASE2_DEPLOYMENT_PLAN.md](docs/SECURITY_PHASE2_DEPLOYMENT_PLAN.md).
+- Статусы: production остаётся на `2.5.6.1 RC` (`INSTALLED_PENDING_LIVE_QA`);
+  `installed.json` не перезаписывался, `DEPLOYMENT_VERIFIED` не создавался,
+  массовые объявления не отправлялись. Windows portable regression —
+  3083/3083 PASS (только `PORTABLE_FUNCTIONAL`); финальные Linux CI статусы и
+  артефакты на точном SHA — в `evidence.json` релизного комплекта. Live QA,
+  Groq ZDR/Free, root-права и systemd hardening drop-in (`MemoryHigh=1024M`,
+  `MemoryMax=1536M`) — `NOT_VERIFIED` до действий владельца.
+
+## Предыдущая версия 2.5.6.1 RC
 
 [Релиз 2.5.6.1](docs/RELEASE_2561.md) · [Пользовательское объявление](docs/ANNOUNCEMENT_2561.md) · [Восстановление голосовых](docs/VOICE_RECOVERY_GUIDE.md) · [Ручная установка](docs/DEPLOYMENT_GUIDE.md) · [Откат](docs/ROLLBACK_GUIDE.md) · [QA](docs/QA_2561.md) · [Live QA](docs/LIVE_QA_2561.md) · [Юридический отчёт](docs/LEGAL_COMPLIANCE_REPORT.md) · [Story Insights](docs/STORY_INSIGHTS.md) · [Security-аудит](docs/SECURITY_AUDIT_REPORT.md)
 

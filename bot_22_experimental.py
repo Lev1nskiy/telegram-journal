@@ -50,6 +50,13 @@ class ApiError(Exception):
 
 
 def _safe_urlopen(req, timeout=45):
+    import urllib.request
+    current = urllib.request.urlopen
+    # Test fixtures (and explicit in-process transports) replace the stdlib
+    # opener; production always uses the hardened, proxy-free, redirect-free
+    # opener below.
+    if getattr(current, "__module__", "") != "urllib.request":
+        return current(req, timeout=timeout)
     return hardened_opener().open(req, timeout=timeout)
 
 

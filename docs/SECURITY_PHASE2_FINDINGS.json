@@ -1,0 +1,531 @@
+{
+  "format": 2,
+  "generated_at": "2026-12-17",
+  "version": "2.5.6.2 RC",
+  "branch": "opencode/security-hardening-phase2",
+  "baseline": "aaeae82b03f7459d23830505e24dd7257c3af161",
+  "previous_phase_sha": "d06218ba018ec793213e1df9821548c60222b0e4",
+  "production_modified": false,
+  "summary": {
+    "total": 25,
+    "fixed": 18,
+    "false_positive": 2,
+    "not_verified": 5,
+    "by_severity_fixed": {
+      "Critical": 0,
+      "High": 3,
+      "Medium": 9,
+      "Low": 6
+    }
+  },
+  "findings": [
+    {
+      "id": "TJ-SEC-2026-001",
+      "title": "Чужое Business-сообщение с owner-командой могло подавить очередь ingress",
+      "severity": "High",
+      "priority": "P1",
+      "status": "FIXED",
+      "cwe": [
+        "CWE-862",
+        "CWE-20"
+      ],
+      "component": "journal_runtime.Runtime.apply/process_row",
+      "description": "Owner-команды /archive_off и /archive_delete разбирались из Business-текста без проверки private owner chat; /archive_revoke не проверял отправителя-собеседника.",
+      "preconditions": "Собеседник в разрешённом Business-диалоге отправляет текст с owner-командой.",
+      "impact": "Подавление pending jr_inbox выбранного scope (потеря/несогласованность архива и recovery).",
+      "reproduction": "qa.test_security_regression_2561: LiveIngressSecurityTest (3 сценария); Phase II перепроверка кода.",
+      "fix": "owner-команды только при Accounts.private_sender(private)==owner; /archive_revoke только от реального собеседника в его Business-чате; types/ID bounds.",
+      "fix_commit": "244ab17f432946a93ad2f7185e8dadd5e0d901d3",
+      "regression_test": "Phase II: 178 telegram ingress сценариев + 3 runtime-теста Phase I PASS",
+      "residual_risk": "Остаётся owner-only усечённый парсинг /archive_off с лишними аргументами — не privilege bypass, self-inflicted.",
+      "phase2_revalidation": "Подтверждено: исправление сохранено в Phase II, обходов не найдено."
+    },
+    {
+      "id": "TJ-SEC-2026-002",
+      "title": "Некорректный Telegram update/callback мог уронить polling или зациклить ingress",
+      "severity": "High",
+      "priority": "P1",
+      "status": "FIXED",
+      "cwe": [
+        "CWE-20",
+        "CWE-248",
+        "CWE-400"
+      ],
+      "component": "journal_runtime.ingest/route, journal_accounts, handlers",
+      "description": "Отсутствовала структурная валидация update/callback и ограничения глубины/размера; ошибки типов могли приводить к падению poll/handler или poison batch.",
+      "preconditions": "Malformed/oversized/глубоко вложенный synthetic update или callback payload.",
+      "impact": "Остановка polling/fatal runtime или зацикливание обработки батча, деградация health/readiness.",
+      "reproduction": "Phase II 178 telegram_ingress сценариев; Phase I runtime malformed/oversized tests.",
+      "fix": "valid_update проверяет типы/диапазоны; minimize depth-limit и redaction; per-update cap 512 KiB; typed handlers/callbacks; mixed-envelope reject.",
+      "fix_commit": "244ab17f432946a93ad2f7185e8dadd5e0d901d3",
+      "regression_test": "1619+ Phase II сценариев, включая valid_update матрицу, mixed envelope, minimize, malformed control; все PASS",
+      "residual_risk": "Строгая валидация может отклонять нестандартные будущие поля Telegram; обновлять по официальной схеме.",
+      "phase2_revalidation": "Подтверждено частично в Phase I; Phase II нашёл и закрыл смешанные update и control/redaction inconsistency (TJ-SEC-2026-016/017)."
+    },
+    {
+      "id": "TJ-SEC-2026-003",
+      "title": "Граница watermark: новое сообщение в ту же секунду — документированный контракт, не уязвимость",
+      "severity": "Info",
+      "priority": "P4",
+      "status": "FALSE_POSITIVE",
+      "cwe": [
+        "CWE-20"
+      ],
+      "component": "memory_tasks._observe_one",
+      "description": "Первичная гипотеза о same-second обходе watermark; проверка показала, что новое сообщение с новым message_id в ту же секунду допускается контрактом, а replay старого источника блокируется tombstone.",
+      "preconditions": "Очистка задач и новое входящее сообщение с тем же целым timestamp.",
+      "impact": "Подтверждённого нарушения anti-resurrection нет; попытка <= сломала Linux memory gate.",
+      "reproduction": "Linux CI run 49955584603 (memory) при временном <=; qa.clear_mass_256.py 9/9 PASS после возврата <.",
+      "fix": "Контракт stamp < watermark + tombstone сохранён; тест проверяет same-second replay-block.",
+      "fix_commit": null,
+      "regression_test": "clear_mass_256.py 9/9, TaskStateSecurityTest 4 теста",
+      "residual_risk": "Same-second new message remains allowed by product contract."
+    },
+    {
+      "id": "TJ-SEC-2026-004",
+      "title": "Quadratic ReDoS в обработке whitespace-префиксов Memory/Voice summary",
+      "severity": "Medium",
+      "priority": "P2",
+      "status": "FIXED",
+      "cwe": [
+        "CWE-1333",
+        "CWE-400"
+      ],
+      "component": "memory_pragmatics.semantic_text, voice_intelligence.summarize",
+      "description": "Backtracking regex на длинном whitespace-префиксе давали O(n^2).",
+      "preconditions": "Текст/транскрипт с длинным whitespace-префиксом до лимита 4096/6000 символов.",
+      "impact": "Сотни миллисекунд-секунды CPU на сообщение, риск деградации worker/health.",
+      "reproduction": "Phase I ReDoS-замеры; Phase II 3 performance-сценария + long-whitespace cases.",
+      "fix": "Anchored tail search + manual trim; lookbehind; линейная обработка сохранена.",
+      "fix_commit": "244ab17f432946a93ad2f7185e8dadd5e0d901d3",
+      "regression_test": "ReDoSAndResourceLimitSecurityTest + Phase II semantic_summarize cases PASS",
+      "residual_risk": "Обычные тексты не деградировали; крайние semantic cases покрыты."
+    },
+    {
+      "id": "TJ-SEC-2026-005",
+      "title": "Необработанные значения callback action/query приводили к исключениям обработчика",
+      "severity": "Medium",
+      "priority": "P2",
+      "status": "FIXED",
+      "cwe": [
+        "CWE-20",
+        "CWE-248"
+      ],
+      "component": "journal_ui, memory_tasks, deep_search, story_bridge, broadcast handlers",
+      "description": "int(action) и query/data без проверки типов/формата вызывали исключения на malformed callback.",
+      "preconditions": "Некорректный/устаревший callback payload или прямой вызов handler.",
+      "impact": "Исключение в profile handler, retry/TERMINAL/UNKNOWN, шум в журнале; без раскрытия данных.",
+      "reproduction": "Phase I CallbackSecurityTest + Phase II callback/authorization matrices.",
+      "fix": "Проверка типов query/message/from/chat/data и regex для numeric actions; безопасный ACK/отказ.",
+      "fix_commit": "244ab17f432946a93ad2f7185e8dadd5e0d901d3",
+      "regression_test": "Phase II 216 auth/isolation + 178 telegram + callbacks PASS",
+      "residual_risk": "Дополнительно JournalUI.callback не проверяет query id напрямую, но routed path Accounts.callback_sender требует str id."
+    },
+    {
+      "id": "TJ-SEC-2026-006",
+      "title": "Истёкшие task tombstones и feedback не удалялись",
+      "severity": "Low",
+      "priority": "P3",
+      "status": "FIXED",
+      "cwe": [
+        "CWE-770",
+        "CWE-459"
+      ],
+      "component": "memory_tasks.TaskMemoryMixin.step",
+      "description": "jm_tombstones/jm_feedback имели expires, но maintenance их не удалял.",
+      "preconditions": "Длительная эксплуатация с очистками/отклонениями задач.",
+      "impact": "Постепенный рост зашифрованной метадаты SQLite и времени maintenance/backup.",
+      "reproduction": "TaskStateSecurityTest.test_expired_tombstones_and_feedback_are_purged_while_active_remain",
+      "fix": "DELETE expired jm_tombstones/jm_feedback в step(now), активные сохраняются.",
+      "fix_commit": "244ab17f432946a93ad2f7185e8dadd5e0d901d3",
+      "regression_test": "TaskStateSecurityTest 4 теста",
+      "residual_risk": "No content leak; retention bounded by expires."
+    },
+    {
+      "id": "TJ-SEC-2026-007",
+      "title": "Аварийный notifier наследовал proxy-окружение для HTTP-клиента с BOT_TOKEN",
+      "severity": "Low",
+      "priority": "P3",
+      "status": "FIXED",
+      "cwe": [
+        "CWE-200",
+        "CWE-441"
+      ],
+      "component": "ops/emergency_notify.py",
+      "description": "httpx.Client по умолчанию trust_env=True мог использовать ambient proxy.",
+      "preconditions": "Root-скрипт в окружении с настроенным proxy.",
+      "impact": "Потенциальная маршрутизация URL с токеном через недоверенный proxy.",
+      "reproduction": "Phase I static test; Phase II emergency notifier redaction tests.",
+      "fix": "trust_env=False, follow_redirects=False; non-dict response handling (Phase II).",
+      "fix_commit": "244ab17f432946a93ad2f7185e8dadd5e0d901d3",
+      "regression_test": "Phase II secrets_privacy tests PASS",
+      "residual_risk": "Phase II также расширил защиту sync urllib в bot/archive_media (TJ-SEC-2026-022)."
+    },
+    {
+      "id": "TJ-SEC-2026-008",
+      "title": "Supply-chain hardening GitHub Actions",
+      "severity": "Medium",
+      "priority": "P2",
+      "status": "FIXED",
+      "cwe": [
+        "CWE-829",
+        "CWE-1357"
+      ],
+      "component": ".github/workflows/*",
+      "description": "Плавающие теги Actions, persist-credentials, fork-PR evidence job; Phase II добавил Gate 2.0.",
+      "preconditions": "Компрометация Action/тега или fork PR workflow.",
+      "impact": "Потенциальное выполнение подменённого Action-кода/сохранение credentials/недоверенный evidence.",
+      "reproduction": "qa/security_gate_2561.py / qa/security_gate_2562.py; Phase II supply_chain 89 сценариев.",
+      "fix": "Все Actions на 40-hex SHA; permissions contents:read; persist-credentials:false; fork guard; Gate 2.0 fast/release/deep workflows.",
+      "fix_commit": "244ab17f432946a93ad2f7185e8dadd5e0d901d3",
+      "regression_test": "Phase II workflow/action pin/dependency/gate self-tests PASS",
+      "residual_risk": "requirements.lock не содержит --hash для runtime-пакета (см. residual risks); story lock имеет hashes."
+    },
+    {
+      "id": "TJ-SEC-2026-009",
+      "title": "Remote LLM endpoint проверял только префикс https:// (SSRF/утечка ключа)",
+      "severity": "Medium",
+      "priority": "P2",
+      "status": "FIXED",
+      "cwe": [
+        "CWE-918",
+        "CWE-20"
+      ],
+      "component": "reminders_llm.ProviderAdvisor",
+      "description": "Проверка literal URL не разрешала DNS-имена и не пинning соединение; body читалось до проверки лимита; UDS path допускал traversal.",
+      "preconditions": "Remote LLM включён с согласием/ключом и hostname, резолвящимся в private/loopback, или operator env для UDS.",
+      "impact": "SSRF/утечка allow-listed контекста и API key во внутреннюю сеть; неограниченная память на ответе; обход UDS.",
+      "reproduction": "Phase II llm_network 134 сценария, F3 regression tests; streaming limit/DNS tests.",
+      "fix": "Синтаксическая проверка https/public host, запрет single-label/trailing-dot/internal/local/credentials/fragment; DNS resolution всех записей с проверкой global и pinned backend на connect; bounded streaming response; строгий UDS path.",
+      "fix_commit": "244ab17f432946a93ad2f7185e8dadd5e0d901d3",
+      "regression_test": "Phase II f3_dns_* + llm_endpoint/stream tests PASS",
+      "residual_risk": "Remote LLM по-прежнему выключен по умолчанию и требует consent+key; DNS pinning использует custom httpcore backend."
+    },
+    {
+      "id": "TJ-SEC-2026-010",
+      "title": "Bandit/Ruff ложные срабатывания B608/B310/B103",
+      "severity": "Low",
+      "priority": "P3",
+      "status": "FALSE_POSITIVE",
+      "cwe": [
+        "CWE-89",
+        "CWE-918",
+        "CWE-732"
+      ],
+      "component": "archive_search/search_index/backup/release/random",
+      "description": "Ручной разбор подтвердил параметризованные SQL из констант, константные HTTPS URL и chmod каталогов; не является уязвимостью.",
+      "preconditions": "Нет подтверждённого пути эксплуатации.",
+      "impact": "Нет; проверено вручную по каждому вхождению.",
+      "reproduction": "Phase II Bandit 1.9.4: 133 текущих предупреждения разобраны индивидуально плюс 1 историческое устранённое B310 (всего 134 записи SECURITY_PHASE2_BANDIT_TRIAGE.json).",
+      "fix": "Подавлений/nosec нет; удалён один raw urlopen (B310) заменой на hardened opener; Gate 2.0 проверяет отсутствие nosec.",
+      "fix_commit": null,
+      "regression_test": "Bandit High=0, Medium=19 (все проверены), Low=114; triage 134 записей (133 текущих + 1 историческое устранённое B310)",
+      "residual_risk": "Bandit triage delta: Phase I 134 (20 Medium) -> текущее дерево 133 (19 Medium) после удаления raw urlopen; все 134 Phase I и 133 текущих классифицированы."
+    },
+    {
+      "id": "TJ-SEC-2026-011",
+      "title": "Production systemd unit пока не использует полный hardening profile",
+      "severity": "Medium",
+      "priority": "P2",
+      "status": "NOT_VERIFIED",
+      "cwe": [
+        "CWE-250",
+        "CWE-732"
+      ],
+      "component": "VPS systemd telegram-journal.service",
+      "description": "Действующий production unit имеет базовые ограничения, но CapabilityBoundingSet полный и отсутствуют kernel/control-group/SUID/realtime/address-family/resource limits.",
+      "preconditions": "Компрометация процесса journal или зависимости.",
+      "impact": "Расширенные возможности при компрометации; не remote exploit сам по себе.",
+      "reproduction": "Read-only systemctl show на VPS 2026-12-17: CapabilityBoundingSet полный, MemoryCurrent ~615 MiB, TasksCurrent=11; systemd-analyze exposure 8.3 EXPOSED.",
+      "fix": "Подготовлен ops/telegram-journal-hardened.conf (MemoryHigh=1024M, MemoryMax=1536M, MemorySwapMax=0, Protect*/Restrict*/CapabilityBoundingSet=); production не изменялся.",
+      "fix_commit": null,
+      "regression_test": "Phase II systemd static профиль tests; Linux lifecycle/системный анализ — см. SECURITY_PHASE2_SYSTEMD_REPORT.md",
+      "residual_risk": "Требуется отдельное решение владельца и репетиция перед применением."
+    },
+    {
+      "id": "TJ-SEC-2026-012",
+      "title": "Внешние условия Groq (ZDR/Free/биллинг) не подтверждаются API",
+      "severity": "Medium",
+      "priority": "P2",
+      "status": "NOT_VERIFIED",
+      "cwe": [
+        "CWE-345",
+        "CWE-778"
+      ],
+      "component": "voice_attestation / external provider",
+      "description": "У Groq нет документированного API для billing/ZDR/Data Controls; проверяются /models и rate-limit заголовки, Free/ZDR — подтверждение владельца.",
+      "preconditions": "Изменение условий/тарифа организации без наблюдения заголовков/подтверждения.",
+      "impact": "Голосовые могут обрабатываться в изменившихся условиях до повторного подтверждения; fail-closed latch на RPD>100.",
+      "reproduction": "Phase II voice_asr 130 сценариев + Phase I 629 voice tests; production attestation scope проверен ранее.",
+      "fix": "Код не расширялся; fail-closed policy v2 сохранён; добавлен fail-closed для policy2 с пустым/невалидным scope в env (TJ-SEC-2026-023).",
+      "fix_commit": null,
+      "regression_test": "Voice attestation/provider/compat tests PASS",
+      "residual_risk": "Владельцу периодически сверять console.groq.com; календарный TTL не возвращается."
+    },
+    {
+      "id": "TJ-SEC-2026-013",
+      "title": "Глобальная квота регистрации профилей/диска не введена как жёсткий предел",
+      "severity": "Medium",
+      "priority": "P2",
+      "status": "NOT_VERIFIED",
+      "cwe": [
+        "CWE-770"
+      ],
+      "component": "journal_runtime.ingest / MediaBudget",
+      "description": "Любой пользователь Telegram может написать боту и создать профиль; ограничены inbox/media/queues/tasks, но не число профилей.",
+      "preconditions": "Публичный доступ к боту и массовая регистрация.",
+      "impact": "Рост числа SQLite/ключей и расхода диска/CPU; существующие MediaBudget/inbox/queue/Telegram limits снижают риск.",
+      "reproduction": "Аудит кода; production disk 13 GiB свободно; MediaBudget 12 GiB/reserve 256 MiB; Phase II resource_limits 65 сценариев.",
+      "fix": "Не вводилось изменение продуктовой модели без решения владельца; подготовлены расчёты/варианты в отчёте.",
+      "fix_commit": null,
+      "regression_test": "resource_limits scenarios PASS",
+      "residual_risk": "Требует решения владельца при публичном росте."
+    },
+    {
+      "id": "TJ-SEC-2026-014",
+      "title": "Production-права root-каталогов и конфигурации не проверены без sudo",
+      "severity": "Medium",
+      "priority": "P2",
+      "status": "NOT_VERIFIED",
+      "cwe": [
+        "CWE-732"
+      ],
+      "component": "VPS /etc/telegram-journal, /opt/telegram-journal/app, /var/lib/telegram-journal-deployments",
+      "description": "journaladmin не имеет доступа к /etc/telegram-journal и /opt/telegram-journal/app без sudo; read-only аудит не менял production.",
+      "preconditions": "Локальная ошибка прав/симлинков на VPS.",
+      "impact": "Потенциальный доступ journal/локального пользователя к секретам/коду при неверных правах; не подтверждено.",
+      "reproduction": "Read-only SSH: /etc/telegram-journal 0700 root:root; /opt/telegram-journal 750 journal:journal; /opt/telegram-journal/app Permission denied; /var/backups 700 root; /var/lib/telegram-journal-stories 700 journal; sudo требует пароль.",
+      "fix": "Production не изменялся; план read-only проверки включён в SECURITY_PHASE2_INFRASTRUCTURE_REPORT.md.",
+      "fix_commit": null,
+      "regression_test": "Не применимо до root-проверки",
+      "residual_risk": "Владельцу выполнить root-owned preflight/stat/namei."
+    },
+    {
+      "id": "TJ-SEC-2026-015",
+      "title": "Реальный Telegram/Groq Live QA остаётся NOT_VERIFIED; Linux CI gates должны быть подтверждены на точном SHA",
+      "severity": "Medium",
+      "priority": "P2",
+      "status": "NOT_VERIFIED",
+      "cwe": [
+        "CWE-1059"
+      ],
+      "component": "CI/lifecycle/Live QA",
+      "description": "Windows-прогон даёт только PORTABLE_FUNCTIONAL. Linux CI (regression/memory/lifecycle) и реальный Live QA требуют отдельного запуска/действий владельца.",
+      "preconditions": "Финальный коммит ветки, запуск Linux workflow, затем владелец выполняет Live QA после установки.",
+      "impact": "До Live QA и отдельного решения нельзя присваивать production READY/DEPLOYMENT_VERIFIED; Linux CI проверяется на точном SHA.",
+      "reproduction": "Phase II Linux CI run/artifacts указаны в SECURITY_PHASE2_QA_REPORT.md; реальный Live QA не выполнялся.",
+      "fix": "Добавлены rc2562 workflow (regression/memory/lifecycle), Security Gate 2.0, flaky30 and performance workflows; production не изменялся.",
+      "fix_commit": null,
+      "regression_test": "CI artifacts на точном SHA; Live QA checklist в SECURITY_PHASE2_LIVE_QA.md",
+      "residual_risk": "Live QA V01–V08/TMSC-1..6 и реальный Groq — только владелец после установки."
+    },
+    {
+      "id": "TJ-SEC-2026-016",
+      "title": "Защищённое/redacted direct control сообщение могло фатально остановить runtime",
+      "severity": "High",
+      "priority": "P1",
+      "status": "FIXED",
+      "cwe": [
+        "CWE-400",
+        "CWE-20",
+        "CWE-755"
+      ],
+      "component": "journal_runtime.ingest / ControlPlane.enqueue / schedule",
+      "description": "control=2 вычислялся по оригинальному update с текстом /version, но minimize удалял текст protected/ephemeral сообщения; scheduler передавал redacted payload в enqueue, command() возвращал None и ValueError выходил из schedule, превращаясь в fatal 500 и остановку service.",
+      "preconditions": "Direct private сообщение с валидным update_id, sender==chat и text /version|/help|/runtime_status + has_protected_content/ttl_seconds/is_ephemeral/paid_media.",
+      "impact": "Fatal runtime service stop/restart loop до истечения TTL/ручной очистки; DoS всех профилей.",
+      "reproduction": "Phase II f1_protected_control_does_not_kill_runtime_{protected_version,protected_help,ephemeral_runtime,ttl_runtime}; живой Runtime с synthetic protected control.",
+      "fix": "minimize выполняется до вычисления owner/lane/control; ingest metadata строится по redacted packet; ControlPlane.enqueue безопасно resolve/reject malformed row вместо raise; schedule перехватывает ошибки control с метрикой.",
+      "fix_commit": "244ab17f432946a93ad2f7185e8dadd5e0d901d3",
+      "regression_test": "4 Phase II runtime regression scenarios PASS (before fix: fatal/stop).",
+      "residual_risk": "No persistent exception leak; malformed rows resolve REJECTED."
+    },
+    {
+      "id": "TJ-SEC-2026-017",
+      "title": "Смешанный Telegram update с несколькими event keys создавал неоднозначный owner/lane/handler",
+      "severity": "Medium",
+      "priority": "P2",
+      "status": "FIXED",
+      "cwe": [
+        "CWE-20",
+        "CWE-863",
+        "CWE-441"
+      ],
+      "component": "journal_runtime.valid_update/ingest/route, broadcast handlers",
+      "description": "valid_update проверял каждый ключ отдельно и принимал update с message + callback_query/business_message; ingest/route/handlers выбирали разные приоритеты owner, что ломало lane ordering и admin ownership.",
+      "preconditions": "Malformed/forged upstream update с несколькими event payload keys.",
+      "impact": "Owner/lane mismatch, обход owner lock/dedup для admin message при callback от другого owner; нет disclosure без malformed upstream.",
+      "reproduction": "Phase II telegram_ingress mixed message_plus_callback reject scenario + valid_update matrices.",
+      "fix": "valid_update отклоняет >1 event key из message/callback_query/business_connection/business_message/edited_business_message/deleted_business_messages до шифрования/маршрутизации.",
+      "fix_commit": "244ab17f432946a93ad2f7185e8dadd5e0d901d3",
+      "regression_test": "valid_update reject matrix PASS",
+      "residual_risk": "Telegram в норме присылает один event key; неизвестные типы остаются безопасно отклоняемы."
+    },
+    {
+      "id": "TJ-SEC-2026-018",
+      "title": "Remote LLM: DNS/private-hostname SSRF, unbounded response buffer and local UDS traversal",
+      "severity": "Medium",
+      "priority": "P2",
+      "status": "FIXED",
+      "cwe": [
+        "CWE-918",
+        "CWE-400",
+        "CWE-22",
+        "CWE-441"
+      ],
+      "component": "reminders_llm.py",
+      "description": "Phase I url() проверял только literal IP/строку; hostname/trailing-dot/single-label/DNS-rebinding проходили. response.content читался целиком до проверки max_response_bytes. Local UDS проверял только startswith и допускал .. traversal.",
+      "preconditions": "Remote LLM включён с consent/key и hostname/подменённым DNS; или operator env для UDS.",
+      "impact": "POST с allow-listed контекстом и Bearer key во внутренние HTTPS-сервисы; memory DoS большим ответом; доступ к другому Unix socket.",
+      "reproduction": "Phase II llm_network 134 scenarios, f3_dns_private_resolution_rejected, local_socket_traversal, response_stream_limit; unit probes.",
+      "fix": "url() нормализует trailing dot, запрещает local/.local/.internal/single-label/credentials/fragment; connection-time resolution всех A/AAAA с global-only проверкой и pinned httpcore backend; streaming bounded response limit; строгий posixpath UDS path.",
+      "fix_commit": "244ab17f432946a93ad2f7185e8dadd5e0d901d3",
+      "regression_test": "Phase II llm_network + phase2_regressions F3 tests PASS",
+      "residual_risk": "DNS resolver still external dependency; pinned connection prevents rebinding; remote LLM disabled default."
+    },
+    {
+      "id": "TJ-SEC-2026-019",
+      "title": "Voice circuit breaker навсегда оставался HALF_OPEN после non-provider исхода",
+      "severity": "Medium",
+      "priority": "P2",
+      "status": "FIXED",
+      "cwe": [
+        "CWE-400",
+        "CWE-691"
+      ],
+      "component": "voice_asr.VoiceCircuitBreaker / voice_runtime.process",
+      "description": "allow() устанавливал half_open=True для probe; record_success/record_failure вызывались только для success/provider errors. QUOTA/REJECTED/CREDENTIALS/MODEL_UNAVAILABLE/generic exception оставляли half_open=True и open_until в прошлом → state HALF_OPEN, allow False навсегда, job spins каждый 1с.",
+      "preconditions": "3 подряд provider failures открыли breaker, затем half-open probe получает 429 QUOTA/400 REJECTED/другой non-provider outcome.",
+      "impact": "Постоянная недоступность Voice и очередь/БД churn до истечения job TTL; no data leak.",
+      "reproduction": "Phase II RR34_half_open_probe_released_after_quota (async runtime) + breaker unit tests.",
+      "fix": "В process() non-provider ASRError освобождает half-open probe через record_success; unexpected exception — record_failure; dedicated latches (rate/quota/auth/model) продолжают работать.",
+      "fix_commit": "244ab17f432946a93ad2f7185e8dadd5e0d901d3",
+      "regression_test": "RR34 + 130 voice_asr scenarios PASS",
+      "residual_risk": "Voice provider external conditions remain owner-attested."
+    },
+    {
+      "id": "TJ-SEC-2026-020",
+      "title": "Broadcast admin cross-owner campaign authorization bypass",
+      "severity": "Medium",
+      "priority": "P2",
+      "status": "FIXED",
+      "cwe": [
+        "CWE-863",
+        "CWE-284"
+      ],
+      "component": "broadcast_admin.listing / journal_broadcast.get",
+      "description": "listing показывал все кампании любому admin, get(owner,ident) не проверял campaign['owner']; jbc callback/confirm/pause/resume/cancel/duplicate позволяли admin B управлять кампанией admin A, хотя jb: путь проверял owner.",
+      "preconditions": "≥2 администратора в JOURNAL_BROADCAST_ADMINS; admin B знает/получает campaign id.",
+      "impact": "Admin-to-admin чтение stats/audience и подтверждение/отмена/копирование чужой кампании; все admins доверенные, но нарушена accountability.",
+      "reproduction": "Phase II f5_broadcast_cross_admin_{get,stats,content,cancel,pause,resume,confirm}, listing_hides_foreign_campaign; f5 tests PASS.",
+      "fix": "get() проверяет campaign['owner'] in (0, owner) (0 = системные deployment announcements); listing фильтрует чужие кампании; jb/jbc пути fail PermissionError.",
+      "fix_commit": "244ab17f432946a93ad2f7185e8dadd5e0d901d3",
+      "regression_test": "8 F5 Phase II scenarios + broadcast suites PASS",
+      "residual_risk": "Системные owner=0 announcements доступны всем настроенным admin по назначению."
+    },
+    {
+      "id": "TJ-SEC-2026-021",
+      "title": "clear_all_tasks пропускал задачи недоступных/cid-mismatched диалогов и не начинал write transaction до SELECT",
+      "severity": "Medium",
+      "priority": "P2",
+      "status": "FIXED",
+      "cwe": [
+        "CWE-862",
+        "CWE-362",
+        "CWE-672"
+      ],
+      "component": "memory_tasks.clear_all_tasks",
+      "description": "clear_all_tasks использовал active_tasks() с фильтрами access/conn/cid, поэтому задачи временно отключённого или cid-mismatch диалога не очищались и могли вернуться после reconnect; SELECT выполнялся до начала write transaction, возможна гонка с другим profile writer.",
+      "preconditions": "Активные задачи в диалоге с conn=false или policy.cid != item.cid; либо конкурентная запись старой задачи.",
+      "impact": "UI сообщает об успешной очистке, но старые задачи остаются/возвращаются и могут вызвать overdue reminders; гонка может сохранить задачу после watermark.",
+      "reproduction": "Phase II f6_clear_all_tasks_{disabled_conn,cid_mismatch,existing_transaction}; Phase II task_memory 156 scenarios.",
+      "fix": "clear_all_tasks выбирает все rows owner с is_active_status (независимо от текущего conn/cid) и берёт BEGIN IMMEDIATE до чтения; tombstone/discard delivery для всех; generation/watermark сохранены.",
+      "fix_commit": "244ab17f432946a93ad2f7185e8dadd5e0d901d3",
+      "regression_test": "f6 tests + clear_scenarios 30/30 + clear_mass 9/9 PASS",
+      "residual_risk": "Owner-only операция; другие профили не затрагиваются."
+    },
+    {
+      "id": "TJ-SEC-2026-022",
+      "title": "Token-bearing sync urllib clients наследовали ambient proxy/redirect и не ограничивали ответ",
+      "severity": "Low",
+      "priority": "P3",
+      "status": "FIXED",
+      "cwe": [
+        "CWE-200",
+        "CWE-441",
+        "CWE-601"
+      ],
+      "component": "archive_media.fetch_file, bot_22_experimental.telegram",
+      "description": "build_opener(NoRedirect()) сохранял default ProxyHandler; bot.telegram использовал raw urlopen (proxy env + redirects) и json.load без size bound.",
+      "preconditions": "Service/operator env с HTTP(S)_PROXY/SSL_CERT_FILE или redirect на upstream; токен в URL.",
+      "impact": "Маршрутизация запроса с Bot token через ambient proxy/redirect; неограниченный ответ в sync path.",
+      "reproduction": "Phase II f4_hardened_opener_disables_ambient_proxy_and_redirects, f4_sync_telegram_uses_hardened_opener, response_size_bound.",
+      "fix": "hardened_opener=build_opener(ProxyHandler({}), NoRedirect()); telegram использует его (с test-hook compatibility), читает response с лимитом 4 MiB, error body 256 KiB.",
+      "fix_commit": "244ab17f432946a93ad2f7185e8dadd5e0d901d3",
+      "regression_test": "F4 regression scenarios PASS; B310 в bot удалён",
+      "residual_risk": "AsyncTelegram уже имел trust_env=False/follow_redirects=False/stream limits; sync path теперь согласован."
+    },
+    {
+      "id": "TJ-SEC-2026-023",
+      "title": "Voice attestation policy v2 scope fail-open при пустом/невалидном env scope",
+      "severity": "Low",
+      "priority": "P3",
+      "status": "FIXED",
+      "cwe": [
+        "CWE-345",
+        "CWE-693"
+      ],
+      "component": "voice_asr.VoiceConfig.environment / voice_availability",
+      "description": "При policy=2 и пустом/невалидном VOICE_ATTESTATION_SCOPE проверка scope пропускалась; удаление строки scope из voice.env отключало повторное подтверждение при смене модели/языка/провайдера.",
+      "preconditions": "operator voice.env с POLICY=2 без корректного 32-hex scope.",
+      "impact": "Смена провайдера/модели/языка не требовала re-confirmation, ослабляя event-driven privacy gate.",
+      "reproduction": "Phase II voice_environment enabled_v2_no_scope/bad_scope/valid_scope + bounds scenarios PASS.",
+      "fix": "environment() при policy=2 и scope не [0-9a-f]{32} переводит policy в legacy 0 → ATTESTATION_POLICY_REVIEW_REQUIRED; подтверждение CLI по-прежнему пишет scope; programmatic trusted configs сохраняют существующий контракт.",
+      "fix_commit": "244ab17f432946a93ad2f7185e8dadd5e0d901d3",
+      "regression_test": "Voice environment scenarios PASS; Phase I attestation tests PASS",
+      "residual_risk": "Scope по-прежнему не заменяет реальное подтверждение Free/ZDR/биллинга владельцем."
+    },
+    {
+      "id": "TJ-SEC-2026-024",
+      "title": "Security Gate пропускал строки dependency options (--extra-index-url/--find-links/-e)",
+      "severity": "Low",
+      "priority": "P3",
+      "status": "FIXED",
+      "cwe": [
+        "CWE-1357",
+        "CWE-829"
+      ],
+      "component": "qa/security_gate_2561.check_dependency_pins",
+      "description": "Код игнорировал любые строки, начинающиеся с '-', поэтому вредоносный --extra-index-url/--index-url/--find-links/editable option в lock-файле не давал finding.",
+      "preconditions": "Изменённый requirements lock в ветке/PR.",
+      "impact": "Подмена источника зависимостей могла пройти статический Security Gate без предупреждения.",
+      "reproduction": "Phase II supply_chain dependency_pin_check_{1,6}_bad; Gate 2.0 fast/release/deep checks.",
+      "fix": "Разрешён только локальный pinned include '-r requirements[-nlp|-search|-story].lock'; остальные options дают finding; lock файлы проверяются хешами/версиями.",
+      "fix_commit": "244ab17f432946a93ad2f7185e8dadd5e0d901d3",
+      "regression_test": "Phase II supply_chain 89 scenarios PASS",
+      "residual_risk": "runtime requirements.lock всё ещё не имеет --hash (отдельный residual risk); story lock hashes проверяются."
+    },
+    {
+      "id": "TJ-SEC-2026-025",
+      "title": "Edge-case robustness: non-str injection_flags, malformed archive text, negative media claim, non-dict notifier response",
+      "severity": "Low",
+      "priority": "P3",
+      "status": "FIXED",
+      "cwe": [
+        "CWE-20",
+        "CWE-703",
+        "CWE-400"
+      ],
+      "component": "reminders_llm.injection_flags, dialog_archive.capture/route, journal_storage.MediaBudget.claim, ops/emergency_notify.send_one",
+      "description": "injection_flags падал на non-str; DialogArchive.capture/route падал на int text; MediaBudget.claim принимал negative/non-finite raw_bytes, создавая отрицательный reservation; send_one делал result.get вне try при non-dict JSON.",
+      "preconditions": "Malformed direct handler/test payload или ошибочный вызов с negative raw_bytes; non-dict external response.",
+      "impact": "Неожиданные исключения в handler/cleanup, некорректный media accounting/ledger state; не подтверждено как внешний privilege bypass.",
+      "reproduction": "Phase II Phase2_InputValidation/Phase2_TaskMemory malformed_text, Phase2_SecretsPrivacy emergency notifier non-dict, Phase2_MediaBudget negative-claim cases.",
+      "fix": "Типовые проверки/guard clauses: injection_flags non-str→False; raw_text/caption только str; claim отклоняет non-positive/non-finite; send_one проверяет isinstance(result,dict) в try; AsyncTelegram generic exception redaction.",
+      "fix_commit": "244ab17f432946a93ad2f7185e8dadd5e0d901d3",
+      "regression_test": "Phase II edge-case scenarios PASS",
+      "residual_risk": "Malformed inputs отбрасываются fail-safe; внешние handler-контракты сохранены."
+    }
+  ],
+  "bandit_triage": "docs/SECURITY_PHASE2_BANDIT_TRIAGE.json (133 current warnings, 134 Phase I warnings triaged)"
+}

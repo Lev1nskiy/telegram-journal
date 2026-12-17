@@ -3,7 +3,7 @@
 Дата: 2026-12-17. Инструмент: Bandit 1.9.4, Python 3.12, область: `*.py`, `ops/*.py`, `tools/*.py` (qa исключён из сканирования, как и в Phase I).
 
 Итого в текущем дереве: **133** предупреждений: High **0**, Medium **19**, Low **114**.
-Классификация: `ACCEPTABLE_WITH_DOCUMENTED_REASON` — 84, `FALSE_POSITIVE` — 49.
+Классификация: `ACCEPTABLE_WITH_DOCUMENTED_REASON` — 84, `FALSE_POSITIVE` — 49, `DEFENSE_IN_DEPTH_IMPROVEMENT` — 1 (исторический B310 в `bot_22_experimental.py`, устранён в Phase II).
 
 В Phase I было 134 предупреждения (4 Medium B310, 11 B110). В Phase II `bot_22_experimental.telegram()` переведён с raw `urlopen` на `hardened_opener()` (NoRedirect + ProxyHandler({})); поэтому B310 стало 3, а общее число 133. Подавления `nosec`, отключение правил и исключение файлов не применялись.
 
@@ -144,6 +144,7 @@
 | 131 | B607 (LOW) | `tools/local_release_2511.py:45` | `if subprocess.check_output(['git','-C',str(ROOT),'status','--porcelain','--untracked-files=no']).strip():raise ValueError('COMMIT_CHANGES_BEFORE_PACKAGING')` | Запуск локальной утилиты по имени из PATH (systemctl/git/age/python и т.п.). | При подмене PATH можно запустить другой бинарник. Root/ops-скрипты и offline tools; установщики/юниты задают sanitized PATH; не из пользовательского Telegram-ввода. | Нет. | Installers start with PATH=/usr/sbin:/usr/bin:/sbin:/bin; service unit/root environment; tools are developer-only. | **ACCEPTABLE_WITH_DOCUMENTED_REASON** | Нет подтверждённой уязвимости; абсолютные пути — возможное defense-in-depth улучшение в будущем. | PASS — повторный Bandit 1.9.4 после исправлений Phase II; предупреждение проверено индивидуально, подавлений/nosec не добавлено. |
 | 132 | B607 (LOW) | `tools/local_release_2511.py:56` | `subprocess.run(['git','-C',str(ROOT),'archive','--format=zip','--output',str(archive.resolve()),commit],check=True)` | Запуск локальной утилиты по имени из PATH (systemctl/git/age/python и т.п.). | При подмене PATH можно запустить другой бинарник. Root/ops-скрипты и offline tools; установщики/юниты задают sanitized PATH; не из пользовательского Telegram-ввода. | Нет. | Installers start with PATH=/usr/sbin:/usr/bin:/sbin:/bin; service unit/root environment; tools are developer-only. | **ACCEPTABLE_WITH_DOCUMENTED_REASON** | Нет подтверждённой уязвимости; абсолютные пути — возможное defense-in-depth улучшение в будущем. | PASS — повторный Bandit 1.9.4 после исправлений Phase II; предупреждение проверено индивидуально, подавлений/nosec не добавлено. |
 | 133 | B607 (LOW) | `tools/release_manifest.py:24` | `return subprocess.run(["git", "-C", str(repo), *args], input=data,` | Запуск локальной утилиты по имени из PATH (systemctl/git/age/python и т.п.). | При подмене PATH можно запустить другой бинарник. Root/ops-скрипты и offline tools; установщики/юниты задают sanitized PATH; не из пользовательского Telegram-ввода. | Нет. | Installers start with PATH=/usr/sbin:/usr/bin:/sbin:/bin; service unit/root environment; tools are developer-only. | **ACCEPTABLE_WITH_DOCUMENTED_REASON** | Нет подтверждённой уязвимости; абсолютные пути — возможное defense-in-depth улучшение в будущем. | PASS — повторный Bandit 1.9.4 после исправлений Phase II; предупреждение проверено индивидуально, подавлений/nosec не добавлено. |
+| 134 | B310 (MEDIUM) | `bot_22_experimental.py:60` (Phase I, устранено) | `with urlopen(req, timeout=45) as response: result = json.load(response)` | Историческое предупреждение Phase I: синхронный вызов Telegram Bot API через raw `urllib.request.urlopen`. | Мог наследовать ambient proxy/redirect и не ограничивал размер ответа. | Только процесс службы; в Phase II заменено на `hardened_opener()`. | Нет: raw urlopen в текущем дереве отсутствует, ответ ограничен 4 MiB. | `ProxyHandler({})` + `NoRedirect`, bounded response, тесты f4; токен не логируется. | **DEFENSE_IN_DEPTH_IMPROVEMENT** | Исправлено в Phase II (`TJ-SEC-2026-022`): удалён raw urlopen, используется hardened opener с тестовым hook. | Историческое предупреждение устранено; включено для полноты 134 Phase I записей. | PASS — Bandit 1.9.4: B310 в bot_22_experimental.py отсутствует (3 вместо 4), nosec нет. |
 
 ## Сводка по правилам
 
@@ -159,4 +160,4 @@
 - `B607` (LOW): 22
 - `B608` (MEDIUM): 15
 
-Все 133 записи также доступны в машиночитаемом виде: [`SECURITY_PHASE2_BANDIT_TRIAGE.json`](SECURITY_PHASE2_BANDIT_TRIAGE.json).
+Все 134 записи (133 текущих предупреждения + 1 историческое устранённое B310 из Phase I) также доступны в машиночитаемом виде: [SECURITY_PHASE2_BANDIT_TRIAGE.json](SECURITY_PHASE2_BANDIT_TRIAGE.json).
