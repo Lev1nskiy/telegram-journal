@@ -25,10 +25,10 @@ if os.name == "nt":
 
 from voice_asr import VoiceConfig, FreeTierQuotaManager
 from voice_availability import (
-    ATTESTATION_EXPIRED, ATTESTATION_EXPIRING, ATTESTATION_REQUIRED,
-    ATTESTATION_TTL_SECONDS, AUTH_FAILED, AVAILABLE, DISABLED, MODEL_UNAVAILABLE,
-    PRIVACY_BLOCKED, PROVIDER_UNAVAILABLE, QUOTA_EXHAUSTED, RATE_LIMITED,
-    RECOVERING, attestation_notice_due, evaluate_voice_availability,
+    ATTESTATION_REQUIRED, AUTH_FAILED, AVAILABLE, CURRENT_ATTESTATION_POLICY,
+    DISABLED, MODEL_UNAVAILABLE, PRIVACY_BLOCKED, PROVIDER_UNAVAILABLE,
+    QUOTA_EXHAUSTED, RATE_LIMITED, RECOVERING, attestation_scope,
+    evaluate_voice_availability, expected_attestation_scope,
     operator_action, operator_explanation, public_availability,
 )
 from voice_runtime import VoiceRuntime
@@ -73,7 +73,7 @@ def confirm_env(folder: Path, now=BASE, **kwargs):
 
 
 # ---------------------------------------------------------------------------
-# Attestation lifecycle: 34 distinct cases
+# Attestation lifecycle: event-driven policy v2 (no calendar TTL)
 # ---------------------------------------------------------------------------
 ATTESTATION_CASES = []
 def _att(name):
@@ -83,22 +83,36 @@ def _att(name):
     return deco
 
 
-@_att("confirm_fresh_records_epoch_and_metadata")
+def _env_values(env):
+    return dict(line.split("=", 1) for line in env.read_text(encoding="utf-8").splitlines()
+                if "=" in line and not line.startswith("#"))
+
+
+@_att("confirm_records_policy_scope_and_no_calendar_expiry")
 def _(t):
     with tempfile.TemporaryDirectory() as d:
         result, env, meta = confirm_env(Path(d), now=BASE)
         t.assertEqual(result["status"], "UPDATED")
         t.assertEqual(result["verified_at"], BASE)
-        t.assertEqual(result["expires_at"], BASE + ATTESTATION_TTL_SECONDS)
+        t.assertEqual(result["policy_version"], CURRENT_ATTESTATION_POLICY)
+        t.assertEqual(result["scope"], attestation_scope("groq", "whisper-large-v3-turbo", "ru"))
+        t.assertNotIn("expires_at", result)
+        t.assertNotIn("ttl_days", result)
         data = json.loads(meta.read_text(encoding="utf-8"))
+        t.assertEqual(data["format"], 2)
+        t.assertEqual(data["policy_mode"], "event_driven_no_calendar_expiry")
         t.assertEqual(data["provider"], "groq")
         t.assertEqual(data["conditions"], {"free_tier": True, "zdr": True, "no_payment_method": True})
+        t.assertNotIn("expires_at", data)
+        t.assertIn("review_triggers", data)
         if os.name != "nt":
             t.assertEqual(meta.stat().st_mode & 0o777, 0o600)
             t.assertEqual(env.stat().st_mode & 0o777, 0o600)
-        values = dict(line.split("=", 1) for line in env.read_text(encoding="utf-8").splitlines() if "=" in line and not line.startswith("#"))
+        values = _env_values(env)
         t.assertEqual(values["VOICE_FREE_TIER_VERIFIED_AT"], str(BASE))
         t.assertEqual(values["VOICE_ZDR_VERIFIED"], "1")
+        t.assertEqual(values["VOICE_ATTESTATION_POLICY"], str(CURRENT_ATTESTATION_POLICY))
+        t.assertEqual(values["VOICE_ATTESTATION_SCOPE"], result["scope"])
         t.assertEqual(values["GROQ_API_KEY"], KEY)
 
 
@@ -150,12 +164,12 @@ def _(t):
             attestation.confirm(env, meta, source="line1\nline2", free_tier=True, zdr=True, no_payment_method=True)
 
 
-@_att("confirm_rejects_wrong_ttl")
+@_att("confirm_rejects_legacy_fixed_ttl_parameter")
 def _(t):
     with tempfile.TemporaryDirectory() as d:
         env, meta = make_env(Path(d))
         with t.assertRaises(attestation.AttestationError):
-            attestation.confirm(env, meta, source="checked", ttl_days=30, free_tier=True, zdr=True, no_payment_method=True)
+            attestation.confirm(env, meta, source="checked", ttl_days=7, free_tier=True, zdr=True, no_payment_method=True)
 
 
 @_att("confirm_rejects_group_readable_env")
@@ -209,31 +223,29 @@ def _(t):
             attestation.confirm(env, meta, source="checked", free_tier=True, zdr=True, no_payment_method=True)
 
 
-@_att("confirm_is_idempotent_for_same_confirmation")
+@_att("confirm_rejects_unsupported_language")
+def _(t):
+    with tempfile.TemporaryDirectory() as d:
+        env, meta = make_env(Path(d))
+        env.write_text(env.read_text(encoding="utf-8").replace("VOICE_ASR_LANGUAGE=ru", "VOICE_ASR_LANGUAGE=en"), encoding="utf-8")
+        with t.assertRaises(attestation.AttestationError):
+            attestation.confirm(env, meta, source="checked", free_tier=True, zdr=True, no_payment_method=True)
+
+
+@_att("confirm_is_idempotent_without_ttl_after_many_days")
 def _(t):
     with tempfile.TemporaryDirectory() as d:
         result, env, meta = confirm_env(Path(d), now=BASE)
         original_env = env.read_bytes()
         original_meta = meta.read_bytes()
-        again = attestation.confirm(env, meta, source=result["source"], now=BASE + 60,
+        again = attestation.confirm(env, meta, source=result["source"], now=BASE + 60 * 86400,
                                     free_tier=True, zdr=True, no_payment_method=True)
         t.assertEqual(again["status"], "UNCHANGED")
         t.assertEqual(env.read_bytes(), original_env)
         t.assertEqual(meta.read_bytes(), original_meta)
 
 
-@_att("confirm_updates_expired_attestation")
-def _(t):
-    with tempfile.TemporaryDirectory() as d:
-        result, env, meta = confirm_env(Path(d), now=BASE)
-        later = BASE + 8 * 86400
-        again = attestation.confirm(env, meta, source=result["source"], now=later,
-                                    free_tier=True, zdr=True, no_payment_method=True)
-        t.assertEqual(again["status"], "UPDATED")
-        t.assertEqual(again["verified_at"], later)
-
-
-@_att("confirm_force_refreshes_fresh_attestation")
+@_att("confirm_force_refreshes_current_attestation")
 def _(t):
     with tempfile.TemporaryDirectory() as d:
         result, env, meta = confirm_env(Path(d), now=BASE)
@@ -241,6 +253,18 @@ def _(t):
                                     free_tier=True, zdr=True, no_payment_method=True, force=True)
         t.assertEqual(again["status"], "UPDATED")
         t.assertEqual(again["verified_at"], BASE + 120)
+
+
+@_att("confirm_new_source_records_new_owner_confirmation")
+def _(t):
+    with tempfile.TemporaryDirectory() as d:
+        result, env, meta = confirm_env(Path(d), now=BASE)
+        again = attestation.confirm(env, meta, source="console.groq.com rechecked after event", now=BASE + 86400,
+                                    free_tier=True, zdr=True, no_payment_method=True)
+        t.assertEqual(again["status"], "UPDATED")
+        t.assertEqual(again["verified_at"], BASE + 86400)
+        t.assertEqual(json.loads(meta.read_text(encoding="utf-8"))["source"],
+                      "console.groq.com rechecked after event")
 
 
 @_att("confirm_preserves_unrelated_env_comments_and_limits")
@@ -251,9 +275,7 @@ def _(t):
         attestation.confirm(env, meta, source="checked", now=BASE, free_tier=True, zdr=True, no_payment_method=True)
         text = env.read_text(encoding="utf-8")
         for line in original.splitlines():
-            if line.startswith(("VOICE_ENABLED", "GROQ_API_KEY", "VOICE_ASR_", "VOICE_FREE", "VOICE_ZDR")):
-                if line.startswith(("VOICE_FREE", "VOICE_ZDR")):
-                    continue
+            if line.startswith(("VOICE_ENABLED", "GROQ_API_KEY", "VOICE_ASR_")):
                 t.assertIn(line, text)
 
 
@@ -261,13 +283,13 @@ def _(t):
 def _(t):
     with tempfile.TemporaryDirectory() as d:
         result, env, meta = confirm_env(Path(d), now=BASE)
-        values = dict(l.split("=", 1) for l in env.read_text(encoding="utf-8").splitlines() if "=" in l)
+        values = _env_values(env)
         t.assertEqual(values["GROQ_API_KEY"], KEY)
         t.assertNotIn(KEY, json.dumps(result))
         t.assertFalse(result["secret_printed"])
 
 
-@_att("confirm_updates_comment_free_env_missing_attestation_lines")
+@_att("confirm_updates_env_missing_attestation_lines")
 def _(t):
     with tempfile.TemporaryDirectory() as d:
         env = Path(d) / "voice.env"
@@ -276,39 +298,45 @@ def _(t):
         result = attestation.confirm(env, Path(d) / "meta.json", source="checked", now=BASE,
                                      free_tier=True, zdr=True, no_payment_method=True)
         t.assertEqual(result["status"], "UPDATED")
-        t.assertIn("VOICE_FREE_TIER_VERIFIED_AT=" + str(BASE), env.read_text(encoding="utf-8"))
+        text = env.read_text(encoding="utf-8")
+        t.assertIn("VOICE_FREE_TIER_VERIFIED_AT=" + str(BASE), text)
+        t.assertIn("VOICE_ATTESTATION_POLICY=" + str(CURRENT_ATTESTATION_POLICY), text)
+        t.assertIn("VOICE_ATTESTATION_SCOPE=" + result["scope"], text)
 
 
-@_att("status_fresh_reports_available_and_metadata")
+@_att("status_current_confirmation_available_without_expiry")
 def _(t):
     with tempfile.TemporaryDirectory() as d:
         _result, env, meta = confirm_env(Path(d), now=BASE)
         status = attestation.status(env, meta, now=BASE + 60)
         t.assertEqual(status["state"], AVAILABLE)
         t.assertTrue(status["ready"])
-        t.assertTrue(status["key_present"])
+        t.assertEqual(status["policy_version"], str(CURRENT_ATTESTATION_POLICY))
+        t.assertTrue(status["scope_present"])
+        t.assertIsNone(status["expires_at"])
         t.assertEqual(status["meta"]["confirmed_by"], "owner")
+        t.assertEqual(status["meta"]["policy_mode"], "event_driven_no_calendar_expiry")
         t.assertNotIn(KEY, json.dumps(status))
 
 
-@_att("status_expiring_reports_remaining")
+@_att("status_after_8_days_remains_available_without_manual_renewal")
 def _(t):
     with tempfile.TemporaryDirectory() as d:
         _result, env, meta = confirm_env(Path(d), now=BASE)
-        status = attestation.status(env, meta, now=BASE + ATTESTATION_TTL_SECONDS - 3600)
-        t.assertEqual(status["state"], ATTESTATION_EXPIRING)
+        status = attestation.status(env, meta, now=BASE + 8 * 86400)
+        t.assertEqual(status["state"], AVAILABLE)
         t.assertTrue(status["ready"])
-        t.assertEqual(status["remaining_seconds"], 3600)
+        t.assertIsNone(status["expires_at"])
+        t.assertIsNone(status["remaining_seconds"])
 
 
-@_att("status_expired_reports_required_action")
+@_att("status_after_year_remains_available")
 def _(t):
     with tempfile.TemporaryDirectory() as d:
         _result, env, meta = confirm_env(Path(d), now=BASE)
-        status = attestation.status(env, meta, now=BASE + ATTESTATION_TTL_SECONDS + 1)
-        t.assertEqual(status["state"], ATTESTATION_EXPIRED)
-        t.assertFalse(status["ready"])
-        t.assertIn("подтверждени", status["action"].lower())
+        status = attestation.status(env, meta, now=BASE + 365 * 86400)
+        t.assertEqual(status["state"], AVAILABLE)
+        t.assertTrue(status["ready"])
 
 
 @_att("status_missing_attestation_is_required")
@@ -318,6 +346,44 @@ def _(t):
         status = attestation.status(env, meta, now=BASE)
         t.assertEqual(status["state"], ATTESTATION_REQUIRED)
         t.assertFalse(status["ready"])
+
+
+@_att("status_legacy_policy_missing_requires_one_time_review")
+def _(t):
+    with tempfile.TemporaryDirectory() as d:
+        env, meta = make_env(Path(d))
+        env.write_text(env.read_text(encoding="utf-8").replace("VOICE_FREE_TIER_VERIFIED_AT=0", "VOICE_FREE_TIER_VERIFIED_AT=" + str(BASE)).replace("VOICE_ZDR_VERIFIED=0", "VOICE_ZDR_VERIFIED=1"), encoding="utf-8")
+        status = attestation.status(env, meta, now=BASE + 60)
+        t.assertEqual(status["state"], ATTESTATION_REQUIRED)
+        t.assertEqual(status["reason"], "ATTESTATION_POLICY_REVIEW_REQUIRED")
+        t.assertEqual(status["legacy_reason"], "FREE_TIER_AND_ZDR_CHECK_REQUIRED")
+
+
+@_att("status_legacy_policy_one_requires_review")
+def _(t):
+    with tempfile.TemporaryDirectory() as d:
+        env, meta = make_env(Path(d))
+        env.write_text(env.read_text(encoding="utf-8").replace("VOICE_FREE_TIER_VERIFIED_AT=0", "VOICE_FREE_TIER_VERIFIED_AT=" + str(BASE)).replace("VOICE_ZDR_VERIFIED=0", "VOICE_ZDR_VERIFIED=1") + "VOICE_ATTESTATION_POLICY=1\n", encoding="utf-8")
+        status = attestation.status(env, meta, now=BASE + 60)
+        t.assertEqual((status["state"], status["reason"]), (ATTESTATION_REQUIRED, "ATTESTATION_POLICY_REVIEW_REQUIRED"))
+
+
+@_att("status_model_change_after_confirmation_requires_review")
+def _(t):
+    with tempfile.TemporaryDirectory() as d:
+        _result, env, meta = confirm_env(Path(d), now=BASE)
+        env.write_text(env.read_text(encoding="utf-8").replace("VOICE_ASR_MODEL=whisper-large-v3-turbo", "VOICE_ASR_MODEL=whisper-large-v3"), encoding="utf-8")
+        status = attestation.status(env, meta, now=BASE + 60)
+        t.assertEqual((status["state"], status["reason"]), (ATTESTATION_REQUIRED, "ATTESTATION_SCOPE_CHANGED"))
+
+
+@_att("status_scope_tamper_requires_review")
+def _(t):
+    with tempfile.TemporaryDirectory() as d:
+        result, env, meta = confirm_env(Path(d), now=BASE)
+        env.write_text(env.read_text(encoding="utf-8").replace(result["scope"], "0" * 32), encoding="utf-8")
+        status = attestation.status(env, meta, now=BASE + 60)
+        t.assertEqual((status["state"], status["reason"]), (ATTESTATION_REQUIRED, "ATTESTATION_SCOPE_CHANGED"))
 
 
 @_att("status_missing_key_never_claims_available")
@@ -340,63 +406,37 @@ def _(t):
         t.assertFalse(status["ready"])
 
 
-@_att("notice_rank_7d_at_fresh_confirmation")
+@_att("status_zdr_disabled_after_confirmation_privacy_blocked")
 def _(t):
-    rank, key, remaining = attestation_notice_due(BASE, BASE + 10)
-    t.assertEqual((rank, key), (1, "expires_in_7d"))
-    t.assertGreater(remaining, 6 * 86400)
+    with tempfile.TemporaryDirectory() as d:
+        _result, env, meta = confirm_env(Path(d), now=BASE)
+        env.write_text(env.read_text(encoding="utf-8").replace("VOICE_ZDR_VERIFIED=1", "VOICE_ZDR_VERIFIED=0"), encoding="utf-8")
+        status = attestation.status(env, meta, now=BASE + 60)
+        t.assertEqual((status["state"], status["reason"]), (PRIVACY_BLOCKED, "ZDR_NOT_VERIFIED"))
 
 
-@_att("notice_rank_3d")
+@_att("status_future_timestamp_privacy_blocked")
 def _(t):
-    rank, key, remaining = attestation_notice_due(BASE, BASE + ATTESTATION_TTL_SECONDS - 2 * 86400)
-    t.assertEqual((rank, key), (2, "expires_in_3d"))
-
-
-@_att("notice_rank_24h")
-def _(t):
-    rank, key, remaining = attestation_notice_due(BASE, BASE + ATTESTATION_TTL_SECONDS - 3600)
-    t.assertEqual((rank, key), (3, "expires_in_24h"))
-
-
-@_att("notice_rank_expired")
-def _(t):
-    rank, key, remaining = attestation_notice_due(BASE, BASE + ATTESTATION_TTL_SECONDS + 1)
-    t.assertEqual((rank, key), (4, "expired"))
-    t.assertLessEqual(remaining, 0)
-
-
-@_att("notice_dedupe_returns_none_when_already_sent")
-def _(t):
-    t.assertEqual(attestation_notice_due(BASE, BASE + 1, last_rank=3)[0], 0)
-    t.assertEqual(attestation_notice_due(BASE, BASE + 1, last_rank=1)[0], 0)
-
-
-@_att("notice_missing_timestamp_returns_no_warning")
-def _(t):
-    for value in (0, None, -1, "bad"):
-        t.assertEqual(attestation_notice_due(value, BASE)[0], 0)
-
-
-@_att("confirm_after_expiry_resets_notice_progress_with_new_timestamp")
-def _(t):
-    rank1, _, _ = attestation_notice_due(BASE, BASE + 10)
-    later = BASE + 7 * 86400 + 1
-    rank2, key2, _ = attestation_notice_due(later, later + 10)
-    t.assertEqual((rank2, key2), (1, "expires_in_7d"))
-    t.assertNotEqual(later, BASE)
+    with tempfile.TemporaryDirectory() as d:
+        env, meta = make_env(Path(d))
+        env.write_text(env.read_text(encoding="utf-8").replace("VOICE_FREE_TIER_VERIFIED_AT=0", "VOICE_FREE_TIER_VERIFIED_AT=" + str(BASE + 1000)).replace("VOICE_ZDR_VERIFIED=0", "VOICE_ZDR_VERIFIED=1") + "VOICE_ATTESTATION_POLICY=2\n", encoding="utf-8")
+        status = attestation.status(env, meta, now=BASE)
+        t.assertEqual((status["state"], status["reason"]), (PRIVACY_BLOCKED, "ATTESTATION_IN_FUTURE"))
 
 
 @_att("metadata_roundtrip_contains_no_secret")
 def _(t):
     with tempfile.TemporaryDirectory() as d:
-        _result, env, meta = confirm_env(Path(d), now=BASE)
+        result, env, meta = confirm_env(Path(d), now=BASE)
         raw = meta.read_text(encoding="utf-8")
         t.assertNotIn(KEY, raw)
         data = json.loads(raw)
-        t.assertEqual(data["ttl_days"], 7)
+        t.assertEqual(data["format"], 2)
         t.assertTrue(data["not_a_provider_billing_api"])
-        t.assertEqual(len(data["policy_urls"]), 4)
+        t.assertEqual(len(data["policy_urls"]), 5)
+        t.assertFalse(data["provider_checks"]["zdr_and_billing_api_available"])
+        t.assertEqual(data["scope_components"]["free_limits"]["requests_day"], 100)
+        t.assertEqual(data["scope"], result["scope"])
 
 
 @_att("cli_status_rejects_unreadable_env_without_traceback")
@@ -412,12 +452,28 @@ def _(t):
             t.assertEqual(attestation.main(["status", "--env", str(env), "--meta", str(meta)]), 2)
 
 
-@_att("confirm_rejects_future_confirmation_timestamp_parameters_only_by_now")
+@_att("confirm_rejects_non_positive_now")
 def _(t):
     with tempfile.TemporaryDirectory() as d:
         env, meta = make_env(Path(d))
         with t.assertRaises(attestation.AttestationError):
             attestation.confirm(env, meta, source="checked", now=-1, free_tier=True, zdr=True, no_payment_method=True)
+
+
+@_att("scope_is_stable_across_legacy_raw_limit_values")
+def _(t):
+    a = cfg(requests_minute=18, requests_day=1800, hourly_audio_limit=6480, daily_audio_limit=25920)
+    b = cfg()
+    t.assertEqual(expected_attestation_scope(a), expected_attestation_scope(b))
+    t.assertEqual(expected_attestation_scope(a), attestation_scope("groq", "whisper-large-v3-turbo", "ru"))
+
+
+@_att("scope_changes_with_model_language_or_policy_version")
+def _(t):
+    base = attestation_scope("groq", "whisper-large-v3-turbo", "ru", 2)
+    t.assertNotEqual(base, attestation_scope("groq", "whisper-large-v3", "ru", 2))
+    t.assertNotEqual(base, attestation_scope("groq", "whisper-large-v3-turbo", "en", 2))
+    t.assertNotEqual(base, attestation_scope("groq", "whisper-large-v3-turbo", "ru", 3))
 
 
 # Build the TestCase with one distinct method per lifecycle case.
@@ -448,26 +504,53 @@ def _(t):
     t.assertTrue(av.ready and av.attestation_fresh and not av.degraded)
 
 
-@_av("expiring_within_72h_is_still_operational")
+@_av("long_lived_confirmation_remains_available_after_30_days")
 def _(t):
-    av = evaluate_voice_availability(cfg(), KEY, BASE + ATTESTATION_TTL_SECONDS - 3 * 86400)
-    t.assertEqual(av.state, ATTESTATION_EXPIRING)
+    av = evaluate_voice_availability(cfg(), KEY, BASE + 30 * 86400)
+    t.assertEqual(av.state, AVAILABLE)
     t.assertTrue(av.ready and av.attestation_fresh and not av.degraded)
-    t.assertEqual(av.remaining_seconds, 3 * 86400)
+    t.assertIsNone(av.expires_at)
+    t.assertIsNone(av.remaining_seconds)
 
 
-@_av("expired_after_7d_blocks_with_legacy_code")
+@_av("long_lived_confirmation_remains_available_after_year")
 def _(t):
-    av = evaluate_voice_availability(cfg(), KEY, BASE + ATTESTATION_TTL_SECONDS)
-    t.assertEqual((av.state, av.legacy_reason, av.ready), (ATTESTATION_EXPIRED, "FREE_TIER_AND_ZDR_CHECK_REQUIRED", False))
-
-
-@_av("at_exact_expiry_boundary_is_expired")
-def _(t):
-    av = evaluate_voice_availability(cfg(), KEY, BASE + ATTESTATION_TTL_SECONDS - 1)
+    av = evaluate_voice_availability(cfg(), KEY, BASE + 365 * 86400)
+    t.assertEqual(av.state, AVAILABLE)
     t.assertTrue(av.ready)
-    av2 = evaluate_voice_availability(cfg(), KEY, BASE + ATTESTATION_TTL_SECONDS)
-    t.assertFalse(av2.ready)
+
+
+@_av("legacy_policy_requires_one_time_review")
+def _(t):
+    for policy in (0, 1):
+        av = evaluate_voice_availability(cfg(attestation_policy=policy), KEY, BASE + 1)
+        t.assertEqual((av.state, av.reason, av.legacy_reason, av.ready),
+                      (ATTESTATION_REQUIRED, "ATTESTATION_POLICY_REVIEW_REQUIRED", "FREE_TIER_AND_ZDR_CHECK_REQUIRED", False))
+
+
+@_av("changed_model_scope_requires_review")
+def _(t):
+    stale_scope = attestation_scope("groq", "whisper-large-v3", "ru")
+    av = evaluate_voice_availability(cfg(attestation_scope=stale_scope), KEY, BASE + 1)
+    t.assertEqual((av.state, av.reason, av.legacy_reason, av.ready),
+                  (ATTESTATION_REQUIRED, "ATTESTATION_SCOPE_CHANGED", "FREE_TIER_AND_ZDR_CHECK_REQUIRED", False))
+
+
+@_av("matching_scope_is_available")
+def _(t):
+    scope = attestation_scope("groq", "whisper-large-v3-turbo", "ru")
+    av = evaluate_voice_availability(cfg(attestation_scope=scope), KEY, BASE + 1)
+    t.assertEqual(av.state, AVAILABLE)
+    t.assertTrue(av.ready)
+
+
+@_av("legacy_raw_limits_do_not_invalidate_scope")
+def _(t):
+    scope = attestation_scope("groq", "whisper-large-v3-turbo", "ru")
+    av = evaluate_voice_availability(cfg(attestation_scope=scope, requests_minute=18, requests_day=1800,
+                                          hourly_audio_limit=6480, daily_audio_limit=25920), KEY, BASE + 1)
+    t.assertEqual(av.state, AVAILABLE)
+    t.assertTrue(av.ready)
 
 
 @_av("missing_verified_at_is_attestation_required")
@@ -602,7 +685,7 @@ def _(t):
     explanations = [
         operator_explanation(evaluate_voice_availability(cfg(), KEY, BASE + 1)),
         operator_explanation(evaluate_voice_availability(cfg(verified_at=0), KEY, BASE + 1)),
-        operator_explanation(evaluate_voice_availability(cfg(verified_at=BASE - 8 * 86400), KEY, BASE + 1)),
+        operator_explanation(evaluate_voice_availability(cfg(attestation_policy=1), KEY, BASE + 1)),
     ]
     t.assertTrue(any("доступ" in text.lower() for text in explanations))
     t.assertTrue(any("временно недоступен" in text.lower() for text in explanations))

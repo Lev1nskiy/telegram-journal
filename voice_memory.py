@@ -73,8 +73,12 @@ class VoiceProfile:
         )
         claims = ", ".join(k + ": " + str(v) for k, v in sorted(counts.items())) or "нет"
         details = []
-        if av.expires_at:
-            details.append("Подтверждение действует до: " + format_timestamp_utc(av.expires_at) + ".")
+        if av.verified_at:
+            details.append(
+                "Подтверждение условий Groq зарегистрировано: "
+                + format_timestamp_utc(av.verified_at)
+                + "; срок действия не ограничен, повторное подтверждение — при изменении настроек или условий провайдера."
+            )
         local = self.store.memory.diagnostics(owner) if getattr(self.store, "memory", None) else {}
         accepted = sum(v for k, v in local.items() if k.startswith("voice_enqueued"))
         rejected = sum(v for k, v in local.items() if k.startswith("voice_rejected"))
@@ -219,7 +223,6 @@ class VoiceProfile:
             self.store.memory.diag_increment(owner, "voice_rejected_epoch", 1, now)
             return  # New live admission only; never sweep archived audio.
         import os
-        from voice_availability import AVAILABLE, ATTESTATION_EXPIRING
 
         av = self.config.availability(os.environ.get("GROQ_API_KEY", ""), now)
         if not av.ready:

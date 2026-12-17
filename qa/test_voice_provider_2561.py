@@ -115,7 +115,8 @@ add("oversized_response_rejected", status(200, body=b"x" * 1_000_001), code="INV
 add("empty_audio_rejected_before_network", status(200, json_body=GOOD_JSON), code="FILE_SIZE", state="REJECTED", audio=b"")
 add("oversized_audio_rejected_before_network", status(200, json_body=GOOD_JSON), code="FILE_SIZE", state="REJECTED", audio=b"OggS" + b"x" * (config().max_file_size + 1))
 add("disabled_config_blocks_before_network", status(200, json_body=GOOD_JSON), code="DISABLED", state="DISABLED", cfg=config(enabled=False))
-add("expired_attestation_blocks_before_network", status(200, json_body=GOOD_JSON), code="FREE_TIER_AND_ZDR_CHECK_REQUIRED", state="ATTESTATION_EXPIRED", cfg=config(verified_at=BASE - 8 * 86400))
+add("legacy_policy_attestation_blocks_before_network", status(200, json_body=GOOD_JSON), code="FREE_TIER_AND_ZDR_CHECK_REQUIRED", state="ATTESTATION_REQUIRED", cfg=config(attestation_policy=1))
+add("changed_scope_blocks_before_network", status(200, json_body=GOOD_JSON), code="FREE_TIER_AND_ZDR_CHECK_REQUIRED", state="ATTESTATION_REQUIRED", cfg=config(attestation_scope="0" * 32))
 add("future_attestation_blocks_before_network", status(200, json_body=GOOD_JSON), code="FREE_TIER_AND_ZDR_CHECK_REQUIRED", state="PRIVACY_BLOCKED", cfg=config(verified_at=BASE + 1000))
 add("zdr_false_blocks_before_network", status(200, json_body=GOOD_JSON), code="FREE_TIER_AND_ZDR_CHECK_REQUIRED", state="PRIVACY_BLOCKED", cfg=config(zdr_verified=False))
 add("missing_key_blocks_before_network", status(200, json_body=GOOD_JSON), code="MISSING_KEY", state="AUTH_FAILED", key="")
@@ -181,6 +182,67 @@ class VoiceProvider2561Test(unittest.IsolatedAsyncioTestCase):
         for forbidden in (b'name="url"', b'name="prompt"', b'business_connection_id',
                           b"chat_id", b"bot-token", b"message_id", KEY.encode()):
             self.assertNotIn(forbidden, body)
+
+    async def test_list_models_uses_official_supported_endpoint(self):
+        seen = {}
+
+        def handler(request):
+            seen["url"] = str(request.url)
+            seen["method"] = request.method
+            seen["auth"] = request.headers.get("authorization", "")
+            return httpx.Response(200, json={"object": "list", "data": [
+                {"id": "whisper-large-v3-turbo", "active": True},
+                {"id": "whisper-large-v3", "active": True},
+                {"id": "retired-model", "active": False},
+            ]})
+
+        provider = GroqASRProvider(KEY, config(), transport=httpx.MockTransport(handler))
+        self.addAsyncCleanup(provider.close)
+        ids = await provider.list_models()
+        self.assertEqual(ids, ["whisper-large-v3", "whisper-large-v3-turbo"])
+        self.assertEqual(seen["url"], "https://api.groq.com/openai/v1/models")
+        self.assertEqual(seen["method"], "GET")
+        self.assertIn("Bearer " + KEY, seen["auth"])
+
+    async def test_list_models_auth_and_rate_errors_are_classified_safely(self):
+        for status_code, code, state in (
+            (401, "CREDENTIALS", "AUTH_FAILED"),
+            (403, "CREDENTIALS", "AUTH_FAILED"),
+            (429, "QUOTA", "RATE_LIMITED"),
+            (503, "MODELS_UNAVAILABLE", "PROVIDER_UNAVAILABLE"),
+        ):
+            def handler(request, status_code=status_code):
+                return httpx.Response(status_code, json={"error": {"message": "PRIVATE " + KEY}})
+            provider = GroqASRProvider(KEY, config(), transport=httpx.MockTransport(handler))
+            self.addAsyncCleanup(provider.close)
+            with self.assertRaises(ASRError) as raised:
+                await provider.list_models()
+            self.assertEqual((raised.exception.code, raised.exception.state), (code, state))
+            self.assertNotIn(KEY, str(raised.exception))
+
+    async def test_long_lived_current_policy_attestation_is_not_expired(self):
+        provider = GroqASRProvider(
+            KEY, config(verified_at=BASE - 30 * 86400),
+            transport=httpx.MockTransport(lambda request: httpx.Response(200, json=GOOD_JSON)),
+        )
+        self.addAsyncCleanup(provider.close)
+        self.assertEqual(await provider.transcribe(AUDIO), GOOD_JSON)
+
+    async def test_rate_limit_headers_captured_without_secrets(self):
+        def handler(request):
+            return httpx.Response(200, json=GOOD_JSON, headers={
+                "x-ratelimit-limit-requests": "100",
+                "x-ratelimit-remaining-requests": "99",
+                "x-ratelimit-reset-requests": "1m2s",
+                "x-private-provider-debug": "PRIVATE " + KEY,
+            })
+        provider = GroqASRProvider(KEY, config(), transport=httpx.MockTransport(handler))
+        self.addAsyncCleanup(provider.close)
+        await provider.transcribe(AUDIO)
+        self.assertEqual(provider.last_rate_limit, {
+            "limit_requests": 100, "remaining_requests": 99, "reset_requests": "1m2s",
+        })
+        self.assertNotIn(KEY, json.dumps(provider.last_rate_limit))
 
 
 for index, case in enumerate(PROVIDER_CASES, 1):

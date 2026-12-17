@@ -59,14 +59,14 @@ def manifest(root):
         raise ValueError('Неполный релиз 2.5.6')
     if rc2561 and not {
         'reminders_engine.py','reminders_llm.py','reminders_shadow.py',
-        'ops/migrate_256.py','ops/migrate_2561.py','ops/voice_attestation.py',
+        'ops/migrate_256.py','ops/migrate_2561.py','ops/voice_attestation.py','ops/voice_real_qa.py',
         'voice_asr.py','voice_runtime.py','voice_memory.py','voice_availability.py',
         'qa/test_voice_attestation_2561.py','qa/test_voice_provider_2561.py',
         'qa/test_voice_queue_2561.py','qa/test_voice_reminders_2561.py',
         'qa/test_voice_privacy_notify_2561.py','qa/test_voice_runtime_resilience_2561.py',
         'qa/test_task_manager_consistency_2561.py',
         'docs/RELEASE_2561.md','docs/QA_2561.md','docs/LIVE_QA_2561.md',
-        'docs/VOICE_ROOT_CAUSE_2561.md','docs/VOICE_ARCHITECTURE_2561.md',
+        'docs/ATTESTATION_AUDIT_2561.md','docs/VOICE_ROOT_CAUSE_2561.md','docs/VOICE_ARCHITECTURE_2561.md',
         'docs/VOICE_PROVIDER_POLICY_2561.md','docs/VOICE_REAL_PROVIDER_QA_2561.md',
         'docs/VOICE_RECOVERY_GUIDE.md','ops/voice.env.example',
         'ops/baseline_2_5_2.sha256','qa/deployment_smoke_catalog.json',

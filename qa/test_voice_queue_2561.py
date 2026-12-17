@@ -122,12 +122,20 @@ def _(t):
     t.assertGreaterEqual(t.diagnostics().get("voice_rejected_unavailable", 0), 1)
 
 
-@queue_case("expired_attestation_rejected_and_counted")
+@queue_case("legacy_policy_attestation_rejected_and_counted")
 def _(t):
-    t.prepare_voice(verified_at=t.now - 8 * 86400)
+    t.prepare_voice(attestation_policy=1)
     t.voice_event()
     t.assertEqual(t.job_rows(), [])
-    t.assertEqual(t.diagnostics().get("voice_rejected_unavailable", 0), 1)
+    t.assertGreaterEqual(t.diagnostics().get("voice_rejected_unavailable", 0), 1)
+
+
+@queue_case("long_lived_attestation_accepted_after_30_days")
+def _(t):
+    t.prepare_voice(verified_at=t.now - 30 * 86400)
+    with patch.dict(os.environ, {"GROQ_API_KEY": "fixture-placeholder"}):
+        t.voice_event()
+    t.assertGreaterEqual(len(t.job_rows()), 1)
 
 
 @queue_case("zdr_false_rejected_and_counted")

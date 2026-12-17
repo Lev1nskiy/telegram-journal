@@ -20,6 +20,7 @@ import time
 import httpx
 
 ENDPOINT = "https://api.groq.com/openai/v1/audio/transcriptions"
+MODELS_ENDPOINT = "https://api.groq.com/openai/v1/models"
 MODELS = ("whisper-large-v3-turbo", "whisper-large-v3")
 MAX_ATTEMPTS = 3
 
@@ -42,9 +43,16 @@ class VoiceConfig:
     job_ttl: int = 3600
     verified_at: int = 0
     zdr_verified: bool = False
+    # Event-driven attestation policy v2: no calendar TTL.  Direct programmatic
+    # configs default to the current policy; environment() defaults a missing
+    # VOICE_ATTESTATION_POLICY to legacy 0 so old env files require one-time
+    # confirmation by the owner through ops/voice_attestation.py.
+    attestation_policy: int = 2
+    attestation_scope: str = ""
 
     @classmethod
     def environment(cls):
+        from voice_availability import CURRENT_ATTESTATION_POLICY
         names = {
             "max_duration": "VOICE_MAX_DURATION",
             "max_file_size": "VOICE_MAX_FILE_SIZE",
@@ -68,6 +76,8 @@ class VoiceConfig:
                 model=os.environ.get("VOICE_ASR_MODEL", MODELS[0]),
                 language=os.environ.get("VOICE_ASR_LANGUAGE", "ru"),
                 zdr_verified=os.environ.get("VOICE_ZDR_VERIFIED") == "1",
+                attestation_policy=int(os.environ.get("VOICE_ATTESTATION_POLICY", "0")),
+                attestation_scope=str(os.environ.get("VOICE_ATTESTATION_SCOPE", ""))[:64],
             )
             c = cls(**vals)
             if not (
@@ -81,6 +91,7 @@ class VoiceConfig:
                 and 1 <= c.profile_queue <= 20
                 and 1 <= c.global_queue <= 200
                 and 60 <= c.job_ttl <= 3600
+                and 0 <= c.attestation_policy <= CURRENT_ATTESTATION_POLICY
             ):
                 return cls()
             return c
@@ -229,12 +240,84 @@ def _classify_429(headers, info, retry_after):
 class GroqASRProvider:
     def __init__(self, key, config, transport=None):
         self._key, self.config = key, config
+        self.last_rate_limit = {}
         self.client = httpx.AsyncClient(
             timeout=httpx.Timeout(connect=5, read=45, write=30, pool=5),
             trust_env=False,
             follow_redirects=False,
             transport=transport,
         )
+
+    @staticmethod
+    def _rate_limit_info(headers):
+        """Capture only documented numeric Groq rate-limit headers."""
+        result = {}
+        for key, header in (
+            ("limit_requests", "x-ratelimit-limit-requests"),
+            ("remaining_requests", "x-ratelimit-remaining-requests"),
+            ("reset_requests", "x-ratelimit-reset-requests"),
+        ):
+            value = headers.get(header) if headers is not None else None
+            if value is None:
+                continue
+            if key == "reset_requests":
+                text = str(value).strip()
+                if text and len(text) <= 40:
+                    result[key] = text
+                continue
+            try:
+                number = int(str(value).strip())
+            except (TypeError, ValueError):
+                continue
+            if 0 <= number <= 10_000_000:
+                result[key] = number
+        return result
+
+    async def list_models(self):
+        """Supported official GET /openai/v1/models model/permission check."""
+        if not isinstance(self._key, str) or not self._key.strip():
+            raise ASRError("MISSING_KEY", state="AUTH_FAILED")
+        try:
+            async with (
+                asyncio.timeout(15),
+                self.client.stream(
+                    "GET", MODELS_ENDPOINT,
+                    headers={"Authorization": "Bearer " + self._key},
+                ) as r,
+            ):
+                status = r.status_code
+                if status in (401, 403):
+                    raise ASRError("CREDENTIALS", state="AUTH_FAILED")
+                if status == 429:
+                    delay = retry_delay(r.headers)
+                    info = await self._error_info(r)
+                    state = _classify_429(r.headers, info, delay)
+                    raise ASRError("QUOTA", delay, state=state, retry_after=delay)
+                if status != 200:
+                    raise ASRError("MODELS_UNAVAILABLE", 10, state="PROVIDER_UNAVAILABLE")
+                raw = bytearray()
+                async for part in r.aiter_bytes(16384):
+                    if len(raw) + len(part) > 512_000:
+                        raise ASRError("INVALID_RESPONSE", state="PROVIDER_UNAVAILABLE")
+                    raw.extend(part)
+                value = json.loads(raw)
+        except ASRError:
+            raise
+        except (httpx.TimeoutException, asyncio.TimeoutError):
+            raise ASRError("TIMEOUT", 15, state="PROVIDER_UNAVAILABLE") from None
+        except httpx.HTTPError:
+            raise ASRError("NETWORK", 15, state="PROVIDER_UNAVAILABLE") from None
+        except (ValueError, TypeError):
+            raise ASRError("INVALID_RESPONSE", state="PROVIDER_UNAVAILABLE") from None
+        data = value.get("data") if isinstance(value, dict) else None
+        if not isinstance(data, list):
+            raise ASRError("INVALID_RESPONSE", state="PROVIDER_UNAVAILABLE")
+        ids = []
+        for item in data:
+            if (isinstance(item, dict) and isinstance(item.get("id"), str)
+                    and item.get("active", True) is not False):
+                ids.append(item["id"][:100])
+        return sorted(set(ids))
 
     @staticmethod
     async def _error_info(response):
@@ -261,6 +344,7 @@ class GroqASRProvider:
         return info
 
     async def transcribe(self, audio):
+        self.last_rate_limit = {}
         availability = self.config.availability(self._key)
         if not availability.ready:
             raise ASRError(
@@ -315,6 +399,7 @@ class GroqASRProvider:
                     raise ASRError("REJECTED", state="REJECTED")
                 if status != 200:
                     raise ASRError("REJECTED", state="REJECTED")
+                self.last_rate_limit = self._rate_limit_info(r.headers)
                 raw = bytearray()
                 async for part in r.aiter_bytes(16384):
                     if len(raw) + len(part) > 1_000_000:

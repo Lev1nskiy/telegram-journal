@@ -26,6 +26,7 @@ if os.name == "nt":
     windows_import_compat()
 
 from voice_asr import ASRError, VoiceCircuitBreaker, VoiceConfig
+from voice_availability import CURRENT_ATTESTATION_POLICY, attestation_scope
 from voice_runtime import VoiceRuntime
 from ops import recovery_gate_2503
 
@@ -83,6 +84,8 @@ def make_voice_api_test():
                 "VOICE_ENABLED": "1",
                 "VOICE_ZDR_VERIFIED": "1",
                 "VOICE_FREE_TIER_VERIFIED_AT": str(now),
+                "VOICE_ATTESTATION_POLICY": str(CURRENT_ATTESTATION_POLICY),
+                "VOICE_ATTESTATION_SCOPE": attestation_scope("groq", "whisper-large-v3-turbo", "ru"),
             })
             self._env.start()
 
@@ -165,10 +168,12 @@ def make_voice_api_test():
             self.runtime.heartbeat = time.time()
             return self.runtime.health()
 
-        # 1. Expired attestation: no queue, text works, core health healthy, voice degraded.
+        # 1. Legacy attestation policy: no queue, text works, core health healthy, voice degraded.
         async def test_RR01_expired_attestation_does_not_block_core_or_archive(self):
-            config = cfg(verified_at=int(time.time()) - 8 * 86400)
-            with patch.dict(os.environ, {"VOICE_FREE_TIER_VERIFIED_AT": str(config.verified_at)}):
+            config = cfg(attestation_policy=0)
+            with patch.dict(os.environ, {
+                "VOICE_ATTESTATION_POLICY": "0", "VOICE_ATTESTATION_SCOPE": "",
+            }):
                 await self.prepare_account(config=config)
                 await self.enqueue_voice()
             states = await self.runtime.work(11, lambda a: a.store.db.execute("SELECT count(*) FROM jv_jobs").fetchone()[0])
@@ -592,6 +597,68 @@ class VoiceRuntimeResilienceSyncTest(unittest.TestCase):
         v.quota.close()
         self._voices.remove(v)
         self.assertTrue(True)
+
+    def test_RR35_long_lived_confirmation_remains_available(self):
+        v, _ = self.voice(config=cfg(verified_at=int(time.time()) - 30 * 86400))
+        snap = v.snapshot()
+        self.assertEqual(snap["availability"], "AVAILABLE")
+        self.assertTrue(snap["ready"])
+        self.assertIsNone(snap["expires_at"])
+        self.assertTrue(snap["scope_bound"] is False or isinstance(snap["scope_bound"], bool))
+
+    def test_RR36_legacy_policy_shows_review_required_without_expiry(self):
+        v, _ = self.voice(config=cfg(attestation_policy=1))
+        snap = v.snapshot()
+        self.assertEqual(snap["availability"], "ATTESTATION_REQUIRED")
+        self.assertEqual(snap["reason"], "ATTESTATION_POLICY_REVIEW_REQUIRED")
+        self.assertFalse(snap["ready"])
+        self.assertIsNone(snap["expires_at"])
+
+    def test_RR37_scope_change_requires_review(self):
+        stale = attestation_scope("groq", "whisper-large-v3", "ru")
+        v, r = self.voice(config=cfg(attestation_scope=stale))
+        snap = v.snapshot()
+        self.assertEqual(snap["availability"], "ATTESTATION_REQUIRED")
+        self.assertEqual(snap["reason"], "ATTESTATION_SCOPE_CHANGED")
+        # Owner re-confirm with matching scope and newer timestamp restores.
+        v.config = cfg(attestation_scope=attestation_scope("groq", "whisper-large-v3-turbo", "ru"),
+                       verified_at=int(time.time()) + 5)
+        self.assertEqual(v.availability(time.time() + 20).state, "AVAILABLE")
+
+    def test_RR38_provider_limits_above_free_plan_trigger_review_latch(self):
+        v, r = self.voice()
+        v.provider.last_rate_limit = {"limit_requests": 1000, "remaining_requests": 999}
+        self.assertTrue(v._observe_provider_limits())
+        snap = v.snapshot()
+        self.assertEqual(snap["availability"], "ATTESTATION_REQUIRED")
+        self.assertEqual(snap["reason"], "PROVIDER_CONDITIONS_REVIEW_REQUIRED")
+        self.assertFalse(snap["ready"])
+        self.assertEqual(snap["provider_status"]["provider_review_reason"], "PROVIDER_LIMITS_CHANGED")
+        self.assertEqual(snap["provider_status"]["observed_rate_limit"]["limit_requests"], 1000)
+        # Restart keeps latch; owner re-confirmation with newer timestamp clears it.
+        v.quota.close()
+        self._voices.remove(v)
+        v2 = VoiceRuntime(r, provider=ProviderStub(), config=cfg())
+        v2.key = KEY
+        self.addCleanup(v2.quota.close)
+        self.assertEqual(v2.availability().reason, "PROVIDER_CONDITIONS_REVIEW_REQUIRED")
+        v2.config = cfg(verified_at=int(time.time()) + 10)
+        self.assertEqual(v2.availability(time.time() + 20).state, "AVAILABLE")
+        self.assertFalse(v2.provider_review_required)
+
+    def test_RR39_provider_free_limit_header_does_not_trigger_review(self):
+        v, _ = self.voice()
+        v.provider.last_rate_limit = {"limit_requests": 100, "remaining_requests": 100}
+        self.assertFalse(v._observe_provider_limits())
+        self.assertEqual(v.availability().state, "AVAILABLE")
+        self.assertEqual(v.observed_rate_limit["limit_requests"], 100)
+
+    def test_RR40_invalid_rate_limit_headers_are_ignored(self):
+        v, _ = self.voice()
+        v.provider.last_rate_limit = {"limit_requests": "bad", "remaining_requests": -1, "reset_requests": "x" * 100}
+        self.assertFalse(v._observe_provider_limits())
+        self.assertEqual(v.availability().state, "AVAILABLE")
+        self.assertEqual(v.observed_rate_limit, {})
 
 
 if __name__ == "__main__":

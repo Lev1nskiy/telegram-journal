@@ -7,6 +7,7 @@ healthy when Voice is degraded; Voice exposes its own subsystem status.
 import asyncio
 from collections import Counter, deque
 from dataclasses import replace
+import json
 import os
 import time
 
@@ -22,20 +23,18 @@ from voice_asr import (
     transcript_quality,
 )
 from voice_availability import (
-    ATTESTATION_EXPIRED,
-    ATTESTATION_EXPIRING,
     ATTESTATION_REQUIRED,
     AUTH_FAILED,
     AVAILABLE,
+    LEGACY_ATTESTATION,
     MODEL_UNAVAILABLE,
     PRIVACY_BLOCKED,
+    PROVIDER_FREE_LIMITS,
     PROVIDER_UNAVAILABLE,
     QUOTA_EXHAUSTED,
     RATE_LIMITED,
     READY,
     RECOVERING,
-    attestation_notice_due,
-    format_duration_ru,
     format_timestamp_utc,
     operator_action,
     operator_explanation,
@@ -73,7 +72,77 @@ class VoiceRuntime:
         self.last_error_code = self.quota.meta_get("last_error_code")
         self.rate_blocked_until = float(self.quota.blocked_until())
         self.last_notice_check = 0.0
+        self.provider_review_required = self.quota.meta_get("provider_review_required") == "1"
+        try:
+            self.provider_review_detected_at = float(self.quota.meta_get("provider_review_detected_at") or 0)
+        except (TypeError, ValueError):
+            self.provider_review_detected_at = 0.0
+        self.provider_review_reason = self.quota.meta_get("provider_review_reason") or ""
+        self.observed_rate_limit = {}
+        raw_limits = self.quota.meta_get("observed_rate_limit")
+        if raw_limits:
+            try:
+                parsed = json.loads(raw_limits)
+                if isinstance(parsed, dict):
+                    self.observed_rate_limit = parsed
+            except (TypeError, ValueError):
+                self.observed_rate_limit = {}
         self._load_persisted_counts()
+        self._sync_provider_review()
+
+    def _sync_provider_review(self):
+        """Owner re-confirmation after detection clears the event latch."""
+        if not self.provider_review_required:
+            return
+        verified = getattr(self.config, "verified_at", 0)
+        if isinstance(verified, (int, float)) and not isinstance(verified, bool) and verified > self.provider_review_detected_at:
+            self.provider_review_required = False
+            self.provider_review_reason = ""
+            self.quota.meta_set("provider_review_required", "0")
+            self.quota.meta_set("provider_review_reason", "")
+
+    @staticmethod
+    def _clean_rate_limit(rate):
+        clean = {}
+        if not isinstance(rate, dict):
+            return clean
+        for key in ("limit_requests", "remaining_requests"):
+            value = rate.get(key)
+            if isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 10_000_000:
+                clean[key] = value
+        reset = rate.get("reset_requests")
+        if isinstance(reset, str) and reset and len(reset) <= 40:
+            clean["reset_requests"] = reset
+        return clean
+
+    def _observe_provider_limits(self):
+        """Detect organization plan/limit changes from documented Groq headers.
+
+        x-ratelimit-limit-requests reports Requests Per Day.  If it exceeds
+        the published Free Plan cap, the organization conditions changed:
+        fail closed and require explicit owner re-confirmation (no paid use).
+        """
+        clean = self._clean_rate_limit(getattr(self.provider, "last_rate_limit", None))
+        if not clean:
+            return False
+        self.observed_rate_limit = clean
+        try:
+            self.quota.meta_set("observed_rate_limit", json.dumps(clean, sort_keys=True))
+        except Exception:
+            pass
+        limit = clean.get("limit_requests")
+        if isinstance(limit, int) and limit > PROVIDER_FREE_LIMITS["requests_day"]:
+            now = time.time()
+            self.provider_review_required = True
+            self.provider_review_detected_at = max(self.provider_review_detected_at, now)
+            self.provider_review_reason = "PROVIDER_LIMITS_CHANGED"
+            self.quota.meta_set("provider_review_required", "1")
+            self.quota.meta_set("provider_review_detected_at", str(self.provider_review_detected_at))
+            self.quota.meta_set("provider_review_reason", self.provider_review_reason)
+            self.quota.meta_set("provider_review_observed_limit", str(limit))
+            self._count("provider_review_events")
+            return True
+        return False
 
     # -- persistence helpers (no message text, identifiers or secrets) ----
     def _meta_float(self, name):
@@ -111,9 +180,10 @@ class VoiceRuntime:
         now = time.time() if now is None else float(now)
         base = self.config.availability(self.key, now)
         if not base.ready:
-            if base.state in (ATTESTATION_EXPIRED, ATTESTATION_REQUIRED, PRIVACY_BLOCKED):
+            if base.state in (ATTESTATION_REQUIRED, PRIVACY_BLOCKED):
                 self.rate_kind = None
             return base
+        self._sync_provider_review()
         if self.auth_failed or self.unavailable == "CREDENTIALS":
             return replace(
                 base,
@@ -133,6 +203,22 @@ class VoiceRuntime:
                 reason="MODEL_UNAVAILABLE",
                 legacy_reason="MODEL_UNAVAILABLE",
                 detail="Выбранная модель распознавания недоступна у провайдера.",
+                degraded=True,
+                subsystem_status="DEGRADED",
+            )
+        if self.provider_review_required:
+            observed = self.observed_rate_limit.get("limit_requests")
+            detail = "Провайдер сообщил об изменении условий или лимитов организации"
+            if isinstance(observed, int):
+                detail += f" (лимит запросов в сутки: {observed}, Free Plan: {PROVIDER_FREE_LIMITS['requests_day']})"
+            detail += "; требуется повторное подтверждение владельца."
+            return replace(
+                base,
+                state=ATTESTATION_REQUIRED,
+                ready=False,
+                reason="PROVIDER_CONDITIONS_REVIEW_REQUIRED",
+                legacy_reason=LEGACY_ATTESTATION,
+                detail=detail,
                 degraded=True,
                 subsystem_status="DEGRADED",
             )
@@ -286,6 +372,13 @@ class VoiceRuntime:
             self.quota.metric_add("latency_seconds_total", elapsed)
             self.quota.meta_set("last_success_at", str(self.last_success_at))
             del raw
+            self._observe_provider_limits()
+            if self.provider_review_required:
+                raise ASRError(
+                    "PROVIDER_CONDITIONS_REVIEW_REQUIRED",
+                    state=ATTESTATION_REQUIRED,
+                    detail="PROVIDER_CONDITIONS_REVIEW_REQUIRED",
+                )
             text, quality = transcript_quality(response, duration)
             if text is None:
                 raise ASRError(quality, state="REJECTED", detail=quality)
@@ -307,6 +400,10 @@ class VoiceRuntime:
                 self.model_unavailable = True
                 await self.work(
                     owner, lambda v: v.finish(key, "FAILED", "MODEL_UNAVAILABLE")
+                )
+            elif e.state == ATTESTATION_REQUIRED or e.code == "PROVIDER_CONDITIONS_REVIEW_REQUIRED":
+                await self.work(
+                    owner, lambda v, code=e.code: v.finish(key, "FAILED", code)
                 )
             elif e.code == "QUOTA":
                 self.rate_kind = e.state if e.state in (RATE_LIMITED, QUOTA_EXHAUSTED) else RATE_LIMITED
@@ -470,7 +567,9 @@ class VoiceRuntime:
             "expires_at": av.expires_at,
             "expires_at_utc": format_timestamp_utc(av.expires_at) if av.expires_at else None,
             "remaining_seconds": av.remaining_seconds,
-            "remaining_human": format_duration_ru(av.remaining_seconds),
+            "remaining_human": "не ограничен",
+            "attestation_policy": getattr(self.config, "attestation_policy", 0),
+            "scope_bound": bool(getattr(self.config, "attestation_scope", "")),
             "attestation_fresh": av.attestation_fresh,
             "degraded": av.degraded,
             "subsystem_status": av.subsystem_status,
@@ -490,6 +589,10 @@ class VoiceRuntime:
                 "last_success_at": self.last_success_at,
                 "last_error_at": self.last_error_at,
                 "last_error_code": self.last_error_code,
+                "observed_rate_limit": dict(self.observed_rate_limit),
+                "provider_review_required": self.provider_review_required,
+                "provider_review_reason": self.provider_review_reason or None,
+                "provider_review_detected_at": self.provider_review_detected_at or None,
                 "latency_seconds": self._latencies(),
                 "persisted_latency_seconds_total": persisted_metrics.get("latency_seconds_total"),
                 "persisted_latency_count": persisted_metrics.get("latency_count"),
@@ -525,8 +628,7 @@ class VoiceRuntime:
     def short_status_text(self):
         av = self.availability()
         if av.ready:
-            label = "доступны" if av.state == AVAILABLE else "работают, скоро истекает подтверждение"
-            return f"Голосовые: {label}."
+            return "Голосовые: доступны."
         return f"Голосовые: временно недоступны ({operator_explanation(av)})"
 
     def _notice_get(self, *args):
@@ -565,55 +667,14 @@ class VoiceRuntime:
             return False
         sent_any = False
         av = self.availability(now)
-        verified = getattr(self.config, "verified_at", 0)
-        if (
-            self.config.enabled
-            and av.state in (AVAILABLE, ATTESTATION_EXPIRING, ATTESTATION_EXPIRED)
-            and isinstance(verified, int)
-            and verified > 0
-        ):
-            # Missing/invalid/future timestamps use explicit state notices below.
-            last_rank = 0
-            try:
-                value = self._notice_get("voice_attestation_rank", primary, verified)
-                last_rank = int(value or 0)
-            except (TypeError, ValueError):
-                last_rank = 0
-            rank, key, remaining = attestation_notice_due(verified, now, last_rank=last_rank)
-            if rank:
-                expires = format_timestamp_utc(int(verified) + 7 * 86400)
-                if key == "expired":
-                    text = (
-                        "<b>Голосовой контур временно недоступен</b>\n"
-                        "Причина: истёк срок подтверждения условий обработки данных Groq.\n"
-                        f"Срок истёк: {expires}.\n"
-                        "Действие: необходимо обновить подтверждение условий Free tier, ZDR и "
-                        "отсутствия платного тарифа Groq. Основные функции Journal продолжают работать."
-                    )
-                    icon = "alert"
-                else:
-                    left = format_duration_ru(remaining)
-                    text = (
-                        "<b>Срок подтверждения голосовых скоро истекает</b>\n"
-                        f"Действует до: {expires} (осталось {left}).\n"
-                        "Чтобы голосовые не перестали работать, заранее проверьте условия Groq "
-                        "и обновите подтверждение по инструкции VOICE_RECOVERY_GUIDE.md."
-                    )
-                    icon = "warning"
-                if self._send_notice(text, icon=icon):
-                    self._notice_put(
-                        rank, "voice_attestation_rank", primary, verified,
-                        expires_at=int(now + 40 * 86400),
-                    )
-                    sent_any = True
-        # Explicit state notices for missing/invalid privacy config.
+        # Event-driven state notices: missing/legacy policy, changed scope or
+        # changed provider conditions.  There are no scheduled TTL reminders.
         if av.state in (ATTESTATION_REQUIRED, PRIVACY_BLOCKED):
             if not self._notice_get("voice_state_notice", primary, av.state, av.reason):
                 text = (
                     "<b>Голосовой контур временно недоступен</b>\n"
                     f"Причина: {av.detail}\n"
-                    "Действие: проверьте подтверждение условий Groq и настройки приватности по "
-                    "инструкции VOICE_RECOVERY_GUIDE.md. Обход проверок запрещён."
+                    f"Действие: {operator_action(av)}"
                 )
                 if self._send_notice(text, icon="warning"):
                     self._notice_put(
@@ -664,7 +725,7 @@ class VoiceRuntime:
                     sent_any = True
         # Restoration notice after a blocking state clears (once).
         blocking = av.state in (
-            ATTESTATION_EXPIRED, ATTESTATION_REQUIRED, PRIVACY_BLOCKED,
+            ATTESTATION_REQUIRED, PRIVACY_BLOCKED,
             AUTH_FAILED, MODEL_UNAVAILABLE, PROVIDER_UNAVAILABLE,
         )
         previous = self._notice_get("voice_blocked_state", primary)

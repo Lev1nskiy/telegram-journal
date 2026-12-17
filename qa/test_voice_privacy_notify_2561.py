@@ -30,9 +30,9 @@ import qa.test_intelligent_memory as fixture
 from voice_asr import ASRError, GroqASRProvider, VoiceConfig, transcript_quality
 from voice_runtime import VoiceRuntime
 from voice_availability import (
-    ATTESTATION_EXPIRED, ATTESTATION_REQUIRED, AUTH_FAILED, AVAILABLE,
+    ATTESTATION_REQUIRED, AUTH_FAILED, AVAILABLE,
     MODEL_UNAVAILABLE, PRIVACY_BLOCKED, PROVIDER_UNAVAILABLE, QUOTA_EXHAUSTED,
-    RATE_LIMITED,
+    RATE_LIMITED, attestation_scope,
 )
 
 KEY = "synthetic-privacy-key-NEVER-REAL"
@@ -419,7 +419,7 @@ def _(t):
 
 @privacy("voice_unavailable_stores_no_audio_identifier")
 def _(t):
-    t.prepare_voice(verified_at=t.now - 8 * 86400)
+    t.prepare_voice(attestation_policy=1)
     t.voice_event(mid=1)
     t.assertEqual(t.store.db.execute("SELECT count(*) FROM jv_jobs").fetchone()[0], 0)
 
@@ -648,58 +648,56 @@ class OperatorNotifications2561Test(PrivacyAsyncBase):
         self._runtimes.append(voice)
         return voice, runtime
 
-    def test_N01_fresh_attestation_sends_7d_notice_once(self):
+    def test_N01_fresh_attestation_sends_no_scheduled_ttl_notice(self):
         v, r = self._runtime(cfg=config(verified_at=NOW))
+        for delta in (10, 86400, 7 * 86400, 30 * 86400):
+            self.assertFalse(v.check_notifications(now=NOW + delta))
+        self.assertEqual(r.control.sent, [])
+        self.assertEqual(v.availability(NOW + 365 * 86400).state, "AVAILABLE")
+
+    def test_N02_long_lived_available_has_no_calendar_notice(self):
+        v, r = self._runtime(cfg=config(verified_at=NOW))
+        av = v.availability(NOW + 30 * 86400)
+        self.assertEqual(av.state, "AVAILABLE")
+        self.assertTrue(av.ready)
+        self.assertIsNone(av.expires_at)
+        self.assertFalse(v.check_notifications(now=NOW + 30 * 86400))
+        self.assertEqual(r.control.sent, [])
+
+    def test_N03_legacy_policy_sends_action_notice_once(self):
+        v, r = self._runtime(cfg=config(attestation_policy=1))
         self.assertTrue(v.check_notifications(now=NOW + 10))
         self.assertEqual(len(r.control.sent), 1)
         text, icon = r.control.sent[0]
         self.assertIn("подтверждени", text.lower())
         self.assertIn("VOICE_RECOVERY_GUIDE", text)
+        self.assertEqual(icon, "warning")
         self.assertFalse(v.check_notifications(now=NOW + 20))
         self.assertEqual(len(r.control.sent), 1)
 
-    def test_N02_3d_notice_after_7d(self):
-        v, r = self._runtime(cfg=config(verified_at=NOW))
-        v.check_notifications(now=NOW + 10)
-        self.assertTrue(v.check_notifications(now=NOW + 5 * 86400))
-        self.assertEqual(len(r.control.sent), 2)
-        self.assertIn("скоро истекает", r.control.sent[1][0])
-
-    def test_N03_24h_notice_after_3d(self):
-        v, r = self._runtime(cfg=config(verified_at=NOW))
-        v.check_notifications(now=NOW + 10)
-        v.check_notifications(now=NOW + 5 * 86400)
-        self.assertTrue(v.check_notifications(now=NOW + 7 * 86400 - 3600))
-        self.assertEqual(len(r.control.sent), 3)
-        self.assertEqual(r.control.sent[2][1], "warning")
-
-    def test_N04_expired_notice_after_24h(self):
-        v, r = self._runtime(cfg=config(verified_at=NOW))
-        v.check_notifications(now=NOW + 10)
-        v.check_notifications(now=NOW + 5 * 86400)
-        v.check_notifications(now=NOW + 7 * 86400 - 3600)
-        self.assertTrue(v.check_notifications(now=NOW + 7 * 86400 + 1))
-        self.assertIn("временно недоступен", r.control.sent[-1][0].lower())
-        self.assertEqual(r.control.sent[-1][1], "alert")
-
-    def test_N05_expired_repeat_no_duplicate(self):
-        v, r = self._runtime(cfg=config(verified_at=NOW))
-        v.check_notifications(now=NOW + 7 * 86400 + 1)
-        count = len(r.control.sent)
-        self.assertFalse(v.check_notifications(now=NOW + 7 * 86400 + 100))
-        self.assertEqual(len(r.control.sent), count)
-
-    def test_N06_late_startup_no_stale_burst(self):
-        v, r = self._runtime(cfg=config(verified_at=NOW))
-        self.assertTrue(v.check_notifications(now=NOW + 7 * 86400 - 3600))
+    def test_N04_scope_change_sends_distinct_notice_once(self):
+        v, r = self._runtime(cfg=config(attestation_scope="0" * 32))
+        self.assertTrue(v.check_notifications(now=NOW + 10))
+        self.assertIn("изменились", r.control.sent[0][0].lower())
+        self.assertFalse(v.check_notifications(now=NOW + 20))
         self.assertEqual(len(r.control.sent), 1)
-        self.assertIn("осталось", r.control.sent[0][0])
 
-    def test_N07_restart_same_runtime_no_duplicate(self):
-        v, r = self._runtime(cfg=config(verified_at=NOW))
+    def test_N05_provider_limits_review_latch_sends_notice_once(self):
+        v, r = self._runtime(cfg=config())
+        v.provider_review_required = True
+        v.provider_review_detected_at = NOW
+        v.provider_review_reason = "PROVIDER_LIMITS_CHANGED"
+        v.observed_rate_limit = {"limit_requests": 1000}
+        self.assertTrue(v.check_notifications(now=NOW + 10))
+        self.assertIn("провайдер", r.control.sent[0][0].lower())
+        self.assertFalse(v.check_notifications(now=NOW + 20))
+        self.assertEqual(len(r.control.sent), 1)
+
+    def test_N06_restart_same_required_notice_no_duplicate(self):
+        v, r = self._runtime(cfg=config(attestation_policy=1))
         self.assertTrue(v.check_notifications(now=NOW + 10))
         v.quota.close()
-        v2 = VoiceRuntime(r, provider=ProviderStub(), config=config(verified_at=NOW))
+        v2 = VoiceRuntime(r, provider=ProviderStub(), config=config(attestation_policy=1))
         v2.key = KEY
         try:
             self.assertFalse(v2.check_notifications(now=NOW + 20))
@@ -707,31 +705,45 @@ class OperatorNotifications2561Test(PrivacyAsyncBase):
         finally:
             v2.quota.close()
 
-    def test_N08_restored_notice_after_renewal(self):
-        v, r = self._runtime(cfg=config(verified_at=NOW))
-        v.check_notifications(now=NOW + 7 * 86400 + 1)  # expired
-        v.config = config(verified_at=NOW + 7 * 86400 + 10)
+    def test_N07_scope_change_restart_no_duplicate(self):
+        stale = "0" * 32
+        v, r = self._runtime(cfg=config(attestation_scope=stale))
+        self.assertTrue(v.check_notifications(now=NOW + 10))
         v.quota.close()
-        v2 = VoiceRuntime(r, provider=ProviderStub(), config=v.config)
+        v2 = VoiceRuntime(r, provider=ProviderStub(), config=config(attestation_scope=stale))
         v2.key = KEY
         try:
-            self.assertTrue(v2.check_notifications(now=NOW + 7 * 86400 + 20))
+            self.assertFalse(v2.check_notifications(now=NOW + 20))
+            self.assertEqual(len(r.control.sent), 1)
+        finally:
+            v2.quota.close()
+
+    def test_N08_restored_notice_after_scope_fix(self):
+        v, r = self._runtime(cfg=config(attestation_scope="0" * 32))
+        self.assertTrue(v.check_notifications(now=NOW + 10))
+        fixed = config(verified_at=NOW + 100,
+                       attestation_scope=attestation_scope("groq", "whisper-large-v3-turbo", "ru"))
+        v.quota.close()
+        v2 = VoiceRuntime(r, provider=ProviderStub(), config=fixed)
+        v2.key = KEY
+        try:
+            self.assertTrue(v2.check_notifications(now=NOW + 120))
             self.assertIn("восстановлен", r.control.sent[-1][0].lower())
             self.assertEqual(r.control.sent[-1][1], "success")
         finally:
             v2.quota.close()
 
     def test_N09_restored_notice_not_repeated(self):
-        v, r = self._runtime(cfg=config(verified_at=NOW))
-        v.check_notifications(now=NOW + 7 * 86400 + 1)
-        v.config = config(verified_at=NOW + 7 * 86400 + 10)
+        v, r = self._runtime(cfg=config(attestation_policy=1))
+        self.assertTrue(v.check_notifications(now=NOW + 10))
+        fixed = config(verified_at=NOW + 100)
         v.quota.close()
-        v2 = VoiceRuntime(r, provider=ProviderStub(), config=v.config)
+        v2 = VoiceRuntime(r, provider=ProviderStub(), config=fixed)
         v2.key = KEY
         try:
-            v2.check_notifications(now=NOW + 7 * 86400 + 20)
+            self.assertTrue(v2.check_notifications(now=NOW + 120))
             count = len(r.control.sent)
-            self.assertFalse(v2.check_notifications(now=NOW + 7 * 86400 + 30))
+            self.assertFalse(v2.check_notifications(now=NOW + 130))
             self.assertEqual(len(r.control.sent), count)
         finally:
             v2.quota.close()
@@ -808,44 +820,44 @@ class OperatorNotifications2561Test(PrivacyAsyncBase):
         self.assertEqual(r.control.sent, [])
 
     def test_N19_notify_failure_does_not_mark_sent(self):
-        v, r = self._runtime(cfg=config(verified_at=NOW))
+        v, r = self._runtime(cfg=config(attestation_policy=1))
         r.control.accept = False
         self.assertFalse(v.check_notifications(now=NOW + 1))
         self.assertEqual(r.control.sent, [])
         r.control.accept = True
         self.assertTrue(v.check_notifications(now=NOW + 2))
         self.assertEqual(len(r.control.sent), 1)
-
     def test_N20_notice_never_contains_key(self):
-        v, r = self._runtime(cfg=config(verified_at=NOW))
+        v, r = self._runtime(cfg=config(verified_at=0))
         v.check_notifications(now=NOW + 1)
         self.assertNotIn(KEY, r.control.sent[0][0])
         self.assertNotIn("fixture-placeholder", r.control.sent[0][0])
-
     def test_N21_disabled_config_no_attestation_notice(self):
         v, r = self._runtime(cfg=config(enabled=False, verified_at=NOW))
         self.assertFalse(v.check_notifications(now=NOW + 1))
         self.assertEqual(r.control.sent, [])
 
-    def test_N22_expiring_state_still_operational(self):
+    def test_N22_no_calendar_expiry_after_year(self):
         v, r = self._runtime(cfg=config(verified_at=NOW))
-        av = v.availability(NOW + 7 * 86400 - 3600)
-        self.assertEqual(av.state, "ATTESTATION_EXPIRING")
+        av = v.availability(NOW + 365 * 86400)
+        self.assertEqual(av.state, "AVAILABLE")
         self.assertTrue(av.ready)
-
-    def test_N23_central_store_records_rank_with_expiry(self):
-        v, r = self._runtime(cfg=config(verified_at=NOW))
+        self.assertIsNone(av.expires_at)
+        self.assertFalse(v.check_notifications(now=NOW + 365 * 86400))
+    def test_N23_central_store_records_event_notice_with_expiry(self):
+        v, r = self._runtime(cfg=config(attestation_policy=1))
         v.check_notifications(now=NOW + 10)
-        stored = r.central.values.get(("voice_attestation_rank", 11, NOW))
+        stored = r.central.values.get((
+            "voice_state_notice", 11, "ATTESTATION_REQUIRED", "ATTESTATION_POLICY_REVIEW_REQUIRED"))
         self.assertIsNotNone(stored)
-        self.assertEqual(stored[0], 1)
-        self.assertGreater(stored[1], NOW)
-
-    def test_N24_operator_explanation_mentions_expiry(self):
-        v, r = self._runtime(cfg=config(verified_at=NOW - 8 * 86400))
-        text = v.short_status_text()
-        self.assertIn("временно недоступны", text.lower())
-
+        self.assertTrue(stored[0])
+        self.assertGreater(stored[1], NOW + 10)
+    def test_N24_operator_explanation_has_no_calendar_expiry(self):
+        v, r = self._runtime(cfg=config(verified_at=NOW))
+        snap = v.snapshot()
+        self.assertIn("срок действия не ограничен", snap["explanation"].lower())
+        self.assertIn("повторное подтверждение", snap["explanation"].lower())
+        self.assertIsNone(snap["expires_at"])
     def test_N25_restored_after_auth_failure(self):
         v, r = self._runtime(cfg=config())
         v.auth_failed = True
@@ -866,25 +878,22 @@ class OperatorNotifications2561Test(PrivacyAsyncBase):
         self.assertIn("восстановлен", r.control.sent[-1][0].lower())
 
     def test_N27_notification_text_has_html_bold_and_icon(self):
-        v, r = self._runtime(cfg=config(verified_at=NOW))
+        v, r = self._runtime(cfg=config(attestation_policy=1))
         v.check_notifications(now=NOW + 1)
         text, icon = r.control.sent[0]
         self.assertIn("<b>", text)
         self.assertIn(icon, ("warning", "alert", "success", "info"))
-
     def test_N28_no_duplicate_after_config_unchanged_multiple_ticks(self):
-        v, r = self._runtime(cfg=config(verified_at=NOW))
+        v, r = self._runtime(cfg=config(attestation_policy=1))
         for delta in (1, 2, 3, 4, 5):
             v.check_notifications(now=NOW + delta)
         self.assertEqual(len(r.control.sent), 1)
-
-    def test_N29_expired_after_disabled_then_enabled_notice(self):
-        v, r = self._runtime(cfg=config(enabled=False, verified_at=NOW))
+    def test_N29_required_after_disabled_then_enabled_notice(self):
+        v, r = self._runtime(cfg=config(enabled=False, attestation_policy=1))
         v.check_notifications(now=NOW + 1)
-        v.config = config(enabled=True, verified_at=NOW)
+        v.config = config(enabled=True, attestation_policy=1)
         self.assertTrue(v.check_notifications(now=NOW + 2))
         self.assertEqual(len(r.control.sent), 1)
-
     def test_N30_privacy_block_notice_has_no_raw_status(self):
         v, r = self._runtime(cfg=config(verified_at=NOW, zdr_verified=False))
         self.assertTrue(v.check_notifications(now=NOW + 1))

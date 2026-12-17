@@ -5,6 +5,10 @@ The helper records only explicit owner confirmations. It never invents a
 confirmation, never calls Groq, never prints or copies GROQ_API_KEY and keeps
 the original voice.env permissions (root:root 0600 in production).
 
+Policy v2 (2.5.6.1 RC): no calendar TTL.  An explicit owner confirmation stays
+valid until material configuration/policy changes or the runtime observes a
+provider plan/limit change; there is no arbitrary weekly re-confirmation.
+
 Examples:
   python3 ops/voice_attestation.py status
   python3 ops/voice_attestation.py confirm \
@@ -16,12 +20,10 @@ Examples:
 from __future__ import annotations
 
 import argparse
-from dataclasses import replace
 from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
-import re
 import stat
 import sys
 import tempfile
@@ -33,8 +35,13 @@ if str(ROOT) not in sys.path:
 
 DEFAULT_ENV = Path("/etc/telegram-journal/voice.env")
 DEFAULT_META = Path("/etc/telegram-journal/voice-attestation.json")
-ATTESTATION_KEYS = ("VOICE_FREE_TIER_VERIFIED_AT", "VOICE_ZDR_VERIFIED")
-TTL_DAYS = 7
+ATTESTATION_KEYS = (
+    "VOICE_FREE_TIER_VERIFIED_AT",
+    "VOICE_ZDR_VERIFIED",
+    "VOICE_ATTESTATION_POLICY",
+    "VOICE_ATTESTATION_SCOPE",
+)
+POLICY_MODE = "event_driven_no_calendar_expiry"
 
 
 class AttestationError(ValueError):
@@ -94,10 +101,12 @@ def _atomic_write(path: Path, data: bytes, mode: int) -> None:
             pass
 
 
-def _render_env(text: str, verified_at: int, zdr: bool = True) -> str:
+def _render_env(text: str, verified_at: int, policy: int, scope: str, zdr: bool = True) -> str:
     replacements = {
         "VOICE_FREE_TIER_VERIFIED_AT": str(int(verified_at)),
         "VOICE_ZDR_VERIFIED": "1" if zdr else "0",
+        "VOICE_ATTESTATION_POLICY": str(int(policy)),
+        "VOICE_ATTESTATION_SCOPE": str(scope),
     }
     found = set()
     lines = []
@@ -129,10 +138,15 @@ def _meta(path: Path | None) -> dict:
 def _config_from_env(values: dict[str, str]):
     from voice_asr import VoiceConfig
     raw_verified = values.get("VOICE_FREE_TIER_VERIFIED_AT", "0") or "0"
+    raw_policy = values.get("VOICE_ATTESTATION_POLICY", "0") or "0"
     try:
         verified_at = int(raw_verified)
     except (TypeError, ValueError):
         verified_at = -1
+    try:
+        policy = int(raw_policy)
+    except (TypeError, ValueError):
+        policy = -1
     return VoiceConfig(
         enabled=values.get("VOICE_ENABLED") == "1",
         provider=values.get("VOICE_ASR_PROVIDER", "groq"),
@@ -140,6 +154,8 @@ def _config_from_env(values: dict[str, str]):
         language=values.get("VOICE_ASR_LANGUAGE", "ru"),
         verified_at=verified_at,
         zdr_verified=values.get("VOICE_ZDR_VERIFIED") == "1",
+        attestation_policy=policy,
+        attestation_scope=values.get("VOICE_ATTESTATION_SCOPE", ""),
     )
 
 
@@ -149,21 +165,27 @@ def status(env_path=DEFAULT_ENV, meta_path=DEFAULT_META, now=None):
     _text, values = _read_env(Path(env_path))
     key_present = bool(values.get("GROQ_API_KEY", "").strip())
     config = _config_from_env(values)
-    # Never pass a real key through diagnostics; only presence is evaluated.
     availability = evaluate_voice_availability(config, "present" if key_present else "", now)
+    meta = _meta(meta_path)
     result = {
-        "format": 1,
+        "format": 2,
+        "policy_mode": POLICY_MODE,
         "provider": values.get("VOICE_ASR_PROVIDER", "groq"),
         "model": values.get("VOICE_ASR_MODEL", config.model),
+        "language": values.get("VOICE_ASR_LANGUAGE", "ru"),
         "enabled": values.get("VOICE_ENABLED") == "1",
         "key_present": key_present,
         "verified_at": values.get("VOICE_FREE_TIER_VERIFIED_AT"),
         "zdr_verified_flag": values.get("VOICE_ZDR_VERIFIED"),
+        "policy_version": values.get("VOICE_ATTESTATION_POLICY"),
+        "scope_present": bool(values.get("VOICE_ATTESTATION_SCOPE")),
         "checked_at_utc": _iso(now),
         "meta": {
-            key: _meta(meta_path).get(key)
-            for key in ("provider", "model", "source", "confirmed_by", "verified_at", "expires_at", "ttl_days", "conditions")
-            if _meta(meta_path).get(key) is not None
+            key: meta.get(key)
+            for key in ("format", "policy_mode", "policy_version", "scope", "provider", "model",
+                        "language", "source", "confirmed_by", "verified_at", "confirmed_at_utc",
+                        "conditions", "review_triggers", "not_a_provider_billing_api")
+            if meta.get(key) is not None
         },
         **public_availability(availability),
     }
@@ -171,8 +193,16 @@ def status(env_path=DEFAULT_ENV, meta_path=DEFAULT_META, now=None):
 
 
 def confirm(env_path=DEFAULT_ENV, meta_path=DEFAULT_META, *, provider="groq",
-            source, confirmed_by="owner", now=None, ttl_days=TTL_DAYS,
+            source, confirmed_by="owner", now=None, ttl_days=None,
             free_tier=False, zdr=False, no_payment_method=False, force=False):
+    from voice_asr import MODELS
+    from voice_availability import (
+        CURRENT_ATTESTATION_POLICY, PROVIDER_FREE_LIMITS, attestation_scope,
+    )
+    if ttl_days is not None:
+        raise AttestationError(
+            "Фиксированный TTL подтверждения отменён в политике v2; используется событийная модель"
+        )
     if provider != "groq":
         raise AttestationError("Поддерживается только проверенный провайдер groq")
     if not (free_tier and zdr and no_payment_method):
@@ -185,8 +215,6 @@ def confirm(env_path=DEFAULT_ENV, meta_path=DEFAULT_META, *, provider="groq",
         raise AttestationError("Источник подтверждения должен быть одной строкой")
     if not isinstance(confirmed_by, str) or not confirmed_by.strip() or len(confirmed_by.strip()) > 80:
         raise AttestationError("Укажите, кто подтвердил условия")
-    if not isinstance(ttl_days, int) or ttl_days != TTL_DAYS:
-        raise AttestationError("Для Groq Free tier/ZDR действует срок подтверждения 7 дней")
     now = time.time() if now is None else float(now)
     stamp = int(now)
     if stamp <= 0:
@@ -196,30 +224,35 @@ def confirm(env_path=DEFAULT_ENV, meta_path=DEFAULT_META, *, provider="groq",
     text, values = _read_env(env_path)
     if values.get("VOICE_ASR_PROVIDER", "groq") != provider:
         raise AttestationError("Провайдер в voice.env не совпадает с подтверждаемым")
+    if values.get("VOICE_ASR_LANGUAGE", "ru") != "ru":
+        raise AttestationError("Язык voice.env должен быть ru")
     if not values.get("GROQ_API_KEY", "").strip():
         raise AttestationError("В voice.env отсутствует GROQ_API_KEY")
-    from voice_asr import MODELS
     model = values.get("VOICE_ASR_MODEL", MODELS[0])
     if model not in MODELS:
         raise AttestationError("Модель voice.env не входит в разрешённый список")
-    expires_at = stamp + ttl_days * 86400
+    language = values.get("VOICE_ASR_LANGUAGE", "ru")
+    policy = CURRENT_ATTESTATION_POLICY
+    scope = attestation_scope(provider, model, language, policy)
     previous = _meta(meta_path)
-    env_verified = values.get("VOICE_FREE_TIER_VERIFIED_AT", "0")
-    fresh = False
+    existing_stamp = 0
     try:
-        existing_stamp = int(env_verified)
-        fresh = bool(
-            values.get("VOICE_ZDR_VERIFIED") == "1"
-            and 0 <= now - existing_stamp < ttl_days * 86400
-        )
+        existing_stamp = int(values.get("VOICE_FREE_TIER_VERIFIED_AT", "0") or "0")
     except (TypeError, ValueError):
         existing_stamp = 0
     same = bool(
-        fresh
+        existing_stamp > 0
+        and values.get("VOICE_ZDR_VERIFIED") == "1"
+        and values.get("VOICE_ATTESTATION_POLICY") == str(policy)
+        and values.get("VOICE_ATTESTATION_SCOPE") == scope
+        and previous.get("format") == 2
+        and previous.get("policy_version") == policy
+        and previous.get("scope") == scope
         and previous.get("provider") == provider
+        and previous.get("model") == model
         and previous.get("source") == source.strip()
+        and previous.get("confirmed_by") == confirmed_by.strip()
         and previous.get("verified_at") == existing_stamp
-        and previous.get("ttl_days") == ttl_days
         and previous.get("conditions", {}).get("free_tier") is True
         and previous.get("conditions", {}).get("zdr") is True
         and previous.get("conditions", {}).get("no_payment_method") is True
@@ -227,26 +260,37 @@ def confirm(env_path=DEFAULT_ENV, meta_path=DEFAULT_META, *, provider="groq",
     if same and not force:
         return {
             "status": "UNCHANGED",
+            "policy_mode": POLICY_MODE,
+            "policy_version": policy,
+            "scope": scope,
             "provider": provider,
             "model": model,
+            "language": language,
             "verified_at": existing_stamp,
             "verified_at_utc": _iso(existing_stamp),
-            "expires_at": existing_stamp + ttl_days * 86400,
-            "expires_at_utc": _iso(existing_stamp + ttl_days * 86400),
-            "ttl_days": ttl_days,
+            "source": source.strip(),
+            "confirmed_by": confirmed_by.strip(),
             "key_unchanged": True,
             "secret_printed": False,
         }
-    new_text = _render_env(text, stamp, zdr=True)
+    new_text = _render_env(text, stamp, policy, scope, zdr=True)
     meta = {
-        "format": 1,
+        "format": 2,
+        "policy_mode": POLICY_MODE,
+        "policy_version": policy,
+        "scope": scope,
+        "scope_components": {
+            "provider": provider,
+            "model": model,
+            "language": language,
+            "free_limits": dict(sorted(PROVIDER_FREE_LIMITS.items())),
+            "policy_version": policy,
+        },
         "provider": provider,
         "model": model,
+        "language": language,
         "verified_at": stamp,
         "verified_at_utc": _iso(stamp),
-        "expires_at": expires_at,
-        "expires_at_utc": _iso(expires_at),
-        "ttl_days": ttl_days,
         "source": source.strip(),
         "confirmed_by": confirmed_by.strip(),
         "confirmed_at_utc": _iso(now),
@@ -255,11 +299,28 @@ def confirm(env_path=DEFAULT_ENV, meta_path=DEFAULT_META, *, provider="groq",
             "zdr": True,
             "no_payment_method": True,
         },
+        "review_triggers": [
+            "provider_model_or_language_change",
+            "provider_free_limits_or_policy_version_change",
+            "provider_reported_plan_or_limit_change",
+            "owner_requested_review",
+        ],
+        "provider_checks": {
+            "models_endpoint": "GET https://api.groq.com/openai/v1/models",
+            "rate_limit_headers": [
+                "x-ratelimit-limit-requests",
+                "x-ratelimit-remaining-requests",
+                "x-ratelimit-reset-requests",
+            ],
+            "zdr_and_billing_api_available": False,
+            "zdr_and_billing_manual_console_check_only": True,
+        },
         "policy_urls": [
             "https://console.groq.com/docs/rate-limits",
             "https://console.groq.com/docs/billing-faqs",
             "https://console.groq.com/docs/your-data",
             "https://console.groq.com/docs/speech-to-text",
+            "https://console.groq.com/docs/models",
         ],
         "not_a_provider_billing_api": True,
     }
@@ -275,13 +336,14 @@ def confirm(env_path=DEFAULT_ENV, meta_path=DEFAULT_META, *, provider="groq",
         raise AttestationError("Внутренняя ошибка: ключ не должен изменяться")
     return {
         "status": "UPDATED",
+        "policy_mode": POLICY_MODE,
+        "policy_version": policy,
+        "scope": scope,
         "provider": provider,
         "model": model,
+        "language": language,
         "verified_at": stamp,
         "verified_at_utc": _iso(stamp),
-        "expires_at": expires_at,
-        "expires_at_utc": _iso(expires_at),
-        "ttl_days": ttl_days,
         "source": source.strip(),
         "confirmed_by": confirmed_by.strip(),
         "key_unchanged": True,
@@ -305,7 +367,8 @@ def main(argv=None):
             item.add_argument("--confirm-zdr", action="store_true")
             item.add_argument("--confirm-no-payment-method", action="store_true")
             item.add_argument("--force", action="store_true")
-            item.add_argument("--ttl-days", type=int, default=TTL_DAYS)
+            item.add_argument("--ttl-days", type=int, default=None,
+                              help="Устаревший параметр; политика v2 не использует календарный TTL")
     args = parser.parse_args(argv)
     try:
         if args.action == "status":

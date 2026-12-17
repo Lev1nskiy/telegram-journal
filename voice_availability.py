@@ -5,12 +5,18 @@ configuration and runtime failure state.  The legacy ``unavailable()`` codes
 remain available for backward compatibility; new diagnostics expose distinct
 machine-readable states and Russian operator explanations.
 
-No network request and no secret value is ever logged or returned.
+Attestation policy v2 (2026-12-17): there is no calendar TTL and no automatic
+transfer of a paid account.  The owner's explicit confirmation is valid until
+provider policy, configuration scope or observed organization terms change;
+those events require a new confirmation.  No network request and no secret
+value is ever logged or returned.
 """
 
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass
+import hashlib
+import json
 import math
 import time
 
@@ -38,7 +44,13 @@ MODEL_SPECS = {
 FREE_TIER_MAX_FILE_BYTES = 25 * 1024 * 1024
 MIN_BILLED_AUDIO_SECONDS = 10
 
+CURRENT_ATTESTATION_POLICY = 2
+ATTESTATION_POLICY_ENV = "VOICE_ATTESTATION_POLICY"
+ATTESTATION_SCOPE_ENV = "VOICE_ATTESTATION_SCOPE"
+
 AVAILABLE = "AVAILABLE"
+# Deprecated states kept as named constants for backwards compatibility.
+# Policy v2 has no calendar expiry and never emits them.
 ATTESTATION_EXPIRING = "ATTESTATION_EXPIRING"
 ATTESTATION_EXPIRED = "ATTESTATION_EXPIRED"
 ATTESTATION_REQUIRED = "ATTESTATION_REQUIRED"
@@ -54,19 +66,7 @@ DISABLED = "DISABLED"
 READY = "READY"  # legacy alias used by older machine readers
 
 LEGACY_ATTESTATION = "FREE_TIER_AND_ZDR_CHECK_REQUIRED"
-ATTESTATION_TTL_SECONDS = 7 * 86400
-ATTESTATION_EXPIRING_WINDOW = 3 * 86400
 FUTURE_SKEW_SECONDS = 300
-
-# rank: 1=7 days, 2=3 days, 3=24 hours, 4=expired.
-# For a 7-day attestation the 7-day threshold is reached immediately and is
-# sent at most once per attestation as an initial/7-day reminder.
-NOTICE_THRESHOLDS = (
-    (1, 7 * 86400, "expires_in_7d"),
-    (2, 3 * 86400, "expires_in_3d"),
-    (3, 86400, "expires_in_24h"),
-    (4, 0, "expired"),
-)
 
 
 @dataclass(frozen=True)
@@ -97,6 +97,37 @@ def _finite_number(value) -> bool:
     )
 
 
+def attestation_scope(provider="groq", model="", language="ru",
+                      policy=CURRENT_ATTESTATION_POLICY) -> str:
+    """Stable fingerprint of material voice configuration reviewed by owner.
+
+    Raw operator limit values are intentionally excluded because effective
+    limits are clamped to published Free caps; a change of provider, model,
+    language, policy version or published Free caps changes the scope.
+    """
+    payload = json.dumps(
+        {
+            "policy": int(policy),
+            "provider": str(provider),
+            "model": str(model),
+            "language": str(language),
+            "free_limits": dict(sorted(PROVIDER_FREE_LIMITS.items())),
+        },
+        sort_keys=True,
+        separators=(",", ":"),
+    )
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()[:32]
+
+
+def expected_attestation_scope(config) -> str:
+    return attestation_scope(
+        getattr(config, "provider", "groq"),
+        getattr(config, "model", ""),
+        getattr(config, "language", "ru"),
+        getattr(config, "attestation_policy", CURRENT_ATTESTATION_POLICY),
+    )
+
+
 def _result(
     state: str,
     *,
@@ -106,8 +137,6 @@ def _result(
     detail: str,
     config,
     verified_at=None,
-    expires_at=None,
-    remaining=None,
     fresh=False,
 ) -> VoiceAvailability:
     provider = str(getattr(config, "provider", "groq") or "groq")
@@ -122,8 +151,8 @@ def _result(
         provider=provider,
         model=model,
         verified_at=verified_at if isinstance(verified_at, int) else None,
-        expires_at=expires_at if isinstance(expires_at, int) else None,
-        remaining_seconds=remaining,
+        expires_at=None,
+        remaining_seconds=None,
         attestation_fresh=bool(fresh),
         degraded=not operational,
         subsystem_status="HEALTHY" if operational and state == AVAILABLE else (
@@ -133,7 +162,7 @@ def _result(
 
 
 def evaluate_voice_availability(config, key: str, now: float | None = None) -> VoiceAvailability:
-    """Evaluate static configuration, privacy and operator attestation."""
+    """Evaluate static configuration, privacy and event-driven attestation."""
     now = time.time() if now is None else float(now)
     if config is None:
         class _Empty:
@@ -177,7 +206,7 @@ def evaluate_voice_availability(config, key: str, now: float | None = None) -> V
             ATTESTATION_REQUIRED, ready=False, reason="FREE_TIER_ATTESTATION_REQUIRED",
             legacy=LEGACY_ATTESTATION,
             detail="Подтверждение условий Free tier и ZDR ещё не зарегистрировано.",
-            config=config, expires_at=None, remaining=None,
+            config=config,
         )
     if not _finite_number(verified_raw) or verified_raw < 0:
         return _result(
@@ -193,76 +222,54 @@ def evaluate_voice_availability(config, key: str, now: float | None = None) -> V
             legacy=LEGACY_ATTESTATION,
             detail="Дата подтверждения условий Groq находится в будущем.",
             config=config, verified_at=verified_int,
-            expires_at=int(verified_raw + ATTESTATION_TTL_SECONDS),
         )
-    expires_at = int(verified_raw + ATTESTATION_TTL_SECONDS)
-    remaining = int(math.floor(expires_at - now))
     if now < verified_raw:
         return _result(
             PRIVACY_BLOCKED, ready=False, reason="INVALID_ATTESTATION",
             legacy=LEGACY_ATTESTATION,
             detail="Дата подтверждения условий Groq некорректна.",
             config=config, verified_at=verified_int,
-            expires_at=expires_at, remaining=remaining,
-        )
-    if remaining <= 0:
-        return _result(
-            ATTESTATION_EXPIRED, ready=False, reason="ATTESTATION_EXPIRED",
-            legacy=LEGACY_ATTESTATION,
-            detail="Истёк срок подтверждения условий обработки данных Groq.",
-            config=config, verified_at=verified_int, expires_at=expires_at,
-            remaining=0, fresh=False,
         )
     if not bool(getattr(config, "zdr_verified", False)):
         return _result(
             PRIVACY_BLOCKED, ready=False, reason="ZDR_NOT_VERIFIED",
             legacy=LEGACY_ATTESTATION,
             detail="Не подтверждена обработка данных Groq с Zero Data Retention.",
-            config=config, verified_at=verified_int, expires_at=expires_at,
-            remaining=remaining, fresh=False,
+            config=config, verified_at=verified_int,
         )
-    if remaining <= ATTESTATION_EXPIRING_WINDOW:
+    policy = getattr(config, "attestation_policy", CURRENT_ATTESTATION_POLICY)
+    if not isinstance(policy, int) or isinstance(policy, bool) or policy != CURRENT_ATTESTATION_POLICY:
         return _result(
-            ATTESTATION_EXPIRING, ready=True, reason="ATTESTATION_EXPIRING",
-            legacy=None,
-            detail="Срок подтверждения условий Groq скоро истекает; голосовые пока работают.",
-            config=config, verified_at=verified_int, expires_at=expires_at,
-            remaining=remaining, fresh=True,
+            ATTESTATION_REQUIRED, ready=False, reason="ATTESTATION_POLICY_REVIEW_REQUIRED",
+            legacy=LEGACY_ATTESTATION,
+            detail="Политика подтверждения условий Groq обновлена; требуется однократное подтверждение владельца по актуальной инструкции.",
+            config=config, verified_at=verified_int,
         )
+    scope = getattr(config, "attestation_scope", "")
+    expected = expected_attestation_scope(config)
+    if scope:
+        if not isinstance(scope, str) or scope != expected:
+            return _result(
+                ATTESTATION_REQUIRED, ready=False, reason="ATTESTATION_SCOPE_CHANGED",
+                legacy=LEGACY_ATTESTATION,
+                detail="Настройки голосового контура изменились после подтверждения условий Groq; требуется повторное подтверждение владельца.",
+                config=config, verified_at=verified_int,
+            )
+    # An owner confirmation remains valid without a calendar expiry.  Material
+    # changes (policy version, provider/model/language/free caps or observed
+    # organization limits) trigger explicit re-confirmation instead.
     return _result(
         AVAILABLE, ready=True, reason=READY, legacy=None,
         detail="Голосовой контур доступен.",
-        config=config, verified_at=verified_int, expires_at=expires_at,
-        remaining=remaining, fresh=True,
+        config=config, verified_at=verified_int, fresh=True,
     )
 
 
 def attestation_notice_due(verified_at, now: float | None = None, *,
-                           ttl: int = ATTESTATION_TTL_SECONDS,
+                           ttl: int | None = None,
                            last_rank: int = 0) -> tuple[int, str | None, int | None]:
-    """Return (rank, key, remaining) for the most urgent un-notified level.
-
-    Levels already passed before the first observation are folded into the
-    highest due level, so a restarted process never emits a burst of stale
-    warnings.  ``last_rank`` is persisted per attestation timestamp.
-    """
-    if not _finite_number(verified_at) or verified_at <= 0:
-        return 0, None, None
-    now = time.time() if now is None else float(now)
-    expires_at = float(verified_at) + ttl
-    remaining = int(math.floor(expires_at - now))
-    due_rank, due_key = 0, None
-    if remaining <= 0:
-        due_rank, due_key = 4, "expired"
-    elif remaining <= 86400:
-        due_rank, due_key = 3, "expires_in_24h"
-    elif remaining <= 3 * 86400:
-        due_rank, due_key = 2, "expires_in_3d"
-    elif remaining <= 7 * 86400:
-        due_rank, due_key = 1, "expires_in_7d"
-    if due_rank <= last_rank:
-        return 0, None, remaining
-    return due_rank, due_key, remaining
+    """Deprecated compatibility helper: policy v2 has no scheduled notices."""
+    return 0, None, None
 
 
 def format_duration_ru(seconds: int | None) -> str:
@@ -287,15 +294,18 @@ def format_timestamp_utc(timestamp: int | None) -> str:
 
 def operator_explanation(av: VoiceAvailability) -> str:
     """Human Russian explanation without raw machine statuses or secrets."""
-    remaining = format_duration_ru(av.remaining_seconds)
     if av.state == AVAILABLE:
-        return "Голосовые сообщения распознаются. Подтверждение условий обработки данных Groq действительно до " + format_timestamp_utc(av.expires_at) + "."
-    if av.state == ATTESTATION_EXPIRING:
-        return f"Голосовые сообщения работают. Подтверждение условий обработки данных Groq истекает {format_timestamp_utc(av.expires_at)} (осталось {remaining})."
-    if av.state in (ATTESTATION_EXPIRED, ATTESTATION_REQUIRED):
-        return "Голосовой контур временно недоступен. Причина: истёк срок подтверждения условий обработки данных Groq."
+        return (
+            "Голосовые сообщения распознаются. Подтверждение условий обработки данных Groq "
+            f"зарегистрировано {format_timestamp_utc(av.verified_at)}; срок действия не ограничен, "
+            "повторное подтверждение потребуется при изменении настроек или условий провайдера."
+        )
+    if av.state == ATTESTATION_REQUIRED:
+        return "Голосовой контур временно недоступен. Причина: " + av.detail
+    if av.state in (ATTESTATION_EXPIRING, ATTESTATION_EXPIRED):
+        return "Голосовой контур временно недоступен. Причина: требуется актуальное подтверждение условий обработки данных Groq."
     if av.state == PRIVACY_BLOCKED:
-        return "Голосовой контур временно недоступен. Причина: обработка голосовых запрещена действующими условиями приватности или конфигурацией."
+        return "Голосовой контур временно недоступен. Причина: " + av.detail
     if av.state == AUTH_FAILED:
         return "Голосовой контур временно недоступен. Причина: ошибка авторизации или отсутствие ключа Groq API."
     if av.state == RATE_LIMITED:
@@ -314,10 +324,13 @@ def operator_explanation(av: VoiceAvailability) -> str:
 
 
 def operator_action(av: VoiceAvailability) -> str:
-    if av.state in (ATTESTATION_EXPIRED, ATTESTATION_REQUIRED):
-        return "Обновите подтверждение условий Free tier, ZDR и отсутствия платного тарифа Groq по руководству VOICE_RECOVERY_GUIDE.md."
-    if av.state == ATTESTATION_EXPIRING:
-        return "Проверьте условия Groq и заранее обновите подтверждение."
+    if av.state == ATTESTATION_REQUIRED:
+        return (
+            "Проверьте условия Free tier, ZDR и отсутствия платного тарифа Groq и обновите "
+            "подтверждение по инструкции VOICE_RECOVERY_GUIDE.md."
+        )
+    if av.state in (ATTESTATION_EXPIRING, ATTESTATION_EXPIRED):
+        return "Обновите подтверждение условий Groq по инструкции VOICE_RECOVERY_GUIDE.md."
     if av.state == PRIVACY_BLOCKED:
         return "Проверьте VOICE_ZDR_VERIFIED и настройки приватности; обход запрещён."
     if av.state == AUTH_FAILED:
@@ -327,7 +340,7 @@ def operator_action(av: VoiceAvailability) -> str:
     if av.state == QUOTA_EXHAUSTED:
         return "Дождитесь сброса дневного лимита или проверьте лимиты организации в консоли Groq."
     if av.state == MODEL_UNAVAILABLE:
-        return "Проверьте доступность whisper-large-v3-turbo в консоли Groq."
+        return "Проверьте доступность выбранной модели в консоли Groq."
     if av.state in (PROVIDER_UNAVAILABLE, RECOVERING):
         return "Основные функции работают; голосовые восстановятся автоматически после паузы."
     if av.state == DISABLED:
