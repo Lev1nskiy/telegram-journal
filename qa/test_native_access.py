@@ -213,6 +213,33 @@ class NativeAccessTest(unittest.TestCase):
             self.assertFalse(self.store.archive.access.remember(conn,self.now))
         self.assertIsNone(self.store.get('conn','x'));self.assertEqual(self.store.get('owner'),11)
 
+    def test_unverified_and_stale_connection_events_report_pause_without_resetting_policy(self):
+        self.texts()
+        self.message(mid=1,text='on initial 11')
+        with self.store.db:
+            self.store.put(True,'conn','unverified')
+        self.message(mid=2,text='from unverified',business_connection_id='unverified')
+        self.assertEqual(self.store.db.execute('SELECT count(*) FROM ja_versions').fetchone()[0],1)
+        self.command('/archive_status 9011')
+        paused=self.texts()
+        self.assertIn('Запись приостановлена',paused)
+        self.assertIn('Прежний архив доступен',paused)
+
+        self.now+=10
+        self.connection('22')
+        self.message(mid=3,text='on verified 22',business_connection_id='22')
+        self.assertEqual(self.store.archive.policy(11,9011)['cid'],'22')
+        self.command('/archive_status 9011')
+        self.assertIn('Запись: активна',self.texts())
+
+        # Stale event with older connection snapshot must not reset 22 or pause status.
+        with self.store.db:
+            self.store.put(True,'conn','11')
+        self.message(mid=4,text='stale from 11',business_connection_id='11')
+        self.assertEqual(self.store.archive.policy(11,9011)['cid'],'22')
+        self.command('/archive_status 9011')
+        self.assertIn('Запись: активна',self.texts())
+
 
 class NativeRuntimeTest(unittest.IsolatedAsyncioTestCase):
     async def run_case(self,case):

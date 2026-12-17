@@ -40,6 +40,16 @@ class NativeAccess:
         # Old conn booleans remain readable; never invent a connection for old data.
         return self.store.get('conn', cid) is True
 
+    def connection_status(self, cid):
+        if not cid:
+            return 'unknown'
+        val = self.store.get('conn', cid)
+        if val is True:
+            return 'connected'
+        if val is False:
+            return 'disconnected'
+        return 'unknown'
+
     def remember(self, connection, observed):
         if not isinstance(connection, dict):
             return False
@@ -103,16 +113,27 @@ class NativeAccess:
             # Missing policy is different from a historical explicit revocation.
             return {}
         elif policy.get('cid') != cid:
-            if self.connected(policy.get('cid')):
+            current_cid = policy.get('cid')
+            if policy.get('since', 0) > 0 and type(msg.get('date')) is int and msg['date'] < policy['since']:
+                return {}
+            if self.connected(current_cid):
                 # A migrated 2.4.2 boolean may be stale: a verified new
                 # connection snapshot supersedes it, a bare message never does.
                 fact = self.store.get('jn_connection', cid) or {}
-                if not valid_connection(fact, cid, owner) or not fact['is_enabled']:
+                current_fact = self.store.get('jn_connection', current_cid) or {}
+                fact_ok = valid_connection(fact, cid, owner) and fact['is_enabled']
+                current_ok = valid_connection(current_fact, current_cid, owner)
+                stale_old = fact_ok and current_ok and fact.get('observed_at', 0) < current_fact.get('observed_at', 0)
+                if not fact_ok or stale_old:
+                    if not stale_old:
+                        self.store.put({'observed_at': int(now), 'reason': 'unverified_connection_change'},
+                                       'ja_conn_mismatch', owner, chat)
                     return {}
-                self.store.put(False, 'conn', policy.get('cid'))
-                self.cancel_connection(policy.get('cid'))
+                self.store.put(False, 'conn', current_cid)
+                self.cancel_connection(current_cid)
             policy = {**policy, 'cid': cid}
             self.store.put(policy, 'ja_policy', owner, chat)
+            self.store.forget('ja_conn_mismatch', owner, chat)
         self.db.execute('INSERT INTO jn_dialogs VALUES (?,?) ON CONFLICT(scope) DO UPDATE SET data=excluded.data',
                         (scope, self.store.pack({'owner': owner, 'chat': chat, 'cid': cid,
                                                  'observed_at': int(now)})))
