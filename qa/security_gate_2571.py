@@ -113,6 +113,25 @@ def _ast_imports(path):
     return imports, calls
 
 
+def _scenario_inventory(root):
+    """Stdlib-only inventory so fast gate works before pip dependencies."""
+    path = root / "qa" / "security_2571_cases.py"
+    tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+    categories = {}
+    for node in tree.body:
+        if isinstance(node, ast.FunctionDef) and node.name.endswith("_cases") and node.name != "all_cases":
+            names = []
+            for item in ast.walk(node):
+                if (isinstance(item, ast.Call) and isinstance(item.func, ast.Name)
+                        and item.func.id == "add" and item.args
+                        and isinstance(item.args[0], ast.Constant)
+                        and isinstance(item.args[0].value, str)):
+                    names.append(item.args[0].value)
+            if names:
+                categories[node.name] = names
+    return categories
+
+
 def check_2571_static(root):
     findings = []
     for name in NEW_CODE:
@@ -128,13 +147,12 @@ def check_2571_static(root):
                 findings.append(workflow + " uses forbidden pull_request_target")
     if (root / "qa" / "security_2571_cases.py").is_file():
         try:
-            from qa import security_2571_cases
-            categories = security_2571_cases.all_cases()
+            categories = _scenario_inventory(root)
             total = sum(len(value) for value in categories.values())
             if total < 150 or len(categories) < 6:
                 findings.append(f"2.5.7.1 security scenario inventory regressed: {total}/{len(categories)}")
             names = [(category, slug) for category, values in categories.items()
-                     for slug, _ in values]
+                     for slug in values]
             if len(names) != len(set(names)):
                 findings.append("2.5.7.1 security scenario names are not unique")
         except Exception as error:
