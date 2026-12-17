@@ -18,7 +18,7 @@
 - Memory: holdout rows 1200, Precision 1.0000, Recall 0.9777, FPR 0.0000, mandatory 32/32.
 - Voice reference: Precision 1.0000, Recall 1.0000, parity 200/200, 200 OGG, audio_errors=[].
 - Archive QA: 63/63 PASS.
-- Windows portable regression: результат локального прогона прилагается отдельно (см. FULL_QA_REPORT.md); Linux CI results and artifacts привязаны в `evidence.json` финального SHA.
+- Windows portable regression: 3345/3345 PASS (PORTABLE_FUNCTIONAL); Linux CI results and artifacts привязаны в `evidence.json` финального SHA.
 - 197 новых security-сценариев + 1683 прежних + 16 тестов 2.5.7; Bandit current warnings без High; SBOM `SBOM_2571.cdx.json`.
 
 ## Ограничения
