@@ -74,9 +74,9 @@ jobs:
           git worktree add --detach "$RUNNER_TEMP/baseline" 0774083d7dea492fcc6c256dae2855ca7dc066a4
           python qa/memory_quality_257.py --baseline-root "$RUNNER_TEMP/baseline" --candidate-root . --data-dir qa/memory_257 --splits dev,holdout --output "$d/memory-quality-257.json"
           python qa/voice_quality_257.py --baseline-root "$RUNNER_TEMP/baseline" --output "$d/voice-quality-257.json"
-          sudo install -d -m 755 /opt/journal-search-models-257
-          sudo python -I ops/search_model_assets.py --registry search_models.json --root /opt/journal-search-models-257
-          python qa/search_benchmark_257.py --baseline-root "$RUNNER_TEMP/baseline" --candidate-root . --corpus qa/search_257/search_corpus.json --model-dir /opt/journal-search-models-257/e5-small-int8 --output "$d/search-benchmark-257.json"
+          sudo install -d -m 755 /var/lib/journal-search-models-257
+          sudo "$(command -v python)" -I ops/search_model_assets.py --registry search_models.json --root /var/lib/journal-search-models-257
+          python qa/search_benchmark_257.py --baseline-root "$RUNNER_TEMP/baseline" --candidate-root . --corpus qa/search_257/search_corpus.json --model-dir /var/lib/journal-search-models-257/e5-small-int8 --output "$d/search-benchmark-257.json"
           python qa/benchmark_reminders_256.py --output "$d/benchmark-256.json"
           python qa/clear_scenarios_256.py --output "$d/clear-scenarios-256.json"
           python qa/clear_mass_256.py --output "$d/clear-mass-256.json"

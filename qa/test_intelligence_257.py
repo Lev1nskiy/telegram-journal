@@ -202,6 +202,15 @@ class MemoryV2Test(unittest.TestCase):
         empty = temporal("Купи хлеб", BASE, ZONE)
         self.assertEqual((empty.precision, empty.due), ("none", None))
 
+    def test_noun_homograph_does_not_turn_imperative_into_past_narration(self):
+        for text in ("почини замок", "почини замок завтра", "Купи замок вечером"):
+            with self.subTest(text=text):
+                self.assertEqual(decide(text, "peer", BASE, ZONE).decision, "CREATE_TASK")
+        parts = decide_many("вышли приглашение; почини замок", "peer", BASE, ZONE)
+        self.assertEqual(sum(item.decision == "CREATE_TASK" for item in parts), 2)
+        self.assertNotEqual(decide("Вчера я отправил отчёт", "peer", BASE, ZONE).decision,
+                            "CREATE_TASK")
+
     def test_typo_and_profanity_hard_positives(self):
         positives = (
             "купи малако", "куппи хлеб", "пазани маме завтра", "пазвани врачу послезавтра",

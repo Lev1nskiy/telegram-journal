@@ -28,7 +28,7 @@
 | Search MRR | 0.947532 | 0.970833 | +0.023301 |
 | Search nDCG@5 | 0.954986 | 0.978419 | +0.023433 |
 | Voice reference pipeline Precision / Recall | 0.937107 / 0.993333 | 1.000000 / 1.000000 | 0.062893 / 0.006667 |
-| Windows portable regression | 3083/3083 (2.5.6.2) | 3123/3123 | PASS |
+| Windows portable regression | 3083/3083 (2.5.6.2) | 3123/3123 локально (7b384ff); финальный SHA и Linux CI — в evidence.json | PASS |
 | RAM / CPU / p95 overhead | 1.00 | ≤ +1.48% / +6.25% / +3.20% (локально 5..25; полный 5..1000 — CI exact SHA) | ≤10% PASS |
 | Security Gate 2.0 fast/release/deep | PASS (2.5.6.2) | fast: PASS локально/CI; release/deep: CI exact SHA artifacts (evidence.json) | сохранено и расширено |
 

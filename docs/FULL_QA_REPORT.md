@@ -3,7 +3,7 @@
 ## Локальный Windows portable прогон
 
 - Команда: `python qa/local_qa_2511.py --output <OUT>` на candidate checkout (Windows; `windows_import_compat` для POSIX-совместимости).
-- Результат: **PASS**, scope `PORTABLE_FUNCTIONAL`, tests_run **3123**, pass **3123**, fail **0**, errors **0**, skip **0**, seconds 277.6, commit source `0774083d7dea492fcc6c256dae2855ca7dc066a4` (локальный прогон до финального коммита; точный SHA и CI-результаты — в evidence.json). Windows даёт только `PORTABLE_FUNCTIONAL`: POSIX ownership/systemd/cgroup/root/реальный Groq им не проверяются.
+- Результат: **PASS**, scope `PORTABLE_FUNCTIONAL`, tests_run **3123**, pass **3123**, fail **0**, errors **0**, skip **0**, seconds 277.6, commit source `0774083d7dea492fcc6c256dae2855ca7dc066a4` (локальный прогон на 7b384ff до финального fix-коммита с 1 добавленной регрессией; точный SHA и Linux CI-результаты — в evidence.json). Windows даёт только `PORTABLE_FUNCTIONAL`: POSIX ownership/systemd/cgroup/root/реальный Groq им не проверяются.
 - В прогон входят все `qa/test*.py` (включая `qa/test_intelligence_257.py`, `qa/test_security_257.py`, `qa/test_security_gate_257.py`, PR27 `qa/test_dialog_archive.py`/`test_native_access.py`, Phase II/Phase I security, voice, search, archive, lifecycle/deployment tests) кроме исторически исключённых на Windows модулей, перечисленных в отчёте (`excluded_modules`); исключённые кейсы явно отмечены `NOT_RUN`/`NOT_VERIFIED` в `excluded_cases`.
 
 ## Выделенные проверки

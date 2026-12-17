@@ -347,10 +347,16 @@ def _past_report_clause(c):
         r"\b(?:нужно|надо|необходимо|важно|прошу|поручаю)\b", c
     ):
         return False
-    from journal_nlp import morphology
+    from journal_nlp import contextual_analysis, morphology
 
     past = False
-    for word in _words(c):
+    words = _words(c)
+    for index, word in enumerate(words):
+        selected = contextual_analysis(word, words[index - 1] if index else None)
+        if not selected or selected[1] != "VERB":
+            # Noun homographs such as «замок» / «печь» do not turn an
+            # imperative clause («почини замок») into reported past speech.
+            continue
         forms = [f for f in morphology(word) if f[1] == "VERB"]
         if not forms:
             continue

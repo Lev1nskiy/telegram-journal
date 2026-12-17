@@ -713,7 +713,7 @@ def build_temporal():
         ("между 14 и 16", "interval", "TODAY_14", "TODAY_16"),
         ("завтра утром", "approximate", "TOMORROW_09", "TOMORROW_12"),
         ("сегодня вечером", "approximate", "TODAY_18", "TODAY_21"),
-        ("завтра после обеда", "unknown", None, None),
+        ("завтра после обеда", "approximate", "TOMORROW_14", "TOMORROW_17"),
         ("до конца месяца", "day", "MONTH_END_09", "MONTH_END_21"),
         ("до конца недели", "day", "SUNDAY_09", "SUNDAY_21"),
         ("на следующей неделе", "day", "NEXT_MON_09", "NEXT_SUN_21"),
@@ -724,7 +724,7 @@ def build_temporal():
         ("к выходным", "unknown", None, None),
         ("если успею, завтра", "conditional", None, None),
         ("до пятницы, если получится", "conditional", None, None),
-        ("в пятницу к шести", "unknown", None, None),
+        ("в пятницу к шести", "deadline", "FRI_18", None),
         ("через два дня после встречи", "unknown", None, None),
         ("завтра в 17:00", "exact", "TOMORROW_17", None),
     ]
