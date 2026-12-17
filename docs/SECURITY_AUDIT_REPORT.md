@@ -28,8 +28,11 @@ Fail Secure. Использовались:
 - read-only диагностика production VPS (без sudo, без записи).
 
 Ограничения доказательности: Windows-прогон — только
-`PORTABLE_FUNCTIONAL`; Linux native/root/systemd/age/Vault права,
-реальный Groq и Live QA проверяются отдельно на точном финальном SHA.
+`PORTABLE_FUNCTIONAL` (1460/1460 PASS); Linux native regression
+(1494/1494 PASS), memory gates и lifecycle rehearsal PASS через CI на
+точном чистом SHA ветки (Ubuntu 24.04, Python 3.12). Реальный Groq и
+Telegram Live QA остаются `NOT_VERIFIED` до действий владельца; production
+не изменялся.
 
 ### Проверенные области
 
@@ -110,9 +113,11 @@ Fail Secure. Использовались:
   единицы миллисекунд, порог теста <0.25/1.0 с пройден.
 - **Manifest:** `python tools/release_manifest.py verify --archive --root .`
   — PASS после генерации `SHA256SUMS` из Git-дерева (см. QA-отчёт).
-- **Linux native/lifecycle:** запускается на финальном SHA ветки через
-  workflow; до получения результата — `NOT_VERIFIED` (не подменяется
-  Windows-прогоном).
+- **Linux native regression/memory/lifecycle:** PASS на точном чистом SHA
+  ветки через GitHub Actions (Ubuntu 24.04, Python 3.12): native regression
+  1494/1494 (0 fail/errors/skip, `working_tree_dirty=false`), memory gates
+  PASS, lifecycle rehearsal PASS; artifacts привязаны к `GITHUB_SHA`.
+  Windows-прогон остаётся `PORTABLE_FUNCTIONAL` и не подменяет Linux.
 - **SBOM:** `docs/SBOM_2561.cdx.json` (CycloneDX 1.5, 47 компонентов).
 
 ## 5. Остаточные риски и ограничения
@@ -135,9 +140,10 @@ Fail Secure. Использовались:
    и `/opt/telegram-journal/app` недоступны journaladmin без sudo; проверка
    не выполнялась, production не менялся. План read-only проверки — в
    инфраструктурном отчёте.
-5. **Linux native/Live QA** (TJ-SEC-2026-015): Windows даёт только
-   `PORTABLE_FUNCTIONAL`; Linux gates и реальный Telegram Live QA — на
-   владельце/CI после push точного SHA.
+5. **Live QA** (TJ-SEC-2026-015): Linux native regression (1494/1494),
+   memory и lifecycle PASS через CI на точном SHA; реальный Telegram Live
+   QA V01–V08 + TMSC-1..6 и реальный Groq ASR остаются `NOT_VERIFIED` до
+   действий владельца; `DEPLOYMENT_VERIFIED` не создавался.
 6. **Root-компрометация VPS** не предотвращается шифрованием внутри
    приложения (ключи и процесс доступны root); age-backup и root-owned
    paths снижают риск, но не заменяют защиту VPS.

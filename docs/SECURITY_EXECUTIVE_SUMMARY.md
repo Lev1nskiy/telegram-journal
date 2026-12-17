@@ -30,6 +30,10 @@
   (`qa/test_security_regression_2561.py`) и бесплатный статический
   **Security Gate** (`qa/security_gate_2561.py`, workflow
   `.github/workflows/security-gate-2561.yml`).
+- Linux CI на точном чистом SHA ветки: security gate (manifest, security
+  suite, static gate, pip-audit) PASS; native Linux regression 1494/1494
+  PASS, memory gates PASS, lifecycle rehearsal PASS (Ubuntu 24.04, Python
+  3.12; artifacts привязаны к `GITHUB_SHA`).
 - Подготовлен **SBOM CycloneDX 1.5** (`docs/SBOM_2561.cdx.json`, 47
   компонентов: Python-зависимости и закреплённые GitHub Actions).
 - Подготовлен опциональный systemd hardening drop-in
@@ -50,8 +54,8 @@
 
 Остаточные риски и непроверенные области ведутся как `NOT_VERIFIED` (без
 статуса `ACCEPTED_RISK` от имени владельца): внешние Groq ZDR/тариф
-подтверждаются только владельцем; полный root/systemd/Vault lifecycle
-проверяется в Linux CI/lifecycle на финальном SHA; production-права
+подтверждаются только владельцем; реальный Telegram/Groq Live QA не
+выполнялся; применение systemd hardening на production и production-права
 root-каталогов нельзя было проверить без sudo/записи; общий лимит числа
 профилей остаётся эксплуатационным ограничением.
 
@@ -60,9 +64,10 @@ root-каталогов нельзя было проверить без sudo/з�
 1. **Production сейчас**: `2.5.6.1 RC` в состоянии
    `INSTALLED_PENDING_LIVE_QA`; этот аудит его не менял, `DEPLOYMENT_VERIFIED`
    не создавался, массовые уведомления не отправлялись.
-2. **Перед деплоем security-кандидата** нужны обычные gates на точном SHA:
-   Linux regression/memory/lifecycle, manifest, security gate, затем
-   отдельное решение владельца и штатный backup/rollback.
+2. **Перед деплоем security-кандидата** Linux regression/memory/lifecycle,
+   manifest и security gate уже PASS на точном SHA ветки; всё ещё нужны
+   отдельное решение владельца, штатный backup/rollback и реальный Live QA
+   по регламенту. Production не изменялся.
 3. **Бесплатные действия на VPS** (по желанию владельца, не автоматически):
    установить 41 ожидающее обновление Ubuntu; применить проверенный
    hardening drop-in после lifecycle-репетиции; убрать устаревшие drop-in

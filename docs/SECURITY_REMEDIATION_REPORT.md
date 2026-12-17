@@ -135,9 +135,10 @@ exec/shell=True), secrets patterns, pinned lock-файлы, hardening profile.
   - Watermark очистки задач не изменён (`stamp < watermark` + tombstone):
     новое сообщение в ту же секунду допускается контрактом, а same-second
     replay очищенного источника блокируется tombstone.
-- Полный portable regression (1460 тестов) и все существующие security/
-  voice/story/broadcast тесты PASS; Linux native/lifecycle — отдельный
-  gate на точном SHA.
+- Windows portable regression (1460/1460) и все существующие security/
+  voice/story/broadcast тесты PASS; Linux native regression (1494/1494),
+  memory gates и lifecycle rehearsal PASS через CI на точном чистом SHA
+  ветки.
 - Rollback: изменения только в коде/документации/тестах/workflow;
   production-данные и ключи не затронуты. Если security-кандидат будет
   развёрнут позже, откат выполняется штатным rollback-каталогом без

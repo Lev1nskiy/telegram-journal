@@ -26,9 +26,12 @@ CycloneDX (`SBOM_2561.cdx.json`) и опциональный
 [SECURITY_INCIDENT_RESPONSE.md](SECURITY_INCIDENT_RESPONSE.md),
 [SECURITY_COVERAGE_MATRIX.md](SECURITY_COVERAGE_MATRIX.md),
 [SECURITY_EXECUTIVE_SUMMARY.md](SECURITY_EXECUTIVE_SUMMARY.md).
-Остаточные риски и Linux/Live QA статусы — `NOT_VERIFIED`; production
-`2.5.6.1 RC` остаётся `INSTALLED_PENDING_LIVE_QA`, `DEPLOYMENT_VERIFIED` не
-создавался. Ниже — сохранённые исторические разделы.
+Linux CI на точном SHA ветки: security gate, native regression (1494/1494),
+memory gates и lifecycle rehearsal — PASS. Реальный Telegram/Groq Live QA,
+применение hardening на production и root-проверка прав остаются
+`NOT_VERIFIED`; production `2.5.6.1 RC` остаётся
+`INSTALLED_PENDING_LIVE_QA`, `DEPLOYMENT_VERIFIED` не создавался. Ниже —
+сохранённые исторические разделы.
 
 # 2.4.6 UI security delta
 

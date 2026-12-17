@@ -428,7 +428,7 @@
     },
     {
       "id": "TJ-SEC-2026-015",
-      "title": "Linux native regression/lifecycle и Live QA на финальном security-SHA требуют отдельного прогона",
+      "title": "Linux CI gates подтверждены; реальный Telegram/Groq Live QA остаётся NOT_VERIFIED",
       "component": "CI/lifecycle/Live QA",
       "category_cwe": [
         "CWE-1059"
@@ -440,18 +440,18 @@
       "affected_versions": [
         "opencode/security-hardening"
       ],
-      "root_cause": "Windows-прогон даёт только PORTABLE_FUNCTIONAL; системный Python/root/systemd/age/Vault права и реальный Telegram Live QA не проверяются на Windows.",
-      "preconditions": "Финальный коммит ветки и запуск workflow/Linux QA.",
-      "impact": "Без Linux-прогона нельзя присваивать production READY; код проверен локально, но Linux gates остаются NOT_VERIFIED до CI/стенда.",
+      "root_cause": "Windows-прогон даёт только PORTABLE_FUNCTIONAL. Linux native regression/memory/lifecycle и security gate выполнены через GitHub Actions на точном чистом SHA ветки; реальный Telegram Live QA (V01–V08 + TMSC-1..6) и реальный Groq ASR остаются непроверенными до действий владельца.",
+      "preconditions": "Live QA выполняется владельцем после отдельного решения/установки; production не изменялся.",
+      "impact": "Linux CI gates PASS на точном SHA; присваивать production READY/DEPLOYMENT_VERIFIED нельзя до реального Live QA и решения владельца.",
       "exploitability": "Не уязвимость; ограничение доказательности.",
-      "reproduction": "Локальный Windows portable regression + security suite PASS; Linux CI workflow добавлен, должен быть запущен на точном SHA.",
-      "existing_controls": "qa/local_qa_2511.py, workflow security-gate-2561.yml, существующий rc2561.yml/lifecycle, AGENTS gates.",
-      "recommendation": "После push ветки запустить security workflow и полный Linux regression/memory/lifecycle на точном SHA; Live QA — силами владельца.",
-      "implemented_fix": "Добавлены workflow и тесты; финальные Linux результаты фиксируются после запуска на точном SHA.",
+      "reproduction": "Windows portable 1460/1460 PASS; Linux CI (Ubuntu 24.04, Python 3.12) native regression 1494/1494 PASS, memory gates PASS, lifecycle rehearsal PASS, security gate PASS; реальный Live QA не выполнялся.",
+      "existing_controls": "qa/local_qa_2511.py, workflow security-gate-2561.yml, rc2561.yml/lifecycle, AGENTS gates.",
+      "recommendation": "Выполнить реальный Telegram Live QA V01–V08 + TMSC-1..6 силами владельца после отдельного решения; не создавать DEPLOYMENT_VERIFIED до этого.",
+      "implemented_fix": "Добавлены workflow и тесты; на точном SHA ветки security gate, Linux regression/memory/lifecycle PASS; Live QA остаётся NOT_VERIFIED.",
       "cost": "0",
       "performance": "0",
       "regression_risk": "0",
-      "regression_test": "qa/test_security_regression_2561.py; CI workflow",
+      "regression_test": "qa/test_security_regression_2561.py; CI workflows security-gate-2561.yml и rc2561.yml",
       "status": "NOT_VERIFIED"
     }
   ]

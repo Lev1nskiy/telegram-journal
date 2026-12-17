@@ -20,14 +20,17 @@ Telegram-аккаунтов, Groq-ключей и пользовательски
 | `bandit -r . -x qa,docs,dist,nlp,.git` | 26 553 LOC | High 0 / Medium 20 / Low 114 | — | — | — | Medium проверены вручную (B608/B310/B103) |
 | Ruff `--select S` | 103 замечания | — | — | — | — | проверены: S608/S310/S603/S607/assert/pass в допустимых контекстах |
 | Secrets scan (regex + `security_gate_2561.py`) | все отслеживаемые файлы | 0 секретов | — | — | — | PASS |
-| Linux native regression | — | — | — | — | — | `NOT_VERIFIED` до запуска CI на точном SHA |
-| Linux lifecycle (install/backup/restore/rollback/reinstall) | — | — | — | — | — | `NOT_VERIFIED` до запуска CI на точном SHA |
+| Linux native regression (`NATIVE_REGRESSION`, Ubuntu 24.04, CI) | 1494 | 1494 | 0 | 0 | 0 | PASS (`working_tree_dirty=false`, artifact) |
+| Linux memory gates (CI) | 9 наборов | PASS | 0 | 0 | 0 | PASS (clear 30/30, mass 9/9, benchmark/independent/LLM/corpus/digest/voice/UX) |
+| Linux lifecycle (install/backup/restore/migration/rollback/reinstall, CI) | — | PASS | 0 | 0 | 0 | PASS (artifact; synthetic only) |
 | Реальный Groq ASR / Live QA | — | — | — | — | — | `NOT_VERIFIED` (только владелец, после установки/отдельного решения) |
 
-**Важно:** Windows-прогон даёт только `PORTABLE_FUNCTIONAL`. Он не
-подменяет Linux-права, systemd, age, Vault permissions, root ownership и
-реальный Telegram/Groq Live QA. Эти пункты остаются `NOT_VERIFIED` до
-соответствующих запусков.
+**Важно:** Windows-прогон даёт только `PORTABLE_FUNCTIONAL` (1460/1460
+PASS). Linux native regression (1494/1494 PASS), memory gates и lifecycle
+rehearsal PASS через CI на точном чистом SHA ветки (Ubuntu 24.04, Python
+3.12; artifacts привязаны к `GITHUB_SHA`). Это не заменяет реальный
+Telegram/Groq Live QA и не проверяет production-права root-каталогов или
+применение systemd hardening на VPS — они остаются `NOT_VERIFIED`.
 
 ## 2. Воспроизводимые команды
 
@@ -60,8 +63,11 @@ Linux CI (после push ветки; workflow автоматически на p
   `tools/release_manifest.py generate` из Git-дерева и проверяется
   `verify --archive --root .`; Windows-прогон выполнялся на commit с
   изменениями кода/тестов/документации, `SHA256SUMS`-коммит не меняет код.
-- CI-артефакты Linux привязываются к `GITHUB_SHA`; отчёт обновляется по
-  результатам запуска на точном SHA ветки.
+- CI-артефакты Linux (security gate, manifest, native regression
+  1494/1494, memory gates, lifecycle rehearsal) привязаны к `GITHUB_SHA`;
+  на точном чистом SHA ветки все перечисленные gates PASS
+  (`working_tree_dirty=false`). Run/artifact IDs не дублируются в Git,
+  чтобы отчёт оставался на том же SHA; они доступны в GitHub Actions.
 
 ## 4. Покрытие нового Security Regression Suite (61 тест)
 
@@ -89,12 +95,13 @@ Linux CI (после push ветки; workflow автоматически на p
   находка классифицирована `FALSE_POSITIVE`, `clear_mass_256.py` — 9/9 PASS,
   security-тест проверяет блокировку replay старого источника. Это отдельно
   подтверждает, что Windows portable не заменяет Linux memory gate.
-- `NOT_VERIFIED`: Linux native regression и Linux lifecycle на финальном
-  security-SHA (требуется запуск workflow/стенда; Windows не заменяет;
-  workflow `security-gate-2561.yml` и `rc2561.yml` запускаются на точном SHA
-  ветки, результаты привязываются к `GITHUB_SHA` и artifacts).
+- **Linux CI PASS:** `security-gate-2561.yml` (manifest/security suite/
+  static gate/pip-audit) и `rc2561.yml` workflow_dispatch (native regression
+  1494/1494, memory gates, lifecycle) прошли на точном чистом SHA ветки;
+  artifacts привязаны к `GITHUB_SHA`.
 - `NOT_VERIFIED`: реальный Groq ASR, ZDR/Free Plan/billing console и
-  Telegram Live QA — только владелец/после установки.
+  Telegram Live QA — только владелец/после установки; `DEPLOYMENT_VERIFIED`
+  не создавался.
 - `NOT_VERIFIED`: production-права `/etc/telegram-journal` и
   `/opt/telegram-journal/app` (нет sudo в read-only сессии).
 - `NOT_VERIFIED`: применение systemd hardening profile на production
