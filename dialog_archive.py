@@ -20,8 +20,35 @@ DAY = 86400
 MAX_MEDIA = 128 * 1024 * 1024
 MAX_VERSIONS = 50_000
 MAX_MESSAGES = 60_000
+WARN_THRESHOLD = 0.90
 MAX_EXPORT = 16 * 1024 * 1024
 PAGE = 50
+
+
+def _near_limit(limit):
+    return max(1, (limit * 9 + 9) // 10)
+
+SKIP_REASONS = {
+    "ambiguous_same_second": "неоднозначная граница согласия в ту же секунду",
+    "ambiguous_same_second_connection": "неоднозначный порядок сообщений при смене подключения",
+    "version_limit": "достигнут лимит версий",
+    "message_limit": "достигнут лимит записей",
+    "message_limit_delete": "достигнут лимит записей при удалении",
+}
+
+
+def _bump_skip_stats(stats, reason, now):
+    stamp = int(now)
+    stats = dict(stats or {})
+    by_reason = dict(stats.get("by_reason") or {})
+    by_reason[reason] = by_reason.get(reason, 0) + 1
+    stats["total_skips"] = stats.get("total_skips", 0) + 1
+    stats["by_reason"] = by_reason
+    if stats.get("first_skip_at") is None:
+        stats["first_skip_at"] = stamp
+    stats["last_skip_at"] = stamp
+    stats["last_reason"] = reason
+    return stats
 
 
 MEDIA_STATUS = {"file_unavailable": "Telegram не предоставил доступный файл.",
@@ -168,9 +195,10 @@ class DialogArchive:
         elif cmd == "/archive_off":
             self.revoke(owner, chat)
         elif cmd == "/archive_status":
-            state = self.policy(owner, chat)
+            info = self.status_state(owner, chat)
+            state = info["policy"]
             media_status = ""
-            if self.store.get("owner") == owner and self.access.allowed(owner, chat):
+            if self.store.get("owner") == owner and info["archive_accessible"]:
                 counts = self.db.execute("""SELECT v.availability, COUNT(*) FROM ja_messages m
                     JOIN ja_versions v ON v.id=m.latest WHERE m.scope=? AND m.retain_until>?
                     AND v.availability NOT IN ('text_only','restricted') GROUP BY v.availability""",
@@ -179,11 +207,55 @@ class DialogArchive:
                     description = "Копия сохранена." if reason == "stored" else MEDIA_STATUS.get(reason)
                     if description:
                         media_status += f"\n{description} Количество — {count}."
-            self.store.say(owner, f"Архив чата {chat}: " + (
-                f"активен, срок {state['days']} дн." if state.get("mode") == "active"
-                else "выключен.") + (' Подключение Telegram недоступно.' if state.get('mode') == 'active'
-                                     and not self.access.connected(state.get('cid')) else '')
-                + (" Ожидается прежнее подтверждение." if self.store.get("ja_offer", owner, chat) else "") + media_status)
+            if info["policy_state"] == "active":
+                headline = f"Архив чата {chat}: активен, срок {state['days']} дн."
+            elif info["policy_state"] == "revoked":
+                headline = f"Архив чата {chat}: отозван и выключен."
+            else:
+                headline = f"Архив чата {chat}: не настроен (выключен)."
+
+            conn_labels = {"connected": "активно", "disconnected": "отключено", "unknown": "неизвестно"}
+            rec = info["recording_state"]
+            if rec == "recording":
+                rec_line = "\nЗапись: активна. Архив доступен."
+            elif rec == "paused_disconnected":
+                rec_line = ("\nПодключение Telegram недоступно. Запись приостановлена: подключение отключено. "
+                            "Следующий шаг: включите бота в Telegram Business и откройте /connect.")
+            elif rec == "paused_unknown_connection":
+                rec_line = ("\nСостояние подключения неизвестно. Запись приостановлена "
+                            "до подтверждения подключения (/connect).")
+            elif rec == "paused_connection_change":
+                access_note = ("Прежний архив доступен по действующим правилам." if info["archive_accessible"]
+                               else "Прежний архив недоступен.")
+                rec_line = ("\nЗапись приостановлена. Для нового подключения требуется подтверждение подключения "
+                            "или новое согласие (/archive_offer).\n" + access_note)
+            elif rec == "paused_storage_limit":
+                access_note = ("Прежний архив доступен по действующим правилам." if info["archive_accessible"]
+                               else "Прежний архив недоступен.")
+                rec_line = "\nЗапись приостановлена: достигнут лимит хранилища.\n" + access_note
+            elif rec == "stopped_revoked":
+                rec_line = "\nЗапись остановлена: согласие отозвано, прежний архив удалён и недоступен."
+            else:
+                rec_line = (f"\nПодключение: {conn_labels[info['connection_state']]}. "
+                            "Запись не ведётся, политика диалога ещё не создана.")
+
+            if info["legacy_cache_state"] == "blocked":
+                cache_line = "\nКэш уведомлений: заблокирован после отзыва."
+            elif info["legacy_cache_state"] == "present":
+                cache_line = (f"\nКэш уведомлений: активен по старым правилам (30 дн.), "
+                              f"записей в индексе — {info['legacy_cache_count']}.")
+            else:
+                cache_line = "\nКэш уведомлений: записей по старым правилам нет (срок хранения 30 дн.)."
+
+            usage_line = (f"\nХранилище: версии {info['versions_count']}/{MAX_VERSIONS}, "
+                          f"записи {info['messages_count']}/{MAX_MESSAGES}.")
+
+            self.store.say(owner, headline
+                           + (" Ожидается прежнее подтверждение." if info["offer"] else "")
+                           + rec_line + cache_line + usage_line
+                           + self._format_dialog_skips(owner, chat)
+                           + self._format_limit_status(info["limit_state"])
+                           + media_status)
         elif cmd == "/archive_file":
             stamp, version, scope = int(time.time()), int(parts[2]), self.scope(owner, chat)
             row = self.db.execute("""SELECT m.retain_until FROM ja_versions v JOIN ja_messages m ON m.id=v.msg
@@ -226,8 +298,208 @@ class DialogArchive:
         self.db.execute("DELETE FROM state WHERE k IN (SELECT key FROM ja_cache WHERE scope=?)", (scope,))
         self.db.execute("DELETE FROM ja_messages WHERE scope=?", (scope,))
         self.store.forget("ja_offer", owner, chat)
+        self.store.forget("ja_conn_mismatch", owner, chat)
+        self.store.forget("ja_dialog_skips", owner, chat)
         self.store.put({"mode": "blocked"}, "ja_policy", owner, chat)
         self.store.say(owner, f"Архив чата {chat} удалён. Новые сообщения этого чата не сохраняются.")
+
+    def storage_counts(self):
+        versions = self.db.execute("SELECT COUNT(*) FROM ja_versions").fetchone()[0]
+        messages = self.db.execute("SELECT COUNT(*) FROM ja_messages").fetchone()[0]
+        return versions, messages
+
+    def _limit_state(self):
+        return self.store.get("ja_limit_state") or {}
+
+    def _format_limit_status(self, state):
+        if not state:
+            return ""
+        parts = []
+        if state.get("total_skips"):
+            reason = state.get("last_reason") or ""
+            label = SKIP_REASONS.get(reason, reason)
+            first_at = self.fmt_time(state["first_skip_at"]) if state.get("first_skip_at") else "неизвестно"
+            last_at = self.fmt_time(state["last_skip_at"]) if state.get("last_skip_at") else "неизвестно"
+            parts.append(f"\nПропуски по лимитам (всего): {state['total_skips']} "
+                         f"(причина: {label} [{reason}], первый: {first_at}, последний: {last_at}).")
+        if state.get("recovered_at"):
+            parts.append(f"\nЗапись возобновлена: {self.fmt_time(state['recovered_at'])}.")
+        return "".join(parts)
+
+    def status_state(self, owner, chat, now=None):
+        now = int(time.time()) if now is None else int(now)
+        policy = self.policy(owner, chat)
+        mode = policy.get("mode")
+        if mode == "active":
+            policy_state = "active"
+        elif mode in ("blocked", "off"):
+            policy_state = "revoked"
+        else:
+            policy_state = "none"
+
+        if policy_state == "active":
+            connection_state = self.access.connection_status(policy.get("cid"))
+        else:
+            known = self.store.get("jn_connections") or []
+            if any(self.access.connected(cid) for cid in known):
+                connection_state = "connected"
+            elif known:
+                connection_state = "disconnected"
+            else:
+                connection_state = "unknown"
+
+        mismatch = self.store.get("ja_conn_mismatch", owner, chat) if policy_state == "active" else None
+        archive_accessible = bool(self.access.allowed(owner, chat))
+        versions_count, messages_count = self.storage_counts()
+        at_version_limit = versions_count >= MAX_VERSIONS
+        at_message_limit = messages_count >= MAX_MESSAGES
+
+        if policy_state == "revoked":
+            recording_state = "stopped_revoked"
+        elif policy_state == "none":
+            recording_state = "inactive_no_policy"
+        elif connection_state == "disconnected":
+            recording_state = "paused_disconnected"
+        elif connection_state == "unknown":
+            recording_state = "paused_unknown_connection"
+        elif mismatch:
+            recording_state = "paused_connection_change"
+        elif at_version_limit or at_message_limit:
+            recording_state = "paused_storage_limit"
+        else:
+            recording_state = "recording"
+
+        legacy_cache_count = self.db.execute(
+            "SELECT COUNT(*) FROM ja_cache WHERE scope=?", (self.scope(owner, chat),)
+        ).fetchone()[0]
+        if policy_state == "revoked":
+            legacy_cache_state = "blocked"
+        elif legacy_cache_count > 0:
+            legacy_cache_state = "present"
+        else:
+            legacy_cache_state = "inactive"
+
+        return {
+            "policy": policy,
+            "policy_state": policy_state,
+            "connection_state": connection_state,
+            "mismatch": mismatch,
+            "archive_accessible": archive_accessible,
+            "versions_count": versions_count,
+            "messages_count": messages_count,
+            "at_version_limit": at_version_limit,
+            "at_message_limit": at_message_limit,
+            "recording_state": recording_state,
+            "legacy_cache_count": legacy_cache_count,
+            "legacy_cache_state": legacy_cache_state,
+            "offer": bool(self.store.get("ja_offer", owner, chat)),
+            "limit_state": self._limit_state(),
+            "dialog_skips": self.store.get("ja_dialog_skips", owner, chat) or {},
+        }
+
+    def _record_dialog_skip(self, owner, chat, reason, now):
+        stats = _bump_skip_stats(self.store.get("ja_dialog_skips", owner, chat), reason, now)
+        self.store.put(stats, "ja_dialog_skips", owner, chat)
+        return stats
+
+    def _record_limit_skip(self, owner, chat, reason, now):
+        self._record_dialog_skip(owner, chat, reason, now)
+        state = _bump_skip_stats(self._limit_state(), reason, now)
+        versions, messages = self.storage_counts()
+        if reason == "version_limit" and not state.get("blocked_versions"):
+            state["blocked_versions"] = True
+            state["warned_near_versions"] = True
+            self.store.say(
+                owner,
+                f"⚠️ Запись в архив остановлена: достигнут лимит версий ({versions}/{MAX_VERSIONS}, "
+                f"записей {messages}/{MAX_MESSAGES}). Новые версии пропускаются до освобождения места; "
+                "уже пропущенные события автоматически не восстанавливаются.",
+            )
+        elif reason in ("message_limit", "message_limit_delete") and not state.get("blocked_messages"):
+            state["blocked_messages"] = True
+            state["warned_near_messages"] = True
+            self.store.say(
+                owner,
+                f"⚠️ Запись в архив остановлена: достигнут лимит записей ({messages}/{MAX_MESSAGES}, "
+                f"версий {versions}/{MAX_VERSIONS}). Новые записи пропускаются до освобождения места; "
+                "уже пропущенные события автоматически не восстанавливаются.",
+            )
+        self.store.put(state, "ja_limit_state")
+
+    def _after_storage_write(self, owner, now, *, wrote_version, wrote_message):
+        versions, messages = self.storage_counts()
+        old_state = self._limit_state()
+        state = dict(old_state)
+        recovered = []
+        if state.get("blocked_versions") and (wrote_version or versions < MAX_VERSIONS):
+            state["blocked_versions"] = False
+            recovered.append(f"версии {versions}/{MAX_VERSIONS}")
+        if state.get("blocked_messages") and (wrote_message or messages < MAX_MESSAGES):
+            state["blocked_messages"] = False
+            recovered.append(f"записи {messages}/{MAX_MESSAGES}")
+        if recovered:
+            state["recovered_at"] = int(now)
+            self.store.say(
+                owner,
+                "✅ Место в архиве освободилось, запись возобновлена "
+                f"({', '.join(recovered)}). Пропущенные за время паузы события автоматически не восстанавливаются.",
+            )
+        near_v = _near_limit(MAX_VERSIONS)
+        near_m = _near_limit(MAX_MESSAGES)
+        warnings = []
+        if versions >= near_v:
+            if not state.get("blocked_versions") and not state.get("warned_near_versions"):
+                state["warned_near_versions"] = True
+                warnings.append(f"версии {versions}/{MAX_VERSIONS}")
+        elif state.get("warned_near_versions"):
+            state["warned_near_versions"] = False
+        if messages >= near_m:
+            if not state.get("blocked_messages") and not state.get("warned_near_messages"):
+                state["warned_near_messages"] = True
+                warnings.append(f"записи {messages}/{MAX_MESSAGES}")
+        elif state.get("warned_near_messages"):
+            state["warned_near_messages"] = False
+        if warnings:
+            self.store.say(
+                owner,
+                f"⚠️ Архив заполнен не менее чем на {int(WARN_THRESHOLD * 100)}%: "
+                f"{', '.join(warnings)}. При достижении предела новые события будут пропускаться.",
+            )
+        if state != old_state:
+            self.store.put(state, "ja_limit_state")
+
+    def _format_dialog_skips(self, owner, chat):
+        stats = self.store.get("ja_dialog_skips", owner, chat) or {}
+        if not stats.get("total_skips"):
+            return ""
+        reason = stats.get("last_reason") or ""
+        label = SKIP_REASONS.get(reason, reason)
+        first_at = self.fmt_time(stats["first_skip_at"]) if stats.get("first_skip_at") else "неизвестно"
+        last_at = self.fmt_time(stats["last_skip_at"]) if stats.get("last_skip_at") else "неизвестно"
+        return (f"\nПропуски по диалогу: {stats['total_skips']} "
+                f"(последняя причина: {label} [{reason}], первый: {first_at}, последний: {last_at}).")
+
+    @staticmethod
+    def consent_boundary_reason(policy, msg):
+        mid, stamp = msg.get("message_id"), msg.get("date")
+        cid = msg.get("business_connection_id")
+        since = policy.get("since")
+        if type(mid) is not int or mid <= 0 or type(stamp) is not int or stamp <= 0:
+            return "invalid_message_metadata"
+        if type(since) is not int or since < 0:
+            return "invalid_policy_since"
+        if stamp < since:
+            return "before_consent"
+        if stamp == since and since > 0:
+            boundary = policy.get("since_message_id")
+            since_cid = policy.get("since_cid")
+            if type(boundary) is not int or boundary <= 0:
+                return "ambiguous_same_second"
+            if since_cid is not None and cid != since_cid:
+                return "ambiguous_same_second_connection"
+            if mid <= boundary:
+                return "before_consent"
+        return None
 
     def track_cache(self, args: tuple, owner: int, chat: int) -> None:
         self.db.execute("INSERT OR REPLACE INTO ja_cache(key,scope) VALUES (?,?)",
@@ -255,11 +527,17 @@ class DialogArchive:
                 self.revoke(owner, chat)
                 return True
             if text.startswith("/archive_consent "):
-                if offer and secrets.compare_digest(text.removeprefix("/archive_consent ").encode(), offer["code"].encode()):
-                    self.store.put({"mode": "active", "cid": cid, "since": msg["date"] if type(msg.get("date")) is int and msg["date"] > 0 else int(now),
-                                    "since_message_id": msg.get("message_id"), "days": offer["days"]},
+                consent_date = msg.get("date")
+                consent_mid = msg.get("message_id")
+                if (offer and self.access.connected(cid)
+                        and type(consent_date) is int and consent_date > 0
+                        and type(consent_mid) is int and consent_mid > 0
+                        and secrets.compare_digest(text.removeprefix("/archive_consent ").encode(), offer["code"].encode())):
+                    self.store.put({"mode": "active", "cid": cid, "since": consent_date,
+                                    "since_message_id": consent_mid, "since_cid": cid, "days": offer["days"]},
                                    "ja_policy", owner, chat)
                     self.store.forget("ja_offer", owner, chat)
+                    self.store.forget("ja_conn_mismatch", owner, chat)
                     self.store.say(owner, f"Согласие получено. Архив чата {chat} включён.")
                 return True
         policy = self.access.discover(owner, msg, now)
@@ -273,9 +551,10 @@ class DialogArchive:
             for mid in ids:
                 self.mark_deleted(owner, scope, msg, mid, policy, now)
         else:
-            boundary = policy.get("since_message_id")
-            if (type(boundary) is int and msg.get("date") == policy["since"]
-                    and type(msg.get("message_id")) is int and msg["message_id"] <= boundary):
+            reason = self.consent_boundary_reason(policy, msg)
+            if reason is not None:
+                if reason in ("ambiguous_same_second", "ambiguous_same_second_connection"):
+                    self._record_dialog_skip(owner, chat, reason, now)
                 return True
             self.capture(owner, scope, kind, msg, policy, now)
             if self.store.memory and not is_ephemeral(msg):
@@ -289,10 +568,7 @@ class DialogArchive:
     def capture(self, owner, scope, kind, msg, policy, now):
         mid, stamp = msg.get("message_id"), msg.get("date")
         cid, chat = msg["business_connection_id"], msg["chat"]["id"]
-        if type(mid) is not int or mid <= 0 or type(stamp) is not int or stamp < policy["since"]:
-            return
-        boundary = policy.get("since_message_id")
-        if type(boundary) is int and stamp == policy["since"] and mid <= boundary:
+        if self.consent_boundary_reason(policy, msg) is not None:
             return
         identity = self.store.index(("ja_message", owner, cid, chat, mid))
         row = self.select(identity)
@@ -334,9 +610,6 @@ class DialogArchive:
         from journal_diff import entities
         source_entities = [] if protected else entities(msg.get('entities', msg.get('caption_entities', [])), data['message_text'] or '')
         data['text_entities'] = source_entities
-        if self.db.execute("SELECT EXISTS(SELECT 1 FROM ja_versions LIMIT 1 OFFSET ?)",
-                           (MAX_VERSIONS - 1,)).fetchone()[0]:
-            return
         # Empty entity lists do not alter legacy fingerprints, so replay after upgrade
         # cannot create a duplicate version solely because the schema gained metadata.
         revision_data={k:v for k,v in data.items() if k!='text_entities' or v}
@@ -357,8 +630,22 @@ class DialogArchive:
         if "file_size" in data or "mime_type" in data:
             revision_data = {k: v for k, v in data.items() if k != "text_entities" or v}
             revision = self.store.index(("ja_version", json.dumps(revision_data, sort_keys=True)))
-        if row is None and self.at_message_limit():
+        if row and self.db.execute(
+            "SELECT 1 FROM ja_versions WHERE msg=? AND revision=?", (row[0], revision)
+        ).fetchone():
             return
+        if self.at_version_limit():
+            self.purge_expired_rows(now)
+            row = self.select(identity)
+            if self.at_version_limit():
+                self._record_limit_skip(owner, chat, "version_limit", now)
+                return
+        if row is None and self.at_message_limit():
+            self.purge_expired_rows(now)
+            if self.at_message_limit():
+                self._record_limit_skip(owner, chat, "message_limit", now)
+                return
+        was_new_row = row is None
         jo = self.store.pack({"created_at": int(now), "updated_at": int(now),
                               "business_connection_id": cid, "chat_id": chat, "message_id": mid})
         if row is None:
@@ -372,7 +659,10 @@ class DialogArchive:
         version = self.db.execute("""INSERT INTO ja_versions(msg,revision,data,availability,due)
                                       VALUES(?,?,?,?,?) ON CONFLICT(msg,revision) DO NOTHING""",
                                    (ident, revision, blob, classification, int(now)))
-        if not version.rowcount or rev_time < previous_time:
+        if not version.rowcount:
+            return
+        self._after_storage_write(owner, now, wrote_version=True, wrote_message=was_new_row)
+        if rev_time < previous_time:
             return
         self.db.execute("UPDATE ja_messages SET latest=?,latest_at=?,observation=? WHERE id=?",
                         (version.lastrowid, rev_time, jo if previous is None else self.observed_update(ident, now),
@@ -402,9 +692,11 @@ class DialogArchive:
         data["content_availability"] = row[1]
         return data
 
+    def at_version_limit(self):
+        return self.db.execute("SELECT COUNT(*) FROM ja_versions").fetchone()[0] >= MAX_VERSIONS
+
     def at_message_limit(self):
-        return self.db.execute("SELECT EXISTS(SELECT 1 FROM ja_messages LIMIT 1 OFFSET ?)",
-                               (MAX_MESSAGES - 1,)).fetchone()[0]
+        return self.db.execute("SELECT COUNT(*) FROM ja_messages").fetchone()[0] >= MAX_MESSAGES
 
     def observed_update(self, ident, now):
         data = self.store.unpack(self.db.execute("SELECT observation FROM ja_messages WHERE id=?",
@@ -416,11 +708,17 @@ class DialogArchive:
         cid, chat = message["business_connection_id"], message["chat"]["id"]
         identity = self.store.index(("ja_message", owner, cid, chat, mid))
         row = self.select(identity)
-        if (row and row[4]) or (row is None and self.at_message_limit()):
+        if row and row[4]:
             return
         deadline = row[1] if row else int(now) + policy["days"] * DAY
         if deadline <= now:
             return
+        was_new_row = row is None
+        if was_new_row and self.at_message_limit():
+            self.purge_expired_rows(now)
+            if self.at_message_limit():
+                self._record_limit_skip(owner, chat, "message_limit_delete", now)
+                return
         observation = self.store.unpack(self.db.execute(
             "SELECT observation FROM ja_messages WHERE id=?", (row[0],)).fetchone()[0]) if row else {
                 "created_at": int(now), "business_connection_id": cid, "chat_id": chat, "message_id": mid}
@@ -433,6 +731,7 @@ class DialogArchive:
             # Unknown IDs get short-lived tombstones to deduplicate notifications.
             self.db.execute("""INSERT INTO ja_messages(scope,identity,sent_sort,retain_until,observation,deleted)
                               VALUES(?,?,?,?,?,1)""", (scope, identity, int(now), min(deadline, int(now) + DAY), blob))
+            self._after_storage_write(owner, now, wrote_version=False, wrote_message=True)
         version = row[2] if row else None
         data = self.version(version)
         boundary = self.queue_boundary()
@@ -498,11 +797,14 @@ class DialogArchive:
         self.queue_media(owner,row[1],min(row[2],now+120),version,data)
         return True
 
+    def purge_expired_rows(self, now):
+        self.db.execute("DELETE FROM queue WHERE id IN (SELECT id FROM ja_queue WHERE deadline<=?)", (now,))
+        self.db.execute("DELETE FROM ja_messages WHERE retain_until<=?", (now,))
+        self.access.directory.cleanup(now)
+
     def cleanup(self, now):
         with self.db:
-            self.db.execute("DELETE FROM queue WHERE id IN (SELECT id FROM ja_queue WHERE deadline<=?)", (now,))
-            self.db.execute("DELETE FROM ja_messages WHERE retain_until<=?", (now,))
-            self.access.directory.cleanup(now)
+            self.purge_expired_rows(now)
 
     def open_media(self, version):
         row = self.db.execute("SELECT media,digest,suffix FROM ja_versions WHERE id=? AND availability='stored'",

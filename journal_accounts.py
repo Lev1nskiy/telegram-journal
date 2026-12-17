@@ -116,6 +116,23 @@ class Accounts:
             return None, None
         return owner, connection
 
+    def _apply_update(self, store, account, update, update_id, connection, call, observed):
+        # A tenant transaction may have committed just before the central cursor.
+        if not store.get("account_update", update_id):
+            if connection is not None and "business_connection" not in update:
+                store.archive.access.remember(connection, observed)
+            self.handle(store, update, None, call, account.diagnostics, observed)
+            store.put(True, "account_update", update_id, expires_at=int(observed) + 2 * 86400)
+
+    def _record_central_progress(self, owner, connection, update_id, observed):
+        if owner is not None:
+            self.db.execute("""INSERT INTO journal_accounts VALUES (?,0)
+                ON CONFLICT(user_id) DO UPDATE SET next_tick=0""", (owner,))
+            if connection is not None:
+                key = self.central.index(("business_route", connection["id"]))
+                self.db.execute("INSERT OR IGNORE INTO journal_connections VALUES (?,?)", (key, owner))
+        self.central.put([update_id + 1, observed], "cursor")
+
     def process(self, update, call, observed):
         update_id = update["update_id"]
         cursor = self.central.get("cursor")
@@ -129,27 +146,22 @@ class Accounts:
             if not owner or not self.registered(owner):owner=None
         else:
             owner, connection = self.route_business(update, call)
-        new = owner is not None and not self.registered(owner)
         if owner is not None:
             account = self.get(owner)
             store = account.store
+            if store.db is self.db:
+                with self.db:
+                    self._apply_update(store, account, update, update_id, connection, call, observed)
+                    self._record_central_progress(owner, connection, update_id, observed)
+                if account.diagnostics:
+                    account.diagnostics.observe(store, update, observed)
+                return
             with store.db:
-                # A tenant transaction may have committed just before the central cursor.
-                if not store.get("account_update", update_id):
-                    if connection is not None and "business_connection" not in update:
-                        store.archive.access.remember(connection, observed)
-                    self.handle(store, update, None, call, account.diagnostics, observed)
-                    store.put(True, "account_update", update_id, expires_at=int(observed) + 2 * 86400)
+                self._apply_update(store, account, update, update_id, connection, call, observed)
             if account.diagnostics:
                 account.diagnostics.observe(store, update, observed)
         with self.db:
-            if owner is not None:
-                self.db.execute("""INSERT INTO journal_accounts VALUES (?,0)
-                    ON CONFLICT(user_id) DO UPDATE SET next_tick=0""", (owner,))
-                if connection is not None:
-                    key = self.central.index(("business_route", connection["id"]))
-                    self.db.execute("INSERT OR IGNORE INTO journal_connections VALUES (?,?)", (key, owner))
-            self.central.put([update_id + 1, observed], "cursor")
+            self._record_central_progress(owner, connection, update_id, observed)
 
     def tick(self, call, fetch, budget_seconds):
         now = int(time.time())

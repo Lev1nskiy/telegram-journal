@@ -512,3 +512,331 @@ class ArchiveTest(unittest.TestCase):
         self.assertIn(b"test", payload)
         self.assertNotIn(b"fallback", payload)
         self.assertTrue(mime.startswith("multipart/form-data; boundary="))
+
+    def test_delayed_consent_boundary_records_first_message_once_across_restart(self):
+        code = self.offer()
+        consent_at = self.now - 60
+        first_msg_at = self.now - 59
+        self.message(10, date=consent_at, text="/archive_consent " + code)
+        self.queue()
+        self.message(11, date=first_msg_at, text="first delayed message")
+        # Replay must not create a second version.
+        self.message(11, date=first_msg_at, text="first delayed message")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM ja_versions").fetchone()[0], 1)
+        data, _ = self.inspect_zip(self.export())
+        versions = [v for item in data["messages"] for v in item["versions"]]
+        self.assertEqual([v["message_text"] for v in versions], ["first delayed message"])
+        self.db.close()
+        self.open()
+        self.message(11, date=first_msg_at, text="first delayed message")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM ja_versions").fetchone()[0], 1)
+        data, _ = self.inspect_zip(self.export())
+        versions = [v for item in data["messages"] for v in item["versions"]]
+        self.assertEqual([v["message_text"] for v in versions], ["first delayed message"])
+
+    def test_same_second_edit_before_consent_excluded_no_media_no_notice(self):
+        code = self.offer()
+        same_sec = self.now
+        self.message(999, date=same_sec, text="/archive_consent " + code)
+        self.queue()
+        self.message(
+            998,
+            kind="edited_business_message",
+            date=same_sec,
+            edit_date=same_sec + 5,
+            caption="edited pre-consent",
+            photo=[{"file_id": "pre-consent-photo"}],
+        )
+        self.message(1000, date=same_sec, text="allowed same second")
+        self.assertEqual(self.queue(), [])
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM ja_versions").fetchone()[0], 1)
+        data, names = self.inspect_zip(self.export())
+        self.assertEqual(names, ["journal.json"])
+        versions = [v for item in data["messages"] for v in item["versions"]]
+        self.assertEqual([item["message_id"] for item in data["messages"]], [1000])
+        self.assertEqual([v["message_text"] for v in versions], ["allowed same second"])
+        self.db.close()
+        self.open()
+        data, _ = self.inspect_zip(self.export())
+        self.assertEqual([item["message_id"] for item in data["messages"]], [1000])
+
+    def test_invalid_consent_date_or_id_rejected_and_legacy_same_second_excluded(self):
+        code = self.offer()
+        # Missing / invalid date or message_id must not activate policy or consume offer.
+        for bad_fields in ({"date": 0}, {"date": "bad"}, {"date": None}, {"message_id": 0}):
+            payload = {
+                "business_connection_id": "abc",
+                "chat": {"type": "private", "id": 22},
+                "from": {"id": 22},
+                "message_id": bad_fields.get("message_id", 10),
+                "date": bad_fields.get("date", self.now),
+                "text": "/archive_consent " + code,
+            }
+            if bad_fields.get("date") is None and "date" in bad_fields:
+                del payload["date"]
+            self.event({"business_message": payload})
+            self.assertEqual(self.archive.policy(11, 22), {})
+            self.assertIsNotNone(self.store.get("ja_offer", 11, 22))
+        # Expired code, wrong author, and revoke checks still work.
+        self.now += DAY + 1
+        self.message(10, text="/archive_consent " + code)
+        self.assertEqual(self.archive.policy(11, 22), {})
+
+        # Legacy policy without since_message_id must NOT include same-second messages retroactively.
+        same_sec = self.now
+        with self.db:
+            self.store.put({"mode": "active", "cid": "abc", "since": same_sec, "days": 7}, "ja_policy", 11, 22)
+        self.message(1, date=same_sec, text="ambiguous legacy same second")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM ja_versions").fetchone()[0], 0)
+        self.dm("/archive_status 22")
+        status_text = "\n".join(p.get("text", "") for _, p in self.queue())
+        self.assertIn("ambiguous_same_second", status_text)
+        self.message(2, date=same_sec + 1, text="strictly after legacy since")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM ja_versions").fetchone()[0], 1)
+
+        # Re-consent must NOT extend existing message retain_until.
+        existing_deadline = self.db.execute("SELECT retain_until FROM ja_messages WHERE id=1").fetchone()[0]
+        self.now += 10
+        new_code = self.offer(days=30)
+        self.message(3, date=self.now, text="/archive_consent " + new_code)
+        self.queue()
+        self.message(2, kind="edited_business_message", date=same_sec + 1, edit_date=self.now + 5, text="edited keep ttl")
+        self.assertEqual(self.db.execute("SELECT retain_until FROM ja_messages WHERE id=1").fetchone()[0], existing_deadline)
+
+        # Cross-connection same-second message after verified migration cannot rely on ID ordering.
+        with self.db:
+            self.store.put({"mode": "active", "cid": "abc", "since": self.now, "since_message_id": 500, "since_cid": "abc", "days": 7},
+                           "ja_policy", 11, 33)
+        self.event({"business_connection": {"id": "def", "user": {"id": 11}, "is_enabled": True}})
+        self.message(501, chat=33, cid="def", date=self.now, text="cross connection same second")
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) FROM ja_versions v JOIN ja_messages m ON m.id=v.msg WHERE m.scope=?",
+                            (self.archive.scope(11, 33),)).fetchone()[0],
+            0,
+        )
+
+    def _status(self, chat):
+        self.dm(f"/archive_status {chat}")
+        return "\n".join(p.get("text", "") for _, p in self.queue())
+
+    def test_connection_change_status_pause_archive_access_and_reconsent_recovery(self):
+        # Chat 44 has no policy; chat 33 has only legacy notification cache.
+        no_policy_status = self._status(44)
+        self.assertIn("не настроен", no_policy_status)
+        with self.db:
+            self.store.put_legacy_snapshot({"sender": "Peer", "body": "cached"}, 11, 33, 1, self.now + DAY)
+        legacy_status = self._status(33)
+        self.assertIn("Кэш уведомлений: активен по старым правилам", legacy_status)
+        self.assertNotEqual(no_policy_status, legacy_status)
+
+        self.grant(chat=22, cid="abc")
+        self.message(1, chat=22, cid="abc", text="before switch")
+        # Event from another allowed connection def without verified jn_connection snapshot.
+        self.message(2, chat=22, cid="def", text="during unverified switch")
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM ja_versions").fetchone()[0], 1)
+        paused_status = self._status(22)
+        self.assertIn("Запись приостановлена", paused_status)
+        self.assertIn("Прежний архив доступен", paused_status)
+
+        # Previous archive remains exportable while paused.
+        self.dm("/archive_export 22")
+        method, upload = self.queue()[0]
+        self.assertEqual(method, "sendDocument")
+        data, _ = self.inspect_zip(upload["_upload"][2])
+        self.assertEqual([v["message_text"] for m in data["messages"] for v in m["versions"]], ["before switch"])
+
+        # Grant new consent on def and verify first message enters export + stale abc event does not reset def.
+        self.grant(chat=22, cid="def")
+        self.message(3, chat=22, cid="def", text="after new consent on def")
+        self.assertIn("Запись: активна", self._status(22))
+        self.message(4, chat=22, cid="abc", date=self.now - 100, text="stale abc event")
+        self.assertEqual(self.archive.policy(11, 22)["cid"], "def")
+        self.assertIn("Запись: активна", self._status(22))
+        data, _ = self.inspect_zip(self.export(chat=22))
+        texts = [v["message_text"] for m in data["messages"] for v in m["versions"]]
+        self.assertEqual(texts, ["before switch", "after new consent on def"])
+
+        # Revoke during a pause and check distinct revoked status + inaccessible export.
+        self.message(5, chat=22, cid="abc", date=self.now, text="trigger pause before revoke")
+        self.assertIn("Запись приостановлена", self._status(22))
+        self.message(6, chat=22, cid="def", text="/archive_revoke")
+        self.queue()
+        revoked_status = self._status(22)
+        self.assertIn("отозван и выключен", revoked_status)
+        self.assertIn("заблокирован после отзыва", revoked_status)
+        self.assertNotEqual(revoked_status, no_policy_status)
+        self.dm("/archive_export 22")
+        self.assertEqual(self.queue()[0][0], "sendMessage")
+
+    def test_disconnect_unknown_connection_and_second_dialog_independence(self):
+        self.grant(chat=22, cid="abc")
+        self.grant(chat=33, cid="abc")
+        self.event({"business_connection": {"id": "abc", "user": {"id": 11}, "is_enabled": False}})
+        # Even without new messages, status immediately shows disconnect and next step.
+        disconnected_status = self._status(22)
+        self.assertIn("Подключение Telegram недоступно", disconnected_status)
+        self.assertIn("Запись приостановлена", disconnected_status)
+        self.assertIn("/connect", disconnected_status)
+        self.db.close()
+        self.open()
+        self.assertIn("Запись приостановлена", self._status(22))
+
+        # Re-enabling same connection resumes recording.
+        self.event({"business_connection": {"id": "abc", "user": {"id": 11}, "is_enabled": True}})
+        self.assertIn("Запись: активна", self._status(22))
+
+        # Unknown connection state is explicitly reported.
+        with self.db:
+            self.store.put({"mode": "active", "cid": "never_seen", "since": self.now, "days": 7}, "ja_policy", 11, 55)
+        unknown_status = self._status(55)
+        self.assertIn("Состояние подключения неизвестно", unknown_status)
+        self.assertIn("Запись приостановлена", unknown_status)
+
+        # Revoking chat 22 keeps chat 33 independent and active.
+        self.dm("/archive_off 22")
+        self.queue()
+        self.assertIn("отозван и выключен", self._status(22))
+        self.assertIn("Запись: активна", self._status(33))
+        self.message(1, chat=33, cid="abc", text="second dialog stays active")
+        data, _ = self.inspect_zip(self.export(chat=33))
+        self.assertEqual([v["message_text"] for m in data["messages"] for v in m["versions"]],
+                         ["second dialog stays active"])
+
+    def test_version_limit_skips_duplicates_deletes_warnings_and_restart(self):
+        import dialog_archive
+        self.grant(chat=22, cid="abc")
+        with patch.object(dialog_archive, "MAX_VERSIONS", 2):
+            self.message(1, text="first version secret")
+            self.assertEqual(self.queue(), [])
+            # Last available slot fills 2/2 and warns at >=90% once.
+            self.message(2, text="second version secret")
+            warn_msgs = [p["text"] for _, p in self.queue()]
+            self.assertEqual(len(warn_msgs), 1)
+            self.assertIn("90%", warn_msgs[0])
+
+            # Exceeding limit skips and warns once; message text never enters skip metadata.
+            self.message(3, text="SENSITIVE_OVERFLOW_TEXT")
+            refuse_msgs = [p["text"] for _, p in self.queue()]
+            self.assertEqual(len(refuse_msgs), 1)
+            self.assertIn("достигнут лимит версий", refuse_msgs[0])
+            self.assertIn("автоматически не восстанавливаются", refuse_msgs[0])
+
+            # Duplicate replay of existing version does NOT increment skip counter.
+            self.message(2, text="second version secret")
+            self.assertEqual(self.queue(), [])
+            self.assertEqual(self.archive._limit_state()["total_skips"], 1)
+
+            # Restart and exceed again: skip counter grows, no duplicate refusal stream.
+            self.db.close()
+            self.open()
+            self.message(4, text="ANOTHER_OVERFLOW_TEXT")
+            self.assertEqual(self.queue(), [])
+            state = self.archive._limit_state()
+            self.assertEqual(state["total_skips"], 2)
+            self.assertEqual(state["by_reason"], {"version_limit": 2})
+            raw_blob = repr(state) + repr(self.store.get("ja_dialog_skips", 11, 22))
+            self.assertNotIn("SENSITIVE_OVERFLOW_TEXT", raw_blob)
+            self.assertNotIn("ANOTHER_OVERFLOW_TEXT", raw_blob)
+
+            # Known delete and unknown delete (no ja_versions row needed) still succeed.
+            self.delete([1, 99])
+            self.assertEqual(len(self.queue()), 2)
+            self.assertEqual(self.archive._limit_state()["total_skips"], 2)
+
+    def test_message_limit_cross_chat_edits_deletes_and_expiry_recovery(self):
+        import dialog_archive
+        self.grant(chat=22, cid="abc", days=1)
+        self.grant(chat=33, cid="abc", days=5)
+        with patch.object(dialog_archive, "MAX_MESSAGES", 2):
+            self.message(1, chat=22, text="chat22 msg1")
+            self.message(2, chat=22, text="chat22 msg2")
+            self.queue()
+
+            # Chat 33 hits message_limit while chat 22 data stays intact.
+            self.message(10, chat=33, text="chat33 blocked")
+            refuse_msgs = [p["text"] for _, p in self.queue()]
+            self.assertEqual(len(refuse_msgs), 1)
+            self.assertIn("достигнут лимит записей", refuse_msgs[0])
+            self.assertEqual(self.archive._limit_state()["by_reason"], {"message_limit": 1})
+
+            # Duplicate replay of chat 22 msg1 does NOT add a skip.
+            self.message(1, chat=22, text="chat22 msg1")
+            self.assertEqual(self.archive._limit_state()["total_skips"], 1)
+
+            # Edit and known-delete on existing chat 22 messages still succeed (no new ja_messages row).
+            self.message(1, chat=22, kind="edited_business_message", date=self.now, edit_date=self.now + 1, text="chat22 edited")
+            self.assertEqual(len(self.queue()), 1)
+            self.delete([2], chat=22)
+            self.assertEqual(len(self.queue()), 1)
+
+            # Unknown delete on chat 33 hits message_limit_delete without repeating refusal notice.
+            self.delete([999], chat=33)
+            self.assertEqual(self.queue(), [])
+            self.assertEqual(self.archive._limit_state()["by_reason"], {"message_limit": 1, "message_limit_delete": 1})
+
+            # Advance past chat 22's 1-day retention; chat 33 write triggers proactive expiry cleanup and recovery.
+            self.now += DAY + 10
+            self.message(11, chat=33, text="chat33 after expiry")
+            recovery_msgs = [p["text"] for _, p in self.queue()]
+            self.assertTrue(any("запись возобновлена" in text for text in recovery_msgs))
+            self.assertTrue(any("автоматически не восстанавливаются" in text for text in recovery_msgs))
+            data, _ = self.inspect_zip(self.export(chat=33))
+            self.assertEqual([v["message_text"] for m in data["messages"] for v in m["versions"]],
+                             ["chat33 after expiry"])
+            status = self._status(33)
+            self.assertIn("Пропуски по диалогу: 2", status)
+            self.assertIn("Запись возобновлена", status)
+
+        # Revoking chat 33 clears its dialog skips without affecting global/other state.
+        self.dm("/archive_off 33")
+        self.queue()
+        self.assertIsNone(self.store.get("ja_dialog_skips", 11, 33))
+
+    def test_media_quota_exhaustion_does_not_block_or_count_as_text_limit(self):
+        import dialog_archive
+        self.grant(chat=22, cid="abc")
+        with patch.object(dialog_archive, "MAX_MEDIA", 1):
+            self.message(1, photo=[{"file_id": "big_photo", "file_size": 100}])
+            self.archive.step(lambda *_: (b"x" * 100, "jpg"))
+            self.archive.close()
+            self.assertEqual(self.archive.version(1)["content_availability"], "quota")
+            self.message(2, text="plain text still archives")
+            self.assertEqual(self.archive.version(2)["message_text"], "plain text still archives")
+            self.assertEqual(self.archive._limit_state(), {})
+
+    def test_accounts_process_sqlite_error_rolls_back_archive_and_cursor(self):
+        from journal_accounts import Account, Accounts
+        self.grant(chat=22, cid="abc")
+        accounts = Accounts(self.store, Account(self.store), lambda *_: None, bot.handle, bot.ApiError, bot.UPDATES[2:])
+        with self.db:
+            key = self.store.index(("business_route", "abc"))
+            self.db.execute("INSERT OR IGNORE INTO journal_connections VALUES (?,?)", (key, 11))
+            self.store.put([501, self.now], "cursor")
+
+        update = {
+            "update_id": 501,
+            "business_message": {
+                "business_connection_id": "abc",
+                "chat": {"type": "private", "id": 22},
+                "from": {"id": 22},
+                "message_id": 77,
+                "date": self.now,
+                "text": "atomic rollback check",
+            },
+        }
+        with patch.object(self.archive, "capture", side_effect=sqlite3.OperationalError("simulated failure")):
+            accounts.handle = bot.handle
+            with self.assertRaises(sqlite3.OperationalError):
+                accounts.process(update, None, self.now)
+
+        # Both cursor and archive state must be rolled back.
+        self.assertEqual(self.store.get("cursor"), [501, self.now])
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM ja_versions").fetchone()[0], 0)
+
+        # Reopen and replay succeeds cleanly and advances cursor to 502.
+        self.db.close()
+        self.open()
+        accounts = Accounts(self.store, Account(self.store), lambda *_: None, bot.handle, bot.ApiError, bot.UPDATES[2:])
+        accounts.process(update, None, self.now)
+        self.assertEqual(self.store.get("cursor"), [502, self.now])
+        self.assertEqual(self.db.execute("SELECT COUNT(*) FROM ja_versions").fetchone()[0], 1)
