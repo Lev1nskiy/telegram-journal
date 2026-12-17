@@ -72,6 +72,14 @@ class CrossMessageContext:
   change = lifecycle(text, self.msg['from']['id'] == self.owner)
   if change:
    return change
+  # Explicit local cancel/retraction of a just-discussed task ("Хотя не надо,
+  # я уже купила") must reach the state transition before the past-report
+  # sentence filter would reject the whole utterance.
+  if '?' not in t and re.match(
+      r'^(?:(?:хотя|ой|ну|ладно|вс[её]|да)\s+)?'
+      r'(?:не\s+надо|не\s+нужно|уже\s+не\s+надо|не\s+актуально|'
+      r'отменяем|отменяю|отмена|отбой|забей)\b', t):
+   return 'CANCEL_TASK'
   if exclusion(text):return None
   if d.intent in ('uncertain','negation','quote_or_hypothetical','third_party','question'):return None
   if re.fullmatch(r'(?:только|именно|лучше)\s+(?:в\s+)?(?:pdf|docx?|xlsx?|csv|txt|zip)(?:[.! ]*)',t):return 'UPDATE_CONTENT'

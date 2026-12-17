@@ -1,3 +1,5 @@
+> Дополнение 2.5.7 RC: архитектура Voice Recovery сохранена без ослабления privacy/attestation/breaker; 200 синтетических OGG + эталонные расшифровки → durable Voice job → Memory: Precision 1.0/Recall 1.0/parity 200/200 (baseline 0.9371/0.9933/FPR 0.2), реальный Groq ASR/WER/CER — `NOT_VERIFIED`. См. [VOICE_INTELLIGENCE_REPORT.md](VOICE_INTELLIGENCE_REPORT.md), [VOICE_QA_REPORT.md](VOICE_QA_REPORT.md).
+
 # Архитектура Voice Recovery 2.5.6.1 RC
 
 Дата: 2026-12-17. Документ описывает голосовой контур после hotfix 2.5.6.1 RC

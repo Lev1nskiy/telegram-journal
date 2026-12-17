@@ -22,9 +22,12 @@ Python 3.12 на Ubuntu 24.04, systemd-служба `telegram-journal.service`,
 
 - Основная ветка — `main`. Прямые коммиты, merge и force-push в `main`
   запрещены.
-- Codex работает в `release/servercheap-2.5.5` (PR №26), OpenCode — в
-  `opencode/2.5.5`. Не переключайте, не rebase-ьте, не merge-ьте и не
-  force-push-ьте чужую ветку без явного согласования.
+- Историческая ветка Codex `release/servercheap-2.5.5` (PR №26) не
+  изменяется без согласования. Текущая ветка OpenCode — `opencode/2.5.7`
+  (Telegram Journal 2.5.7 RC — Intelligence & Reliability Update) от
+  baseline production `2.5.6.2 RC` (`0774083d7dea492fcc6c256dae2855ca7dc066a4`).
+  Не переключайте, не rebase-ьте, не merge-ьте и не force-push-ьте чужую
+  ветку без явного согласования.
 - Для параллельной работы используйте отдельные worktree. Одна ветка —
   один пишущий агент. Не запускайте одновременно две записи в один worktree.
 - Перед изменением проверьте `git status`, `git rev-parse HEAD` и
@@ -46,19 +49,17 @@ GitHub хранит исходники и историю; workflows запуск
 push в релизную ветку. Отсутствие GitHub Actions не блокирует локальную
 сборку, но и не заменяет обязательные проверки.
 
-Обязательные gates для 2.5.5:
+Обязательные gates для 2.5.7 RC (точный финальный SHA):
 
-- `regression` — Linux, точный SHA, 0 fail/errors/skip;
-- `memory` — все memory-гейты PASS;
-- `lifecycle` — install, backup, restore, migration, rollback, reinstall;
-- `manifest` — `git_blobs` и `git_archive` PASS;
-- `story_live` — двухпрофильный Live QA на точном коммите.
+- `regression` — Linux NATIVE_REGRESSION, 0 fail/errors/skip; Windows даёт только `PORTABLE_FUNCTIONAL`;
+- `memory` — `memory_quality_257.py` dev+holdout+mandatory (PASS), `search_benchmark_257.py` (Recall@5 ≥95%), `voice_quality_257.py` (Precision ≥95%, Recall ≥90%, parity), плюс прежние memory-гейты 2.5.6;
+- `lifecycle` — `qa/run_hosted_release_257.sh`: install, backup, restore, migration ×2, rollback, reinstall;
+- `manifest` — `git_blobs`/`git_archive` PASS, детерминированный `source.zip` с ZIP comment = commit;
+- `security_gate` — fast/release/deep PASS, включая новые проверки 2.5.7; `flaky30` — 30/30;
+- `performance` — 5..1000 профилей, RAM/CPU/p95 ≤ +10%, soak PASS;
+- `archive_qa` — `qa/archive_reliability_257.py` PASS.
 
-Некритические проверки `emoji_clients`, `voice_quality`, `digest_quality`
-могут быть `NOT_VERIFIED` только при точном совпадении списка
-`deferred_noncritical` в `evidence.json` и внешнем решении владельца.
-Для 2.5.5 согласованный список:
-`["digest_quality", "emoji_clients", "voice_quality"]`.
+`NOT_VERIFIED` до действий владельца: реальный Groq ASR/WER/CER, production Live QA, 24 ч наблюдения, production root/systemd hardening, Workspace sync; они не подменяются локальными/синтетическими результатами.
 
 Запрещено:
 
@@ -73,24 +74,30 @@ push в релизную ветку. Отсутствие GitHub Actions не б
 ## 4. READY_TO_DEPLOY
 
 `READY_TO_DEPLOY` — техническая готовность комплекта, а не разрешение на
-деплой. Она требует одновременно:
+деплой. Для 2.5.7 RC она требует одновременно:
 
-1. Все обязательные gates имеют `PASS` на точном коммите.
-2. `source.zip` — детерминированный `git archive` этого коммита; ZIP comment
-   равен коммиту; `SHA256SUMS` внутри архива совпадает с манифестом.
-3. `evidence.json` содержит commit, baseline, `manifest_sha256`,
-   `source_sha256`, checks, `deferred_noncritical`, ссылки на отчёты и их
-   SHA-256.
-4. CI-отчёты привязаны к тому же SHA; Story Live — к тому же `source.zip`
-   и harness.
-5. `review.json` фиксирует readiness, ограничения и статус одобрения.
-6. Владелец независимо создаёт root-owned
-   `/etc/telegram-journal/release-255-approval.json` с режимом 0600,
-   будущим `expires_at`, статусом `READY_TO_DEPLOY`, `story_enabled=true`,
-   `memory_gate=PASS`, `linux_qa=PASS` и точным `evidence_sha256`.
+1. Все обязательные gates имеют `PASS` на точном финальном SHA (CI run/artifact
+   IDs привязаны к тому же SHA и сохранены в `evidence.json` комплекта).
+2. `source.zip` собран детерминированно из Git blobs точного коммита; ZIP
+   comment равен commit; `SHA256SUMS` внутри архива совпадает с manifest.json,
+   `reports/` содержит все 30 обязательных отчётов/SBOM с SHA-256.
+3. `evidence.json` содержит commit, baseline, checks, deferred, manifest_sha256,
+   source_sha256, reports и kit_files; `review.json` фиксирует readiness,
+   ограничения, `owner_approval=PENDING`, `deployment=NOT_DEPLOYED`,
+   `deployment_verified_created=false`.
+4. CI-отчёты (regression/memory/lifecycle/performance/flaky30/security gate) и
+   локальные Windows/soak доказательства явно разделены; отчёты не подменяют
+   Linux CI Windows-прогоном.
+5. `verify_kit.py` и `sha256sum --strict -c SHA256SUMS` PASS; staging на VPS
+   проверен без изменения production.
+6. Владелец отдельно разрешает установку точного SHA (и при необходимости
+   staging); агент не может сам подписать решение владельца. До установки
+   статусы: `owner_approval=PENDING`, `deployment=NOT_DEPLOYED`; после
+   технической установки — `INSTALLED_PENDING_LIVE_QA`, затем Live QA,
+   минимум 24 ч наблюдения и подтверждение владельца → `DEPLOYMENT_VERIFIED`.
 
-Агент может подготовить комплект и шаблон политики, но не может сам
-подписать решение владельца. Если чего-то не хватает, статус —
+Агент может подготовить комплект, staging, одну SSH-команду и шаблоны, но не
+может сам подписать решение владельца. Если чего-то не хватает, статус —
 `NOT_VERIFIED` или `NO_GO`, а не «почти готово».
 
 ## 5. Тестирование и доказательства
@@ -105,8 +112,11 @@ push в релизную ветку. Отсутствие GitHub Actions не б
   окружение, exit code и хеши отчётов.
 - Минимальный набор для релизного кандидата:
   `python tools/release_manifest.py verify --archive --root .`,
-  `bash -n ops/install_255.sh`, regression, memory, lifecycle,
-  `qa/story_matrix_255.py`, `qa/load_story_255.py`, Story Live QA.
+  `bash -n ops/install_257.sh qa/run_hosted_release_257.sh`, regression,
+  memory (`qa/memory_quality_257.py`, `qa/search_benchmark_257.py`,
+  `qa/voice_quality_257.py`), `qa/archive_reliability_257.py`, lifecycle,
+  security gate 2.5.7 fast/release/deep, performance 5..1000, flaky30,
+  `python tools/verify_kit_257.py --kit dist/2.5.7`.
 - При исправлении дефекта добавьте минимальную регрессию, которая падает
   без исправления. Не увеличивайте тестовый объём искусственно.
 - Не повторяйте дорогую проверку, если есть достоверный отчёт на том же

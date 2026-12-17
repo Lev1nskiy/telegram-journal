@@ -102,4 +102,5 @@ def exclusion(text):
             and re.search(r'\b(?:жди|рассказывай|размечтал\w*|три\s+раза|два\s+раза|щас|сейчас)\b', t)
             and not re.search(r'\b(?:завтра|сегодня|послезавтра)\b|\d{1,2}:\d{2}', t)):
         return 'RHETORICAL_OR_SARCASTIC'
-    return None
+    from memory_intent_v2 import exclusion as semantic_construction_exclusion
+    return semantic_construction_exclusion(text)

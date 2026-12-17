@@ -1,0 +1,49 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+export SYSTEMD_PAGER=cat
+[[ ${GITHUB_ACTIONS:-} == true && ${RUNNER_ENVIRONMENT:-} == github-hosted ]]
+sha=${1:?Требуется SHA кандидата}
+reports=${2:?Требуется каталог результатов}
+[[ $sha =~ ^[a-f0-9]{40}$ && $(git rev-parse HEAD) == "$sha" ]]
+test ! -e /opt/telegram-journal
+test ! -e /etc/telegram-journal
+baseline=0774083d7dea492fcc6c256dae2855ca7dc066a4
+mode=--rehearsal-257
+mkdir -p "$reports"
+sudo apt-get update -qq
+sudo apt-get install -y -qq age python3-venv
+sudo install -d -m 700 /var/lib/telegram-journal-qa
+work=$(sudo mktemp -d /var/lib/telegram-journal-qa/run-XXXXXXXX)
+collect() {
+  local status=$?
+  trap - EXIT
+  sudo find "$work" -maxdepth 1 -type f \( -name '*.log' -o -name 'linux-rehearsal-257.json' -o -name 'lifecycle-metrics-257.json' \) \
+    -exec install -o "$(id -u)" -g "$(id -g)" -m 600 -t "$reports" -- {} +
+  exit "$status"
+}
+trap collect EXIT
+git archive --format=zip "$sha" | sudo tee "$work/source.zip" >/dev/null
+sudo install -o "$(id -u)" -g "$(id -g)" -m 600 "$work/source.zip" "$reports/source.zip"
+git archive --format=zip "$baseline" | sudo tee "$work/baseline.zip" >/dev/null
+git show "$baseline:SHA256SUMS" > "$reports/baseline.sha256"
+manifest_hash=$(sha256sum "$reports/baseline.sha256" | cut -d ' ' -f1)
+[[ $manifest_hash == 8e1f4ce1dd491f1119e8f535c003784e36ec66f796f8ea89b297af218312e210 ]]
+printf '%s  SHA256SUMS\n' "$manifest_hash" >> "$reports/baseline.sha256"
+sudo install -m 600 "$reports/baseline.sha256" "$work/baseline.sha256"
+sudo install -m 600 qa/linux_release_257.py "$work/rehearse.py"
+sudo /usr/bin/python3 -m venv "$work/venv"
+sudo "$work/venv/bin/python" -m pip install --disable-pip-version-check -r requirements.lock -r requirements-nlp.lock
+source_hash=$(sudo sha256sum "$work/source.zip" | cut -d ' ' -f1)
+(cd "$reports"; printf '%s  source.zip\n' "$source_hash" > SHA256SUMS; sha256sum --strict -c SHA256SUMS)
+sudo install -d -m 755 "$work/models"
+sudo "$work/venv/bin/python" -I ops/search_model_assets.py --registry search_models.json --root "$work/models"
+id=$(tr -d - </proc/sys/kernel/random/uuid)
+sudo systemd-run --unit="telegram-journal-qa-lifecycle-$id.service" --collect --wait --pipe \
+  --working-directory="$work" --property=ProtectSystem=strict --property=ProtectHome=yes \
+  --property=PrivateTmp=yes --property=PrivateNetwork=yes --property=PrivateDevices=yes \
+  --property=ProtectProc=invisible --property=NoNewPrivileges=yes --property=CapabilityBoundingSet= \
+  --property=RestrictAddressFamilies=AF_UNIX --property=MemorySwapMax=0 --property=MemoryMax=768M \
+  --property="ReadWritePaths=$work" --property=RuntimeMaxSec=900 \
+  --property='InaccessiblePaths=-/run/systemd/private -/run/dbus/system_bus_socket -/run/user' \
+  "$work/venv/bin/python" -I "$work/rehearse.py" --work "$work" --commit "$sha" --archive-sha256 "$source_hash" "$mode" \
+  2>&1 | tee "$reports/lifecycle-unit.log"

@@ -1,3 +1,5 @@
+> Актуально для 2.5.7 RC (2026-12-17): [технический отчёт](RELEASE_257_TECHNICAL_REPORT.md), [Memory Architecture](MEMORY_ARCHITECTURE_REPORT.md), [Deep Search](DEEP_SEARCH_REPORT.md), [Archive/PR27](ARCHIVE_RELIABILITY_REPORT.md), [Voice QA](VOICE_QA_REPORT.md), [Security](SECURITY_REGRESSION_REPORT.md). Ниже сохранена история Story Insights; общие слои 2.5.7: ingress/security → context Memory 2.0/feedback → archive/PR27 → hybrid search + локальная E5 → voice queue/provider → UI/Health.
+
 # Архитектура Story Insights 2.5.5.1 RC
 
 Story Insights подключён к Journal как фоновый `Service` в процессе runtime.

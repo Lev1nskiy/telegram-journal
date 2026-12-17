@@ -1,3 +1,5 @@
+> Дополнение 2.5.7 RC: [Memory Architecture](MEMORY_ARCHITECTURE_REPORT.md), [Quality](MEMORY_QUALITY_REPORT.md), [A/B](MEMORY_AB_COMPARISON.md), [Feedback](MEMORY_FEEDBACK_REPORT.md), [Root Cause](MEMORY_ROOT_CAUSE_REPORT.md). Композиционный `memory_intent_v2` + ограниченный `memory_typo` rescue, контекстная отмена/уточнение, исполнители, мультисроки; holdout 1200 Precision 1.0/Recall 0.9777/FPR 0.0, mandatory 32/32. Ниже — сохранённая базовая архитектура.
+
 > Дополнение 2.4.5 RC: [Memory Precision](MEMORY_PRECISION_2_4_5.md), [Voice architecture](VOICE_ARCHITECTURE_2_4_5.md), [release report](RELEASE_2_4_5.md). Ниже — сохранённая базовая архитектура 2.4.4. Локальный текстовый NLP не использует облако; обычная речь передаётся Groq только после отдельных разрешений и Free/ZDR pre-flight.
 
 # Intelligent Memory 2.4.4

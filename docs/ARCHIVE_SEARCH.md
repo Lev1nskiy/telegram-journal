@@ -1,3 +1,5 @@
+> Дополнение 2.5.7 RC: [Archive Reliability](ARCHIVE_RELIABILITY_REPORT.md), [PR27 Integration](PR27_INTEGRATION_REPORT.md), [MIGRATION_REPORT](MIGRATION_REPORT.md). Интегрированы consent boundary `since_cid/since_message_id`, статусы подключения/лимитов, `ja_dialog_skips`/`ja_limit_state`, атомарный cursor/transaction PR №27 при сохранении Phase I/II security.
+
 > Актуально для 2.4.3: [QA](QA_2_4_3.md), [модель доступа](TELEGRAM_NATIVE_ACCESS.md), [обновление VPS](SERVERCHEAP_RELEASE.md). Ниже сохранены исторические материалы предыдущих этапов; обязательный ручной offer для новых диалогов больше не используется.
 
 # Поиск, файлы, экспорт и Memory — Telegram Journal 2.3.4 Experimental

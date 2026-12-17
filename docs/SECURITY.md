@@ -1,3 +1,39 @@
+# Дополнение 2.5.7 RC: Intelligence & Reliability Security (2026-12-17)
+
+Ветка `opencode/2.5.7` от baseline `2.5.6.2 RC`
+(`0774083d7dea492fcc6c256dae2855ca7dc066a4`). Production не изменялся;
+`installed.json` и `DEPLOYMENT_VERIFIED` не затрагивались.
+
+- **Новые компоненты:** `memory_intent_v2.py`/`memory_typo.py`/`search_intent.py`
+  не имеют сети, логирования, файловых/БД-операций, ограничены по длине и
+  сложности; `search_intent` не ослабляет `allowed`/`allowed_scope`/`matches`
+  и exact-режим; feedback хранит только зашифрованный `owner/chat/cid/body_key`
+  в пределах scope без plaintext/глобального обучения; контекст/PR27 сохраняют
+  owner/chat/cid, consent boundary `since_cid/since_message_id`, статусы
+  подключения и skip/limit diagnostics; voice сохраняет attestation policy v2,
+  privacy-гейты и circuit breaker.
+- **Security Gate 2.0 2.5.7:** `qa/security_gate_257.py` (fast/release/deep)
+  расширяет `security_gate_2562`/`2561` статическими и release/deep проверками
+  новых компонентов, SBOM `docs/SBOM_257.cdx.json` (CycloneDX 1.5, 48
+  компонентов, provenance локальной MIT E5-модели), требуемым набором 30
+  отчётов и findings/coverage register; workflows `security-gate-257.yml`
+  (fast/release/deep, pinned actions, `contents: read`, `persist-credentials:
+  false`, `pip-audit`, Bandit rescan) и `rc257.yml`.
+- **Регрессии:** сохранены 1683 прежних security-сценария Phase I/II без
+  отключения/ослабления; добавлены `qa/test_security_257.py` (12 тестов:
+  ReDoS/длинные входы, feedback privacy/scope/restart/redelivery, search
+  access-фильтры, voice fixture/malformed OGG, отсутствие сети/логов/файлов в
+  новых NLP-модулях) и `qa/test_security_gate_257.py` (4 теста gate/verifier).
+  Windows portable regression — в `docs/FULL_QA_REPORT.md`; Linux CI на точном
+  SHA — в `evidence.json` комплекта.
+- **Проверки/ограничения:** `NOT_VERIFIED` до действий владельца — реальный
+  Groq ASR Live QA, production Live QA/root/systemd hardening, 24-часовое
+  наблюдение, Workspace sync. Полные отчёты:
+  [SECURITY_REGRESSION_REPORT.md](SECURITY_REGRESSION_REPORT.md),
+  [SECURITY_COVERAGE_MATRIX.md](SECURITY_COVERAGE_MATRIX.md),
+  [SECURITY_FINDINGS.json](SECURITY_FINDINGS.json),
+  [RELEASE_257_TECHNICAL_REPORT.md](RELEASE_257_TECHNICAL_REPORT.md).
+
 # Дополнение 2.5.6.2: Phase II security-hardening (2026-12-17)
 
 Проведён Phase II аудит ветки `opencode/security-hardening-phase2` от Phase I

@@ -331,11 +331,19 @@ class TaskMemoryMixin:
             self.projection(owner)
             self.diag_increment(owner, "feedback_false_positive", 1, now)
             self.diag_increment(owner, "deleted_false_positive", 1, now)
+            from memory_intent_v2 import feedback_signature
+
             feedback = {
                 "task": item["id"],
                 "action": reason,
                 "reason_code": item.get("reason_code", ""),
                 "created_at": float(now if now is not None else time.time()),
+                "owner": owner,
+                "chat": item.get("chat"),
+                "cid": item.get("cid"),
+                # Only a short hash of the action body is retained; no source
+                # text or transcript is copied into the feedback row.
+                "body_key": feedback_signature(item.get("body", "")),
             }
             self.store.db.execute(
                 "INSERT OR REPLACE INTO jm_feedback VALUES (?,?,?,?,?)",
@@ -353,6 +361,40 @@ class TaskMemoryMixin:
             owner,
         )
         return True
+
+    def feedback_blocked(self, owner, chat, cid, text, stamp, zone):
+        """Conservative per-profile guard driven by «Это не задача».
+
+        Only an exact normalised action-body signature rejected in the same
+        profile/chat/connection blocks a later automatic task; other profiles,
+        chats, and differently worded real instructions are unaffected.
+        """
+        from journal_nlp import action_text, normalize, temporal
+        from memory_intent_v2 import feedback_signature
+
+        key = feedback_signature(normalize(action_text(text, temporal(text, stamp, zone))))
+        if not key:
+            return None
+        scope = self.archive.scope(owner, chat)
+        rows = self.store.db.execute(
+            "SELECT data FROM jm_feedback WHERE scope=? AND expires>? ORDER BY rowid DESC LIMIT 200",
+            (scope, time.time()),
+        ).fetchall()
+        for (packed,) in rows:
+            data = None
+            try:
+                data = self.store.unpack(packed)
+            except Exception:
+                data = None
+            if (
+                isinstance(data, dict)
+                and data.get("owner") == owner
+                and data.get("chat") == chat
+                and data.get("cid") == cid
+                and data.get("body_key") == key
+            ):
+                return "FEEDBACK_FALSE_POSITIVE"
+        return None
 
     def clear_all_tasks(self, owner, now=None):
         """Atomically clear all active tasks and related reminders/queues.
@@ -1081,6 +1123,12 @@ class TaskMemoryMixin:
             owner, cid, chat, mid, part, message.get("_journal_action_key")
         ) and not message.get("_journal_forced_task"):
             self.diag_increment(owner, "blocked_by_tombstone", 1, now)
+            return
+        if not message.get("_journal_forced_task") and self.feedback_blocked(
+            owner, chat, cid, text, temporal_stamp, self.zone(owner)
+        ):
+            self.diag_increment(owner, "feedback_blocked_similar", 1, now)
+            self.last_reason = "FEEDBACK_FALSE_POSITIVE"
             return
         from dataclasses import replace as dc_replace
         from journal_nlp import Decision as LegacyDecision

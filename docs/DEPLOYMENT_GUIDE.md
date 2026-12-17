@@ -1,3 +1,5 @@
+> Актуально для 2.5.7 RC: [DEPLOYMENT_PLAN.md](DEPLOYMENT_PLAN.md), [OWNER_ACTIONS.md](OWNER_ACTIONS.md), [ROLLBACK_REPORT.md](ROLLBACK_REPORT.md), [LIVE_QA_PLAN.md](LIVE_QA_PLAN.md). Установка 2.5.7 выполняется `ops/install_257.sh` (backup+verify до остановки службы, migrate_257 ×2, health/recovery/SQLite/Vault/queues/smoke, auto-rollback, `INSTALLED_PENDING_LIVE_QA`); production не изменяется без разрешения владельца. Ниже сохранена историческая инструкция 2.5.6.1.
+
 # Руководство по контролируемой установке Telegram Journal 2.5.6.1 RC
 
 Дата: 2026-12-17. Ветка: `opencode/2.5.6.1`. Production baseline: `2.5.6 RC`

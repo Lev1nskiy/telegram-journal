@@ -40,8 +40,17 @@ class TimeV4Test(unittest.TestCase):
             self.assertEqual(temporal(phrase,self.stamp).due,self.stamp+delta)
 
     def test_ambiguity_and_vague_windows_do_not_invent_clock(self):
-        for phrase in ('полвторого','завтра полтретьего','к обеду','после обеда','под вечер','ближе к ночи','в начале шестого'):
+        # 2.5.7: explicitly listed colloquial clocks («в полвторого»,
+        # «полтретьего», «после обеда») resolve to a bounded nearest future
+        # interpretation; genuinely vague phrases still never invent a clock.
+        for phrase in ('к обеду','под вечер','ближе к ночи','в начале шестого'):
             when=temporal(phrase,self.stamp);self.assertIsNone(when.due,phrase);self.assertEqual(when.precision,'unknown')
+        for phrase,expected in (('полвторого',(13,30)),('завтра полтретьего',(14,30))):
+            when=temporal(phrase,self.stamp);self.assertIsNotNone(when.due,phrase)
+            local=datetime.fromtimestamp(when.due,ZoneInfo('Europe/Moscow'))
+            self.assertEqual((local.hour,local.minute),expected)
+        afternoon=temporal('после обеда',self.stamp)
+        self.assertEqual(afternoon.precision,'approximate');self.assertIsNotNone(afternoon.due)
 
 
 class PipelineV4Test(unittest.TestCase):

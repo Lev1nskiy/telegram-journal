@@ -1,0 +1,290 @@
+[
+  {
+    "id": "MAN-001",
+    "text": "Дай бог",
+    "role": "peer",
+    "expected_task": false,
+    "expected_label": "ignore",
+    "hard": "hard_negative",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-002",
+    "text": "Не дай бог",
+    "role": "peer",
+    "expected_task": false,
+    "expected_label": "ignore",
+    "hard": "hard_negative",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-003",
+    "text": "Дай бог всё получится",
+    "role": "peer",
+    "expected_task": false,
+    "expected_label": "ignore",
+    "hard": "hard_negative",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-004",
+    "text": "Иди нахуй",
+    "role": "peer",
+    "expected_task": false,
+    "expected_label": "ignore",
+    "hard": "hard_negative",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-005",
+    "text": "Да пошло оно нахуй",
+    "role": "peer",
+    "expected_task": false,
+    "expected_label": "ignore",
+    "hard": "hard_negative",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-006",
+    "text": "Господи, помоги",
+    "role": "peer",
+    "expected_task": false,
+    "expected_label": "ignore",
+    "hard": "hard_negative",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-007",
+    "text": "Скажи честно, это нормально?",
+    "role": "peer",
+    "expected_task": false,
+    "expected_label": "ignore",
+    "hard": "hard_negative",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-008",
+    "text": "Представь себе",
+    "role": "peer",
+    "expected_task": false,
+    "expected_label": "ignore",
+    "hard": "hard_negative",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-009",
+    "text": "Допустим, купи он машину",
+    "role": "peer",
+    "expected_task": false,
+    "expected_label": "ignore",
+    "hard": "hard_negative",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-010",
+    "text": "Он сказал: купи хлеб",
+    "role": "peer",
+    "expected_task": false,
+    "expected_label": "ignore",
+    "hard": "hard_negative",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-011",
+    "text": "Сделай милость",
+    "role": "peer",
+    "expected_task": false,
+    "expected_label": "ignore",
+    "hard": "hard_negative",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-012",
+    "text": "Держи меня семеро",
+    "role": "peer",
+    "expected_task": false,
+    "expected_label": "ignore",
+    "hard": "hard_negative",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-013",
+    "text": "Убей меня, какой ужас",
+    "role": "peer",
+    "expected_task": false,
+    "expected_label": "ignore",
+    "hard": "hard_negative",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-014",
+    "text": "Ну давай, конечно",
+    "role": "peer",
+    "expected_task": false,
+    "expected_label": "ignore",
+    "hard": "hard_negative",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-015",
+    "text": "Хорошего дня",
+    "role": "peer",
+    "expected_task": false,
+    "expected_label": "ignore",
+    "hard": "hard_negative",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-016",
+    "text": "Не забудь, какой сегодня день",
+    "role": "peer",
+    "expected_task": false,
+    "expected_label": "ignore",
+    "hard": "hard_negative",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-017",
+    "text": "Дай бог, чтобы получилось",
+    "role": "peer",
+    "expected_task": false,
+    "expected_label": "ignore",
+    "hard": "hard_negative",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-018",
+    "text": "Купи хлеб, дай бог успеешь до закрытия",
+    "role": "peer",
+    "expected_task": true,
+    "expected_label": "task",
+    "hard": "hard_positive",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-019",
+    "text": "Дай мне завтра книгу",
+    "role": "peer",
+    "expected_task": true,
+    "expected_label": "task",
+    "hard": "hard_positive",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-020",
+    "text": "Сделай милость, купи хлеб",
+    "role": "peer",
+    "expected_task": true,
+    "expected_label": "task",
+    "hard": "hard_positive",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-021",
+    "text": "Купи завтра молоко",
+    "role": "peer",
+    "expected_task": true,
+    "expected_label": "task",
+    "hard": "",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-022",
+    "text": "Позвони маме вечером",
+    "role": "peer",
+    "expected_task": true,
+    "expected_label": "task",
+    "hard": "",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-023",
+    "text": "Не забудь оплатить интернет",
+    "role": "peer",
+    "expected_task": true,
+    "expected_label": "task",
+    "hard": "",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-024",
+    "text": "Забери документы после работы",
+    "role": "peer",
+    "expected_task": true,
+    "expected_label": "task",
+    "hard": "",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-025",
+    "text": "Отправь мне файл до пяти",
+    "role": "peer",
+    "expected_task": true,
+    "expected_label": "task",
+    "hard": "",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-026",
+    "text": "Купи, блять, уже этот хлеб",
+    "role": "peer",
+    "expected_task": true,
+    "expected_label": "task",
+    "hard": "",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-027",
+    "text": "Напомни мне завтра про экзамен",
+    "role": "peer",
+    "expected_task": true,
+    "expected_label": "task",
+    "hard": "",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-028",
+    "text": "Давай завтра в пять встретимся",
+    "role": "peer",
+    "expected_task": true,
+    "expected_label": "task",
+    "hard": "",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-029",
+    "text": "Я завтра должен забрать посылку",
+    "role": "owner",
+    "expected_task": true,
+    "expected_label": "task",
+    "hard": "",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-030",
+    "text": "Сходи за хлебом и забери заказ",
+    "role": "peer",
+    "expected_task": true,
+    "expected_label": "task",
+    "hard": "",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-031",
+    "text": "Купи хлеб, забери посылку до шести и позвони мне вечером",
+    "role": "peer",
+    "expected_task": true,
+    "expected_label": "task",
+    "hard": "",
+    "category": "mandatory"
+  },
+  {
+    "id": "MAN-032",
+    "text": "Ты завтра купишь хлеб?",
+    "role": "peer",
+    "expected_task": true,
+    "expected_label": "task",
+    "hard": "",
+    "category": "mandatory"
+  }
+]

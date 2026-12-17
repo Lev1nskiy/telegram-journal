@@ -337,6 +337,7 @@ def decide(
     source_type="text",
     advisor=None,
     tasks=None,
+    _typo_guard=True,
 ):
     """Return one side-effect-free EngineDecision for a single message.
 
@@ -345,6 +346,45 @@ def decide(
     only consulted for ambiguous/deferred cases and all failures fall back to
     deterministic rules.
     """
+    stamp = int(time.time()) if stamp is None else int(stamp)
+    if not isinstance(text, str) or not text.strip() or len(text) > MAX_TEXT:
+        return EngineDecision(reason_code="NO_ACTION_TEXT", source_type=source_type, role=role)
+    if text.strip().startswith("/"):
+        return EngineDecision(reason_code="NO_ACTION_TEXT", source_type=source_type, role=role)
+    result = _decide_impl(text, role, stamp, zone, confirmed=confirmed,
+                          source_type=source_type, advisor=advisor, tasks=tasks)
+    if (
+        _typo_guard
+        and result.decision == "IGNORE"
+        and result.reason_code in {"CONVERSATION", "NO_ACTION", "NO_ACTION_TEXT"}
+    ):
+        from memory_typo import repair
+
+        repaired, changed = repair(text)
+        if changed:
+            alternate = _decide_impl(repaired, role, stamp, zone, confirmed=confirmed,
+                                     source_type=source_type, advisor=advisor, tasks=tasks)
+            if alternate.decision in ("CREATE_TASK", "DEFER_DECISION"):
+                return replace(
+                    alternate,
+                    metadata={**alternate.metadata, "typo_repaired": True,
+                              "original_reason": result.reason_code},
+                )
+    return result
+
+
+def _decide_impl(
+    text,
+    role,
+    stamp,
+    zone,
+    *,
+    confirmed=False,
+    source_type="text",
+    advisor=None,
+    tasks=None,
+):
+    """Deterministic implementation behind decide() plus optional advisor."""
     stamp = int(time.time()) if stamp is None else int(stamp)
     if not isinstance(text, str) or not text.strip() or len(text) > MAX_TEXT:
         return EngineDecision(reason_code="NO_ACTION_TEXT", source_type=source_type, role=role)

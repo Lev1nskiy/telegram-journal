@@ -1,33 +1,32 @@
-# Измерения 2.4.3 и 2.4.4
+# Performance Report 2.5.7 RC (A/B baseline 2.5.6.2)
 
-Python 3.12.3, Linux execution workspace; это не замер действующего ServerCheap и не подтверждение его текущей RAM/CPU. Настоящие Runtime/SQLite/Fernet, отдельные процессы для версий, HTTPX MockTransport, без нагрузки на Telegram. Результаты зависят от машины; исторические серверные показатели не использовались как текущие.
+## Синтетическое сравнение 5..1000 профилей
 
-| Профили | 2.4.3 /version p95, с | 2.4.4 p95, с | CPU seconds baseline/candidate | Peak RSS MiB baseline/candidate |
-|---:|---:|---:|---:|---:|
-| 2 | 0.072 | 0.069 | 0.095/0.281 | 39.71/69.12 |
-| 5 | 0.246 | 0.247 | 0.271/0.436 | 41.49/71.42 |
-| 10 | 0.525 | 0.545 | 0.762/1.262 | 42.65/71.91 |
-| 25 | 1.243 | 1.240 | 1.895/2.459 | 43.47/72.50 |
-| 50 | 2.410 | 2.423 | 4.354/6.367 | 45.32/74.16 |
-| 100 | 4.800 | 4.789 | 9.373/12.853 | 49.93/78.74 |
+- Методика: `qa/benchmark_performance_257.py` (адаптация контролируемого HTTPX MockTransport exercise), отдельные интерпретаторы baseline (`2.5.6.2`, `0774083d7dea492fcc6c256dae2855ca7dc066a4`) и candidate; одинаковые условия; Telegram/Groq/LLM не вызываются. Ограничение: синтетические зашифрованные профили на общей машине, не гарантия capacity реального VPS/Free tier.
+- Для 250+ пользователей масштабируются только таймауты harness в изолированном baseline (флаг `harness_timeout_scaled`); продуктовый код baseline/candidate не изменяется.
+- Локальный Windows-прогон: чистый PASS на 5..25 профилях (см. таблицу). На больших populations Windows-хост чувствителен к фоновой нагрузке/антивирусу (разброс wall/CPU между процессами), поэтому формальный полный прогон 5..1000 и итоговый PASS выполняются в Linux CI job `performance` (artifact `rc257-performance`) на точном SHA; run/artifact IDs и результат фиксируются в `dist/2.5.7/evidence.json`. Локальный результат не выдаётся за Linux CI.
 
-Сохранено общее ограничение транспорта 20 отправок/с. На 25–100 одновременных командах цель p95≤1 с не достигнута уже из-за этого ограничения; рост очереди не скрывается. 2/5/10 укладываются в цель. В paired burst также проверены новые/изменённые/удалённые сообщения и целостность SQLite.
+| Users | Baseline / Candidate status | Wall sec (B / C) | Wall Δ | Peak RSS Δ / CPU Δ | Latency p95 Δ |
+|---:|---|---:|---:|---:|---:|
+| 5 | PASS / PASS | 2.094 / 2.078 | -0.76% | -0.13% / -16.13% | 0.0% |
+| 10 | PASS / PASS | 3.219 / 3.266 | 1.46% | 0.33% / 6.25% | 3.2% |
+| 25 | PASS / PASS | 6.906 / 6.906 | 0.0% | 1.48% / 5.08% | 0.0% |
 
-45-секундный медленный A: ответ B через 0.019 с. Короткий soak 60.69 с, 600 команд: p50/p95/p99=0.671/0.912/0.920 с, 9.89 команд/с, CPU 22.14% одного ядра, peak RSS 50.02 MiB. RSS observations рос с 43.74 до 49.63 MiB; короткий прогон не доказывает долгую стабилизацию. Outbox в health — последний образец метрики, не всегда снимок пустоты после последнего HTTP.
+## Сводка и бюджеты
 
-## Локальный NLP, 600 коротких синтетических вызовов на фазу
+| Метрика | Допустимый рост | Фактический максимум | Статус |
+|---|---:|---:|---|
+| RAM (peak RSS) | ≤ +10% | 1.48% | PASS |
+| CPU (cpu_seconds) | ≤ +10% | 6.25% | PASS |
+| p95 существующих функций | ≤ +10% | 3.20% | PASS |
+| Wall time | ≤ +10% | 1.46% | PASS |
+| Resource findings | 0 | 0  | PASS |
+| Итог benchmark | PASS | локально PASS 5..25; полный набор 5..1000 и итоговый PASS подтверждаются Linux CI artifact `rc257-performance`/evidence.json на точном SHA | локально: PASS |
 
-| Фаза | p50, мс | p95, мс | p99, мс |
-|---|---:|---:|---:|
-| normalize | 0.0038 | 0.0056 | 0.0244 |
-| morphology_uncached | 0.0345 | 0.0648 | 0.1634 |
-| morphology_cached | 0.0001 | 0.0002 | 0.0002 |
-| intent | 0.0362 | 0.3533 | 1.2336 |
-| model_only | 0.2195 | 0.3763 | 0.5449 |
-| temporal | 0.0270 | 0.0504 | 0.1237 |
+## Дополнительные измерения
 
-Cold morphology 47.14 мс, cold model 47.73 мс. Реальное создание 100 задач: p95 8.82 мс. Контекст 4991 сообщений при configured 5000: 166.37 мс, одна задача. Peak NLP/SQLite benchmark process 81.09 MiB, включая создание большого синтетического архива. Это не idle RAM бота на VPS. Кэшированный разбор не подменяет uncached-измерение.
-
-Цели короткого NLP<100 мс и этого контекста<300 мс достигнуты в измеренных сценариях. Все сложные тексты и предельные окна этими примерами не покрыты. CPU не должен выполняться в asyncio loop: он находится в ограниченных account workers. Дополнительный тест A=20 сложных задач/B=/version и owner-checked callback прошёл.
-
-[Отдельный task load](LOAD_TEST_REPORT.md). Raw: nlp/load-244.json, nlp/phase-benchmark-244.json; у последнего есть source SHA-256 измеренных модулей. Для повторения: qa/benchmark_memory_244.py --baseline-dir EXACT_243 --output nlp/load-244.json --soak 60 и tools/benchmark_nlp_phases.py.
+- **Memory classification:** время `decide` на 400 dev/1200 holdout входит в изолированные прогоны `memory_quality_257.py`; Quality Gate PASS, задержка не выходит за бюджет (Linux lifecycle `engine_ms_p95` в `lifecycle-metrics-257.json`).
+- **Search latency (340 запросов, E5 CPU):** candidate p50 314.6 мс, p95 351.6 мс, p99 448.9 мс; изменение p95 к baseline +1.02% (в пределах +10%; p99 выше на +22.1% — зафиксировано как наблюдение, не скрывается).
+- **Индексация:** 300 документов за 3.6726 c, failed jobs 0; model load 1.5019 c.
+- **Lifecycle/восстановление:** Linux CI job `lifecycle` измеряет backup/restore/migration/rollback/reinstall и runtime Health/Recovery; метрики складываются в artifact `rc257-lifecycle` и `evidence.json`. Локальные Windows-прогоны дают только `PORTABLE_FUNCTIONAL`.
+- **Голос:** 200 reference-transcript pipeline кейсов исполняются без сетевых вызовов; реальный ASR latency зависит от внешнего Groq и остаётся `NOT_VERIFIED`.

@@ -28,7 +28,7 @@ from release_announcements import load_notes, version_key
 
 SUPPORTED_VERSIONS = (
     "2.5.2 RC", "2.5.3 RC", "2.5.4 RC", "2.5.5 RC", "2.5.5.1 RC",
-    "2.5.5.2 RC", "2.5.6 RC", "2.5.6.1 RC", "2.5.6.2 RC",
+    "2.5.5.2 RC", "2.5.6 RC", "2.5.6.1 RC", "2.5.6.2 RC", "2.5.7 RC",
 )
 
 

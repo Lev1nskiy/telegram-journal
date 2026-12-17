@@ -7,6 +7,7 @@ from cryptography.fernet import InvalidToken
 from archive_search import SCAN_LIMIT, MAX_RESULTS
 from search_contracts import SearchResult
 from search_matching import rank
+from search_intent import rank_query
 from search_model import ModelUnavailable
 from search_topics import REPLY, topic_for
 
@@ -56,7 +57,7 @@ class LexicalSearchProvider:
         for (version,) in rows[:SCAN_LIMIT]:
             source = self.index.read_source(version,query.requested_at)
             if source and matches(source,query):
-                score = rank(query.query,source['text'],source['folded'],mode='exact' if query.search_mode=='exact' else 'hybrid')
+                score = rank_query(query.query,source['text'],source['folded'],mode='exact' if query.search_mode=='exact' else 'hybrid')
                 if score is not None:
                     result.append(dict(source=source,lexical=score))
         result.sort(key=lambda hit:(*hit['lexical'],-hit['source']['data']['sent_at'],-hit['source']['version']))
@@ -93,7 +94,7 @@ class SemanticSearchProvider:
                 # Все индексированные точные совпадения защищены от вытеснения
                 # семантикой, включая числа/артикулы за пределами lexical window.
                 if folded in source['folded'] or all(term in source['folded'] for term in terms):
-                    score=rank(query.query,source['text'],source['folded'],mode='exact')
+                    score=rank_query(query.query,source['text'],source['folded'],mode='exact')
                     if score is not None:
                         priority=(-score[0],-score[1],source['data']['sent_at'],source['version'])
                         entry=(priority,score,source)

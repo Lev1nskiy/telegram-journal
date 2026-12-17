@@ -193,9 +193,13 @@ class NLPTest(unittest.TestCase):
                     temporal(text, 1796032800).precision,
                     ("day", "approximate", "unknown"),
                 )
-        for text in ("после пар", "после работы", "в пятницу к шести"):
+        for text in ("после пар", "после работы"):
             with self.subTest(text=text):
                 self.assertEqual(temporal(text, 1796032800).precision, "unknown")
+        # 2.5.7: colloquial bare work-day hours are supported («к шести» = 18:00).
+        six = temporal("в пятницу к шести", 1796032800)
+        self.assertEqual(six.precision, "deadline")
+        self.assertEqual(datetime.fromtimestamp(six.due, ZoneInfo("Europe/Moscow")).hour, 18)
         self.assertEqual(temporal("к пяти вечера", 1796032800).precision, "deadline")
         self.assertEqual(
             temporal("сегодня после 18:00", 1796032800).precision, "interval"

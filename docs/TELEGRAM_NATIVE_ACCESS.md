@@ -1,3 +1,5 @@
+> Дополнение 2.5.7 RC (PR №27): consent boundary `since_cid/since_message_id`, `connection_status`, `status_state`, `ja_dialog_skips`/`ja_limit_state`, понятные причины пропусков без ложного обещания полного архива; см. [ARCHIVE_RELIABILITY_REPORT.md](ARCHIVE_RELIABILITY_REPORT.md) и [PR27_INTEGRATION_REPORT.md](PR27_INTEGRATION_REPORT.md).
+
 # Модель доступа 2.4.3
 
 ## Технический доступ и хранение

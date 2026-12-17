@@ -80,17 +80,25 @@ class LanguageTest(unittest.TestCase):
             self.assertIsNone(temporal(text,stamp).due,text)
 
     def test_half_day_is_not_guessed_from_tomorrow(self):
-        for text in ('полтретьего','завтра после полтретьего','завтра после трёх'):
-            self.assertIsNone(temporal(text,1796032800).due,text)
+        # 2.5.7: bare colloquial clock in a task context resolves to a bounded
+        # future interval; an explicit daypart remains authoritative.
+        for text,precision,hour in (('полтретьего','exact',14),('завтра после полтретьего','interval',14),('завтра после трёх','interval',15)):
+            value=temporal(text,1796032800)
+            self.assertIsNotNone(value.due,text)
+            self.assertEqual(value.precision,precision,text)
+            self.assertEqual(datetime.fromtimestamp(value.due,ZoneInfo('Europe/Moscow')).hour,hour,text)
         self.assertEqual(temporal('после полтретьего дня',1796032800).precision,'interval')
 
     def test_colloquial_uncertainty_and_lower_bound(self):
         zone=ZoneInfo('Europe/Moscow')
         stamp=int(datetime(2026,12,4,10,0,tzinfo=zone).timestamp())
-        for text in ('ближе к вечеру','не раньше трёх','к выходным'):
+        for text in ('ближе к вечеру','к выходным'):
             value=temporal(text,stamp)
             self.assertEqual((value.precision,value.due),('unknown',None),text)
             self.assertTrue(value.expression)
+        lower=temporal('не раньше трёх',stamp)
+        self.assertEqual(lower.precision,'interval')
+        self.assertEqual(datetime.fromtimestamp(lower.due,zone).hour,15)
         value=temporal('через пару дней',stamp)
         self.assertEqual((value.precision,value.due),('approximate',stamp+172800))
         for text,hm in (('не раньше трёх дня',(15,0)),('не раньше полтретьего дня',(14,30))):

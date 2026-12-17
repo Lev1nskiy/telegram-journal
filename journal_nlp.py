@@ -256,7 +256,9 @@ def contextual_analysis(word, previous=None):
     best=variants[0]
     if best[1] not in ("NOUN","ADJF"):return best
     if isinstance(previous,str) and previous.isdigit():previous=None
-    if previous not in (None,"я","мы","ты","вы","не","завтра","сегодня","послезавтра","потом","затем","точно","обязательно","ну"):
+    if previous not in (None,"я","мы","ты","вы","не","завтра","сегодня","послезавтра",
+                        "вечером","утром","днем","ночью","сейчас","потом","затем",
+                        "точно","обязательно","ну"):
         return best
     return next((p for p in variants if p[1]=="VERB" and (p[2]=="impr" or p[5]=="futr") and p[-1]>=0.05),best)
 
@@ -291,7 +293,7 @@ def temporal(text, stamp, zone="Europe/Moscow"):
             expression=conditional[0],
             label="Условный срок — уточни дату и время",
         )
-    value = rewrite(normalized)
+    value = rewrite(normalized, stamp=stamp, zone=zone)
     if value.reason:
         return Temporal(precision=value.reason, expression='  '.join(value.expressions),
                         label='Уточни время: ' + ', '.join(value.expressions))
@@ -532,11 +534,16 @@ def _temporal(text, stamp, zone="Europe/Moscow"):
         if words[2] == "ночи" and hour == 12:
             hour = 0
         if not words[2] and hour is not None and 1 <= hour <= 11:
-            return Temporal(
-                precision="unknown",
-                expression=words[0],
-                label=words[0] + " — уточни утро или вечер",
-            )
+            if hour <= 6:
+                # Colloquial work-day convention: «к пяти», «до шести»,
+                # «после пяти» means afternoon/evening (13:00–18:00).
+                hour += 12
+            else:
+                return Temporal(
+                    precision="unknown",
+                    expression=words[0],
+                    label=words[0] + " — уточни утро или вечер",
+                )
         hits.append(words[0])
     else:
         for phrase, start, end in (
@@ -766,7 +773,14 @@ def joint_agreement(text):
     if not tokens or not verbs or not nouns - AGREEMENT_TIME_NOUNS:
         return False
     position, verb = verbs[0]
-    return position == 0 and verb[1] == "INFN" and verb[0] not in SOCIAL | STATE
+    if position:
+        # A temporal preface before the infinitive («договорились завтра
+        # созвониться», «договорились к пяти встретиться») is still the
+        # agreed action, not a separate reported event.
+        from memory_eligibility import time_fragment
+        if not time_fragment(" ".join(tokens[:position])):
+            return False
+    return verb[1] == "INFN" and verb[0] not in SOCIAL | STATE
 
 
 def classify_rules(text, role, confirmed=False):
@@ -834,6 +848,17 @@ def classify_rules(text, role, confirmed=False):
             "joint_plan", "joint", text.strip(), 0.93,
             "suggest", "EXPLICIT_JOINT_AGREEMENT",
         )
+    if re.match(r"^(?:я\s+)?предлагаю\b", t):
+        from memory_eligibility import evidence, SOCIAL, STATE
+        _, _, offer_verbs, offer_nouns, _ = evidence(t)
+        if (
+            any(p[1] == "INFN" and p[0] not in SOCIAL | STATE for _, p in offer_verbs)
+            and not re.search(r"\bне\s", t)
+        ):
+            return Decision(
+                "joint_plan", "joint", text.strip(), 0.72,
+                "suggest", "EXPLICIT_JOINT_AGREEMENT",
+            )
     protective = bool(re.search(r"\bне забудь(?:те)?\b|\bне забыть\b", t))
     protective_self = protective and not re.search(r"\bне забудь(?:те)?\b", t)
     polite = polite_conditional(t)
@@ -911,7 +936,7 @@ def classify_rules(text, role, confirmed=False):
         if not re.search(r'\b(?:можешь|сможешь|прошу)\b',t):
             return Decision(reason='POLITENESS_WITHOUT_ACTION')
     obligation = bool(
-        re.search(r"\b(?:нужно|надо|необходимо|должен|должна|дедлайн)\b", t)
+        re.search(r"\b(?:нужно|надо|необходимо|должен|должна|обязан\w*|дедлайн)\b", t)
     )
     collective = (
         (plural and first)
@@ -1001,7 +1026,8 @@ def action_text(text, when):
         r"(?:\d+|[а-яё]+)\s+(?:минут\w*|час\w*|дн\w*|день|недел\w*))\b",
         r"\bчас(?:а|ов)?\s+через\s+(?:\d{1,3}|[а-яё]+)\b",
         r"\bв\s+течение\s+(?:получаса|часа|дня|недели|(?:\d+|[а-яё]+)\s+(?:минут\w*|час\w*|дн\w*|день|недел\w*))\b",
-        r"\b(?:до|к|ко)\s+(?:вечера|обеда|конца\s+(?:дня|недели|месяца))\b",
+        r"\b(?:до|к|ко|после)\s+(?:вечера|обеда|конца\s+(?:дня|недели|месяца))\b",
+        r"\bпосле\s+обеда\b",
         r"\bна\s+(?:следующей\s+неделе|выходных)\b",
         r"\bс\s+утра\b",
         r"\b(?:в|до|к)\s*\d{1,2}:\d{2}\b",

@@ -1,0 +1,240 @@
+name: Journal 2.5.7 RC
+on:
+  push:
+    branches: [opencode/2.5.7]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [regression, memory]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Exact commit and manifest
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p "$RUNNER_TEMP/results"
+          python tools/release_manifest.py verify --archive --root . --output "$RUNNER_TEMP/results/manifest.json"
+      - name: Install Linux dependencies
+        run: |
+          python -m pip install -r requirements.lock -r requirements-nlp.lock
+          python -m pip install --no-deps --require-hashes -r requirements-story.lock
+      - name: Native Linux regression
+        if: matrix.suite == 'regression'
+        run: |
+          set -euo pipefail
+          python qa/local_qa_2511.py --output "$RUNNER_TEMP/results/regression.json"
+          python - <<'PY'
+          import json, os
+          path = os.path.join(os.environ["RUNNER_TEMP"], "results", "regression.json")
+          d = json.load(open(path, encoding="utf-8"))
+          print(d["pass_count"], d["tests_run"], d["scope"])
+          assert d["result"] == "PASS" and d["working_tree_dirty"] is False
+          assert d["scope"] == "NATIVE_REGRESSION"
+          assert d["tests_run"] >= 3000 and d["skip"] == 0 and d["fail"] == 0 and d["errors"] == 0
+          assert d["pass_count"] == d["tests_run"]
+          PY
+      - name: Archive reliability and PR27 gate
+        if: matrix.suite == 'regression'
+        run: |
+          set -euo pipefail
+          python qa/archive_reliability_257.py --output "$RUNNER_TEMP/results/archive-qa-257.json"
+          python - <<'PY'
+          import json, os
+          d = json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "results", "archive-qa-257.json"), encoding="utf-8"))
+          assert d["result"] == "PASS" and d["failed"] == 0 and d["tests_run"] > 0
+          print("archive_qa:", d["passed"], "/", d["tests_run"])
+          PY
+      - name: Voice Recovery 2.5.6.1 gates
+        if: matrix.suite == 'regression'
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/results"
+          python -m unittest qa.test_voice_attestation_2561 qa.test_voice_provider_2561 qa.test_voice_queue_2561 qa.test_voice_reminders_2561 qa.test_voice_privacy_notify_2561 qa.test_voice_runtime_resilience_2561 qa.test_task_manager_consistency_2561
+          python qa/voice_quality_256.py --output "$d/voice-quality-2561.json"
+      - name: Memory, search and voice 2.5.7 gates
+        if: matrix.suite == 'memory'
+        env:
+          JOURNAL_INDEPENDENT_CORPUS: ${{ github.workspace }}/qa/corpus256_final
+        run: |
+          set -euo pipefail
+          d="$RUNNER_TEMP/results"
+          git worktree add --detach "$RUNNER_TEMP/baseline" 0774083d7dea492fcc6c256dae2855ca7dc066a4
+          python qa/memory_quality_257.py --baseline-root "$RUNNER_TEMP/baseline" --candidate-root . --data-dir qa/memory_257 --splits dev,holdout --output "$d/memory-quality-257.json"
+          python qa/voice_quality_257.py --baseline-root "$RUNNER_TEMP/baseline" --output "$d/voice-quality-257.json"
+          sudo install -d -m 755 /opt/journal-search-models-257
+          sudo python -I ops/search_model_assets.py --registry search_models.json --root /opt/journal-search-models-257
+          python qa/search_benchmark_257.py --baseline-root "$RUNNER_TEMP/baseline" --candidate-root . --corpus qa/search_257/search_corpus.json --model-dir /opt/journal-search-models-257/e5-small-int8 --output "$d/search-benchmark-257.json"
+          python qa/benchmark_reminders_256.py --output "$d/benchmark-256.json"
+          python qa/clear_scenarios_256.py --output "$d/clear-scenarios-256.json"
+          python qa/clear_mass_256.py --output "$d/clear-mass-256.json"
+          python qa/digest_quality_256.py --output "$d/digest-quality-256.json"
+          python qa/voice_quality_256.py --output "$d/voice-quality-256.json"
+          python qa/ux_audit_256.py --output "$d/ux-audit-256.json"
+          python qa/evaluate_reminders_independent_256.py --output "$d/independent-final-256.json"
+          python qa/evaluate_reminders_llm_256.py --output "$d/llm-256.json"
+          python qa/audit_corpus_256.py --output "$d/corpus-audit-256.json"
+          python qa/evaluate_reminders_independent_baseline_256.py --source "$RUNNER_TEMP/baseline" --corpus "$PWD/qa/corpus256_final" --output "$d/baseline-independent-256.json"
+          python - <<'PY'
+          import json, os
+          d = os.environ["RUNNER_TEMP"] + "/results"
+          def load(name): return json.load(open(d + "/" + name, encoding="utf-8"))
+          mq = load("memory-quality-257.json")
+          v257 = load("voice-quality-257.json")
+          s257 = load("search-benchmark-257.json")
+          b = load("benchmark-256.json")
+          c = load("clear-scenarios-256.json")
+          m = load("clear-mass-256.json")
+          g = load("digest-quality-256.json")
+          v = load("voice-quality-256.json")
+          u = load("ux-audit-256.json")
+          i = load("independent-final-256.json")
+          l = load("llm-256.json")
+          a = load("corpus-audit-256.json")
+          base = load("baseline-independent-256.json")
+          assert mq["result"] == "PASS" and mq["splits"]["holdout"]["rows"] == 1200
+          assert mq["splits"]["holdout"]["candidate"]["quality_gate"] == "PASS"
+          assert mq["splits"]["holdout"]["candidate"]["mandatory"]["failed"] == []
+          assert mq["splits"]["holdout"]["candidate"]["precision"] >= 0.98
+          assert mq["splits"]["holdout"]["candidate"]["recall"] >= 0.95
+          assert mq["splits"]["holdout"]["candidate"]["false_positive_rate"] <= 0.01
+          assert v257["quality_gate"] == "PASS" and v257["audio_fixtures"]["count"] == 200
+          assert v257["reference_transcript_pipeline"]["precision"] >= 0.95
+          assert v257["reference_transcript_pipeline"]["recall"] >= 0.90
+          assert v257.get("baseline_reference_transcript_pipeline", {}).get("cases") == 200
+          assert s257["result"] == "PASS" and s257["candidate_result"]["recall_at_5"] >= 0.95
+          assert s257["candidate_result"]["indexed_documents"] == 300 and s257["candidate_result"]["failed_jobs"] == 0
+          assert b["passed"] is True and not b["failed_suites"], b.get("failed_suites")
+          assert c["result"] == "PASS" and c["passed"] == c["total"] == 30
+          assert m["result"] == "PASS" and m["failed"] == 0, m
+          assert g["result"] == "PASS", g
+          assert v["result"] == "PASS", v
+          assert u["result"] == "PASS" and u.get("passed") is True, u
+          assert i["passed"] is True and not i["failed_suites"], i.get("failed_suites")
+          assert l["passed"] is True and all(l["gates"].values()), l.get("gates")
+          assert a["count_reconciliation"]["actual_labeled_rows_file"] == 4016
+          assert base["suites"]["labeled"]["rows"] > 0
+          print("memory:", mq["splits"]["holdout"]["candidate"]["precision"], mq["splits"]["holdout"]["candidate"]["recall"],
+                "voice:", v257["reference_transcript_pipeline"]["precision"], v257["reference_transcript_pipeline"]["recall"],
+                "search_recall@5:", s257["candidate_result"]["recall_at_5"], "legacy_suites:", len(b["suites"]))
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: rc257-${{ matrix.suite }}
+          path: ${{ runner.temp }}/results
+          retention-days: 10
+  lifecycle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Exact commit and manifest
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p "$RUNNER_TEMP/results"
+          python tools/release_manifest.py verify --archive --root . --output "$RUNNER_TEMP/results/manifest.json"
+      - name: Isolated Linux lifecycle rehearsal
+        run: |
+          set -euo pipefail
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          bash -n qa/run_hosted_release_257.sh ops/install_257.sh
+          bash qa/run_hosted_release_257.sh "$GITHUB_SHA" "$RUNNER_TEMP/results"
+          python - <<'PY'
+          import json, os
+          d = json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "results", "linux-rehearsal-257.json"), encoding="utf-8"))
+          assert d["result"] == "PASS", d.get("error")
+          assert d["baseline"] == "0774083d7dea492fcc6c256dae2855ca7dc066a4"
+          print("lifecycle:", d["result"], "checks:", len(d["checks"]))
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: rc257-lifecycle
+          path: ${{ runner.temp }}/results
+          retention-days: 10
+  performance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Install Linux dependencies
+        run: |
+          python -m pip install -r requirements.lock -r requirements-nlp.lock
+          python -m pip install --no-deps --require-hashes -r requirements-story.lock
+      - name: Create isolated baseline checkout
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/results"
+          git worktree add --detach "$RUNNER_TEMP/baseline" 0774083d7dea492fcc6c256dae2855ca7dc066a4
+      - name: Compare baseline and candidate profiles 5..1000
+        run: |
+          set -euo pipefail
+          python qa/benchmark_performance_257.py --baseline "$RUNNER_TEMP/baseline" --candidate . --output "$RUNNER_TEMP/results/performance-257.json" --include-1000 --timeout 900
+      - name: Synthetic soak test
+        run: |
+          set -euo pipefail
+          python qa/soak_257.py --duration 120 --output "$RUNNER_TEMP/results/soak-257.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: rc257-performance
+          path: ${{ runner.temp }}/results
+          retention-days: 10
+  flaky30:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Install Linux dependencies
+        run: |
+          python -m pip install -r requirements.lock -r requirements-nlp.lock
+          python -m pip install --no-deps --require-hashes -r requirements-story.lock
+      - name: Repeat concurrency and delivery tests 30 times
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/results"
+          python qa/repeat_flaky_phase2.py --iterations 30 --output "$RUNNER_TEMP/results/flaky30-257.json"
+          python - <<'PY'
+          import json, os
+          d = json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "results", "flaky30-257.json"), encoding="utf-8"))
+          assert d["result"] == "PASS" and d["passed_iterations"] == d["iterations"] == 30
+          print("flaky30:", d["passed_iterations"], "/", d["iterations"])
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: rc257-flaky30
+          path: ${{ runner.temp }}/results
+          retention-days: 10
