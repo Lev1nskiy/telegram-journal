@@ -40,7 +40,7 @@ ZDR/Free/биллинг остаются `NOT_VERIFIED` (см. residual risks).
 | 007 | `emergency_notify` trust_env=False присутствует; расширено на sync urllib (022) |
 | 008 | Workflow pins/read-only сохранены; добавлен Gate 2.0; обнаружен пропуск dependency options в Gate (024) — исправлен |
 | 009 | Phase I проверка literal URL была неполной: закрыты DNS/private/pinning, streaming body limit и UDS traversal (018) |
-| 010 | Bandit false-positive классификация подтверждена; Phase II разобрал 133 текущих предупреждения индивидуально + 1 историческое устранённое B310 (134 записи triage) |
+| 010 | Bandit false-positive классификация подтверждена; Phase II разобрал 140 текущих предупреждений индивидуально + 1 историческое устранённое B310 (141 запись triage) |
 | 011–015 | Инфраструктурные/live-ограничения перепроверены; production не изменялся; Linux CI проверен на точном SHA; Live QA/root/systemd остаются `NOT_VERIFIED` |
 
 ## 3. Новые находки Phase II
@@ -89,12 +89,13 @@ ZDR/Free/биллинг остаются `NOT_VERIFIED` (см. residual risks).
 ## 5. Bandit и секреты
 
 Bandit 1.9.4 (root+ops+tools, qa исключён): High **0**, Medium **19**, Low
-**114** (всего 133). Phase I имел 134 (20 Medium); один B310 удалён заменой
-raw `urlopen` в `bot.telegram` на hardened opener. Все 134 Phase I и 133
-текущих предупреждения разобраны поштучно в
+**121** (всего 140). Phase I имел 134 (20 Medium); один B310 удалён заменой
+raw `urlopen` в `bot.telegram` на hardened opener, а `tools/build_security_kit_2562.py`
+добавил 7 Low (B404/B603/B607). Все 134 Phase I и 140 текущих предупреждений
+(141 запись triage) разобраны поштучно в
 [`SECURITY_PHASE2_BANDIT_TRIAGE.md`](SECURITY_PHASE2_BANDIT_TRIAGE.md) и
 [`SECURITY_PHASE2_BANDIT_TRIAGE.json`](SECURITY_PHASE2_BANDIT_TRIAGE.json):
-49 `FALSE_POSITIVE`, 84 `ACCEPTABLE_WITH_DOCUMENTED_REASON`, 1
+49 `FALSE_POSITIVE`, 91 `ACCEPTABLE_WITH_DOCUMENTED_REASON`, 1
 `DEFENSE_IN_DEPTH_IMPROVEMENT` (исторический B310, устранённый в Phase II), 0
 `CONFIRMED_VULNERABILITY`; `nosec`/отключения правил не добавлялись.
 `pip-audit` известных уязвимостей не выявил; секретов в дереве/комплекте нет.

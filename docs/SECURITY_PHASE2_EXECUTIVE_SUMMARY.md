@@ -9,7 +9,8 @@
 
 - Проведён независимый глубокий аудит Phase I и кода 2.5.6.1: перепроверены
   все `TJ-SEC-2026-001..015`, разобраны все 134 предупреждения Bandit Phase I
-  (в текущем дереве 133: один raw `urlopen` удалён), проверены авторизация,
+  (в текущем дереве 140: один raw `urlopen` удалён, 7 Low добавлены kit
+  builder), проверены авторизация,
   межпрофильная изоляция, Telegram ingress/callbacks, SQLite/файлы, Task
   Manager, Voice/Groq, LLM/SSRF, Story/Vault, Broadcast, CI/Supply Chain,
   systemd и production VPS (read-only).
@@ -37,9 +38,9 @@
   regression, memory gates, lifecycle 2.5.6.2, flaky30 и performance jobs;
   результаты привязаны к `GITHUB_SHA` и artifacts (см. QA-отчёт и итоговый
   отчёт владельцу). Windows-прогон не подменяет Linux.
-- **Bandit 1.9.4**: 0 High; 133 текущих предупреждения (19 Medium, 114 Low)
+- **Bandit 1.9.4**: 0 High; 140 текущих предупреждений (19 Medium, 121 Low)
   разобраны индивидуально плюс 1 историческое устранённое B310 из Phase I
-  (всего 134 записи triage): 49 `FALSE_POSITIVE`, 84
+  (всего 141 запись triage): 49 `FALSE_POSITIVE`, 91
   `ACCEPTABLE_WITH_DOCUMENTED_REASON`, 1 `DEFENSE_IN_DEPTH_IMPROVEMENT`
   (удалённый raw `urlopen`), 0 `CONFIRMED_VULNERABILITY`; подавлений `nosec`
   нет.

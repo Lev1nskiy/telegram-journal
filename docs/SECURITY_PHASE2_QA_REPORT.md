@@ -22,7 +22,7 @@ Telegram-аккаунтов, Groq-ключей и пользовательски
 | `python -m py_compile` изменённых модулей | 12+ | PASS | 0 | 0 | 0 | PASS |
 | `bash -n ops/install_2562.sh`, `qa/run_hosted_release_2562.sh` | 2 | PASS | 0 | 0 | 0 | PASS |
 | `pip-audit -r requirements.lock -r requirements-nlp.lock` | lock-файлы | — | 0 vulns | — | — | PASS («No known vulnerabilities found») |
-| Bandit 1.9.4 (root+ops+tools, без qa) | 133 текущих + 1 историческое | High 0 / Medium 19 / Low 114 | — | — | — | 134 записи triage (49 FP, 84 acceptable, 1 defense-in-depth), 0 подтверждённых |
+| Bandit 1.9.4 (root+ops+tools, без qa) | 140 текущих + 1 историческое | High 0 / Medium 19 / Low 121 | — | — | — | 141 запись triage (49 FP, 91 acceptable, 1 defense-in-depth), 0 подтверждённых |
 | Secrets scan (`security_gate_2562` / Phase I regex) | все файлы | 0 секретов | — | — | — | PASS |
 | Linux native regression (CI) | — | — | — | — | — | См. `evidence.json` → `checks.regression` (artifact `rc2562`) |
 | Linux memory gates (CI) | — | — | — | — | — | См. `evidence.json` → `checks.memory` (artifact `rc2562`) |
@@ -96,13 +96,13 @@ Gate/regression — в GitHub Actions Ubuntu 24.04 Python 3.12.
   story_vault 146, secrets_privacy 92, supply_chain 89, concurrency_fault 105,
   resource_limits 63, backup_migration 73, phase2_regressions 24.
 - Phase I: 61 сценарий; итого 1683.
-- Bandit: 133 текущих предупреждения (High 0, Medium 19, Low 114) — 49
-  `FALSE_POSITIVE`, 84 `ACCEPTABLE_WITH_DOCUMENTED_REASON`, плюс 1
+- Bandit: 140 текущих предупреждений (High 0, Medium 19, Low 121) — 49
+  `FALSE_POSITIVE`, 91 `ACCEPTABLE_WITH_DOCUMENTED_REASON`, плюс 1
   историческое устранённое B310 (`DEFENSE_IN_DEPTH_IMPROVEMENT`), 0
-  `CONFIRMED_VULNERABILITY` (всего 134 записи triage); `nosec` отсутствует.
-  Phase I имел 134 (20
-  Medium), один B310 удалён заменой raw `urlopen` в `bot.telegram` на
-  hardened opener.
+  `CONFIRMED_VULNERABILITY` (всего 141 запись triage); `nosec` отсутствует.
+  Phase I имел 134 (20 Medium), один B310 удалён заменой raw `urlopen` в
+  `bot.telegram` на hardened opener; добавление `tools/build_security_kit_2562.py`
+  дало 7 Low (B404/B603/B607), B608 в `bot_22_experimental.py` сдвинулся 239→256.
 - SBOM: `docs/SBOM_2562.cdx.json`, CycloneDX 1.5, 47 компонентов, root
   version `2.5.6.2 RC`.
 - Новые находки Phase II: 10 исправлено (1 High, 5 Medium, 4 Low); всего в

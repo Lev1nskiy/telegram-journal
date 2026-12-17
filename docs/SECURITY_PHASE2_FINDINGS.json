@@ -216,11 +216,11 @@
       "description": "Ручной разбор подтвердил параметризованные SQL из констант, константные HTTPS URL и chmod каталогов; не является уязвимостью.",
       "preconditions": "Нет подтверждённого пути эксплуатации.",
       "impact": "Нет; проверено вручную по каждому вхождению.",
-      "reproduction": "Phase II Bandit 1.9.4: 133 текущих предупреждения разобраны индивидуально плюс 1 историческое устранённое B310 (всего 134 записи SECURITY_PHASE2_BANDIT_TRIAGE.json).",
+      "reproduction": "Phase II Bandit 1.9.4: 140 текущих предупреждений разобраны индивидуально плюс 1 историческое устранённое B310 (всего 141 запись SECURITY_PHASE2_BANDIT_TRIAGE.json).",
       "fix": "Подавлений/nosec нет; удалён один raw urlopen (B310) заменой на hardened opener; Gate 2.0 проверяет отсутствие nosec.",
       "fix_commit": null,
-      "regression_test": "Bandit High=0, Medium=19 (все проверены), Low=114; triage 134 записей (133 текущих + 1 историческое устранённое B310)",
-      "residual_risk": "Bandit triage delta: Phase I 134 (20 Medium) -> текущее дерево 133 (19 Medium) после удаления raw urlopen; все 134 Phase I и 133 текущих классифицированы."
+      "regression_test": "Bandit High=0, Medium=19 (все проверены), Low=121; triage 141 запись (140 текущих + 1 историческое устранённое B310)",
+      "residual_risk": "Bandit triage delta: Phase I 134 (20 Medium) -> текущее дерево 140 (19 Medium, 121 Low) после удаления raw urlopen (B310: 4->3), добавления tools/build_security_kit_2562.py (7 Low) и сдвига строк B608 bot_22_experimental.py 239->256; все 134 Phase I и 140 текущих классифицированы."
     },
     {
       "id": "TJ-SEC-2026-011",
@@ -527,5 +527,5 @@
       "residual_risk": "Malformed inputs отбрасываются fail-safe; внешние handler-контракты сохранены."
     }
   ],
-  "bandit_triage": "docs/SECURITY_PHASE2_BANDIT_TRIAGE.json (133 current warnings, 134 Phase I warnings triaged)"
+  "bandit_triage": "docs/SECURITY_PHASE2_BANDIT_TRIAGE.json (140 current warnings + 1 historical resolved B310 = 141 triage entries; all 134 Phase I warnings covered)"
 }

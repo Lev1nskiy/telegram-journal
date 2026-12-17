@@ -12,8 +12,8 @@ ambient proxy/redirect/unbounded sync Telegram; fail-open voice policy v2 scope;
 реестре `TJ-SEC-2026-001..025`: 18 FIXED, 2 FALSE_POSITIVE (`003`, `010`), 5
 `NOT_VERIFIED` (внешние/инфраструктурные/Live QA). Добавлены 1622 Phase II
 сценария (всего 1683), Security Gate 2.0 (`qa/security_gate_2562.py`,
-fast/release/deep + workflow `security-gate-2562.yml`), Bandit triage 134/134
-(133 текущих + 1 историческое устранённое B310)
+fast/release/deep + workflow `security-gate-2562.yml`), Bandit triage 141/141
+(140 текущих + 1 историческое устранённое B310)
 (0 High, без `nosec`), SBOM CycloneDX 1.5 (`SBOM_2562.cdx.json`), установщик
 `ops/install_2562.sh` с backup до stop и auto-rollback, Linux lifecycle
 2.5.6.2, flaky30 и performance workflows. Production не изменялся;

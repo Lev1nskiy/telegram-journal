@@ -11,7 +11,7 @@
 | Инструмент | Назначение | Стоимость |
 |---|---|---|
 | Python 3.12 stdlib / unittest | 1622 Phase II + 61 Phase I security-сценария, regression | 0 |
-| Bandit 1.9.4 | статический анализ root/ops/tools (133 предупреждения) | 0 |
+| Bandit 1.9.4 | статический анализ root/ops/tools (140 предупреждений) | 0 |
 | pip-audit 2.10.1 | аудит lock-файлов зависимостей | 0 |
 | собственный `security_gate_2562.py` | AST/secrets/workflows/deps/SBOM/coverage gate | 0 |
 | CycloneDX SBOM (JSON) | инвентаризация 47 компонентов | 0 |

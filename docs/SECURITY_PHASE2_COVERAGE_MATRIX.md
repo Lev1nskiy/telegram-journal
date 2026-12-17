@@ -29,7 +29,7 @@ Phase I (61) — 1683 уникальных security-сценария.
 | Story Insights/Vault | Info/Tampering/Elevation, CWE-311/345/863 | AES-GCM AAD owner/bot, HMAC keys, consent versions/SHA, owner/sender/private checks, QR-only, revoke/logout, escaping, no LLM/backup | story_vault 146 + Phase I story/legal/notice tests | PASS | Реальный QR/Live QA, 2FA не поддерживается | Владелец после юр. оценки |
 | Broadcast/admin | Elevation/Repudiation, CWE-863/284 | admin allowlist, owner-bound manual campaigns (`owner in (0,owner)`), preview digest/revision, idempotent ledger, signed deployment events, listing filtering | supply/phase2 F5 8 tests + broadcast suites | PASS/FIXED (020) | Реальная массовая отправка не проводится | Только по решению владельца |
 | Secrets/privacy/logs | Info disclosure, CWE-532/200 | no secret/message logging, synthetic secret scan, safe error mapping, health aggregate only, no key/token in repo | secrets_privacy 92 + Security Gate secret scan + repository file check | PASS | Root/ops metadata access | Least privilege |
-| Supply Chain/CI | Tampering/Supply chain, CWE-829/1357 | lock pins, SBOM, pip-audit, AST gate, all Actions 40-hex SHA, read-only permissions, persist-credentials false, fork guard, dependency option reject, no nosec | supply_chain 89 + static gate + Bandit triage 133 | PASS/FIXED (024) | runtime requirements.lock without hashes; owner actions GitHub branch protection | Отдельное решение |
+| Supply Chain/CI | Tampering/Supply chain, CWE-829/1357 | lock pins, SBOM, pip-audit, AST gate, all Actions 40-hex SHA, read-only permissions, persist-credentials false, fork guard, dependency option reject, no nosec | supply_chain 89 + static gate + Bandit triage 140 (141 запись) | PASS/FIXED (024) | runtime requirements.lock without hashes; owner actions GitHub branch protection | Отдельное решение |
 | Concurrency/fault | Tampering/DoS, CWE-362/400/703 | ProfileLock/WorkTimeout, event-driven ingress wait, thread-safe metrics/budget, transaction locks, bounded queues, recovery/idempotency | concurrency_fault 105 + flaky30 + lifecycle | PASS | Long multi-day soak not run | Наблюдение |
 | Resource limits/performance | DoS, CWE-400/770 | Config bounds, inbox/media/queue/task caps, senders/workers limits, memory bounds in systemd profile; baseline/candidate synthetic comparison | resource_limits 65 + performance workflow + lifecycle metrics | PASS (synthetic) | Production capacity/1000+ users, ONNX search latency | Мониторинг/отдельный benchmark |
 | Backup/migration/rollback | Tampering/Integrity, CWE-345/22/362 | issue: age encrypted backup before stop, SQLite backup API + integrity + key verify, manifest/Git blobs, additive idempotent migrations, rollback guard UNKNOWN, code rollback preserves DB | backup_migration 73 + lifecycle 2.5.6.2 (install/backup/restore/migration/rollback/reinstall) + kit verify | PASS | Production live backup decrypt/restore owner-side; installed.json baseline preserved | Владелец после установки |
@@ -42,8 +42,8 @@ Phase I (61) — 1683 уникальных security-сценария.
   перекрыта; все категории непустые, дублей имён нет (проверяется Gate deep).
 - Новые подтверждённые и исправленные: **10** (1 High, 5 Medium, 4 Low);
   всего исправлено 18; false positive 2; `NOT_VERIFIED` 5.
-- Bandit: 133 текущих предупреждения + 1 историческое устранённое B310
-  (134 записи triage) разобраны (0 High, 19 Medium текущих, 114 Low),
+- Bandit: 140 текущих предупреждений + 1 историческое устранённое B310
+  (141 запись triage) разобраны (0 High, 19 Medium текущих, 121 Low),
   `nosec` отсутствует; pip-audit — без известных уязвимостей.
 - Production не изменялся; `DEPLOYMENT_VERIFIED` не создавался.
 - Статус `SECURITY_COVERAGE_VERIFIED` присвоен для представленных компонентов

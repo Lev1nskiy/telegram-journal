@@ -411,8 +411,8 @@ Phase I — `d06218ba018ec793213e1df9821548c60222b0e4`.
 1. **Security Gate 2.0** обязателен: `python qa/security_gate_2562.py --level
    fast` на каждое изменение; `release`/`deep` — на чистом коммите (deep
    проверяет 19 отчётов `docs/SECURITY_PHASE2_*`, coverage 1622+ сценариев,
-   findings register, SBOM `docs/SBOM_2562.cdx.json`, Bandit triage 134/134:
-   133 текущих + 1 историческое устранённое B310).
+   findings register, SBOM `docs/SBOM_2562.cdx.json`, Bandit triage 141/141:
+   140 текущих + 1 историческое устранённое B310).
    Workflows: `security-gate-2562.yml`, `rc2562.yml`, `phase2-qa-2562.yml`.
 2. **Регрессии**: `python -m unittest qa.test_security_phase2_2562
    qa.test_security_regression_2561`; полный Linux regression/memory/lifecycle
