@@ -1066,7 +1066,7 @@ class TaskMemoryMixin:
             return
         # Cleared tasks and old replayed sources must never be resurrected.
         watermark = self.clear_watermark(owner)
-        if watermark and stamp <= watermark and not message.get("_journal_forced_task"):
+        if watermark and stamp < watermark and not message.get("_journal_forced_task"):
             self.diag_increment(owner, "blocked_before_clear_watermark", 1, now)
             return
         if self.tombstoned(

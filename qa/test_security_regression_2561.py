@@ -588,12 +588,21 @@ class TaskStateSecurityTest(unittest.TestCase):
         self.fixture = RuntimeFixture(now=NOW)
         self.addCleanup(self.fixture.close)
 
-    def test_same_second_event_after_clear_is_blocked(self):
+    def test_same_second_replay_of_cleared_source_is_blocked(self):
         f = self.fixture
+        f.send(1, "Купи молоко", "peer", mid=1, stamp=f.now)
+        self.assertEqual(len(f.store.memory.active_tasks(11)), 1)
         f.store.memory.clear_all_tasks(11, f.now)
         self.assertEqual(f.store.memory.clear_watermark(11), f.now)
+        # Replay of a cleared source at the watermark second is blocked by tombstone.
         f.send(1, "Купи молоко", "peer", mid=1, stamp=f.now)
         self.assertEqual(f.store.memory.active_tasks(11), [])
+        # A brand-new message in the same second is the documented product
+        # boundary (qa/clear_mass_256.py): it is not an old source and is allowed.
+        f.send(1, "Проверь сервер завтра", "peer", mid=2, stamp=f.now)
+        rows = f.store.memory.active_tasks(11)
+        self.assertEqual(len(rows), 1)
+        self.assertIn("Проверь сервер", rows[0]["body"])
 
     def test_next_second_event_after_clear_is_allowed(self):
         f = self.fixture

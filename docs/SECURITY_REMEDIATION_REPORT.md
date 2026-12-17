@@ -44,7 +44,10 @@ Production не изменялся; все исправления находят
   некорректное действие получает ACK «Кнопка недоступна.» без мутации state.
 - `TaskMemoryMixin.callback`: проверяет query/message/from/chat/types data
   и id; non-dict/None/non-str data больше не вызывает исключений.
-  - `_observe_one`: анти-resurrection граница `stamp <= watermark`.
+  - `_observe_one`: сохранён контракт `stamp < watermark` + tombstone;
+    попытка сделать watermark включительным (`<=`) откатана, поскольку
+    отбрасывала новое одновременное сообщение и ломала Linux memory gate
+    (`qa/clear_mass_256.py`); TJ-SEC-2026-003 — false positive.
   - `step(now)`: удаляет expired `jm_tombstones` и `jm_feedback`.
 - `DeepSearch.callback`, `story_bridge._valid_callback`,
   `story_bridge.handle`: проверяют типы query/message/from/chat/text.
@@ -109,7 +112,7 @@ Production не изменялся; все исправления находят
 | CallbackSecurityTest | 7 | numeric actions, foreign owner/chat/stale revision, malformed query, memory/deep-search/story handlers |
 | BroadcastSecurityTest | 4 | admin-only, malformed update, entity sanitization, audience fail-closed |
 | ReDoSAndResourceLimitSecurityTest | 3 | linear whitespace handling + filler semantics |
-| TaskStateSecurityTest | 4 | same-second block, next-second allow, profile-local watermark, expired cleanup |
+| TaskStateSecurityTest | 4 | same-second replay blocked by tombstone, next-second allow, profile-local watermark, expired cleanup |
 | StorageAndFilesSecurityTest | 8 | plaintext-at-rest, tamper fail-closed, key isolation, CSV injection, multipart, media budget, release path, Ed25519 deployment event |
 | LLMSecurityTest | 6 | proposal injection schema, payload allowlist, remote URL/public host, LLM cannot promote ignore, injection flags, intelligence contract |
 | StoryAndPrivacySecurityTest | 7 | Vault AEAD, consent/token/revoke, notice escaping, forwarded privacy command, voice attestation gates/key preservation/TTL removal |
@@ -125,12 +128,13 @@ exec/shell=True), secrets patterns, pinned lock-файлы, hardening profile.
 - Схемы SQLite, ключи, формат `queue`, `jr_inbox`, backup/restore и
   deployment receipts не менялись; миграции не требуются.
 - Изменения поведения:
-  - события с датой, равной секунде очистки задач, теперь не создают
-    задачу (fail-closed, сознательный компромисс);
   - malformed Telegram updates/размер >512 KiB отбрасываются с метрикой
     `invalid_update` вместо падения/зацикливания;
   - remote LLM endpoint с localhost/private IP/credentials/fragment
     отклоняется.
+  - Watermark очистки задач не изменён (`stamp < watermark` + tombstone):
+    новое сообщение в ту же секунду допускается контрактом, а same-second
+    replay очищенного источника блокируется tombstone.
 - Полный portable regression (1460 тестов) и все существующие security/
   voice/story/broadcast тесты PASS; Linux native/lifecycle — отдельный
   gate на точном SHA.

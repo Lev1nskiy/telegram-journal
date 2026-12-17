@@ -8,7 +8,7 @@
 |---|---|---|---|---|---|---|---|---|---|
 | Owner-only archive commands + counterparty revoke filter | подавление ingress чужим Business-сообщением | 0 | 0 | ~0 | 0 | низкая | высокая (P1) | низкий, покрыто тестами | Внедрено |
 | `valid_update` + typed senders/callbacks + bounds | crash/poison malformed Telegram update | 0 | 0 | ~0 | 0 | средняя | высокая (P1) | низкий/средний, 1460 тестов PASS | Внедрено |
-| Inclusive clear watermark | восстановление задачи после очистки | 0 | 0 | 0 | 0 | низкая | средняя | низкий (fail-closed) | Внедрено |
+| Watermark + tombstone boundary (TJ-SEC-2026-003) | восстановление очищенной задачи | 0 | 0 | 0 | 0 | низкая | существующий контракт | попытка `<=` ломает memory gate | Проверено: FALSE_POSITIVE, `<=` откатано |
 | Линейные regex для whitespace/reassurance/filler | CPU DoS/ReDoS | 0 | 0 | улучшение | 0 | низкая | средняя | низкий | Внедрено |
 | Валидация callback action/query | исключения обработчиков/деградация health | 0 | 0 | 0 | 0 | низкая | средняя | низкий | Внедрено |
 | Очистка expired tombstones/feedback | рост метаданных SQLite | 0 | 0 | ~0 | уменьшение | низкая | низкая/средняя | низкий | Внедрено |

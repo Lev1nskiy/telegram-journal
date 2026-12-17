@@ -2,13 +2,16 @@
 
 Проведён ночной security-аудит ветки `opencode/security-hardening` от
 `2.5.6.1 RC` (`aaeae82b03f7459d23830505e24dd7257c3af161`) без изменения
-production. Подтверждено и исправлено 9 проблем (2 High, 5 Medium, 2 Low):
+production. Подтверждено и исправлено 8 проблем (2 High, 4 Medium, 2 Low):
 owner-команды архива больше не принимаются из чужого Business-текста;
 malformed Telegram update/callback безопасно отбрасываются до очереди;
-watermark очистки задач включает границу секунды; устранены quadratic
-ReDoS-пути в разборе whitespace; усилена валидация callbacks, remote LLM
-URL, CI Actions и аварийного notifier; добавлена очистка истёкших task
-tombstones/feedback. Добавлены 61 security-регрессия, бесплатный
+устранены quadratic ReDoS-пути в разборе whitespace; усилена валидация
+callbacks, remote LLM URL, CI Actions и аварийного notifier; добавлена
+очистка истёкших task tombstones/feedback. Дополнительно 2 находки
+признаны false positive после проверки: TJ-SEC-2026-003 (граница watermark:
+новое сообщение в ту же секунду — документированный контракт, old source
+блокируется tombstone; попытка `<=` откатана после Linux memory gate) и
+TJ-SEC-2026-010 (срабатывания Bandit). Добавлены 61 security-регрессия, бесплатный
 `qa/security_gate_2561.py` и workflow `security-gate-2561.yml`, SBOM
 CycloneDX (`SBOM_2561.cdx.json`) и опциональный
 `ops/telegram-journal-hardened.conf` (не применён на production).

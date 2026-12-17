@@ -69,7 +69,7 @@ Linux CI (после push ветки; workflow автоматически на p
 |---|---:|---|
 | Авторизация/изоляция/Telegram ingress | 12 | malformed/cross-profile/owner-команды/revocation/callback sender |
 | Callbacks и UI | 7 | malformed action/query, foreign owner/chat/revision, memory/deep-search/story/broadcast guards |
-| Task Manager/watermark/tombstones | 4 | same-second block, next-second allow, profile-local, expired cleanup |
+| Task Manager/watermark/tombstones | 4 | same-second replay blocked by tombstone, next-second allow, profile-local, expired cleanup |
 | ReDoS/resource limits | 3 | линейная обработка длинного whitespace, filler/reassurance semantics |
 | Файлы/медиа/SQLite/криптография | 8 | plaintext-at-rest, tamper fail-closed, key isolation, CSV/multipart/path/budget/Ed25519 |
 | LLM/Prompt Injection | 6 | strict proposal schema, quote allowlist, remote URL SSRF guard, hard exclusion override prevention |
@@ -83,8 +83,16 @@ Linux CI (после push ветки; workflow автоматически на p
 
 ## 5. Ограничения и честные статусы
 
+- **Linux memory gate на промежуточном SHA:** попытка трактовать
+  `stamp <= watermark` как security-исправление (TJ-SEC-2026-003) уронила
+  `qa/clear_mass_256.py` (`boundary_and_archive`) в CI; изменение откатано,
+  находка классифицирована `FALSE_POSITIVE`, `clear_mass_256.py` — 9/9 PASS,
+  security-тест проверяет блокировку replay старого источника. Это отдельно
+  подтверждает, что Windows portable не заменяет Linux memory gate.
 - `NOT_VERIFIED`: Linux native regression и Linux lifecycle на финальном
-  security-SHA (требуется запуск workflow/стенда; Windows не заменяет).
+  security-SHA (требуется запуск workflow/стенда; Windows не заменяет;
+  workflow `security-gate-2561.yml` и `rc2561.yml` запускаются на точном SHA
+  ветки, результаты привязываются к `GITHUB_SHA` и artifacts).
 - `NOT_VERIFIED`: реальный Groq ASR, ZDR/Free Plan/billing console и
   Telegram Live QA — только владелец/после установки.
 - `NOT_VERIFIED`: production-права `/etc/telegram-journal` и

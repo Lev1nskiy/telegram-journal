@@ -49,12 +49,15 @@ Fail Secure. Использовались:
 ## 2. Найденные и устранённые проблемы
 
 Полные поля каждой находки: [`SECURITY_FINDINGS.json`](SECURITY_FINDINGS.json).
+Подтверждено и исправлено 8 проблем (2 High, 4 Medium, 2 Low); ещё 2
+находки классифицированы как false positive после ручной проверки
+(TJ-SEC-2026-003 — граница watermark/Task Clear, TJ-SEC-2026-010 — Bandit).
 
 | ID | Критичность | Суть | Исправление | Регрессия |
 |---|---|---|---|---|
 | TJ-SEC-2026-001 | High (P1) | Чужое Business-сообщение с `/archive_off`/`/archive_delete` могло подавить pending ingress; `/archive_revoke` не проверял отправителя | owner-команды только из private-чата владельца; revoke только от собеседника своего Business-чата; проверка типов/ID | 3 runtime-теста |
 | TJ-SEC-2026-002 | High (P1) | Некорректный update/callback (не-dict, bool/огромный ID, >512 KiB, глубокая вложенность) мог уронить polling/обработчик или зациклить батч | `valid_update`, signed-int/bounds, depth-limit `minimize`, per-update cap, безопасный cursor advance; guards в `Accounts`, `bot.handle`, callbacks | валидационная матрица + runtime-тесты |
-| TJ-SEC-2026-003 | Medium (P2) | Watermark очистки пропускал событие с timestamp == секунде очистки | включительная граница `stamp <= watermark` | 4 теста watermark/cleanup |
+| TJ-SEC-2026-003 | False positive (Reviewed) | Гипотеза: watermark очистки пропускал событие с timestamp == секунде очистки. Проверка показала: новое сообщение с новым mid в ту же секунду — документированный контракт (`clear_mass_256.py`), старый источник блокируется tombstone | Попытка `stamp <= watermark` откатана как ломающая Linux memory gate; сохранён контракт `stamp < watermark` + tombstone | 4 теста watermark/cleanup (same-second replay blocked) |
 | TJ-SEC-2026-004 | Medium (P2) | Quadratic ReDoS на длинном whitespace в `memory_pragmatics` и `voice_intelligence` | anchored tail + ручной trim; lookbehind; замеры до/после | 3 performance-теста |
 | TJ-SEC-2026-005 | Medium (P2) | Callback action/query с нецифровым `version/page/file`, non-dict message/from или non-str data вызывали исключения обработчиков | валидация типов/формата во всех callback handlers | 7 тестов |
 | TJ-SEC-2026-006 | Low (P3) | Истёкшие `jm_tombstones`/`jm_feedback` не удалялись | cleanup в `TaskMemoryMixin.step(now)` | тест expired/active |
@@ -71,8 +74,10 @@ Fail Secure. Использовались:
   malformed update не попадает в шифрованную очередь, cursor сдвигается;
   oversized/глубокие payloads отбрасываются; `minimize` сохраняет
   protected/ephemeral redaction.
-- **Task Manager:** очистка задач блокирует события `<= watermark`;
-  expired tombstones/feedback удаляются; очереди/доставки не меняются.
+- **Task Manager:** очистка задач сохраняет контракт `stamp < watermark` +
+  tombstone (TJ-SEC-2026-003 — false positive: попытка `<=` отбрасывала
+  новое одновременное сообщение и уронила Linux memory gate); expired
+  tombstones/feedback удаляются; очереди/доставки не меняются.
 - **ReDoS:** устранены квадратичные regex-пути; adversarial 6000-символьный
   whitespace больше не даёт секундных задержек.
 - **Callbacks:** невалидные action/query безопасно отклоняются без

@@ -11,15 +11,21 @@
   очистки задач, LLM/Prompt Injection, Voice/Groq, Story Insights/Vault,
   Broadcast Manager, Recovery, deployment/release-скриптов, GitHub Actions,
   systemd и production-инфраструктуры (read-only).
-- Подтверждено и исправлено **9** проблем безопасности:
+- Подтверждено и исправлено **8** проблем безопасности:
   - **2 High (P1)**: подавление очереди ingress чужим Business-сообщением с
     owner-командой; падение/застревание ingress на некорректных Telegram
     payload/callback;
-  - **5 Medium (P2)**: обход watermark очистки задач в ту же секунду;
-    квадратичный ReDoS в разборе whitespace; необработанные ошибки callback
-    action; Supply Chain hardening GitHub Actions; проверка remote LLM URL;
+  - **4 Medium (P2)**: квадратичный ReDoS в разборе whitespace;
+    необработанные ошибки callback action; Supply Chain hardening GitHub
+    Actions; проверка remote LLM URL;
   - **2 Low (P3)**: неограниченный рост истёкших task tombstones/feedback;
     наследование proxy-окружения аварийным notifier.
+- Первичная гипотеза о same-second watermark (TJ-SEC-2026-003) признана
+  **false positive** после проверки контракта и Linux memory gate: новое
+  сообщение с новым `message_id` в ту же секунду допускается продуктовым
+  контрактом, а replay очищенного источника блокируется tombstone. Попытка
+  ужесточить проверку до `stamp <= watermark` уронила `qa/clear_mass_256.py`
+  и была откатана; тест теперь проверяет блокировку replay старого источника.
 - Добавлен отдельный **Security Regression Suite**: 61 тест
   (`qa/test_security_regression_2561.py`) и бесплатный статический
   **Security Gate** (`qa/security_gate_2561.py`, workflow
@@ -35,8 +41,12 @@
 |---|---:|---:|---:|
 | Critical | 0 | 0 | 0 |
 | High | 2 | 2 | 0 |
-| Medium | 5 | 5 | 0 |
+| Medium | 4 | 4 | 0 |
 | Low | 2 | 2 | 0 |
+
+Отдельно: **2 false positive** после ручной проверки — TJ-SEC-2026-003
+(документированная граница watermark, см. выше) и TJ-SEC-2026-010
+(срабатывания Bandit B608/B310/B103).
 
 Остаточные риски и непроверенные области ведутся как `NOT_VERIFIED` (без
 статуса `ACCEPTED_RISK` от имени владельца): внешние Groq ZDR/тариф

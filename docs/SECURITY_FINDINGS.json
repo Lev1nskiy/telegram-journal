@@ -7,14 +7,14 @@
   "release": "2.5.6.1 RC + security hardening",
   "production_modified": false,
   "summary": {
-    "confirmed": 9,
-    "fixed": 9,
+    "confirmed": 8,
+    "fixed": 8,
     "critical": 0,
     "high": 2,
-    "medium": 5,
+    "medium": 4,
     "low": 2,
     "not_verified": 5,
-    "false_positive": 1
+    "false_positive": 2
   },
   "findings": [
     {
@@ -80,34 +80,34 @@
     },
     {
       "id": "TJ-SEC-2026-003",
-      "title": "Watermark очистки задач пропускал событие с timestamp, равным секунде очистки",
+      "title": "Граница watermark: новое сообщение в ту же секунду — документированный контракт, не уязвимость",
       "component": "memory_tasks.TaskMemoryMixin._observe_one / clear_all_tasks",
       "category_cwe": [
         "CWE-20",
         "CWE-362",
         "CWE-672"
       ],
-      "severity": "Medium",
-      "priority": "P2",
-      "cvss": "5.3 (AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:H/A:N, оценка)",
-      "confidence": "CONFIRMED",
+      "severity": "Info",
+      "priority": "P4",
+      "cvss": null,
+      "confidence": "REVIEWED",
       "affected_versions": [
         "2.5.6 RC",
         "2.5.6.1 RC"
       ],
-      "root_cause": "Проверка stamp < watermark не блокировала старое сообщение с Telegram date == watermark (очистка и сообщение в одну целую секунду).",
-      "preconditions": "Очистка активных задач и конкурирующее/повторное событие с timestamp той же секунды.",
-      "impact": "Возможность восстановления задачи из старого события после массовой очистки (нарушение инварианта anti-resurrection).",
-      "exploitability": "Воспроизведено на synthetic RuntimeFixture: clear_all_tasks(11, now) + send(stamp=now) создавал задачу.",
-      "reproduction": "TaskStateSecurityTest.test_same_second_event_after_clear_is_blocked",
-      "existing_controls": "Tombstones по message_id/action_key и generation/watermark в jm_clear_log; очистка очередей.",
-      "recommendation": "Считать watermark включительной границей: блокировать stamp <= watermark.",
-      "implemented_fix": "В _observe_one условие изменено на watermark and stamp <= watermark; tombstone/action_key сохранены; тест на следующий timestamp подтверждает новую задачу.",
+      "root_cause": "Первичная гипотеза: условие stamp < watermark не блокировало событие с date == watermark. Проверка контракта и Linux memory gate показала, что новое сообщение с новым message_id в ту же секунду после очистки должно создаваться (qa/clear_mass_256.py boundary_and_archive, TMSC-16), а старые источники блокируются tombstone по mid/action_key.",
+      "preconditions": "Очистка задач и новое входящее сообщение с тем же целым timestamp; для восстановления старой задачи нужен tombstoned source, который блокируется.",
+      "impact": "Подтверждённого нарушения anti-resurrection нет: old source mid/action_key блокируются tombstone; новое сообщение той же секунды трактуется как новое по продуктовому контракту.",
+      "exploitability": "Не подтверждена. Попытка ужесточить до stamp <= watermark отбросила новое одновременное сообщение и уронила Linux memory gate (clear_mass_256: boundary_and_archive).",
+      "reproduction": "Linux CI run 49955584603 (verify memory, step Reminders 2.5.6 memory gates) после временного изменения <=; локально qa/clear_mass_256.py 9/9 PASS после возврата <; qa.test_security_regression_2561.TaskStateSecurityTest.test_same_second_replay_of_cleared_source_is_blocked",
+      "existing_controls": "Tombstones по message_id/part/action_key, watermark по времени, generation ID, очистка очередей/доставок; QA clear_mass_256.py и TMSC-13/16.",
+      "recommendation": "Сохранить контракт stamp < watermark + tombstone; не ужесточать до <= без изменения продукта; при необходимости отдельно проектировать per-chat message_id boundary.",
+      "implemented_fix": "Временное изменение <= откатано; код вернулся к stamp < watermark; регрессионный тест проверяет блокировку same-second replay старого источника и сохранение нового одновременного сообщения.",
       "cost": "0",
-      "performance": "Без изменений.",
-      "regression_risk": "Низкий; возможен пропуск новой задачи, пришедшей в ту же секунду, что очистка, — сознательный fail-closed компромисс.",
-      "regression_test": "TaskStateSecurityTest (4 теста) + существующие TMSC/CLEAR/Voice clear тесты",
-      "status": "FIXED"
+      "performance": "0",
+      "regression_risk": "0; Linux memory gate подтверждён после возврата.",
+      "regression_test": "TaskStateSecurityTest (4 теста) + qa/clear_mass_256.py 9/9",
+      "status": "FALSE_POSITIVE"
     },
     {
       "id": "TJ-SEC-2026-004",
