@@ -1,7 +1,7 @@
 # Full QA Report — 2.5.7.1 RC
 
 ## Синтетические / локальные проверки
-- Windows portable regression: **3345/3345 PASS**, 0 fail/errors/skip, scope `PORTABLE_FUNCTIONAL`; точный SHA и источник результата привязаны в `evidence.json` → `ci.local_windows`.
+- Windows portable regression: **3346/3346 PASS**, 0 fail/errors/skip, scope `PORTABLE_FUNCTIONAL`; точный SHA и источник результата привязаны в `evidence.json` → `ci.local_windows`.
 - Memory holdout 1200: 1.0000/0.9777/FPR 0.0000, mandatory 32/32; dev+holdout pipeline PASS.
 - Search holdout 1000: quality gate PASS; Hit@5 1.0000, Recall@5 1.0000, Returned Precision 1.0000, Correct Empty 1.0000, False Result 0.0000, MRR 1.0000, nDCG@5 1.0000.
 - Search corpus 2200 unique (dev 600/calibration 600/holdout 1000; 550 no-answer); ablation/A-B/C в `search-quality-2571.json`.

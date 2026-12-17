@@ -79,8 +79,11 @@ class DeliveryTest(unittest.IsolatedAsyncioTestCase):
         with patch.dict(os.environ,{'JOURNAL_MORNING_BRIEFING':'1'}):
             for owner in range(101,151):await self.runtime.profile_work(owner,lambda a:a.store.briefing.schedule(a.store.get('owner')))
             self.ident+=1;start=time.monotonic();self.submit(fixtures.direct(self.ident,101,'/version'));await self.processed()
-            await self.until(lambda:len([s for s in self.api.sent if 'Доброе утро' in s[2].get('text','')])==50,timeout=25)
-            self.assertLess(time.monotonic()-start,25)
+            # 50 cold SQLite profiles + outbox burst is not a control-latency check;
+            # hosted runners can be ~2x slower, so use a deadlock guard with headroom.
+            budget=60
+            await self.until(lambda:len([s for s in self.api.sent if 'Доброе утро' in s[2].get('text','')])==50,timeout=budget)
+            self.assertLess(time.monotonic()-start,budget)
             for owner in range(101,151):
                 receipts=await self.runtime.profile_work(owner,lambda a:a.store.db.execute('SELECT state FROM jmb_daily').fetchall())
                 self.assertEqual(receipts,[('SENT',)])

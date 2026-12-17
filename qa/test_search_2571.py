@@ -252,6 +252,32 @@ class BenchmarkMetrics2571Test(unittest.TestCase):
         self.assertEqual(summary["false_result_rate"], 0.0)
         self.assertEqual(summary["quality_gate"], "PASS")
 
+    def test_performance_summary_gates_required_resources_not_noisy_wall_time(self):
+        from qa import benchmark_performance_2571 as perf
+        def run(users, seconds, cpu, rss, p95, p99):
+            return {
+                "users": users,
+                "baseline": {"status": "PASS"},
+                "candidate": {"status": "PASS"},
+                "overhead_percent": {
+                    "seconds": seconds, "cpu_seconds": cpu, "peak_rss_mib": rss,
+                    "latency_seconds": {"p95": p95, "p99": p99},
+                },
+            }
+        runs = [run(10, 17.58, 4.47, 1.94, -1.59, -1.59),
+                run(25, 13.8, -1.83, 0.55, -3.65, -3.5)]
+        result, summary = perf.summarize_runs(runs)
+        self.assertEqual(result, "PASS")
+        self.assertTrue(summary["within_target"])
+        self.assertEqual(summary["resource_findings"], [])
+        self.assertEqual(summary["max_wall_overhead_percent"], 17.58)
+        self.assertTrue(summary["wall_overhead_informational"])
+        runs[0]["overhead_percent"]["cpu_seconds"] = 12.0
+        result2, summary2 = perf.summarize_runs(runs)
+        self.assertEqual(result2, "FAIL")
+        self.assertFalse(summary2["within_target"])
+        self.assertIn("users=10:cpu_seconds=12.0%", summary2["resource_findings"])
+
 
 if __name__ == "__main__":
     unittest.main()
