@@ -656,7 +656,10 @@ class VoiceRuntimeResilienceSyncTest(unittest.TestCase):
         # Restart keeps latch; owner re-confirmation with newer timestamp clears it.
         v.quota.close()
         self._voices.remove(v)
-        v2 = VoiceRuntime(r, provider=ProviderStub(), config=cfg())
+        # Restart keeps the persisted owner config timestamp (older than the
+        # float detection time); recomputing int(time.time()) here could cross
+        # a second boundary and falsely look like a newer re-confirmation.
+        v2 = VoiceRuntime(r, provider=ProviderStub(), config=cfg(verified_at=v.config.verified_at))
         v2.key = KEY
         self.addCleanup(v2.quota.close)
         self.assertEqual(v2.availability().reason, "PROVIDER_CONDITIONS_REVIEW_REQUIRED")
