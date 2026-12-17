@@ -63,6 +63,28 @@ Telegram-аккаунтов, Groq-ключей и пользовательски
   5–1000 — на точном SHA. Job `flaky30` на промежуточном SHA завершался,
   результат не переносится на финальный SHA.
 
+На следующем промежуточном SHA `6bcef7aa62d0` (после добавления отчётов,
+Bandit triage 141 и установки зависимостей в deep job):
+
+- `Journal security gate 2.5.6.2` (run 50011750016): `fast`, `release`,
+  `deep` — все **PASS** (0 findings; deep Bandit rescan: 140 текущих
+  предупреждений, High 0; coverage/inventory PASS).
+- `Journal 2.5.6.2 RC` (run 50011750333): native Linux regression —
+  **3117/3117 PASS**, 0 fail/errors/skip (`NATIVE_REGRESSION`,
+  `working_tree_dirty=false`); memory gates — **PASS**; lifecycle rehearsal —
+  **PASS** (40/40 проверок, включая install, backup/restore, migration ×2,
+  health, crash recovery, rollback, reinstall).
+- `Journal Phase II stability and performance 2.5.6.2` (run 50011750057):
+  `performance` — candidate прошёл 250/500/1000 пользователей, но baseline
+  `aaeae82` падал из-за собственных старых 20-секундных констант harness
+  (`Mixed load timeout`/`Controlled benchmark timeout`); исправлено
+  масштабированием только констант таймаута в изолированном baseline-checkout
+  (`patch_legacy_harness`), продуктовый код baseline не менялся. `flaky30` —
+  все 30 итераций тестов прошли (`Ran 17 tests ... OK`), но обёртка падала на
+  печати JSON из-за отсутствующего `import json`; импорт добавлен.
+  Финальные результаты этих двух jobs — только в `evidence.json`/артефактах
+  на точном финальном SHA; без PASS релизный комплект не собирается.
+
 Ни один из промежуточных результатов не объявляется финальным PASS:
 точный SHA, run/job/artifact IDs и статусы фиксируются в `evidence.json`
 после повторного запуска CI на финальном коммите.

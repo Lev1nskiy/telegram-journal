@@ -30,7 +30,36 @@ print(json.dumps(value, ensure_ascii=False))
 """
 
 
+def patch_legacy_harness(source):
+    """Scale only the legacy benchmark harness timeouts in the isolated baseline checkout.
+
+    The baseline commit aaeae82 (2.5.6.1) has hard-coded 20 s harness limits in
+    qa/benchmark_concurrency.py that abort synthetically at 250+ users before
+    the product code completes.  Product modules are never touched; the same
+    scale is used for candidate and baseline (candidate already has it).
+    """
+    path = Path(source) / "qa" / "benchmark_concurrency.py"
+    if not path.is_file():
+        return False
+    text = path.read_text(encoding="utf-8")
+    changed = False
+    pairs = [
+        ("if time.monotonic()-stamp > max(20,slow+10):\n                        raise RuntimeError('Controlled benchmark timeout')",
+         "if time.monotonic()-stamp > max(20,slow+10,20+users*0.5):\n                        raise RuntimeError('Controlled benchmark timeout')"),
+        ("if time.monotonic()-stamp>20:raise RuntimeError('Mixed load timeout')",
+         "if time.monotonic()-stamp>max(20.0,users*0.5):raise RuntimeError('Mixed load timeout')"),
+    ]
+    for old, new in pairs:
+        if old in text:
+            text = text.replace(old, new, 1)
+            changed = True
+    if changed:
+        path.write_text(text, encoding="utf-8", newline="\n")
+    return changed
+
+
 def run_one(source, users, timeout):
+    scaled = patch_legacy_harness(source)
     started = time.monotonic()
     result = subprocess.run(
         [sys.executable, "-c", CHILD, str(users)],
@@ -40,6 +69,7 @@ def run_one(source, users, timeout):
     elapsed = round(time.monotonic() - started, 3)
     if result.returncode != 0:
         return {"status": "FAIL", "users": users, "seconds_wall": elapsed,
+                "harness_timeout_scaled": scaled,
                 "returncode": result.returncode, "stderr_tail": result.stderr[-1200:]}
     line = next((line for line in reversed(result.stdout.splitlines()) if line.strip()), "")
     try:
@@ -47,7 +77,7 @@ def run_one(source, users, timeout):
     except Exception as error:
         return {"status": "FAIL", "users": users, "error": f"invalid child JSON: {error}",
                 "stdout_tail": result.stdout[-800:], "stderr_tail": result.stderr[-800:]}
-    value.update(status="PASS", seconds_wall=elapsed)
+    value.update(status="PASS", seconds_wall=elapsed, harness_timeout_scaled=scaled)
     return value
 
 
@@ -82,7 +112,7 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--users", default="5,10,25,50,100,250,500")
     parser.add_argument("--include-1000", action="store_true")
-    parser.add_argument("--timeout", type=int, default=420)
+    parser.add_argument("--timeout", type=int, default=600)
     args = parser.parse_args(argv)
     users = [int(x) for x in args.users.split(",") if x.strip()]
     if args.include_1000 and 1000 not in users:
@@ -98,6 +128,7 @@ def main(argv=None):
         "limitations": [
             "Synthetic encrypted SQLite profiles on shared CI hardware; not a guarantee of VPS/Free-tier capacity.",
             "Baseline is production 2.5.6.1 RC; candidate is 2.5.6.2 RC with Phase I+II hardening.",
+            "Only the legacy baseline harness timeout constants in isolated qa/benchmark_concurrency.py are scaled for 250+ users; baseline product code and candidate are compared with identical scaled limits (harness_timeout_scaled flag per run).",
             "Search/ONNX latency needs model assets and is reported separately/NOT_VERIFIED when assets are unavailable.",
             "Recovery/backup/migration timings are covered by isolated Linux lifecycle artifacts.",
         ],

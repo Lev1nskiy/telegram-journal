@@ -66,7 +66,7 @@ async def exercise(users, duration=0, slow=0, native=False):
                 while len(api.sent)<before+users:
                     count=r.db.execute('SELECT count(*) FROM jr_inbox').fetchone()[0]
                     max_inbox=max(max_inbox,count);max_tasks=max(max_tasks,len(r.tasks))
-                    if time.monotonic()-stamp > max(20,slow+10,20+users*0.25):
+                    if time.monotonic()-stamp > max(20,slow+10,20+users*0.5):
                         raise RuntimeError('Controlled benchmark timeout')
                     await asyncio.sleep(.01)
                 latency.extend(t-stamp for t,_,_ in api.sent[before:])
@@ -95,7 +95,7 @@ async def exercise(users, duration=0, slow=0, native=False):
                 max_inbox=max(max_inbox,len(batch))
                 while len(api.sent)<before+2*users:
                     max_tasks=max(max_tasks,len(r.tasks))
-                    if time.monotonic()-stamp>max(20.0,users*0.35):raise RuntimeError('Mixed load timeout')
+                    if time.monotonic()-stamp>max(20.0,users*0.5):raise RuntimeError('Mixed load timeout')
                     await asyncio.sleep(.01)
                 timings=[t-stamp for t,_,_ in api.sent[before:]]
                 mixed=dict(events=3*users,notifications=2*users,seconds=time.monotonic()-stamp,notification_seconds=percentiles(timings))

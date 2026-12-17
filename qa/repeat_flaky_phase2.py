@@ -17,6 +17,7 @@ import time
 ROOT = Path(__file__).resolve().parents[1]
 
 CODE = r"""
+import json
 import sys
 sys.path.insert(0, '.')
 if sys.platform.startswith('win'):
