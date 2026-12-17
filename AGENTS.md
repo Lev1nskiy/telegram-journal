@@ -23,8 +23,9 @@ Python 3.12 на Ubuntu 24.04, systemd-служба `telegram-journal.service`,
 - Основная ветка — `main`. Прямые коммиты, merge и force-push в `main`
   запрещены.
 - Историческая ветка Codex `release/servercheap-2.5.5` (PR №26) не
-  изменяется без согласования. Текущая ветка OpenCode — `opencode/2.5.7`
-  (Telegram Journal 2.5.7 RC — Intelligence & Reliability Update) от
+  изменяется без согласования. Текущая ветка OpenCode — `opencode/2.5.7.1`
+  (Telegram Journal 2.5.7.1 RC — Search Intelligence & Reliability Hotfix)
+  поверх рабочей `2.5.7 RC` (`a805021fcb98281419248769ed8a89caee4761cc`) и
   baseline production `2.5.6.2 RC` (`0774083d7dea492fcc6c256dae2855ca7dc066a4`).
   Не переключайте, не rebase-ьте, не merge-ьте и не force-push-ьте чужую
   ветку без явного согласования.
@@ -49,15 +50,16 @@ GitHub хранит исходники и историю; workflows запуск
 push в релизную ветку. Отсутствие GitHub Actions не блокирует локальную
 сборку, но и не заменяет обязательные проверки.
 
-Обязательные gates для 2.5.7 RC (точный финальный SHA):
+Обязательные gates для 2.5.7.1 RC (точный финальный SHA):
 
 - `regression` — Linux NATIVE_REGRESSION, 0 fail/errors/skip; Windows даёт только `PORTABLE_FUNCTIONAL`;
-- `memory` — `memory_quality_257.py` dev+holdout+mandatory (PASS), `search_benchmark_257.py` (Recall@5 ≥95%), `voice_quality_257.py` (Precision ≥95%, Recall ≥90%, parity), плюс прежние memory-гейты 2.5.6;
-- `lifecycle` — `qa/run_hosted_release_257.sh`: install, backup, restore, migration ×2, rollback, reinstall;
+- `memory` — `memory_quality_257.py` dev+holdout+mandatory (PASS), `search_benchmark_2571.py` на holdout 1000 (все критерии 2.5.7.1 + A/B/C + ablation), `voice_quality_257.py` (reference Precision ≥95%, Recall ≥90%, parity), архив 63/63; плюс прежние memory-гейты 2.5.6;
+- `search` — замороженный holdout 1000 (680 answerable + 320 no-answer): Correct Empty ≥95%, False Result ≤5%, Hit@5 ≥95%, False Empty ≤5%, Returned Precision ≥90%, MRR/nDCG@5 ≥0.95, semantic paraphrase Hit@5 ≥95%, Recall@5 не хуже baseline −2 п.п.;
+- `lifecycle` — `qa/run_hosted_release_2571.sh`: оба пути `2.5.6.2→2.5.7.1` и `2.5.7→2.5.7.1`: install, backup, restore, migration ×2, rollback, reinstall;
 - `manifest` — `git_blobs`/`git_archive` PASS, детерминированный `source.zip` с ZIP comment = commit;
-- `security_gate` — fast/release/deep PASS, включая новые проверки 2.5.7; `flaky30` — 30/30;
-- `performance` — 5..1000 профилей, RAM/CPU/p95 ≤ +10%, soak PASS;
-- `archive_qa` — `qa/archive_reliability_257.py` PASS.
+- `security_gate` — fast/release/deep PASS для 2.5.7.1, 197 новых + 1683 прежних + 16 тестов 2.5.7; `flaky50` — 50/50;
+- `performance` — 5..1000 профилей относительно 2.5.7 RC, RAM/CPU/p95/p99 ≤ +10%, soak 120 c PASS;
+- `archive_qa` — `qa/archive_reliability_257.py` 63/63 PASS; voice reference PASS, реальный ASR — `NOT_VERIFIED`.
 
 `NOT_VERIFIED` до действий владельца: реальный Groq ASR/WER/CER, production Live QA, 24 ч наблюдения, production root/systemd hardening, Workspace sync; они не подменяются локальными/синтетическими результатами.
 
@@ -74,18 +76,18 @@ push в релизную ветку. Отсутствие GitHub Actions не б
 ## 4. READY_TO_DEPLOY
 
 `READY_TO_DEPLOY` — техническая готовность комплекта, а не разрешение на
-деплой. Для 2.5.7 RC она требует одновременно:
+деплой. Для 2.5.7.1 RC она требует одновременно:
 
 1. Все обязательные gates имеют `PASS` на точном финальном SHA (CI run/artifact
    IDs привязаны к тому же SHA и сохранены в `evidence.json` комплекта).
 2. `source.zip` собран детерминированно из Git blobs точного коммита; ZIP
    comment равен commit; `SHA256SUMS` внутри архива совпадает с manifest.json,
-   `reports/` содержит все 30 обязательных отчётов/SBOM с SHA-256.
+   `reports/` содержит все 36 обязательных отчётов/SBOM с SHA-256.
 3. `evidence.json` содержит commit, baseline, checks, deferred, manifest_sha256,
    source_sha256, reports и kit_files; `review.json` фиксирует readiness,
    ограничения, `owner_approval=PENDING`, `deployment=NOT_DEPLOYED`,
    `deployment_verified_created=false`.
-4. CI-отчёты (regression/memory/lifecycle/performance/flaky30/security gate) и
+4. CI-отчёты (regression/memory/search/lifecycle/performance/flaky50/security gate) и
    локальные Windows/soak доказательства явно разделены; отчёты не подменяют
    Linux CI Windows-прогоном.
 5. `verify_kit.py` и `sha256sum --strict -c SHA256SUMS` PASS; staging на VPS
@@ -112,11 +114,11 @@ push в релизную ветку. Отсутствие GitHub Actions не б
   окружение, exit code и хеши отчётов.
 - Минимальный набор для релизного кандидата:
   `python tools/release_manifest.py verify --archive --root .`,
-  `bash -n ops/install_257.sh qa/run_hosted_release_257.sh`, regression,
-  memory (`qa/memory_quality_257.py`, `qa/search_benchmark_257.py`,
-  `qa/voice_quality_257.py`), `qa/archive_reliability_257.py`, lifecycle,
-  security gate 2.5.7 fast/release/deep, performance 5..1000, flaky30,
-  `python tools/verify_kit_257.py --kit dist/2.5.7`.
+  `bash -n ops/install_2571.sh qa/run_hosted_release_2571.sh`, regression,
+  memory (`qa/memory_quality_257.py`, `qa/search_benchmark_2571.py`,
+  `qa/voice_quality_257.py`), `qa/archive_reliability_257.py`, lifecycle (оба пути),
+  security gate 2.5.7.1 fast/release/deep, performance 5..1000, flaky50,
+  `python tools/verify_kit_2571.py --kit dist/2.5.7.1`.
 - При исправлении дефекта добавьте минимальную регрессию, которая падает
   без исправления. Не увеличивайте тестовый объём искусственно.
 - Не повторяйте дорогую проверку, если есть достоверный отчёт на том же

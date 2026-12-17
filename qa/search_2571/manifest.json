@@ -1,0 +1,70 @@
+{
+  "format": 1,
+  "version": "2.5.7.1 RC",
+  "synthetic_only": true,
+  "splits": {
+    "dev": {
+      "file": "dev.json",
+      "sha256": "67c14e32ea22751afbdd58a2153e76f270fc8b099a1e617fecbf8b367f7a2590",
+      "counts": {
+        "messages": 132,
+        "queries": 600,
+        "answerable": 490,
+        "negative": 110,
+        "categories": {
+          "ambiguous": 30,
+          "context": 65,
+          "dates_numbers_entities": 60,
+          "exact": 75,
+          "morphological": 65,
+          "negation": 35,
+          "negative": 110,
+          "paraphrase": 95,
+          "typo": 65
+        }
+      }
+    },
+    "calibration": {
+      "file": "calibration.json",
+      "sha256": "017cf624712baba3579487904b0640c697c9f882f4f87cbeb3f0cc193810106a",
+      "counts": {
+        "messages": 132,
+        "queries": 600,
+        "answerable": 480,
+        "negative": 120,
+        "categories": {
+          "ambiguous": 30,
+          "context": 60,
+          "dates_numbers_entities": 70,
+          "exact": 75,
+          "morphological": 60,
+          "negation": 35,
+          "negative": 120,
+          "paraphrase": 90,
+          "typo": 60
+        }
+      }
+    },
+    "holdout": {
+      "file": "holdout.json",
+      "sha256": "9bb4870608ac2ec69aa167be8a8c530314819862473b215c0d660230b94c9499",
+      "counts": {
+        "messages": 177,
+        "queries": 1000,
+        "answerable": 680,
+        "negative": 320,
+        "categories": {
+          "ambiguous": 60,
+          "context": 95,
+          "dates_numbers_entities": 40,
+          "exact": 110,
+          "morphological": 95,
+          "negation": 50,
+          "negative": 320,
+          "paraphrase": 135,
+          "typo": 95
+        }
+      }
+    }
+  }
+}

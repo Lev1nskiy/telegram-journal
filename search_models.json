@@ -29,7 +29,9 @@
       },
       "threshold": 0.8250000000000004,
       "topic_ranking": true,
-      "semantic_rrf_weight": 0.5
+      "semantic_rrf_weight": 0.5,
+      "relevance_gate": true,
+      "gate_candidate_floor": 0.72
     }
   }
 }

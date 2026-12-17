@@ -1,6 +1,9 @@
 """Отбор кандидатов до финального лимита; RRF не является доказательством релевантности."""
 from search_model import ModelUnavailable
 
+GATE_SEMANTIC_POOL = 24
+
+
 def reply_chain(index,source,now,depth=2):
     """До двух подтверждённых reply-источников в одном разрешённом диалоге."""
     data=source['data']
@@ -33,6 +36,59 @@ def context_text(index,source,now):
     budget=2048//(len(chain)+1)
     return '\n'.join(item['semantic_text'][:budget] for item in [*chain,source]),True
 
+
+def _apply_gate(index, query, protected, selected):
+    """Adaptive relevance gate for 2.5.7.1; deterministic and local-only."""
+    from search_relevance_gate import assess, candidate_profile, query_profile
+    profile = query_profile(query.query)
+    accepted = []
+    vetoed = 0
+    low_confidence = 0
+    semantic_taken = 0
+    # Lexical exact/morphological/fuzzy matches still pass hard constraint checks
+    # (identifier/date/negation conflicts), then remain protected evidence.
+    for value in protected:
+        source = value['source']
+        text = source.get('text') or source.get('semantic_text') or ''
+        candidate = candidate_profile(text)
+        ok, decision, score = assess(profile, candidate, value.get('semantic') or 0.0,
+                                     lexical=True)
+        value['gate_decision'] = decision
+        if ok:
+            accepted.append(value)
+        else:
+            vetoed += 1
+    for value in selected:
+        source = value['source']
+        text = source.get('text') or source.get('semantic_text') or ''
+        if not text.strip():
+            low_confidence += 1
+            value['gate_decision'] = 'LOW_CONFIDENCE'
+            continue
+        semantic_taken += 1
+        ok, decision, score = assess(profile, text, value.get('semantic') or 0.0,
+                                     lexical=False)
+        value['gate_decision'] = decision
+        value['gate_score'] = round(score, 6)
+        if ok:
+            accepted.append(value)
+        else:
+            low_confidence += 1
+    status = dict(
+        relevance_engine=4,
+        relevance_state='ADAPTIVE_GATE' if accepted else 'ADAPTIVE_EMPTY',
+        candidates=len(protected) + len(selected),
+        accepted=len(accepted),
+        gate_pool_limit=GATE_SEMANTIC_POOL,
+        gate_semantic_evaluated=semantic_taken,
+        gate_vetoed=vetoed,
+        gate_low_confidence=low_confidence,
+        semantic_pool_limit=200,
+        semantic_rerank_limit=GATE_SEMANTIC_POOL,
+    )
+    return accepted, status
+
+
 def select(index,query,values,*,topic=None):
     if topic is not None:
         # Exact keeps precedence. Topical results use ordered lexical evidence
@@ -56,8 +112,10 @@ def select(index,query,values,*,topic=None):
         return accepted,dict(relevance_engine=3,relevance_state='TOPIC_HYBRID',
                              candidates=len(values),accepted=len(accepted),
                              semantic_pool_limit=200,semantic_rerank_limit=32)
+    gate_enabled=bool(index.encoder.spec.get('relevance_gate'))
     from search_reranker import shared
-    reranker=shared();semantic=[];protected=[]
+    reranker=None if gate_enabled else shared()
+    semantic=[];protected=[]
     for value in values:
         # Exact/morph/fuzzy остаются самостоятельным доказательством совпадения.
         if value['lexical'] is not None:protected.append(value);continue
@@ -76,9 +134,18 @@ def select(index,query,values,*,topic=None):
                     selected.append(value)
             selected.sort(key=lambda v:-v['relevance_score']);state='CROSS_ENCODER'
         except (ModelUnavailable,OSError,ValueError,KeyError,ImportError,RuntimeError):state='RERANKER_FALLBACK'
-    if state!='CROSS_ENCODER':
+    if gate_enabled and state!='CROSS_ENCODER':
+        floor=float(index.encoder.spec.get('gate_candidate_floor',0.70))
+        ranked=sorted((v for v in semantic if v.get('semantic') is not None),
+                      key=lambda v:(-float(v['semantic']),
+                                    -v['source']['data']['sent_at'],-v['source']['version']))
+        selected=[v for v in ranked[:GATE_SEMANTIC_POOL] if float(v['semantic'])>=floor]
+        state='ADAPTIVE_GATE'
+    elif state!='CROSS_ENCODER':
         # Исследование показало, что произвольное .9 почти обнуляет recall.
         # Без прошедшего gate reranker сохраняем проверенный baseline retrieval.
         threshold=float(index.encoder.spec.get('final_threshold',index.encoder.spec.get('threshold',.825)))
         selected=[v for v in semantic if v['semantic'] is not None and v['semantic']>=threshold]
+    if gate_enabled:
+        return _apply_gate(index,query,protected,selected)
     return protected+selected,dict(relevance_engine=3,relevance_state=state,candidates=len(values),accepted=len(protected)+len(selected),semantic_pool_limit=200,semantic_rerank_limit=20)

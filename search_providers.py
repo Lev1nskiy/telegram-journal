@@ -74,6 +74,8 @@ class SemanticSearchProvider:
         self.exact=[]
         vector=index.encoder.encode([query.query],query=True,batch_size=1)[0]
         threshold=float(index.encoder.spec.get('threshold',.8))
+        gate_enabled=bool(index.encoder.spec.get('relevance_gate'))
+        gate_floor=float(index.encoder.spec.get('gate_candidate_floor',.70)) if gate_enabled else threshold
         topic=topic_for(query,index.encoder.spec)
         replies=[]
         queue=[]; exact=[]; corrupt=[]; allowed_scopes={}
@@ -111,7 +113,7 @@ class SemanticSearchProvider:
                         elif entry[:2]>replies[0][:2]:heapq.heapreplace(replies,entry)
                     if evidence:
                         self.push(queue,score,evidence,source)
-                elif score>=threshold:
+                elif score>=gate_floor:
                     self.push(queue,score,0,source)
             except (InvalidToken,ValueError,KeyError,TypeError,OverflowError):
                 if len(corrupt)<32:
@@ -158,7 +160,7 @@ class HybridSearchProvider:
             return []
         lexical=self.lexical.search(query) if query.search_mode!='semantic' else []
         semantic=[]; reason=None
-        if query.search_mode!='exact':
+        if query.search_mode not in ('exact','lexical'):
             try:
                 semantic=self.semantic.search(query)
                 if query.search_mode=='hybrid':
@@ -170,7 +172,7 @@ class HybridSearchProvider:
         self.status=self.index.diagnostics(query.owner)
         if reason:
             self.status.update(state='MODEL_UNAVAILABLE',reason=reason)
-        if query.search_mode=='exact' or reason:
+        if query.search_mode in ('exact','lexical') or reason:
             self.status['lexical_window_partial']=self.lexical.partial
         fused={}
         weight=float(self.index.encoder.spec.get('semantic_rrf_weight',.7))
@@ -209,6 +211,8 @@ class HybridSearchProvider:
                 reason='Совпадение по теме'
             elif self.status.get('relevance_state')=='CROSS_ENCODER':
                 reason='Семантическое совпадение'
+            elif self.status.get('relevance_state')=='ADAPTIVE_GATE':
+                reason='Смысловое совпадение'
             else:
                 reason='Дополнительный результат по смыслу'
             results.append(SearchResult(source_id=source['ident'],source_version=source['version'],

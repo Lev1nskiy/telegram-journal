@@ -1,53 +1,19 @@
-# Telegram Journal · 2.5.7 RC
+# Telegram Journal · 2.5.7.1 RC
 
-[Технический отчёт](docs/RELEASE_257_TECHNICAL_REPORT.md) · [Executive Summary](docs/RELEASE_257_EXECUTIVE_SUMMARY.md) · [Память](docs/MEMORY_QUALITY_REPORT.md) · [A/B памяти](docs/MEMORY_AB_COMPARISON.md) · [Поиск](docs/SEARCH_BENCHMARK_REPORT.md) · [Голос](docs/VOICE_QA_REPORT.md) · [Архив](docs/ARCHIVE_RELIABILITY_REPORT.md) · [PR №27](docs/PR27_INTEGRATION_REPORT.md) · [Безопасность](docs/SECURITY_REGRESSION_REPORT.md) · [Производительность](docs/PERFORMANCE_REPORT.md) · [Установка](docs/DEPLOYMENT_PLAN.md) · [Live QA](docs/LIVE_QA_PLAN.md) · [Действия владельца](docs/OWNER_ACTIONS.md) · [Откат](docs/ROLLBACK_REPORT.md) · [Объявление](docs/USER_ANNOUNCEMENT.md) · [SBOM](docs/SBOM_257.cdx.json)
+[Технический отчёт](docs/RELEASE_2571_TECHNICAL_REPORT.md) · [Executive Summary](docs/RELEASE_2571_EXECUTIVE_SUMMARY.md) · [Первопричина поиска](docs/SEARCH_ROOT_CAUSE_REPORT.md) · [Архитектура поиска](docs/SEARCH_ARCHITECTURE_REPORT.md) · [Корпус](docs/SEARCH_CORPUS_REPORT.md) · [Качество поиска](docs/SEARCH_QUALITY_REPORT.md) · [No-answer](docs/SEARCH_NO_ANSWER_REPORT.md) · [A/B/C](docs/SEARCH_AB_TEST_REPORT.md) · [Ablation](docs/SEARCH_ABLATION_REPORT.md) · [Память](docs/MEMORY_REGRESSION_REPORT.md) · [12 FN](docs/MEMORY_FALSE_NEGATIVE_REPORT.md) · [Голос reference](docs/VOICE_REFERENCE_QA_REPORT.md) · [Реальный ASR](docs/VOICE_REAL_ASR_REPORT.md) · [Архив](docs/ARCHIVE_REGRESSION_REPORT.md) · [Безопасность](docs/SECURITY_REGRESSION_REPORT.md) · [Security Gate](docs/SECURITY_GATE_REPORT.md) · [Производительность](docs/PERFORMANCE_REPORT.md) · [Soak](docs/SOAK_REPORT.md) · [Установка](docs/DEPLOYMENT_REPORT.md) · [Live QA](docs/LIVE_QA_PLAN.md) · [Наблюдение](docs/OBSERVATION_PLAN.md) · [Действия владельца](docs/OWNER_ACTIONS.md) · [Откат](docs/ROLLBACK_REPORT.md) · [Объявление](docs/USER_ANNOUNCEMENT.md) · [SBOM](docs/SBOM_2571.cdx.json)
 
-**2.5.7 RC — Intelligence & Reliability Update** от baseline `2.5.6.2 RC`
-(`0774083d7dea492fcc6c256dae2855ca7dc066a4`). Ветка: `opencode/2.5.7`;
-production не изменялся; `owner_approval=PENDING`, `deployment=NOT_DEPLOYED`.
+**2.5.7.1 RC — Search Intelligence & Reliability Hotfix** поверх рабочей версии `2.5.7 RC` (`a805021fcb98281419248769ed8a89caee4761cc`) и production baseline `2.5.6.2 RC` (`0774083d7dea492fcc6c256dae2855ca7dc066a4`). Ветка: `opencode/2.5.7.1`; статус: `READY_TO_DEPLOY` (техническая готовность), `owner_approval=PENDING`, `deployment=NOT_DEPLOYED`; production не изменялся.
 
-- **Intelligent Memory 2.0:** композиционный intent-veto `memory_intent_v2.py`
-  (оптатив/пожелания/цитаты/гипотезы/пересказ/эмоции/вопросы/сарказм/чужие
-  поручения) и ограниченный rescue-путь `memory_typo.py`; «Дай бог» больше не
-  создаёт задачу, реальные поручения с матом/вежливостью сохраняются. Holdout
-  1200: Precision 1.000000, Recall 0.977737, FPR 0.000000, mandatory 32/32;
-  baseline 2.5.6.2: Precision 0.954111, Recall 0.925788, FPR 0.036309.
-- **Контекст/исполнители/сроки/мультизадачи:** отмена «Хотя не надо, я уже
-  купила», «Сходи за хлебом», различение OWNER/COUNTERPART/THIRD_PARTY/JOINT,
-  «к пяти»/«до шести»/«после обеда»/«полвторого»/«полтретьего»/«без
-  пятнадцати восемь»; 4 старых ожидания `unknown` обновлены по требованию 2.5.7.
-- **Обратная связь «Это не задача»:** удаление из активных, отмена
-  доставок/напоминаний, защита от восстановления, зашифрованный `body_key` в
-  `jm_feedback` в пределах owner/chat/cid; без plaintext и глобального обучения;
-  legacy-кандидаты «Дай бог» только в диагностике `cleanup_candidates`.
-- **Archive Reliability + PR №27:** `dialog_archive.py`, `journal_access.py`,
-  `journal_accounts.py` — consent boundary `since_cid/since_message_id`,
-  `connection_status`, `status_state`, `ja_dialog_skips`/`ja_limit_state`,
-  атомарный cursor/transaction; Phase I/II security сохранены.
-- **Deep Search 2.0:** `search_intent.py` (разговорные запросы, частичное
-  морфологическое/fuzzy-совпадение) + локальная MIT-модель E5; 340 запросов:
-  Recall@5 1.000000, Precision@5 0.200000, MRR 0.970833, nDCG@5 0.978419,
-  p95 +1.02% к baseline. Честное ограничение: correct_empty_rate 45% на
-  40 no-answer запросах (см. `docs/DEEP_SEARCH_REPORT.md`).
-- **Voice:** архитектура 2.5.6.1/2.5.6.2 сохранена; 200 синтетических OGG и
-  эталонных расшифровок: Precision 1.000000, Recall 1.000000, parity 200/200
-  (baseline Precision 0.937107/Recall 0.993333/FPR 0.2); реальный Groq ASR,
-  WER/CER и acoustic Live QA — `NOT_VERIFIED`.
-- **Безопасность/производительность:** Security Gate 2.0 fast/release/deep
-  расширен `qa/security_gate_257.py` для NLP/поиска/embeddings/feedback/контекста/
-  voice/архива; 1683 прежних + новые security-тесты. 5..25 профилей локально
-  PASS (RAM/CPU/p95 в пределах +10%), 500/1000 — Linux CI на точном SHA
-  (artifact `rc257-performance`); soak 120 c PASS (RSS growth 6.168 MiB, max queue
-  11). Полные Linux-результаты и artifact IDs — в `dist/2.5.7/evidence.json`.
-- **Релиз/ops:** `ops/install_257.sh` (backup+verify до остановки службы,
-  `migrate_257.py` ×2, health/recovery/SQLite/Vault/queues/smoke, auto-rollback,
-  `INSTALLED_PENDING_LIVE_QA`, `installed.json` не перезаписывается),
-  `ops/observe_257.sh` для 24-часового read-only наблюдения, workflows
-  `rc257.yml` и `security-gate-257.yml`, комплект `dist/2.5.7/` и 30 отчётов.
-- **Ограничения:** реальный Groq ASR Live QA, production Live QA, 24 часа
-  наблюдения, production root/systemd hardening и Workspace sync — `NOT_VERIFIED`
-  до действий владельца; установка выполняется владельцем одной SSH-командой
-  после отдельного разрешения. См. [RESIDUAL_RISKS.md](docs/RESIDUAL_RISKS.md).
+- **Первопричина и исправление:** E5 cosine 0.825 пропускал семантически похожие, но нерелевантные сообщения, а `select` не проверял релевантность и заполнял Top-K. Добавлен локальный адаптивный `search_relevance_gate.py` (hard-veto по кодам/числам/датам/отрицаниям + калиброванная гибридная оценка, порог 0.55, dev→calibration без holdout-подгонки), bounded top-24 semantic-only; пустая выдача — валидный результат с понятным сообщением UI. `search_relevance_v3.py`/`search_providers.py` сохраняют exact/access/owner/scope инварианты.
+- **Новый замороженный корпус:** 2200 уникальных синтетических запросов (dev 600, calibration 600, holdout 1000: 680 answerable + 320 no-answer), 441 сообщение; holdout SHA `9bb48706…`; A/B/C + ablation на реальном encrypted fixture и локальной E5.
+- **Метрики holdout (2.5.7.1):** Correct Empty Rate 100%, False Result Rate 0%, Hit Rate@5 100%, Recall@5 100%, Returned Result Precision 100%, MRR 100%, nDCG@5 100%; детали и latency — в `docs/SEARCH_QUALITY_REPORT.md`/`SEARCH_PERFORMANCE_REPORT.md` (финальные числа и CI artifact IDs — в `dist/2.5.7.1/evidence.json` точного SHA).
+- **Память:** сохранены результаты 2.5.7: holdout 1200 Precision 1.0, Recall 0.977737, FPR 0.0, mandatory 32/32; 12 FN проанализированы без подгонки правил (`MEMORY_FALSE_NEGATIVE_REPORT.md`).
+- **Голос:** reference pipeline 200 синтетических OGG Precision 1.0/Recall 1.0/parity 200/200; реальный Groq ASR/WER/CER/acoustic — `NOT_VERIFIED` (внешний блокер).
+- **Архив:** Archive QA 63/63 PASS; новые сценарии согласованности архива и поискового индекса (удаление/редактирование/отзыв доступа/повреждённые embeddings) — PASS.
+- **Безопасность:** 1683 прежних сценария + 16 тестов 2.5.7 сохранены; добавлены 197 сценариев 2.5.7.1 в 8 категориях; Security Gate fast/release/deep PASS; Bandit High=0, triage сохранён; SBOM `docs/SBOM_2571.cdx.json`.
+- **Производительность/zero-cost:** синтетические профили 5..1000 и soak 120 c в CI; бюджеты RAM/CPU/p95/p99 ≤+10% относительно 2.5.7 RC; дополнительные расходы 0 ₽; новых runtime-зависимостей нет.
+- **Релиз/ops:** `ops/install_2571.sh` поддерживает оба пути `2.5.6.2→2.5.7.1` и `2.5.7→2.5.7.1` (определение фактического manifest, backup+verify до остановки службы, migrate_2571 ×2, auto-rollback к фактическому baseline, `installed.json` не перезаписывается); `ops/observe_2571.sh` для 24h read-only наблюдения; workflows `rc2571.yml` и `security-gate-2571.yml`; комплект `dist/2.5.7.1/` и 36 отчётов/SBOM.
+- **Ограничения:** real ASR, production Live QA, 24h observation, production root/systemd hardening, Workspace (Google Drive) — `NOT_VERIFIED`; установка выполняется владельцем одной SSH-командой после отдельного разрешения. См. `docs/RESIDUAL_RISKS_REPORT.md`.
 
 ## Предыдущая версия 2.5.6.2 RC
 

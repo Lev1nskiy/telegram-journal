@@ -1,3 +1,12 @@
+## 2.5.7.1 RC — 2026-12-17
+
+- **Поиск:** `search_relevance_gate.py` (query-aware anchors/content coverage, canonical date refs, code/number constraints, negation polarity, калиброванная logistic-оценка THRESHOLD=0.55, bounded stem-aware сопоставление, hard veto) + интеграция в `search_relevance_v3.py`/`search_providers.py`; bounded semantic-only pool 24; пустая выдача с понятным сообщением UI. Первопричина 2.5.7 — E5 cosine порог 0.825 без relevance validation и принудительный Top-K.
+- **Корпус/QA:** новый замороженный синтетический корпус `qa/search_2571/` (2200 уникальных запросов: dev 600, calibration 600, holdout 1000 с 320 no-answer; 441 сообщение; SHA holdout `9bb48706…`), `qa/search_benchmark_2571.py` (A/B/C + ablation, все обязательные метрики/latency); `qa/test_search_2571.py`.
+- **Безопасность:** 197 новых сценариев `qa/security_2571_cases.py`/`test_security_2571.py` (8 категорий: gate/veto, access/parser, registry/bounds, conflict signals, privacy/AST, resource limits, revocation fixture, index/model edges); `qa/security_gate_2571.py` fast/release/deep; 1683 прежних security-сценария и 16 тестов 2.5.7 сохранены. SBOM `docs/SBOM_2571.cdx.json`.
+- **Память/голос/архив:** алгоритмы 2.5.7 сохранены; memory holdout Precision 1.0/Recall 0.977737/FPR 0.0/mandatory 32/32; 12 FN проанализированы (`MEMORY_FALSE_NEGATIVE_REPORT.md`); voice reference 200 OGG 1.0/1.0/parity 200/200, real ASR `NOT_VERIFIED`; Archive QA 63/63.
+- **Ops/релиз:** `ops/install_2571.sh` (оба пути 2.5.6.2→2.5.7.1 и 2.5.7→2.5.7.1, определение фактического manifest/runtime, backup+verify до остановки службы, migrate_2571 ×2, auto-rollback к фактическому baseline), `ops/migrate_2571.py`, `ops/observe_2571.sh`, `qa/linux_release_2571.py`/`qa/run_hosted_release_2571.sh`, `qa/benchmark_performance_2571.py`, `qa/soak_2571.py`, `qa/flaky_2571.py`, workflows `rc2571.yml` и `security-gate-2571.yml`, `tools/build_kit_2571.py`, `tools/verify_kit_2571.py`, 36 отчётов/SBOM в `docs/`, комплект `dist/2.5.7.1/`; production не изменялся.
+- **Статусы:** `READY_TO_DEPLOY`, `owner_approval=PENDING`, `deployment=NOT_DEPLOYED`; real ASR/production Live QA/24h observation/production root/systemd hardening/Workspace sync — `NOT_VERIFIED` до действий владельца. Дополнительные расходы 0 ₽.
+
 # Изменения Telegram Journal
 
 ## 2.5.7 RC — 2026-12-17

@@ -1,3 +1,10 @@
+# Security 2.5.7.1 RC — Search Intelligence & Reliability Hotfix
+
+- Ветка `opencode/2.5.7.1`; поверх 2.5.7 RC (`a805021…`) / production baseline 2.5.6.2 (`0774083…`).
+- Security Gate 2.0: `qa/security_gate_2571.py` (fast/release/deep); 197 новых сценариев 2.5.7.1 + 1683 прежних + 16 тестов 2.5.7 сохранены; отчёт [SECURITY_REGRESSION_REPORT.md](SECURITY_REGRESSION_REPORT.md), [SECURITY_GATE_REPORT.md](SECURITY_GATE_REPORT.md), SBOM [SBOM_2571.cdx.json](SBOM_2571.cdx.json).
+- Ключевые инварианты: owner/scope/access до расшифрования и ранжирования; hard-veto gate; отсутствие сети/logging/plaintext-кэша в gate; bounded входы/пулы; новые сценарии покрывают inter-account isolation, отзыв доступа, удаление старых embeddings, malformed/oversized/Unicode/ReDoS/SQLi/path traversal/prompt injection, model/registry tamper, resource exhaustion.
+- Прежние Phase I/II проверки и privacy/voice/archive гарантии сохранены. Остаточные риски: production root/systemd hardening, UFW/AppArmor детали и real ASR — NOT_VERIFIED.
+
 # Дополнение 2.5.7 RC: Intelligence & Reliability Security (2026-12-17)
 
 Ветка `opencode/2.5.7` от baseline `2.5.6.2 RC`

@@ -26,10 +26,12 @@ COMMIT = "a" * 40
 
 class DeploymentReceipt256Test(unittest.TestCase):
     def test_current_release_version_supported_by_receipt_and_notes(self):
-        self.assertEqual(bot.VERSION, "2.5.7 RC")
+        self.assertEqual(bot.VERSION, "2.5.7.1 RC")
+        self.assertIn("2.5.7.1 RC", receipt.SUPPORTED_VERSIONS)
         self.assertIn("2.5.7 RC", receipt.SUPPORTED_VERSIONS)
         for legacy in ("2.5.2 RC", "2.5.3 RC", "2.5.4 RC", "2.5.5 RC", "2.5.5.1 RC", "2.5.5.2 RC", "2.5.6 RC", "2.5.6.1 RC", "2.5.6.2 RC"):
             self.assertIn(legacy, receipt.SUPPORTED_VERSIONS)
+        self.assertEqual(receipt.release_runtime("2.5.7.1 RC"), "/opt/journal-runtime-2.5.7.1/bin/python")
         self.assertEqual(receipt.release_runtime("2.5.7 RC"), "/opt/journal-runtime-2.5.7/bin/python")
         self.assertEqual(receipt.release_runtime("2.5.6.2 RC"), "/opt/journal-runtime-2.5.6.2/bin/python")
         self.assertEqual(receipt.release_runtime("2.5.6.1 RC"), "/opt/journal-runtime-2.5.6.1/bin/python")
@@ -43,7 +45,7 @@ class DeploymentReceipt256Test(unittest.TestCase):
             with closing(sqlite3.connect(app / "journal-99.sqlite3")) as db:
                 with db:
                     db.execute("CREATE TABLE state(k TEXT PRIMARY KEY, v BLOB)")
-            for previous in ("2.5.5.2 RC", "2.5.6 RC", "2.5.6.1 RC", "2.5.6.2 RC", "2.5.7 RC"):
+            for previous in ("2.5.5.2 RC", "2.5.6 RC", "2.5.6.1 RC", "2.5.6.2 RC", "2.5.7 RC", "2.5.7.1 RC"):
                 result = prepare_rollback_2511.prepare(app, previous)
                 self.assertIsInstance(result, tuple)
             with self.assertRaises(ValueError):

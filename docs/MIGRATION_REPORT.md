@@ -1,15 +1,18 @@
-# Migration Report 2.5.7 RC
+# Migration Report — 2.5.7.1 RC
 
-## Изменения схемы и данных
+## Поддерживаемые пути
+1. `2.5.6.2 RC` (`0774083d7dea492fcc6c256dae2855ca7dc066a4`) → `2.5.7.1 RC`.
+2. `2.5.7 RC` (`a805021fcb98281419248769ed8a89caee4761cc`) → `2.5.7.1 RC`.
 
-- 2.5.7 не содержит деструктивных изменений схемы. `ops/migrate_257.py` вызывает аддитивную идемпотентную сверку `ops/migrate_2561.py` → `ops/migrate_256.py` → проверку профилей: открытие профиля исходным кодом создаёт/поддерживает только аддитивные таблицы 2.5.6 (`jm_tombstones`, `jm_diagnostics`, `jm_clear_log`, `jm_feedback`, `jm_meta`), сверяет `memory_pending` и активные задачи.
-- Сохраняются: существующие задачи (статусы/сроки/исполнители), архив (`ja_messages`/`ja_versions`/вложения), настройки/разрешения/Story/согласия, обратная связь (`jm_feedback`, зашифрованные payload'ы), поисковые индексы/очереди.
-- Повторный запуск идемпотентен (в installer выполняется дважды: `migration` + `migration_idempotent`); прерывание не оставляет полуприменённых записей, т.к. операции аддитивные/SQLite transaction.
-- Legacy-задачи «Дай бог» не удаляются автоматически: доступен только диагностический `cleanup_candidates` + контролируемый `apply_cleanup` с решением пользователя/владельца (массовая очистка — отдельная операция, не часть миграции).
-- Rollback совместим: `ops/prepare_rollback_2511.py` допускает baseline `2.5.6.2 RC`, `ops/release_files.py rollback` возвращает код/конфигурацию, сохраняя текущие БД; `installed.json` не перезаписывается.
+Установщик `ops/install_2571.sh` определяет фактический установленный manifest (`SHA256SUMS` SHA-256):
+- `8e1f4ce1…` → baseline `2.5.6.2 RC`, runtime `/opt/journal-runtime-2.5.6.2`;
+- `5277addae…` → baseline `2.5.7 RC`, runtime `/opt/journal-runtime-2.5.7`;
+- иной manifest → fail-closed `UNSUPPORTED_INSTALLED_MANIFEST`.
 
-## Проверки
+## Миграция
+`ops/migrate_2571.py` вызывает аддитивную `ops/migrate_2561.py` (которая вызывает `ops/migrate_256.py`); деструктивных изменений схемы/search-index в 2.5.7.1 нет. Сохраняются: профили, разрешённые подключения, архив/медиа, история версий, задачи/сроки/напоминания, настройки, feedback, зашифрованные данные/ключи, очереди и допустимый поисковый индекс. Автоматическая массовая очистка задач и восстановление удалённых задач не выполняются. Миграция запускается дважды для проверки идемпотентности.
 
-- Локальные/CI lifecycle: `qa/linux_release_257.py` в изолированном transient systemd unit (GitHub-hosted ubuntu-24.04) выполняет baseline 2.5.6.2 fixture (задача + архив + профиль + ключ), backup → restore/decrypt/integrity → install candidate → migration → migration_idempotent → probe (задача/архив не потеряны, нет дублей, SQLite integrity ok, uniform/tables present) → runtime/restart/crash recovery → rollback guard (UNKNOWN delivery refused) → rollback → baseline probe → reinstall → receipt в synthetic environment=test. Результат на точном SHA фиксируется в artifact `rc257-lifecycle`/`evidence.json`.
-- Локально проверены `qa/test_deployment_256.py` (обновлён на 2.5.7, receipt/runtime/rollback baseline), `qa/ops` тесты (`qa/test_release_files.py`, `qa/test_deployment_events_248.py`, ...), synthetic backup/restore/rollback в полном регрессе.
-- Ограничение: реальная production-миграция и backup/restore с production-ключами/root-правами не выполнялись (`NOT_VERIFIED` до разрешённой установки владельцем); установка создаёт и проверяет зашифрованный backup **до** остановки службы и автоматически откатывает код при критическом сбое.
+## Доказательства
+- Linux lifecycle rehearsal `qa/linux_release_2571.py` / `qa/run_hosted_release_2571.sh` выполняет оба пути в изолированном transient systemd unit без сети/root capabilities; backup/restore, migration ×2, rollback/reinstall, crash/receipt; источник 2.5.6.2 и источник 2.5.7 имеют ZIP comment = точный SHA и проверенные manifest.
+- CI artifact `rc2571-lifecycle` содержит `linux-rehearsal-2571-from-2562.json` и `linux-rehearsal-2571-from-257.json`; статусы привязаны к финальному SHA в `evidence.json`.
+- Ограничение: production migration не выполнялась без разрешения владельца; перед установкой installer делает backup и проверяет его.

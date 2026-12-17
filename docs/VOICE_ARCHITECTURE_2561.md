@@ -1,3 +1,7 @@
+# Voice Architecture 2.5.7.1 RC
+
+> Дополнение 2.5.7.1: голосовая архитектура и privacy/attestation/breaker не изменялись; reference-transcript QA 200 OGG PASS, реальный ASR/WER/CER — `NOT_VERIFIED` ([VOICE_REFERENCE_QA_REPORT.md](VOICE_REFERENCE_QA_REPORT.md), [VOICE_REAL_ASR_REPORT.md](VOICE_REAL_ASR_REPORT.md)).
+
 > Дополнение 2.5.7 RC: архитектура Voice Recovery сохранена без ослабления privacy/attestation/breaker; 200 синтетических OGG + эталонные расшифровки → durable Voice job → Memory: Precision 1.0/Recall 1.0/parity 200/200 (baseline 0.9371/0.9933/FPR 0.2), реальный Groq ASR/WER/CER — `NOT_VERIFIED`. См. [VOICE_INTELLIGENCE_REPORT.md](VOICE_INTELLIGENCE_REPORT.md), [VOICE_QA_REPORT.md](VOICE_QA_REPORT.md).
 
 # Архитектура Voice Recovery 2.5.6.1 RC

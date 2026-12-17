@@ -52,14 +52,15 @@ def manifest(root):
     rc2561='VERSION = "2.5.6.1 RC"' in version_source
     rc2562='VERSION = "2.5.6.2 RC"' in version_source
     rc257='VERSION = "2.5.7 RC"' in version_source
-    if (rc256 or rc2561 or rc2562 or rc257) and not {'reminders_engine.py','reminders_llm.py','reminders_shadow.py',
+    rc2571='VERSION = "2.5.7.1 RC"' in version_source
+    if (rc256 or rc2561 or rc2562 or rc257 or rc2571) and not {'reminders_engine.py','reminders_llm.py','reminders_shadow.py',
                       'ops/migrate_256.py','qa/build_reminders_benchmark_256.py',
                       'qa/benchmark_reminders_256.py','qa/clear_scenarios_256.py',
                       'qa/test_reminders_256.py','docs/REMINDERS_BASELINE_AUDIT_256.md',
                       'docs/REMINDERS_ARCHITECTURE_256.md','docs/RELEASE_256.md',
                       'docs/QA_256.md','docs/LIVE_QA_256.md'}<=files.keys():
         raise ValueError('Неполный релиз 2.5.6')
-    if (rc2561 or rc2562 or rc257) and not {
+    if (rc2561 or rc2562 or rc257 or rc2571) and not {
         'reminders_engine.py','reminders_llm.py','reminders_shadow.py',
         'ops/migrate_256.py','ops/migrate_2561.py','ops/voice_attestation.py','ops/voice_real_qa.py',
         'voice_asr.py','voice_runtime.py','voice_memory.py','voice_availability.py',
@@ -74,7 +75,7 @@ def manifest(root):
         'ops/baseline_2_5_2.sha256','qa/deployment_smoke_catalog.json',
     } <= files.keys():
         raise ValueError('Incomplete 2.5.6.1 hotfix release manifest')
-    if rc257 and not {
+    if (rc257 or rc2571) and not {
         'memory_intent_v2.py', 'memory_typo.py', 'search_intent.py',
         'ops/install_257.sh', 'ops/migrate_257.py', 'ops/baseline_2_5_6_2.sha256',
         'qa/build_memory_257_dataset.py', 'qa/build_memory_257_holdout.py',
@@ -108,6 +109,35 @@ def manifest(root):
         'docs/USER_ANNOUNCEMENT.md', 'docs/SBOM_257.cdx.json',
     } <= files.keys():
         raise ValueError('Incomplete 2.5.7 release manifest')
+    if rc2571 and not {
+        'search_relevance_gate.py', 'qa/build_search_2571_dataset.py',
+        'qa/search_benchmark_2571.py', 'qa/test_search_2571.py',
+        'qa/security_2571_cases.py', 'qa/test_security_2571.py',
+        'qa/security_gate_2571.py', 'qa/test_security_gate_2571.py',
+        'qa/benchmark_performance_2571.py', 'qa/soak_2571.py', 'qa/flaky_2571.py',
+        'qa/linux_release_2571.py', 'qa/run_hosted_release_2571.sh',
+        'ops/install_2571.sh', 'ops/migrate_2571.py', 'ops/observe_2571.sh',
+        'tools/build_kit_2571.py', 'tools/verify_kit_2571.py',
+        'qa/search_2571/dev.json', 'qa/search_2571/calibration.json',
+        'qa/search_2571/holdout.json', 'qa/search_2571/manifest.json',
+        'docs/RELEASE_2571_EXECUTIVE_SUMMARY.md', 'docs/RELEASE_2571_TECHNICAL_REPORT.md',
+        'docs/SEARCH_ROOT_CAUSE_REPORT.md', 'docs/SEARCH_ARCHITECTURE_REPORT.md',
+        'docs/SEARCH_CORPUS_REPORT.md', 'docs/SEARCH_QUALITY_REPORT.md',
+        'docs/SEARCH_NO_ANSWER_REPORT.md', 'docs/SEARCH_AB_TEST_REPORT.md',
+        'docs/SEARCH_ABLATION_REPORT.md', 'docs/SEARCH_PERFORMANCE_REPORT.md',
+        'docs/SEARCH_PRIVACY_REPORT.md', 'docs/MEMORY_FALSE_NEGATIVE_REPORT.md',
+        'docs/MEMORY_REGRESSION_REPORT.md', 'docs/VOICE_REFERENCE_QA_REPORT.md',
+        'docs/VOICE_REAL_ASR_REPORT.md', 'docs/ARCHIVE_REGRESSION_REPORT.md',
+        'docs/SECURITY_REGRESSION_REPORT.md', 'docs/SECURITY_GATE_REPORT.md',
+        'docs/PERFORMANCE_REPORT.md', 'docs/SOAK_REPORT.md', 'docs/ZERO_COST_REPORT.md',
+        'docs/MIGRATION_REPORT.md', 'docs/BACKUP_RESTORE_REPORT.md', 'docs/ROLLBACK_REPORT.md',
+        'docs/FULL_QA_REPORT.md', 'docs/FLAKY_REPORT.md', 'docs/CI_EVIDENCE_REPORT.md',
+        'docs/STAGING_REPORT.md', 'docs/DEPLOYMENT_REPORT.md', 'docs/LIVE_QA_PLAN.md',
+        'docs/OBSERVATION_PLAN.md', 'docs/VPS_HARDENING_READINESS_REPORT.md',
+        'docs/RESIDUAL_RISKS_REPORT.md', 'docs/OWNER_ACTIONS.md',
+        'docs/USER_ANNOUNCEMENT.md', 'docs/SBOM_2571.cdx.json',
+    } <= files.keys():
+        raise ValueError('Incomplete 2.5.7.1 release manifest')
     if rc255 and not {'ops/install_255.sh','story_service.py','story_bridge.py','story_schedule.py','morning_wishes.py','morning_briefing.py','ios_icons.json','voice_intelligence.py','qa/audit_context_254.py','archive_media.py','memory_context_v3.py'}<=files.keys():
         raise ValueError('Неполный релиз 2.5.5')
     if rc2551 and not {'ops/install_2551.sh','story_service.py','story_bridge.py','journal_icons.py','journal_transport.py','qa/test_icons_2551.py'}<=files.keys():
@@ -118,7 +148,7 @@ def manifest(root):
                        'qa/test_legal_2552.py','qa/test_story_notifications_2552.py',
                        'qa/test_broadcast_custom_emoji_2552.py'}<=files.keys():
         raise ValueError('Неполный релиз 2.5.5.2')
-    candidate_next=rc257 or rc2562 or rc2561 or rc256 or rc2552 or rc2551 or rc255 or rc254 or 'VERSION = "2.5.3 RC"' in version_source
+    candidate_next=rc2571 or rc257 or rc2562 or rc2561 or rc256 or rc2552 or rc2551 or rc255 or rc254 or 'VERSION = "2.5.3 RC"' in version_source
     if rc254 and not {'ops/install_254.sh','story_service.py','story_bridge.py','qa/audit_context_254.py','archive_media.py','memory_context_v3.py'}<=files.keys():
         raise ValueError('Неполный релиз 2.5.4')
     candidate_252=candidate_next or 'VERSION = "2.5.2 RC"' in version_source
