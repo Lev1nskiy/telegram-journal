@@ -84,19 +84,127 @@ class Metrics:
             return result
 
 
-def minimize(value):
+def minimize(value, _depth=0):
     """Never spool protected bytes, captions or nested protected file identifiers."""
+    if _depth > 12:
+        return None
     if isinstance(value, list):
-        return [minimize(item) for item in value]
+        return [minimize(item, _depth + 1) for item in value]
     if not isinstance(value, dict):
         return value
-    if is_ephemeral(value) or value.get('has_protected_content') or (value.get('chat') or {}).get('has_protected_content') or 'paid_media' in value:
-        safe = {k: minimize(v) for k, v in value.items() if k in (
+    chat = value.get('chat') if isinstance(value.get('chat'), dict) else {}
+    if is_ephemeral(value) or value.get('has_protected_content') or chat.get('has_protected_content') or 'paid_media' in value:
+        safe = {k: minimize(v, _depth + 1) for k, v in value.items() if k in (
             'message_id', 'business_connection_id', 'chat', 'from', 'date', 'edit_date',
             'ttl_seconds', 'has_protected_content', 'is_ephemeral', 'ephemeral_message_id')}
         safe.update({k: [] if k == 'photo' else {} for k in value if k in ('photo','video','video_note','voice','audio','document','animation','sticker')})
         return safe
-    return {k: minimize(v) for k, v in value.items() if k not in ('thumbnail', 'thumb')}
+    return {k: minimize(v, _depth + 1) for k, v in value.items() if k not in ('thumbnail', 'thumb')}
+
+
+def _is_signed_int(value):
+    return type(value) is int and -(2**63) <= value < 2**63
+
+
+def valid_update(update):
+    """Validate Telegram update types before encryption and durable queueing.
+
+    Telegram is an authenticated upstream, but malformed or schema-changed
+    updates must be dropped locally instead of crashing the poll loop or a
+    profile handler. Unknown update types remain harmless and are rejected by
+    routing.
+    """
+    if not isinstance(update, dict) or not _is_signed_int(update.get('update_id')):
+        return False
+    if 'message' in update:
+        message = update['message']
+        if not isinstance(message, dict):
+            return False
+        chat = message.get('chat')
+        if not isinstance(chat, dict):
+            return False
+        if 'id' in chat and not _is_signed_int(chat['id']):
+            return False
+        if 'type' in chat and not isinstance(chat['type'], str):
+            return False
+        if 'from' in message and not isinstance(message['from'], dict):
+            return False
+        if 'text' in message and not isinstance(message['text'], str):
+            return False
+        if 'caption' in message and not isinstance(message['caption'], str):
+            return False
+        if 'date' in message and not _is_signed_int(message['date']):
+            return False
+        if 'message_id' in message and not _is_signed_int(message['message_id']):
+            return False
+    if 'callback_query' in update:
+        query = update['callback_query']
+        if not isinstance(query, dict):
+            return False
+        if 'id' in query and not isinstance(query['id'], str):
+            return False
+        if 'from' in query and not isinstance(query['from'], dict):
+            return False
+        if 'data' in query and query['data'] is not None and not isinstance(query['data'], str):
+            return False
+        message = query.get('message')
+        if message is not None:
+            if not isinstance(message, dict):
+                return False
+            chat = message.get('chat')
+            if not isinstance(chat, dict):
+                return False
+            if 'id' in chat and not _is_signed_int(chat['id']):
+                return False
+            if 'type' in chat and not isinstance(chat['type'], str):
+                return False
+            if 'from' in message and not isinstance(message['from'], dict):
+                return False
+            if 'message_id' in message and not _is_signed_int(message['message_id']):
+                return False
+    if 'business_connection' in update:
+        connection = update['business_connection']
+        if not isinstance(connection, dict):
+            return False
+        if not isinstance(connection.get('id'), str):
+            return False
+        user = connection.get('user')
+        if not isinstance(user, dict) or not _is_signed_int(user.get('id')):
+            return False
+        if 'is_enabled' in connection and type(connection['is_enabled']) is not bool:
+            return False
+    for name in ('business_message', 'edited_business_message', 'deleted_business_messages'):
+        if name not in update:
+            continue
+        message = update[name]
+        if not isinstance(message, dict):
+            return False
+        chat = message.get('chat')
+        if not isinstance(chat, dict) or not _is_signed_int(chat.get('id')):
+            return False
+        if 'type' in chat and not isinstance(chat['type'], str):
+            return False
+        cid = message.get('business_connection_id')
+        if not isinstance(cid, str) or not cid:
+            return False
+        if 'from' in message and not isinstance(message['from'], dict):
+            return False
+        if 'date' in message and not _is_signed_int(message['date']):
+            return False
+        if name == 'deleted_business_messages':
+            ids = message.get('message_ids')
+            if ids is not None and (not isinstance(ids, list) or any(type(v) is not int for v in ids)):
+                return False
+        else:
+            if 'message_id' in message and not _is_signed_int(message['message_id']):
+                return False
+            if 'text' in message and not isinstance(message['text'], str):
+                return False
+            if 'caption' in message and not isinstance(message['caption'], str):
+                return False
+            if 'edit_date' in message and not _is_signed_int(message['edit_date']):
+                return False
+    return True
 
 
 class WorkerProfiles:
@@ -299,36 +407,68 @@ class Runtime:
 
     def ingest(self, updates, observed=None):
         observed = time.time() if observed is None else observed
+        if not isinstance(updates, list):
+            self.metrics.count('invalid_update')
+            return True
         count, size = self.db.execute('SELECT count(*),COALESCE(sum(length(data)),0) FROM jr_inbox').fetchone()
         if shutil.disk_usage(self.path.parent).free < 64*1024**2:
             self.metrics.count("low_disk")
             return False
-        packets = [(update, self.central.pack(minimize(update))) for update in updates]
+        items = []
+        packets = []
+        for update in updates:
+            if not isinstance(update, dict) or not _is_signed_int(update.get('update_id')):
+                self.metrics.count('invalid_update')
+                continue
+            ident = update['update_id']
+            if not valid_update(update):
+                self.metrics.count('invalid_update')
+                items.append((ident, None, None))
+                continue
+            try:
+                blob = self.central.pack(minimize(update))
+            except (TypeError, ValueError, RecursionError):
+                self.metrics.count('invalid_update')
+                items.append((ident, None, None))
+                continue
+            if len(blob) > 512 * 1024:
+                self.metrics.count('invalid_update')
+                items.append((ident, None, None))
+                continue
+            items.append((ident, update, blob))
+            packets.append((ident, blob))
         if count + len(packets) > self.config.inbox_count or size + sum(len(blob) for _, blob in packets) > self.config.inbox_bytes:
             self.metrics.count('backpressure')
             return False
         cursor = self.central.get('cursor')
         with self.db:
-            for update, blob in packets:
-                ident = update['update_id']
+            for ident, update, blob in items:
                 if cursor and observed - cursor[1] < 6 * 86400 and ident < cursor[0]:
                     continue
-                owner = Accounts.private_sender(update.get('message') or {})
-                if owner:
-                    inserted=self.db.execute('INSERT OR IGNORE INTO journal_accounts VALUES (?,0)', (owner,)).rowcount
-                    if inserted:self.db.execute('INSERT OR IGNORE INTO jr_profile_bootstrap VALUES (?)',(owner,))
-                owner = owner or Accounts.callback_sender(update.get('callback_query') or {},self.bot_id)
-                event = update.get('business_connection') or next((update[n] for n in self.bot.UPDATES[2:] if n in update), {})
-                from control_plane import command
-                cp=command(update)
-                lane = self.central.index(('control_lane' if cp else 'ingress_lane', owner if owner else event.get('business_connection_id', event.get('id'))))
-                scope = self.central.index(('ingress_scope', event.get('business_connection_id'), (event.get('chat') or {}).get('id')))
-                control = (event.get('text') or '').startswith(('/archive_consent ', '/archive_revoke', '/probe_consent '))
-                self.db.execute('INSERT OR IGNORE INTO jr_inbox(id,data,received,expires,owner,lane,scope,control) VALUES (?,?,?,?,?,?,?,?)',
-                                (ident, blob, observed, observed+self.config.inbox_ttl, owner, lane, scope, 2 if cp else int(control)))
-                self.db.execute("INSERT OR IGNORE INTO jr_ingress VALUES (?,'PENDING',0,NULL,?)",(ident,observed+self.config.inbox_ttl))
+                if blob is not None:
+                    owner = Accounts.private_sender(update.get('message'))
+                    if owner:
+                        inserted=self.db.execute('INSERT OR IGNORE INTO journal_accounts VALUES (?,0)', (owner,)).rowcount
+                        if inserted:self.db.execute('INSERT OR IGNORE INTO jr_profile_bootstrap VALUES (?)',(owner,))
+                    owner = owner or Accounts.callback_sender(update.get('callback_query'),self.bot_id)
+                    event = update.get('business_connection') or next((update[n] for n in self.bot.UPDATES[2:] if n in update), {})
+                    if not isinstance(event, dict):
+                        event = {}
+                    from control_plane import command
+                    cp=command(update)
+                    event_id = event.get('business_connection_id') if isinstance(event.get('business_connection_id'), str) else None
+                    if event_id is None and isinstance(event.get('id'), str):
+                        event_id = event.get('id')
+                    event_chat = event.get('chat') if isinstance(event.get('chat'), dict) else {}
+                    lane = self.central.index(('control_lane' if cp else 'ingress_lane', owner if owner else event_id))
+                    scope = self.central.index(('ingress_scope', event_id, event_chat.get('id')))
+                    event_text = event.get('text')
+                    control = isinstance(event_text, str) and event_text.startswith(('/archive_consent ', '/archive_revoke ', '/probe_consent '))
+                    self.db.execute('INSERT OR IGNORE INTO jr_inbox(id,data,received,expires,owner,lane,scope,control) VALUES (?,?,?,?,?,?,?,?)',
+                                    (ident, blob, observed, observed+self.config.inbox_ttl, owner, lane, scope, 2 if cp else int(control)))
+                    self.db.execute("INSERT OR IGNORE INTO jr_ingress VALUES (?,'PENDING',0,NULL,?)",(ident,observed+self.config.inbox_ttl))
+                    self.metrics.count('accepted')
                 self.central.put([ident+1, observed], 'cursor')
-                self.metrics.count('accepted')
         return True
 
     async def poll(self):
@@ -558,13 +698,30 @@ class Runtime:
         store = account.store
         ident, owner = update['update_id'], store.get('owner')
         revoked = None
-        text = (update.get('message') or update.get('business_message') or {}).get('text', '').strip()
-        if text.startswith(('/archive_off ', '/archive_delete ')) or text == '/archive_revoke':
+        private = update.get('message') if isinstance(update.get('message'), dict) else {}
+        business = update.get('business_message') if isinstance(update.get('business_message'), dict) else {}
+        private_text = private.get('text') if isinstance(private.get('text'), str) else ''
+        business_text = business.get('text') if isinstance(business.get('text'), str) else ''
+        owner_private = Accounts.private_sender(private) == owner
+        counterparty = (business.get('from') if isinstance(business.get('from'), dict) else {})
+        business_chat = business.get('chat') if isinstance(business.get('chat'), dict) else {}
+        # Owner-only archive commands are only honored from the authenticated
+        # private owner chat. In a business dialog only the counterparty's
+        # explicit /archive_revoke withdraws their own consent; ordinary text
+        # from either side must never resolve unrelated queued ingress rows.
+        if owner_private and private_text.strip().startswith(('/archive_off ', '/archive_delete ')):
             try:
-                chat = int(text.split()[1]) if text != '/archive_revoke' else update['business_message']['chat']['id']
-                revoked = (chat, store.archive.policy(owner, chat).get('cid'))
-            except (ValueError, KeyError, IndexError):
+                chat = int(private_text.split()[1])
+                if 0 < chat < 2**63:
+                    revoked = (chat, store.archive.policy(owner, chat).get('cid'))
+            except (ValueError, IndexError):
                 pass
+        elif (business_text.strip() == '/archive_revoke'
+              and type(business_chat.get('id')) is int and 0 < business_chat['id'] < 2**63
+              and counterparty.get('id') == business_chat.get('id')
+              and not counterparty.get('is_bot') and not business.get('sender_business_bot')):
+            chat = business_chat['id']
+            revoked = (chat, store.archive.policy(owner, chat).get('cid'))
         with store.db:
             if store.get('account_update', ident):
                 return

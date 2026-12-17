@@ -356,9 +356,54 @@ python qa/story_matrix_255.py
   не продлевать их автоматически; `ops/voice_attestation.py` требует явных
   флагов владельца, `ops/voice_real_qa.py` — только синтетический OGG.
 
+## 18. Security Gate и безопасная разработка (2.5.6.1+)
+
+Действует для всех последующих существенных релизов и security-веток.
+Подробности: [SECURITY_AUDIT_REPORT.md](docs/SECURITY_AUDIT_REPORT.md),
+[SECURITY_FINDINGS.json](docs/SECURITY_FINDINGS.json),
+[SECURITY_QA_REPORT.md](docs/SECURITY_QA_REPORT.md).
+
+1. **Security by default**: новая функция не должна ослаблять авторизацию,
+   межпрофильную изоляцию, privacy-гейты, шифрование, backup/rollback и
+   fail-closed поведение. Нельзя добавлять платные сервисы/подписки/LLM без
+   отдельного решения владельца.
+2. **Обязательный Security Gate** для существенного релиза/security-ветки:
+   `python qa/security_gate_2561.py` PASS; `python -m unittest
+   qa.test_security_regression_2561 qa.test_auth_policy_2551
+   qa.test_legal_2552 qa.test_story_bridge qa.test_broadcast_admin_248
+   qa.test_broadcast_custom_emoji_2552` PASS; полный Linux regression (0
+   fail/errors/skip) и lifecycle на точном SHA; manifest/archive; SBOM
+   обновлён; pip-audit без известных уязвимостей или с явно оценённым
+   ограничением. Windows-прогон остаётся только `PORTABLE_FUNCTIONAL`.
+3. **Workflow hardening**: сторонние GitHub Actions закрепляются на 40-hex
+   SHA; `permissions` только необходимые (`contents: read` по умолчанию);
+   `persist-credentials: false`; `pull_request_target` запрещён; fork PR не
+   получает evidence/secrets; release workflows проверяют точный SHA.
+4. **Не подделывать и не ослаблять**: нельзя обходить attestation/ZDR/Free
+   caps, возвращать календарный TTL подтверждения без внешнего/юридического
+   обоснования, печатать/копировать `GROQ_API_KEY`/BOT_TOKEN/секреты,
+   отключать privacy-гейты, создавать фиктивные PASS/DEPLOYMENT_VERIFIED
+   или принимать `ACCEPTED_RISK` от имени владельца.
+5. **Исправления с доказательствами**: для подтверждённого дефекта нужен
+   минимальный регрессионный тест (падает без исправления), проверка
+   смежных компонентов, запись в `docs/SECURITY_FINDINGS.json` и отчёт об
+   исправлении. Не удалять тесты и не подавлять предупреждения сканеров без
+   документированного ручного разбора.
+6. **Production**: аудит и security-ветка не меняют production, SSH,
+   firewall, sudoers, ключи и не запускают destructive-проверки. Любой
+   production-деплой/rollback/применение systemd hardening — только после
+   отдельного разрешения владельца на точный SHA, backup и проверенного
+   rollback-плана. `ops/telegram-journal-hardened.conf` не устанавливается
+   автоматически.
+7. **Секреты и данные**: в отчёты/коммиты/документацию допускаются только
+   обезличенные агрегаты/хеши/коды причин; реальные ID, имена, переписка,
+   токены, IP и сырые журналы запрещены. Для инцидентов использовать
+   [SECURITY_INCIDENT_RESPONSE.md](docs/SECURITY_INCIDENT_RESPONSE.md).
+
 Ссылки: [README](README.md), [релиз 2.5.6.1](docs/RELEASE_2561.md),
 [Voice Recovery](docs/VOICE_RECOVERY_GUIDE.md),
 [Story Insights](docs/STORY_INSIGHTS.md), [нагрузка](docs/STORY_RATE_255.md),
 [простой процесс](docs/SIMPLE_RELEASE_PROCESS.md),
 [локальный деплой](docs/DEPLOYMENT_GUIDE.md),
-[безопасность](SECURITY.md), [данные](PRIVACY.md).
+[безопасность](SECURITY.md), [данные](PRIVACY.md),
+[security-аудит](docs/SECURITY_AUDIT_REPORT.md).

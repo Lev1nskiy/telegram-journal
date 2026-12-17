@@ -170,7 +170,7 @@ def main():
         if not sending:return
         token=environment.get('BOT_TOKEN') or secret(a.app/'.bot-token',uid).decode()
         import httpx
-        with httpx.Client(follow_redirects=False) as client:
+        with httpx.Client(follow_redirects=False, trust_env=False) as client:
             for owner in eligible:
                 try:facts=facts_for(owner)
                 except Exception:continue

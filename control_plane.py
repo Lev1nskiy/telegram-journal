@@ -9,10 +9,15 @@ from journal_accounts import Accounts
 
 
 def command(update):
-    message = update.get('message') or {}
-    if not Accounts.private_sender(message):
+    if not isinstance(update, dict):
         return None
-    text = message.get('text', '').strip()
+    message = update.get('message')
+    if not isinstance(message, dict) or not Accounts.private_sender(message):
+        return None
+    text = message.get('text')
+    if not isinstance(text, str):
+        return None
+    text = text.strip()
     return text if text in ('/version', '/runtime_status', '/help') else None
 
 

@@ -1,6 +1,6 @@
 # Telegram Journal · 2.5.6.1 RC
 
-[Релиз 2.5.6.1](docs/RELEASE_2561.md) · [Пользовательское объявление](docs/ANNOUNCEMENT_2561.md) · [Восстановление голосовых](docs/VOICE_RECOVERY_GUIDE.md) · [Ручная установка](docs/DEPLOYMENT_GUIDE.md) · [Откат](docs/ROLLBACK_GUIDE.md) · [QA](docs/QA_2561.md) · [Live QA](docs/LIVE_QA_2561.md) · [Юридический отчёт](docs/LEGAL_COMPLIANCE_REPORT.md) · [Story Insights](docs/STORY_INSIGHTS.md)
+[Релиз 2.5.6.1](docs/RELEASE_2561.md) · [Пользовательское объявление](docs/ANNOUNCEMENT_2561.md) · [Восстановление голосовых](docs/VOICE_RECOVERY_GUIDE.md) · [Ручная установка](docs/DEPLOYMENT_GUIDE.md) · [Откат](docs/ROLLBACK_GUIDE.md) · [QA](docs/QA_2561.md) · [Live QA](docs/LIVE_QA_2561.md) · [Юридический отчёт](docs/LEGAL_COMPLIANCE_REPORT.md) · [Story Insights](docs/STORY_INSIGHTS.md) · [Security-аудит](docs/SECURITY_AUDIT_REPORT.md)
 
 **2.5.6.1 RC — Voice Recovery & Task Consistency Hotfix** поверх production
 baseline 2.5.6 RC (3c16574977740fe870be5c12ec802b8aec743c02).

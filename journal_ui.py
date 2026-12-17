@@ -336,11 +336,15 @@ class JournalUI:
         self.store.send('answerCallbackQuery',callback_query_id=query['id'],text=text,_journal_owner=owner)
 
     def callback(self, owner, query):
+        if not isinstance(query, dict):
+            return True
         data = query.get('data','')
         if not isinstance(data,str) or not data.startswith('ju:'): return False
-        message = query.get('message') or {}
-        if (self.store.get('owner') != owner or (query.get('from') or {}).get('id') != owner
-                or (message.get('chat') or {}).get('id') != owner or type(message.get('message_id')) is not int): return True
+        message = query.get('message') if isinstance(query.get('message'), dict) else {}
+        sender = query.get('from') if isinstance(query.get('from'), dict) else {}
+        chat = message.get('chat') if isinstance(message.get('chat'), dict) else {}
+        if (self.store.get('owner') != owner or sender.get('id') != owner
+                or chat.get('id') != owner or type(message.get('message_id')) is not int): return True
         match = re.fullmatch(r'ju:([0-9a-f]{12}):(\d{1,8}):([a-z0-9_.-]{1,39})', data)
         if not match:
             self.ack(owner,query,'Кнопка недоступна.'); return True
@@ -349,6 +353,10 @@ class JournalUI:
                 or state.get('message') not in (None,message['message_id'])):
             self.ack(owner,query,'Карточка устарела или недоступна. /tasks'); return True
         state['message'] = message['message_id']
+        if action.startswith(('version.', 'page.', 'file.')):
+            suffix = action.split('.', 1)[1]
+            if not re.fullmatch(r'[0-9]{1,16}', suffix):
+                self.ack(owner, query, 'Кнопка недоступна.'); return True
         response = 'Готово.'
         if state['kind']=='digest' and re.fullmatch(r'digest[.]\d{1,8}',action):
             state['page']=int(action.split('.')[1])

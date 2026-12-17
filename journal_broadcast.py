@@ -329,11 +329,14 @@ class BroadcastManager:
 
     async def handle(self,update):
         from broadcast_admin import handle as handle_panel
+        if not isinstance(update,dict):return False
         if await handle_panel(self,update):return True
         from journal_accounts import Accounts
-        message=update.get('message') or {};query=update.get('callback_query') or {}
+        message=update.get('message') if isinstance(update.get('message'),dict) else {}
+        query=update.get('callback_query') if isinstance(update.get('callback_query'),dict) else {}
         owner=Accounts.private_sender(message) if message else Accounts.callback_sender(query,self.runtime.bot_id)
-        text=message.get('text') or '';data=query.get('data') or ''
+        text=message.get('text') if isinstance(message.get('text'),str) else ''
+        data=query.get('data') if isinstance(query.get('data'),str) else ''
         command=text.split(maxsplit=1)[0] if text else ''
         commands={'/broadcast','/announce_update','/broadcast_stats','/broadcast_schedule','/broadcast_cancel','/broadcast_button','/broadcast_preview'}
         pending=self.store.get('broadcast_input',owner) if owner in self.admins else None

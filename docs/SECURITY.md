@@ -1,3 +1,32 @@
+# Дополнение 2.5.6.1: security-hardening (2026-12-17)
+
+Проведён ночной security-аудит ветки `opencode/security-hardening` от
+`2.5.6.1 RC` (`aaeae82b03f7459d23830505e24dd7257c3af161`) без изменения
+production. Подтверждено и исправлено 9 проблем (2 High, 5 Medium, 2 Low):
+owner-команды архива больше не принимаются из чужого Business-текста;
+malformed Telegram update/callback безопасно отбрасываются до очереди;
+watermark очистки задач включает границу секунды; устранены quadratic
+ReDoS-пути в разборе whitespace; усилена валидация callbacks, remote LLM
+URL, CI Actions и аварийного notifier; добавлена очистка истёкших task
+tombstones/feedback. Добавлены 61 security-регрессия, бесплатный
+`qa/security_gate_2561.py` и workflow `security-gate-2561.yml`, SBOM
+CycloneDX (`SBOM_2561.cdx.json`) и опциональный
+`ops/telegram-journal-hardened.conf` (не применён на production).
+Полные отчёты: [SECURITY_AUDIT_REPORT.md](SECURITY_AUDIT_REPORT.md),
+[THREAT_MODEL.md](THREAT_MODEL.md),
+[SECURITY_FINDINGS.json](SECURITY_FINDINGS.json),
+[SECURITY_REMEDIATION_REPORT.md](SECURITY_REMEDIATION_REPORT.md),
+[SECURITY_QA_REPORT.md](SECURITY_QA_REPORT.md),
+[SECURITY_INFRASTRUCTURE_REPORT.md](SECURITY_INFRASTRUCTURE_REPORT.md),
+[SECURITY_PRIVACY_REPORT.md](SECURITY_PRIVACY_REPORT.md),
+[SECURITY_COST_ZERO_PLAN.md](SECURITY_COST_ZERO_PLAN.md),
+[SECURITY_INCIDENT_RESPONSE.md](SECURITY_INCIDENT_RESPONSE.md),
+[SECURITY_COVERAGE_MATRIX.md](SECURITY_COVERAGE_MATRIX.md),
+[SECURITY_EXECUTIVE_SUMMARY.md](SECURITY_EXECUTIVE_SUMMARY.md).
+Остаточные риски и Linux/Live QA статусы — `NOT_VERIFIED`; production
+`2.5.6.1 RC` остаётся `INSTALLED_PENDING_LIVE_QA`, `DEPLOYMENT_VERIFIED` не
+создавался. Ниже — сохранённые исторические разделы.
+
 # 2.4.6 UI security delta
 
 UI tokens/state are encrypted per profile, scoped, retention-bounded and revisioned. Every task/source is authorized again on interaction and actual dispatch. Multi-dialog queued snapshots are purged when any linked source is revoked or task data changes. Source HTML and links are escaped/whitelisted; callback data is byte-bounded. No source bodies are copied into UI session state. Installer/runtime remain root-owned, tests/migration unprivileged, original key files unchanged. Rollback strips new UI outbox metadata before old code resumes. These are implementation/test results, not an independent external audit. [QA](QA_2_4_6.md).

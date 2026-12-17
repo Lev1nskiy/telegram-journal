@@ -871,13 +871,21 @@ class TaskMemoryMixin:
         return False
 
     def callback(self, owner, query):
+        if not isinstance(query, dict):
+            return
+        sender = query.get("from") if isinstance(query.get("from"), dict) else {}
+        message = query.get("message") if isinstance(query.get("message"), dict) else {}
+        chat = message.get("chat") if isinstance(message.get("chat"), dict) else {}
+        data = query.get("data")
         if (
             self.store.get("owner") != owner
-            or (query.get("from") or {}).get("id") != owner
-            or ((query.get("message") or {}).get("chat") or {}).get("id") != owner
+            or sender.get("id") != owner
+            or chat.get("id") != owner
+            or not isinstance(data, str)
+            or not isinstance(query.get("id"), str)
         ):
             return
-        if query.get("data", "").startswith("jmode:"):
+        if data.startswith("jmode:"):
             self.store.send(
                 "answerCallbackQuery",
                 callback_query_id=query["id"],
@@ -887,7 +895,7 @@ class TaskMemoryMixin:
             return
         match = re.fullmatch(
             r"jm:(done|cancel|due|snooze|confirm|false_positive|more|edit):([0-9a-f]{12}):(\d{1,8})",
-            query.get("data", ""),
+            data,
         )
         response = "Эта задача больше не активна."
         if match:
@@ -1058,7 +1066,7 @@ class TaskMemoryMixin:
             return
         # Cleared tasks and old replayed sources must never be resurrected.
         watermark = self.clear_watermark(owner)
-        if stamp < watermark and not message.get("_journal_forced_task"):
+        if watermark and stamp <= watermark and not message.get("_journal_forced_task"):
             self.diag_increment(owner, "blocked_before_clear_watermark", 1, now)
             return
         if self.tombstoned(
@@ -1539,6 +1547,8 @@ class TaskMemoryMixin:
             return 25
         with self.store.db:
             self.store.db.execute("DELETE FROM jm_tasks WHERE deadline<=?", (now,))
+            self.store.db.execute("DELETE FROM jm_tombstones WHERE expires<=?", (now,))
+            self.store.db.execute("DELETE FROM jm_feedback WHERE expires<=?", (now,))
             self.store.db.execute(
                 "DELETE FROM queue WHERE id IN (SELECT id FROM jm_delivery WHERE identity NOT IN (SELECT identity FROM jm_tasks))"
             )

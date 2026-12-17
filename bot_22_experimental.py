@@ -425,31 +425,42 @@ def owner_command(store, owner, text):
 
 
 def handle(store, upd, pair, call, diagnostics=None, received_at=None):
+    if not isinstance(upd, dict):
+        return
     owner = store.get("owner")
     if 'callback_query' in upd:
-        from story_bridge import handle_callback as story_callback
-        if story_callback(store, owner, upd['callback_query']):
+        query = upd['callback_query']
+        if not isinstance(query, dict):
             return
-        if getattr(store.search,'deep',False) and store.search.callback(owner,upd['callback_query']):
+        from story_bridge import handle_callback as story_callback
+        if story_callback(store, owner, query):
+            return
+        if getattr(store.search,'deep',False) and store.search.callback(owner,query):
             return
         ui = getattr(store, "ui", None)
-        if ui and ui.callback(owner, upd["callback_query"]):
+        if ui and ui.callback(owner, query):
             return
         from journal_accounts import Accounts
-        if store.memory and Accounts.callback_sender(upd['callback_query']) == owner:
-            store.memory.callback(owner,upd['callback_query'])
+        if store.memory and Accounts.callback_sender(query) == owner:
+            store.memory.callback(owner,query)
         return
     direct = upd.get("message", {})
     if direct:
-        chat = direct["chat"]
-        if chat["type"] != "private" or direct.get("from", {}).get("id") != chat["id"]:
+        if not isinstance(direct, dict):
             return
-        text = direct.get("text", "")
-        if owner is None and (text == "/start " + pair or text == "/pair " + pair):
+        chat = direct.get("chat")
+        sender = direct.get("from")
+        if not isinstance(chat, dict) or not isinstance(sender, dict):
+            return
+        if chat.get("type") != "private" or sender.get("id") != chat.get("id"):
+            return
+        raw_text = direct.get("text")
+        text = raw_text if isinstance(raw_text, str) else ""
+        if owner is None and isinstance(pair, str) and (text == "/start " + pair or text == "/pair " + pair):
             store.put(chat["id"], "owner")
             from journal_commands import onboarding
             store.say(chat["id"], onboarding("Привязка выполнена."))
-        elif chat["id"] == owner:
+        elif chat.get("id") == owner:
             if text.strip().startswith(("/stories", "/story_event", "/login", "/privacy", "/consent")):
                 from story_bridge import handle as story_command
                 if story_command(store, owner, direct):
@@ -477,19 +488,28 @@ def handle(store, upd, pair, call, diagnostics=None, received_at=None):
         return
     if "business_connection" in upd:
         conn = upd["business_connection"]
-        if conn["user"]["id"] == owner:
+        if not isinstance(conn, dict):
+            return
+        user = conn.get("user") if isinstance(conn.get("user"), dict) else {}
+        if user.get("id") == owner:
             if store.archive and not store.archive.access.remember(conn, received_at or time.time()):
                 return
             if not store.archive:
+                if not isinstance(conn.get("id"), str) or not isinstance(conn.get("is_enabled"), bool):
+                    return
                 store.put(conn["is_enabled"], "conn", conn["id"])
-            store.say(owner, "Автоматизация подключена." if conn["is_enabled"] else "Автоматизация отключена.")
+            store.say(owner, "Автоматизация подключена." if conn.get("is_enabled") else "Автоматизация отключена.")
         return
     kind = next((name for name in UPDATES[2:] if name in upd), None)
     if not kind:
         return
     msg = upd[kind]
-    cid, chat = msg["business_connection_id"], msg["chat"]
-    if chat["type"] != "private" or chat["id"] == owner:
+    if not isinstance(msg, dict):
+        return
+    cid, chat = msg.get("business_connection_id"), msg.get("chat")
+    if not isinstance(cid, str) or not cid or not isinstance(chat, dict):
+        return
+    if chat.get("type") != "private" or chat.get("id") == owner:
         return
     active = store.get("conn", cid)
     if active is None:
@@ -499,11 +519,15 @@ def handle(store, upd, pair, call, diagnostics=None, received_at=None):
             if exc.code in (400, 403):
                 return
             raise
-        active = conn["user"]["id"] == owner and conn["is_enabled"]
+        if not isinstance(conn, dict) or not isinstance(conn.get("user"), dict):
+            return
+        active = conn["user"].get("id") == owner and conn.get("is_enabled") is True
         if store.archive:
             if not store.archive.access.remember(conn, received_at or time.time()):
                 return
         else:
+            if not isinstance(conn.get("id"), str):
+                return
             store.put(active, "conn", cid)
     if not active:
         return

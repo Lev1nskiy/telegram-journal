@@ -6,10 +6,23 @@ DISMISSIVE_VERBS = {'идти','пойти','сходить','катиться',
 EMOTION_PREFIX = re.compile(r'^\s*(?:бля(?:ть|дь)?|заебал(?:ся|ась|ись)|задолбал(?:ся|ась|ись)|устал(?:а)?|пиздец|ебать|сука)(?:\s+уже)?\s*[,!—:-]\s*',re.I)
 
 
+_REASSURANCE_TAIL = re.compile(r'\bне\s+(?:переживай|волнуйся|беспокойся|торопись|спеши)(?:те)?\b[!. ]*$', re.I)
+_REASSURANCE_SEPARATORS = frozenset(',;—–-')
+
+
 def semantic_text(text):
     # Reassurance addressed to the other person is not a negation of the
-    # speaker's own action ("я завтра отправлю, не переживай").
-    text=re.sub(r'(?:\s*[,;—–-]\s*|\s+)\bне\s+(?:переживай|волнуйся|беспокойся|торопись|спеши)(?:те)?\b[!. ]*$','',text,flags=re.I)
+    # speaker's own action ("я завтра отправлю, не переживай").  Find the
+    # anchored tail first and trim the preceding separator manually: a regex
+    # like (?:\s*[,;-]\s*|\s+)\bне...$ backtracks quadratically on long
+    # whitespace-only prefixes.
+    tail = _REASSURANCE_TAIL.search(text)
+    if tail:
+        start = tail.start()
+        while start > 0 and (text[start - 1].isspace() or text[start - 1] in _REASSURANCE_SEPARATORS):
+            start -= 1
+        if start < tail.start():
+            text = text[:start]
     # A detached emotional or discourse preface is not the predicate.
     text=EMOTION_PREFIX.sub('',text,count=1)
     text=re.sub(r'^\s*(?:слушай|послушай|слышь|слышишь|смотри)\s*[,!—:]\s*','',text,count=1,flags=re.I)

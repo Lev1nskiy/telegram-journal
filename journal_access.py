@@ -20,8 +20,8 @@ def valid_connection(connection, cid, owner=None):
     if not isinstance(user, dict):
         return False
     rights = connection.get('rights')
-    return (isinstance(cid, str) and bool(cid) and connection.get('id') == cid
-            and type(user.get('id')) is int and user['id'] > 0
+    return (isinstance(cid, str) and 0 < len(cid) <= 256 and connection.get('id') == cid
+            and type(user.get('id')) is int and 0 < user['id'] < 2**63
             and (owner is None or user['id'] == owner)
             and type(connection.get('is_enabled')) is bool
             and (rights is None or isinstance(rights, dict)

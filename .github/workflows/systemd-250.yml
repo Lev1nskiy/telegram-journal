@@ -11,8 +11,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
+          persist-credentials: false
           fetch-depth: 0
       - name: Подготовить одноразовую VM и подлинный baseline
         run: |
@@ -24,7 +25,7 @@ jobs:
       - name: Настоящие установка, systemd, age-бэкап, откат и повторное обновление
         run: |
           sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_WORKSPACE /usr/bin/python3 qa/verify_systemd_250.py --source "$GITHUB_WORKSPACE" --baseline-dir /tmp/systemd-baseline-248 --output /tmp/systemd-qa/report.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: real-systemd-250

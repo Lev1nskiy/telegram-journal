@@ -507,9 +507,14 @@ def _edit_callback_message(store, owner, query, text):
 
 
 def _valid_callback(store, owner, query):
-    message = query.get("message") or {}
-    chat = message.get("chat") or {}
-    sender = query.get("from") or {}
+    if not isinstance(query, dict):
+        return False
+    message = query.get("message") if isinstance(query.get("message"), dict) else {}
+    chat = message.get("chat") if isinstance(message.get("chat"), dict) else {}
+    sender = query.get("from") if isinstance(query.get("from"), dict) else {}
+    origin = message.get("from")
+    if origin is not None and not isinstance(origin, dict):
+        return False
     return (
         owner is not None and store.get("owner") == owner
         and sender.get("id") == owner and sender.get("is_bot") is not True
@@ -640,13 +645,17 @@ def handle_callback(store, owner, query):
 
 
 def handle(store, owner, msg):
-    text = msg.get("text", "").strip()
+    if not isinstance(msg, dict):
+        return False
+    raw_text = msg.get("text")
+    text = raw_text.strip() if isinstance(raw_text, str) else ""
     if text.startswith("/story_event"):
         return True
     if text not in ("/stories", "/login", "/login_2fa", "/stories_off", "/privacy", "/consent"):
         return False
+    sender = msg.get("from") if isinstance(msg.get("from"), dict) else {}
     if (msg.get("forward_origin") or msg.get("forward_date") or msg.get("via_bot")
-            or msg.get("sender_chat") or msg.get("from", {}).get("is_bot")):
+            or msg.get("sender_chat") or sender.get("is_bot")):
         return True
     if text == "/privacy":
         _send_policy(store, owner)

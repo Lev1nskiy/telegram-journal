@@ -12,8 +12,9 @@ jobs:
       matrix:
         baseline: ['2.4.8','2.5.0']
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
+          persist-credentials: false
           fetch-depth: 0
       - run: |
           sudo apt-get update -qq
@@ -22,7 +23,7 @@ jobs:
           git worktree add --detach /tmp/baseline "$sha"
           sha256sum --quiet -c SHA256SUMS
       - run: sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_WORKSPACE /usr/bin/python3 qa/verify_systemd_2501.py --source "$GITHUB_WORKSPACE" --baseline-dir /tmp/baseline --baseline-version '${{ matrix.baseline }}' --output /tmp/systemd-qa/report.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: systemd-2501-from-${{ matrix.baseline }}

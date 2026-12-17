@@ -381,11 +381,14 @@ class DeepSearch(ArchiveSearch):
         self.store.forget('ds_input',owner);state['revision']+=1;self.send(pending['token'],state);return True
 
     def callback(self,owner,query):
+        if not isinstance(query,dict):return True
         data=query.get('data','')
         if not isinstance(data,str) or not data.startswith('ds:'):return False
-        message=query.get('message') or {}
-        if (self.store.get('owner')!=owner or query.get('from',{}).get('id')!=owner
-                or message.get('chat',{}).get('id')!=owner or type(message.get('message_id')) is not int
+        message=query.get('message') if isinstance(query.get('message'),dict) else {}
+        sender=query.get('from') if isinstance(query.get('from'),dict) else {}
+        chat=message.get('chat') if isinstance(message.get('chat'),dict) else {}
+        if (self.store.get('owner')!=owner or sender.get('id')!=owner
+                or chat.get('id')!=owner or type(message.get('message_id')) is not int
                 or not isinstance(query.get('id'),str)):return True
         acknowledge=lambda text:self.store.send('answerCallbackQuery',callback_query_id=query['id'],text=text,_journal_owner=owner)
         match=re.fullmatch(r'ds:([0-9a-f]{12}):(\d{1,8}):([a-z0-9_.]{1,30})',data)

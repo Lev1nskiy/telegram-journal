@@ -154,10 +154,13 @@ async def announce(manager, owner, version=None):
 
 async def handle(manager, update):
     from journal_accounts import Accounts
-    message = update.get("message") or {}
-    query = update.get("callback_query") or {}
+    if not isinstance(update, dict):
+        return False
+    message = update.get("message") if isinstance(update.get("message"), dict) else {}
+    query = update.get("callback_query") if isinstance(update.get("callback_query"), dict) else {}
     owner = Accounts.private_sender(message) if message else Accounts.callback_sender(query, manager.runtime.bot_id)
-    text, data = message.get("text", ""), query.get("data", "")
+    text = message.get("text") if isinstance(message.get("text"), str) else ""
+    data = query.get("data") if isinstance(query.get("data"), str) else ""
     commands = text.split()
     command = commands[0] if commands else ""
     mine = command in ("/broadcast_history", "/broadcast_audience", "/broadcast_diagnostics", "/broadcast_settings",

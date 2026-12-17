@@ -71,20 +71,33 @@ class Accounts:
 
     @staticmethod
     def private_sender(message):
-        chat, sender = message.get("chat") or {}, message.get("from") or {}
+        if not isinstance(message, dict):
+            return None
+        chat, sender = message.get("chat"), message.get("from")
+        if not isinstance(chat, dict) or not isinstance(sender, dict):
+            return None
         owner = chat.get("id")
-        if (chat.get("type") == "private" and type(owner) is int and owner > 0
+        if (chat.get("type") == "private" and type(owner) is int and 0 < owner < 2**63
                 and sender.get("id") == owner and not sender.get("is_bot")):
             return owner
         return None
 
     @staticmethod
     def callback_sender(query, bot_id=None):
-        message=query.get('message') or {};sender=query.get('from') or {};chat=message.get('chat') or {}
-        owner=sender.get('id');origin=message.get('from') or {}
-        if (type(owner) is int and owner>0 and not sender.get('is_bot') and chat.get('type')=='private'
-                and chat.get('id')==owner and origin.get('is_bot') is True
-                and (bot_id is None or origin.get('id')==bot_id) and isinstance(query.get('id'),str)):
+        if not isinstance(query, dict):
+            return None
+        message, sender = query.get('message'), query.get('from')
+        if not isinstance(message, dict) or not isinstance(sender, dict):
+            return None
+        chat, origin = message.get('chat'), message.get('from')
+        if not isinstance(chat, dict) or not isinstance(origin, dict):
+            return None
+        owner = sender.get('id')
+        if (type(owner) is int and 0 < owner < 2**63 and not sender.get('is_bot')
+                and chat.get('type') == 'private' and chat.get('id') == owner
+                and origin.get('is_bot') is True
+                and (bot_id is None or origin.get('id') == bot_id)
+                and isinstance(query.get('id'), str)):
             return owner
         return None
 

@@ -22,10 +22,18 @@ def summarize(text, quality='GOOD'):
         return 'Возможная заставка или шум. Сверься с записью.'
     unique = {}
     # Смена намерения в непрерывной речи даже при отсутствии пунктуации ASR.
-    text=re.sub(r'\s+(?=(?:а ещё|и ещё|нет подожди|точнее|отбой|на самом деле)\b)','\n',text,flags=re.I)
+    # Lookbehind prevents \s+ from being retried at every whitespace position
+    # of a long padded message (quadratic backtracking).
+    text=re.sub(r'(?<=\S)\s+(?=(?:а ещё|и ещё|нет подожди|точнее|отбой|на самом деле)\b)','\n',text,flags=re.I)
     for part in re.split(r'(?<=[.!?;])\s+|\n+|,\s+(?=(?:точнее|отбой|ещё надо|вместо этого)\b)',text, flags=re.I):
         part = FILLER.sub('',part.strip())
-        part = re.sub(r'[, ]+(?:блин|бля(?:дь|ть)?|э+м*)[.!?… ]*$','',part,flags=re.I)
+        tail = re.search(r'(?:блин|бля(?:дь|ть)?|э+м*)[.!?… ]*$', part, re.I)
+        if tail:
+            start = tail.start()
+            while start > 0 and part[start - 1] in ', \t':
+                start -= 1
+            if start < tail.start():
+                part = part[:start]
         key = ' '.join(re.findall(r'\w+',part.lower().replace('ё','е')))
         if not key or key in ('ага','спасибо','пока','ну','эм','вот','привет','блин'):continue
         label = next((name for name,rule in PATTERNS if rule.search(part)), 'Суть')

@@ -191,8 +191,23 @@ class ProviderAdvisor:
         if self.provider == "local":
             return "/v1/chat/completions"
         if self.provider == "remote":
-            if not self.endpoint or not self.endpoint.startswith("https://"):
+            if not isinstance(self.endpoint, str) or not self.endpoint.startswith("https://"):
                 raise ValueError("REMOTE_ENDPOINT_REQUIRES_HTTPS")
+            from urllib.parse import urlsplit
+            import ipaddress
+            parsed = urlsplit(self.endpoint)
+            host = (parsed.hostname or "").lower()
+            if (parsed.scheme != "https" or not host or parsed.username or parsed.password
+                    or host in ("localhost",) or host.endswith((".localhost", ".local"))
+                    or parsed.fragment):
+                raise ValueError("REMOTE_ENDPOINT_FORBIDDEN")
+            try:
+                address = ipaddress.ip_address(host.strip("[]"))
+            except ValueError:
+                address = None
+            if address is not None and (address.is_private or address.is_loopback or address.is_link_local
+                                        or address.is_multicast or address.is_reserved or address.is_unspecified):
+                raise ValueError("REMOTE_ENDPOINT_FORBIDDEN")
             return self.endpoint
         raise ValueError("PROVIDER_UNSUPPORTED")
 
