@@ -319,11 +319,16 @@ python qa/story_matrix_255.py
 ## 17. Voice Recovery и Task Manager 2.5.6.1
 
 - Голосовые: единый `voice_availability.py`; состояния, Free caps
-  `10/100/1800/7200` с зажимом старых значений `voice.env`; TTL attestation
-  7 суток и privacy-гейты не ослаблять; уведомления 7д/3д/24ч/expired
-  дедуплицируются и идут только primary owner; деградация Voice не ломает
-  основной Health/Recovery и не скрывается (видны `subsystem_status.voice`,
-  `degraded_subsystems`, понятный `/voice_status`).
+  `10/100/1800/7200` с зажимом старых значений `voice.env`; privacy-гейты и
+  ZDR не ослаблять; attestation policy v2 событийная (без календарного TTL):
+  календарный 7-суточный TTL был внутренним решением 2.4.5 RC, не требованием
+  Groq/закона (см. `docs/ATTESTATION_AUDIT_2561.md`), пересмотрен в 2.5.6.1;
+  подтверждение владельца бессрочно по календарю, но требует повторной
+  проверки при смене policy/scope, при заголовке Groq
+  `x-ratelimit-limit-requests` выше Free cap или по решению владельца;
+  уведомления только событийные, дедуплицируются и идут только primary owner;
+  деградация Voice не ломает основной Health/Recovery и не скрывается (видны
+  `subsystem_status.voice`, `degraded_subsystems`, понятный `/voice_status`).
 - Attestation обновляется только владельцем через `ops/voice_attestation.py`
   после фактической проверки `console.groq.com` (Free Plan без payment method,
   ZDR включён, лимиты/модель доступны). Успешный ASR не доказывает ZDR/Free.
@@ -341,10 +346,15 @@ python qa/story_matrix_255.py
   Provider errors ≥40, Queue recovery ≥40, Deduplication ≥30, Voice/Text parity
   ≥100, Reminders integration ≥100, Account isolation ≥30, Privacy/security ≥40,
   Operator notifications ≥30, Runtime resilience ≥30, Restart/recovery ≥30;
-  TMSC-00..25. Документы: `docs/VOICE_ROOT_CAUSE_2561.md`,
-  `docs/VOICE_ARCHITECTURE_2561.md`, `docs/VOICE_PROVIDER_POLICY_2561.md`,
-  `docs/VOICE_REAL_PROVIDER_QA_2561.md`, `docs/VOICE_RECOVERY_GUIDE.md`,
-  `docs/RELEASE_2561.md`, `docs/QA_2561.md`, `docs/LIVE_QA_2561.md`.
+  TMSC-00..25. Документы: `docs/ATTESTATION_AUDIT_2561.md`,
+  `docs/VOICE_ROOT_CAUSE_2561.md`, `docs/VOICE_ARCHITECTURE_2561.md`,
+  `docs/VOICE_PROVIDER_POLICY_2561.md`, `docs/VOICE_REAL_PROVIDER_QA_2561.md`,
+  `docs/VOICE_RECOVERY_GUIDE.md`, `docs/RELEASE_2561.md`, `docs/QA_2561.md`,
+  `docs/LIVE_QA_2561.md`.
+- Историческое изменение политики: не возвращать календарный TTL подтверждения
+  без нового внешнего/юридического обоснования; не подделывать подтверждения и
+  не продлевать их автоматически; `ops/voice_attestation.py` требует явных
+  флагов владельца, `ops/voice_real_qa.py` — только синтетический OGG.
 
 Ссылки: [README](README.md), [релиз 2.5.6.1](docs/RELEASE_2561.md),
 [Voice Recovery](docs/VOICE_RECOVERY_GUIDE.md),

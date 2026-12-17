@@ -45,7 +45,8 @@
    достаточно места для backup/stage/runtime/rollback.
 5. Проверьте условия Groq по
    [VOICE_PROVIDER_POLICY_2561.md](VOICE_PROVIDER_POLICY_2561.md). Attestation
-   обновляется только после фактической проверки консоли владельцем (см.
+   policy v2 событийная (без еженедельного TTL) и обновляется только после
+   фактической проверки консоли владельцем (см.
    [VOICE_RECOVERY_GUIDE.md](VOICE_RECOVERY_GUIDE.md)); успешный ASR не
    доказывает ZDR/Free Plan.
 6. Для Story Insights при плановом откате/обновлении отзовите сеанс
@@ -123,9 +124,14 @@ mkdir -p "$work"
    `HEALTHY/READY`, `reasons=[]`, `inbox=0`; в `/runtime_status` проверьте
    `subsystem_status.voice` и `degraded_subsystems`.
 3. Убедитесь, что в журнале нет ошибок запуска, миграции и утечек секретов.
-4. Только при подтверждённых условиях Groq обновите attestation штатной
-   командой из [VOICE_RECOVERY_GUIDE.md](VOICE_RECOVERY_GUIDE.md) и выполните
-   синтетическую проверку голоса (только OGG-fixture, без реальных голосовых).
+4. Подготовленный controlled deployment-скрипт 2.5.6.1 после установки и
+   миграции обновляет operator-attestation штатной командой
+   `ops/voice_attestation.py confirm` на основании фактического подтверждения
+   владельца, затем запускает `ops/voice_real_qa.py` (официальный
+   `GET /openai/v1/models` + один синтетический OGG), синтетические TMSC-
+   проверки в изолированном temp-каталоге, Health/Recovery и deployment smoke
+   (см. `docs/VOICE_RECOVERY_GUIDE.md`). Ключ и реальные голосовые не
+   печатаются и не передаются.
 5. Зафиксируйте обезличенный отчёт об установке: точный SHA, SHA-256
    `source.zip`, факт backup/rollback, Health/Recovery, Voice состояние,
    `installed.json` не изменён до Live QA. Статус — `INSTALLED_PENDING_LIVE_QA`

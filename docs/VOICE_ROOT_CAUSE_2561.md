@@ -1,8 +1,8 @@
 # Voice Recovery 2.5.6.1 RC — разбор первопричины
 
 Дата: 2026-12-17. Ветка: `opencode/2.5.6.1`. Базовая линия production: `2.5.6 RC`
-(`3c16574977740fe870be5c12ec802b8aec743c02`). Production на момент подготовки
-документа не изменялся.
+(`3c16574977740fe870be5c12ec802b8aec743c02`). Исторический аудит attestation
+и обоснование изменения политики — [ATTESTATION_AUDIT_2561.md](ATTESTATION_AUDIT_2561.md).
 
 ## 1. Наблюдаемый дефект
 
@@ -10,27 +10,46 @@
 этом:
 
 - общий `/health` и Recovery Gate оставались `HEALTHY/READY`;
-- в интерфейсе не было понятного объяснения и упреждающего уведомления;
+- в интерфейсе не было понятного объяснения и предупреждения;
 - очередь голосовых была пустой, входящее голосовое молча отклонялось;
 - production `voice.env` содержал operator-значения лимитов `18/1800/6480/25920`,
   превышавшие опубликованные лимиты Groq Free Plan.
 
-## 2. Причина №1 — истёкшая operator-attestation без предупреждения
+## 2. Причина №1 — внутренний календарный TTL operator-attestation
 
+В версии 2.4.5 RC (`37d8a86`, 2026-11-30) при первом появлении облачного Voice
+был введён **внутренний** семидневный срок для operator-attestation:
 `VoiceConfig.unavailable()` возвращал `FREE_TIER_AND_ZDR_CHECK_REQUIRED`, если
 `VOICE_FREE_TIER_VERIFIED_AT` был старше 7 суток или `VOICE_ZDR_VERIFIED != 1`.
-Attestation в production истекла `2026-12-01T03:32:12Z`, поэтому каждый вызов
-провайдера блокировался до сети. Уведомления о приближении срока и об истечении
-не существовало: оператор узнавал о проблеме только по отсутствию транскрипций.
+Требования Groq обновлять подтверждение раз в 7 суток нет; это было внутренним
+консервативным решением, а не юридической обязанностью (см. аудит).
 
-**Исправление.** `voice_availability.py` вводит единый `VoiceAvailabilityManager`
-с явными состояниями `AVAILABLE`, `ATTESTATION_EXPIRING`, `ATTESTATION_EXPIRED`,
-`ATTESTATION_REQUIRED`, `PRIVACY_BLOCKED`, `AUTH_FAILED`, `MODEL_UNAVAILABLE`,
-`PROVIDER_UNAVAILABLE`, `RATE_LIMITED`, `QUOTA_EXHAUSTED`, `RECOVERING`,
-`WORKER_UNHEALTHY`, `DISABLED`. Уведомления 7д/3д/24ч/expired дедуплицируются per
-`verified_at` и rank в центральном Store; при позднем старте отправляется только
-самое срочное уведомление, без лавины. Уведомления получает только primary owner.
-Срок 7 суток и privacy-гейты не ослаблены; обход проверок запрещён.
+Attestation в production истекла `2026-12-01T03:32:12Z` и на 2026-12-16 имела
+возраст 15,76 суток, поэтому каждый вызов блокировался до сети. Уведомления о
+сроке не существовало: оператор узнавал о проблеме только по отсутствию
+транскрипций.
+
+**Исправление в 2.5.6.1 RC — событийная политика v2.** Календарный TTL удалён.
+Подтверждение владельца бессрочно по календарю и проверяется по существу:
+
+- `VOICE_ATTESTATION_POLICY=2` — версия политики; старые env без неё требуют
+  однократного подтверждения через `ops/voice_attestation.py confirm`;
+- `VOICE_ATTESTATION_SCOPE` — SHA-256-отпечаток `provider/model/language/
+  policy_version/Free caps`; изменение настроек или политики требует нового
+  подтверждения (`ATTESTATION_SCOPE_CHANGED` / `ATTESTATION_POLICY_REVIEW_REQUIRED`);
+- runtime сохраняет числовые заголовки Groq `x-ratelimit-limit-requests/
+  remaining/reset`; превышение наблюдаемого RPD-лимита над Free cap (100)
+  включает fail-closed latch `PROVIDER_CONDITIONS_REVIEW_REQUIRED` до нового
+  подтверждения владельцем;
+- TTL/expiry-уведомления 7д/3д/24ч удалены; уведомления только событийные
+  (policy/scope/provider review/ошибки ключа/модели/провайдера/восстановление),
+  дедуплицируются в центральном Store и идут только primary owner;
+- `ops/voice_attestation.py` пишет `VOICE_FREE_TIER_VERIFIED_AT`,
+  `VOICE_ZDR_VERIFIED`, `VOICE_ATTESTATION_POLICY`, `VOICE_ATTESTATION_SCOPE`
+  атомарно 0600, sidecar `voice-attestation.json`; ключ не печатается и не
+  изменяется; `--ttl-days` отклоняется как устаревший.
+
+Privacy-гейты и ZDR не ослаблены; обход проверок запрещён.
 
 ## 3. Причина №2 — скрытое отклонение без диагностики
 
@@ -62,8 +81,10 @@ Free caps без отключения голосовых и без автома�
 ответ (до 8 КБ, только `error.code/type/message`), применяет bounded retry с
 экспоненциальным backoff и jitter, `Retry-After` как нижнюю границу, а
 `VoiceCircuitBreaker` ограничивает лавину запросов при 5xx/timeout/network.
-`FreeTierQuotaManager` учитывает минутные, дневные и аудио-лимиты, минимальное
-биллинговое окно 10 секунд и персистентные счётчики в `voice-control.sqlite3`.
+Добавлен официальный `GET /openai/v1/models` (`list_models()`) для проверки
+доступности модели. `FreeTierQuotaManager` учитывает минутные, дневные и
+аудио-лимиты, минимальное биллинговое окно 10 секунд и персистентные счётчики
+в `voice-control.sqlite3`.
 
 ## 5. Причина №4 — гонка lease и незакоммиченная отмена задания
 
@@ -100,10 +121,9 @@ job/context без явного `commit`. Исправлено: `complete()` н�
 
 ## 7. Что не менялось
 
-- Срок operator-attestation остался 7 суток; `VOICE_ZDR_VERIFIED` и
-  `VOICE_FREE_TIER_VERIFIED_AT` обновляет только владелец через
-  `ops/voice_attestation.py` после фактической проверки консоли Groq.
-- Успешный ASR-запрос не считается доказательством ZDR или Free Plan.
+- `VOICE_ZDR_VERIFIED` и `VOICE_FREE_TIER_VERIFIED_AT` обновляет только
+  владелец через `ops/voice_attestation.py` после фактической проверки консоли
+  Groq; успешный ASR не считается доказательством ZDR или Free Plan.
 - Внешний LLM, платные сервисы, массовые объявления и
   `DEPLOYMENT_VERIFIED` не включались.
 - Пользовательские данные, задачи и чувствительность Reminders не менялись.

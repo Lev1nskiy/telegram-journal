@@ -7,23 +7,26 @@ baseline 2.5.6 RC (3c16574977740fe870be5c12ec802b8aec743c02).
 Ветка: opencode/2.5.6.1.
 
 - Голосовые сообщения снова распознаются: единый Voice Availability Manager
-  (oice_availability.py), понятные состояния и объяснения, штатная
-  operator-attestation (ops/voice_attestation.py), уведомления 7д/3д/24ч/
-  expired только primary owner, классификация ошибок Groq, bounded retry/backoff,
-  circuit breaker, квоты с эффективными Free limits 10/100/1800/7200 и
-  зажимом старых значений oice.env (18/1800/6480/25920). Privacy-гейты и
-  TTL 7 суток не ослаблены; успешный ASR не доказывает ZDR/Free Plan.
+  (voice_availability.py), понятные состояния и объяснения, штатная
+  operator-attestation (ops/voice_attestation.py), событийная политика v2
+  без календарного TTL (повторное подтверждение только при смене настроек/
+  политики или условий провайдера; docs/ATTESTATION_AUDIT_2561.md),
+  событийные уведомления только primary owner, классификация ошибок Groq,
+  bounded retry/backoff, circuit breaker, квоты с эффективными Free limits
+  10/100/1800/7200 и зажимом старых значений voice.env
+  (18/1800/6480/25920), ops/voice_real_qa.py. Privacy-гейты и ZDR не
+  ослаблены; успешный ASR не доказывает ZDR/Free Plan.
 - Деградация Voice больше не скрыта: /voice_status, subsystem_status.voice
   и degraded_subsystems в /runtime_status/Health; основные функции Journal
   (текст, архив, задачи, напоминания) продолжают работать.
 - Task Manager State Consistency: единый источник активных задач
-  (is_active_status()/ctive_tasks()) для /tasks, /reminders, массовых
+  (is_active_status()/active_tasks()) для /tasks, /reminders, массовых
   действий, помощника очистки, напоминаний, сводки и memory_pending;
   очищенные задачи больше не отображаются в массовых действиях; старые кнопки
   отвечают «Эта задача больше не активна.»; ops/migrate_2561.py исправляет
   уже затронутые аккаунты без повторной очистки и удаления задач.
-- 612 новых синтетических тестов (включая обязательные группы Voice Recovery и
-  TMSC-00..25); TMSC_00 воспроизводит production-дефект: FAIL на 3c16574,
+- 629 новых синтетических тестов (включая обязательные группы Voice Recovery
+  и TMSC-00..25); TMSC_00 воспроизводит production-дефект: FAIL на 3c16574,
   PASS после исправления.
 - Статусы: production остаётся на 2.5.6 RC (3c16574,
   INSTALLED_PENDING_LIVE_QA, installed.json baseline 2.5.5.2 RC не

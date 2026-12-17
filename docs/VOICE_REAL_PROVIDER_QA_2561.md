@@ -1,66 +1,74 @@
 # Реальная проверка Groq ASR — 2.5.6.1 RC
 
-Статус реального провайдера для 2.5.6.1 RC: **NOT_VERIFIED**.
+Статус реального провайдера для финального SHA 2.5.6.1 RC: **NOT_VERIFIED до
+выполнения owner-run deployment/QA**. Автоматические gates используют
+синтетические fixtures и mock-транспорт; реальные голосовые владельца и
+production-переписка не передаются.
 
-Реальный Groq ASR не входит в автоматические gates и не запускался в рамках
-подготовки hotfix 2.5.6.1. Все автоматические проверки 2.5.6.1 выполнены на
-синтетических fixtures и mock-транспорте; реальные голосовые владельца и
-production-переписка не передавались.
+## 1. Как выполняется реальная проверка в 2.5.6.1
 
-## 1. Историческая диагностика (не является QA 2.5.6.1)
+В состав hotfix входит `ops/voice_real_qa.py`, запускаемый в составе
+контролируемого deployment-скрипта после установки кода и штатного обновления
+operator-attestation (или вручную владельцем). Он:
 
-2026-12-16 на production 2.5.6 RC (`3c16574`) ранее был выполнен диагностический
-запрос с синтетическим файлом `nlp/voice/instruction.ogg`
-(SHA-256 `af7d8e9d…`, обезличенный синтетический fixture):
+1. читает `/etc/telegram-journal/voice.env` как root, проверяет права 0600 и
+   владельца root; ключ не печатает, не копирует и не передаёт в отчёт;
+2. проверяет доступность через `evaluate_voice_availability` (состояние
+   `AVAILABLE`, privacy-гейты и ZDR подтверждены);
+3. вызывает официальный `GET https://api.groq.com/openai/v1/models`
+   (`GroqASRProvider.list_models()`) и убеждается, что выбранная модель
+   (`whisper-large-v3-turbo`) активна и доступна ключу;
+4. отправляет ровно один синтетический OGG-fixture из репозитория
+   (`nlp/voice/instruction.ogg`), без реальных голосовых, без `prompt`, URL и
+   идентификаторов;
+5. проверяет `transcript_quality`, язык и наличие ожидаемого слова, а также
+   заголовки `x-ratelimit-limit-requests/remaining/reset`; если наблюдаемый
+   RPD-лимит выше Free cap (100), проверка завершается `FAILED` и требует
+   повторного подтверждения владельцем;
+6. записывает только обезличенные агрегаты: latency, quality, language,
+   length/hash префикса текста, observed rate limit, model availability.
+   Ключ, полный текст и пользовательские данные не сохраняются.
+
+Запуск вручную (после установки и `confirm`):
+
+```bash
+sudo /opt/journal-runtime-2.5.6.1/bin/python -I \
+  /opt/telegram-journal-releases/2.5.6.1/ops/voice_real_qa.py \
+  --stage /opt/telegram-journal-releases/2.5.6.1 \
+  --output /home/journaladmin/rc2561-voice-real-qa.json
+```
+
+Ожидаемый результат: `status=PASS`, `model_available=true`,
+`availability_state=AVAILABLE`, `quality=GOOD`/`ACCEPTABLE`, `accepted=true`,
+`observed_rate_limit.limit_requests <= 100`, `secret_printed=false`,
+`real_user_audio_sent=false`.
+
+## 2. Историческая диагностика (не является QA 2.5.6.1)
+
+2026-12-16 на production 2.5.6 RC (`3c16574`) ранее был выполнен
+диагностический запрос с синтетическим файлом `nlp/voice/instruction.ogg`
+(SHA-256 `af7d8e9d…`):
 
 - latency: 293.6 ms;
 - quality: `GOOD`;
 - language: `Russian`;
 - результат: синтетическая фраза распознана;
-- `FREE_TIER_AND_ZDR_CHECK_REQUIRED` на момент диагностики уже действовал, поэтому
-  запрос не подтверждал и не изменял operator-attestation.
+- при этом `production_availability` был
+  `FREE_TIER_AND_ZDR_CHECK_REQUIRED` (TTL истёк), то есть запрос выполнялся
+  диагностическим скриптом с отдельной свежей конфигурацией и не менял
+  operator-attestation.
 
 Этот результат полезен только как историческая диагностика сети/ключа на
 2.5.6 RC и **не доказывает** ZDR, Free Plan, отсутствие payment method или
-работоспособность установленного 2.5.6.1. Повторять его без разрешения
-владельца и без подтверждения условий Groq нельзя.
-
-## 2. Что нужно для реального QA 2.5.6.1
-
-Предусловия:
-
-- владелец подтвердил условия Groq по чек-листу
-  [VOICE_POLICY](VOICE_PROVIDER_POLICY_2561.md) и выполнил
-  `ops/voice_attestation.py confirm` на согласованном окружении;
-- есть отдельное разрешение владельца на установку конкретного SHA 2.5.6.1;
-- используется только синтетический OGG-fixture, без реальных голосовых
-  сообщений, имён и ID;
-- ключ `GROQ_API_KEY` остаётся в root-only `voice.env` (0600) и никогда не
-  печатается, не копируется в отчёт и не передаётся в чат.
-
-Шаги owner-запуска (после установки hotfix и attestation):
-
-1. Проверить `/voice_status`: состояние `AVAILABLE` (или
-   `ATTESTATION_EXPIRING` с оставшимся сроком > 0), отсутствие privacy-блоков.
-2. Отправить синтетическое голосовое сообщение в разрешённый тестовый диалог
-   или выполнить защищённый synthetic-скрипт из stage, использующий только
-   `nlp/voice/instruction.ogg`; убедиться, что создано задание из голосового с
-   тем же поведением, что для текста.
-3. Проверить `/runtime_status`: `subsystem_status.voice = HEALTHY`, очередь не
-   растёт, `last_success_at` обновлён, `last_error_code` пуст, circuit breaker
-   `CLOSED`.
-4. Проверить, что в `voice-control.sqlite3`/логах нет `file_id`, текста
-   транскрипции, ключа и сырых ответов провайдера.
-5. Зафиксировать только обезличенные агрегаты: время ответа, качество, факт
-   создания задачи, состояние доступности. Не сохранять сам текст и ключ.
+работоспособность финального 2.5.6.1 до выполнения owner-run QA.
 
 ## 3. Статусы
 
 | Проверка | Статус |
 |---|---|
-| Mock provider: 65 тестов (ошибки, retry, quality, breaker) | PASS (см. QA_2561) |
+| Mock provider: классификация ошибок, retry, quality, breaker, `list_models`, rate-limit headers | PASS (см. QA_2561) |
 | Синтетический OGG fixture в тестах | PASS |
-| Реальный Groq ASR на 2.5.6.1 после attestation | **NOT_VERIFIED** |
+| Реальный Groq ASR на 2.5.6.1 после attestation | **NOT_VERIFIED** до owner-run скрипта |
 | Реальный Telegram Live QA владельцем | **NOT_VERIFIED** |
 | ZDR / Free Plan / отсутствие payment method | Только подтверждение владельца через `ops/voice_attestation.py` |
 
