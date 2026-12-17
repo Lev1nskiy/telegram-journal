@@ -199,7 +199,7 @@ def main(argv=None):
         "```bash\nsudo /bin/bash /opt/telegram-journal-releases/2.5.6.2/ops/install_2562.sh rollback <RC2562_ROLLBACK_DIR>\n```\n\n"
         "После установки статус: `INSTALLED_PENDING_LIVE_QA`; `DEPLOYMENT_VERIFIED` не создаётся до Live QA и решения владельца.\n"
     )
-    (args.output / "INSTALL.md").write_text(install_note, encoding="utf-8")
+    (args.output / "INSTALL.md").write_bytes(install_note.encode("utf-8"))
     evidence["kit_files"]["INSTALL.md"] = sha256(install_note.encode("utf-8"))
     announcement = (root / "docs" / "SECURITY_PHASE2_USER_ANNOUNCEMENT.md").read_bytes()
     (args.output / "USER_ANNOUNCEMENT.md").write_bytes(announcement)
@@ -213,7 +213,7 @@ def main(argv=None):
         if path.is_file() and path.name != "SHA256SUMS":
             name = path.relative_to(args.output).as_posix()
             lines.append(f"{sha256(path.read_bytes())}  {name}\n")
-    (args.output / "SHA256SUMS").write_text("".join(lines), encoding="utf-8")
+    (args.output / "SHA256SUMS").write_bytes("".join(lines).encode("utf-8"))
     print(json.dumps({"output": str(args.output), "commit": commit, "source_sha256": source_hash,
                       "manifest_sha256": manifest_report["manifest_sha256"], "files": len(lines)}, ensure_ascii=False))
     return 0

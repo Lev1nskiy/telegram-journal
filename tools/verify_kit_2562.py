@@ -69,7 +69,7 @@ def verify_kit(kit: Path):
     if not (kit / "SHA256SUMS").is_file():
         raise Invalid("MISSING_KIT_SHA256SUMS")
     entries = parse_manifest((kit / "SHA256SUMS").read_bytes())
-    if not REQUIRED_FILES <= set(entries):
+    if not (REQUIRED_FILES - {"SHA256SUMS"}) <= set(entries):
         raise Invalid("INCOMPLETE_KIT_FILES")
     actual = set()
     for path in kit.rglob("*"):
@@ -142,9 +142,6 @@ def verify_kit(kit: Path):
         for name, expected in internal.items():
             if name not in files or sha256(files[name]) != expected:
                 raise Invalid("ARCHIVE_BLOB_MISMATCH:" + name)
-        for name in files:
-            if name in (".github/", ".gitattributes") or name.startswith(".github/"):
-                continue
         # Scan textual repository files for obvious secrets.
         for name, data in files.items():
             if name.endswith((".gz", ".ogg", ".png", ".jpg", ".pdf", ".zip")):
