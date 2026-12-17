@@ -136,12 +136,16 @@ class AutomaticVoiceTest(unittest.TestCase):
         self.f.voice_event(mid=6)
         self.assertIsNotNone(self.f.claim())
 
-    def test_provider_attestation_expiry_does_not_affect_text_memory(self):
-        self.f.voice.config=replace(vf.config(),verified_at=self.f.now-8*86400)
+    def test_provider_attestation_policy_review_does_not_affect_text_memory(self):
+        self.f.voice.config=replace(vf.config(),attestation_policy=1)
         self.f.voice_event()
         self.assertIsNone(self.f.claim())
         self.f.send('Не мог бы ты отправить договор?')
         self.assertEqual(len(self.f.tasks()),1)
+        # Event-driven policy v2: a long-lived owner confirmation is not expired by age.
+        self.f.voice.config=replace(vf.config(),verified_at=self.f.now-365*86400)
+        self.f.voice_event(mid=7)
+        self.assertIsNotNone(self.f.claim())
 
 
 class ProviderFailureMatrix(unittest.IsolatedAsyncioTestCase):
