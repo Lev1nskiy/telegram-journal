@@ -302,8 +302,12 @@ def main(argv=None):
     corpus = json.loads(corpus_path.read_text(encoding="utf-8"))
     counts = corpus.get("counts", {})
     model_dir = args.model_dir.resolve()
+    candidate_version=(args.candidate_root/"VERSION").read_text(encoding="utf-8").strip()
+    candidate_label=candidate_version.removesuffix(" RC")
+    if candidate_label in ("2.5.6.2","2.5.7") or not candidate_label:
+        raise ValueError("Кандидат должен отличаться от контрольных версий")
     report = {
-        "format": 1, "version": "2.5.7.1 RC", "synthetic_only": True,
+        "format": 1, "version": candidate_version, "synthetic_only": True,
         "corpus": str(corpus_path.name), "corpus_sha256": corpus_sha,
         "corpus_counts": counts, "variants": {}, "result": "NO_GO",
         "thresholds": {
@@ -326,7 +330,7 @@ def main(argv=None):
         candidate = run_variant(
             args.candidate_root.resolve(), corpus_path, model_dir, mode="hybrid",
             gate="on", corpus_sha=corpus_sha, counts=counts, timeout=args.timeout)
-        report["variants"]["2.5.7.1"] = candidate
+        report["variants"][candidate_label] = candidate
     if args.variant in ("ablation", "all"):
         for label, mode, gate in (
             ("lexical_only", "lexical", "off"),
@@ -337,7 +341,7 @@ def main(argv=None):
                 args.candidate_root.resolve(), corpus_path, model_dir, mode=mode,
                 gate=gate, corpus_sha=corpus_sha, counts=counts, timeout=args.timeout)
     # Determine quality gate. For A/B, require candidate PASS and recall drop <=2pp.
-    candidate_summary = report["variants"].get("2.5.7.1")
+    candidate_summary = report["variants"].get(candidate_label)
     if candidate_summary is None:
         report["result"] = "NO_GO"
     else:

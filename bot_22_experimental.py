@@ -233,9 +233,11 @@ class Store:
 
     def say(self, owner, body):
         from journal_icons import service_icon
-        # Even 1950 non-BMP characters fit Telegram's text limit in UTF-16.
-        for start in range(0, len(body), 1950):
-            chunk = body[start:start + 1950]
+        # Короткая справка должна занимать один экран и при открытии кнопкой.
+        # Оставляем запас для системных иконок. Длинные ответы режем безопасно для non-BMP.
+        size = len(body) if 1950 < len(body) <= 3900 and len(body.encode("utf-16-le")) <= 7800 else 1950
+        for start in range(0, len(body), size):
+            chunk = body[start:start + size]
             style={"_journal_icon":service_icon(chunk)} if start==0 else {}
             self.send("sendMessage", chat_id=owner, text=chunk if chunk.strip() else "·" + chunk,
                       link_preview_options={"is_disabled": True}, **style)

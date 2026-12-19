@@ -138,3 +138,40 @@ class Outbox(unittest.IsolatedAsyncioTestCase):
             await self.drain(11)
         self.assertEqual([method for _,method,_ in self.api.sent],
                          ["sendMessage","deleteMessage","editMessageText","deleteMessage","sendMessage","deleteMessage"])
+
+    async def test_real_routes(self):
+        original=self.api.call
+        async def receive(method,**params):
+            result=await original(method,**params)
+            if method in ("sendMessage","editMessageText"):
+                return dict(chat={"id":11},message_id=params.get('message_id',301))
+            return result
+        self.api.call=receive
+        async def enter(item):
+            self.ident+=1
+            if item.startswith('/'):
+                msg=dict(fixtures.direct(self.ident,11,item)['message'],message_id=self.ident)
+                self.submit(dict(update_id=self.ident,message=msg))
+            else:
+                self.submit(dict(update_id=self.ident,callback_query=query(item,mid=301,ident=str(self.ident))))
+            await self.processed()
+            await self.drain(11)
+            return await self.runtime.profile_work(11,lambda a:ui.current(a.store,11,99))
+        s=await enter('/start')
+        result=[]
+        for _,name in ui.ROOT:
+            data=next(x for x in s['buttons'] if x.endswith(':'+name))
+            s=await enter(data)
+            result.append((name,s['section'],s['revision'],s['message_id']))
+            self.assertEqual(s['section'],name)
+            self.assertEqual(s['message_id'],301)
+            home=next(x for x in s['buttons'] if x.startswith('jx:') and x.endswith(':start'))
+            s=await enter(home)
+            self.assertEqual(s['section'],'start')
+        verbs=[m for _,m,_ in self.api.sent]
+        counts={k:verbs.count(k) for k in set(verbs)}
+        self.assertEqual(len(result),10)
+        self.assertEqual(counts["sendMessage"],1)
+        self.assertEqual(counts["editMessageText"],20)
+        self.assertEqual(counts["answerCallbackQuery"],20)
+        self.assertEqual(counts["deleteMessage"],1)
