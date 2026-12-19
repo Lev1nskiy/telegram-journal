@@ -5,6 +5,8 @@ its existing workers. Ambiguous network outcomes never retry automatically.
 """
 from runtime_safety import admin_event
 import asyncio
+from copy import deepcopy
+from html import escape
 import os
 import re
 import secrets
@@ -14,6 +16,11 @@ from broadcast_audience import CATEGORIES, preferences, profile_facts, Broadcast
 
 TERMINAL = {'CANCELLED','COMPLETED','PARTIAL','FAILED','COMPLETED_WITH_ZERO_RECIPIENTS'}
 MAX_RECIPIENTS = 10000
+COLLAPSE_CHARS = 450
+COLLAPSE_LINES = 6
+TEASER_CHARS = 320
+TEASER_LINES = 4
+_FORMAT_ONLY_ENTITIES = {'bold', 'italic', 'underline', 'strikethrough', 'spoiler', 'code', 'pre', 'blockquote', 'expandable_blockquote'}
 
 
 def configured_admins(value=None):
@@ -108,6 +115,109 @@ def payload_from(message):
     return method,result
 
 
+def _url_rows(payload):
+    rows = ((payload or {}).get('reply_markup') or {}).get('inline_keyboard') or []
+    return [deepcopy(row) for row in rows
+            if not any(isinstance(btn, dict) and str(btn.get('callback_data', '')).startswith('jbp:') for btn in row)]
+
+
+def attach_post_views(ident, short_payload, full_payload, *, initial='short'):
+    """Создаёт короткий и полный варианты рассылки с кнопкой Подробнее/Свернуть."""
+    if full_payload is None:
+        return deepcopy(short_payload), None
+    url_rows = _url_rows(full_payload) or _url_rows(short_payload)
+    short_view = deepcopy(short_payload)
+    full_view = deepcopy(full_payload)
+    short_view['reply_markup'] = {'inline_keyboard': [[{'text': 'Подробнее', 'callback_data': f'jbp:{ident}:full'}]] + url_rows}
+    full_view['reply_markup'] = {'inline_keyboard': [[{'text': 'Свернуть', 'callback_data': f'jbp:{ident}:short'}]] + url_rows}
+    post_views = {'short': short_view, 'full': full_view}
+    return deepcopy(post_views[initial]), post_views
+
+
+def is_large_text_post(text):
+    if not isinstance(text, str) or not text:
+        return False
+    from journal_diff import units
+    non_empty_lines = sum(1 for line in text.splitlines() if line.strip())
+    return units(text) > COLLAPSE_CHARS or non_empty_lines > COLLAPSE_LINES
+
+
+def _slice_by_units(text, limit):
+    from journal_diff import units
+    pos = 0
+    end_idx = 0
+    for idx, ch in enumerate(text):
+        step = units(ch)
+        if pos + step > limit:
+            break
+        pos += step
+        end_idx = idx + 1
+    return text[:end_idx]
+
+
+def _trim_text_for_teaser(text):
+    from journal_diff import units
+    lines = text.splitlines(keepends=True)
+    pos = 0
+    non_empty = 0
+    cut_idx = 0
+    for line in lines:
+        stripped = line.strip()
+        next_non_empty = non_empty + (1 if stripped else 0)
+        if next_non_empty > TEASER_LINES:
+            break
+        line_units = units(line.rstrip('\r\n'))
+        if pos + line_units > TEASER_CHARS:
+            if non_empty == 0 or pos < 160:
+                part = _slice_by_units(line, TEASER_CHARS - pos)
+                ws = max(part.rfind(' '), part.rfind('\t'))
+                if ws >= len(part) // 2:
+                    part = part[:ws]
+                cut_idx += len(part)
+            break
+        cut_idx += len(line)
+        pos += units(line)
+        non_empty = next_non_empty
+    return text[:cut_idx].rstrip()
+
+
+def _slice_entities(entities, max_units):
+    sliced = []
+    for item in entities or []:
+        offset, length = item['offset'], item['length']
+        if offset >= max_units:
+            continue
+        if offset + length <= max_units:
+            sliced.append(dict(item))
+        elif item.get('type') in _FORMAT_ONLY_ENTITIES and max_units - offset > 0:
+            row = dict(item)
+            row['length'] = max_units - offset
+            sliced.append(row)
+    return sliced
+
+
+def collapse_manual_post(ident, payload):
+    text = payload.get('text') or ''
+    if not is_large_text_post(text):
+        return payload, None
+    from journal_diff import units
+    teaser = _trim_text_for_teaser(text)
+    if not teaser or units(text) - units(teaser) < 40:
+        return payload, None
+    footer = 'Нажмите «Подробнее», чтобы прочитать целиком.'
+    prefix = teaser + '…\n\n'
+    if payload.get('parse_mode') == 'HTML':
+        short_payload = {'text': prefix + '<i>' + footer + '</i>', 'parse_mode': 'HTML'}
+    else:
+        short_payload = {'text': prefix + footer}
+        entities = _slice_entities(payload.get('entities'), units(teaser)) if payload.get('entities') else []
+        if len(entities) < 100:
+            entities.append({'type': 'italic', 'offset': units(prefix), 'length': units(footer)})
+        if entities:
+            short_payload['entities'] = entities
+    return attach_post_views(ident, short_payload, payload, initial='short')
+
+
 class BroadcastManager:
     def __init__(self,runtime,admins=None):
         self.runtime=runtime;self.store=runtime.central;self.db=runtime.db
@@ -178,18 +288,35 @@ class BroadcastManager:
         campaign=self.get(owner,ident)
         if campaign['state']!='DRAFT':raise ValueError('Кампания уже подтверждена.')
         method,payload=payload_from(message)
+        if method=='sendMessage':
+            payload,post_views=collapse_manual_post(ident,payload)
+        else:
+            post_views=None
         campaign.update(method=method,payload=payload,revision=campaign['revision']+1)
+        if post_views:campaign['post_views']=post_views
+        else:campaign.pop('post_views',None)
         campaign.pop('previewed',None);self.save(campaign);return campaign
 
     def duplicate(self,owner,ident,revision):
         """Явный ручной повтор: отдельный черновик, без изменения журнала доставки."""
-        from copy import deepcopy
         source=self.get(owner,ident)
         if source['state'] not in TERMINAL or source['revision']!=revision or not source.get('payload'):
             raise ValueError('Кампания изменилась или ещё не завершена.')
         with self.db:
             duplicate=self.create(owner,source['category'],version=source.get('version'))
-            duplicate.update(method=source['method'],payload=deepcopy(source['payload']),manual_repeat_of=ident,
+            payload=deepcopy(source['payload'])
+            post_views=deepcopy(source.get('post_views'))
+            def _rewrite(view):
+                for row in ((view or {}).get('reply_markup') or {}).get('inline_keyboard') or []:
+                    for btn in row:
+                        cb=btn.get('callback_data','') if isinstance(btn,dict) else ''
+                        if cb.startswith(f'jbp:{ident}:'):
+                            btn['callback_data']=f"jbp:{duplicate['id']}:{cb.split(':',2)[2]}"
+            _rewrite(payload)
+            if post_views:
+                _rewrite(post_views.get('short'));_rewrite(post_views.get('full'))
+                duplicate['post_views']=post_views
+            duplicate.update(method=source['method'],payload=payload,manual_repeat_of=ident,
                              repeat_warning_acknowledged_by=owner,repeat_warning_at=time.time())
             self.save(duplicate)
             source.update(revision=revision+1)
@@ -202,8 +329,15 @@ class BroadcastManager:
         if not 1<=len(label)<=48 or parts.scheme not in ('https','http') or not parts.netloc or parts.username or len(url)>2048:
             raise ValueError('Нужны подпись до 48 символов и HTTP(S) URL.')
         keyboard=campaign['payload'].setdefault('reply_markup',{}).setdefault('inline_keyboard',[])
-        if len(keyboard)>=5:raise ValueError('До пяти URL-кнопок.')
-        keyboard.append([dict(text=label,url=url)])
+        url_count=sum(1 for r in keyboard if not any(isinstance(b,dict) and str(b.get('callback_data','')).startswith('jbp:') for b in r))
+        if url_count>=5:raise ValueError('До пяти URL-кнопок.')
+        btn=[dict(text=label,url=url)]
+        keyboard.append(btn)
+        if campaign.get('post_views'):
+            for name in ('short','full'):
+                view=campaign['post_views'].get(name)
+                if view is not None:
+                    view.setdefault('reply_markup',{}).setdefault('inline_keyboard',[]).append(deepcopy(btn))
         campaign['revision']+=1;campaign.pop('previewed',None);self.save(campaign)
 
     async def eligible(self,owner,category,refresh=False):
@@ -212,7 +346,7 @@ class BroadcastManager:
     async def recipients(self,category):
         return (await self.audience.snapshot(category,limit=MAX_RECIPIENTS))['recipients']
 
-    async def preview(self,owner,ident):
+    async def preview(self,owner,ident,*,message_id=None,preview_view=None,notice=None):
         campaign=self.get(owner,ident)
         if campaign['state']!='DRAFT' or not campaign.get('payload'):raise ValueError('Сначала добавь содержимое.')
         audience=await self.audience.snapshot(campaign['category'],limit=MAX_RECIPIENTS)
@@ -222,16 +356,92 @@ class BroadcastManager:
         import json
         campaign['audience_digest']=sha256(json.dumps(sorted(audience['addresses'].items())).encode()).hexdigest()
         campaign.update(previewed=campaign['revision'],recipient_count=audience['eligible'],audience_summary={k:v for k,v in audience.items() if k not in ('recipients','addresses')});self.save(campaign)
-        from copy import deepcopy
+        from broadcast_admin import EXCLUSION_LABELS, MODE_LABELS, _format_moscow, campaign_keyboard
+        views=campaign.get('post_views') or {}
+        if preview_view in ('short','full') and views.get(preview_view) is not None:
+            active_view=preview_view
+        elif views:
+            if views.get('full') is not None and campaign['payload'].get('text')==views['full'].get('text'):
+                active_view='full'
+            elif views.get('short') is not None:
+                active_view='short'
+            else:
+                active_view=None
+        else:
+            active_view=None
+        active_payload=deepcopy(views[active_view]) if active_view else deepcopy(campaign['payload'])
+        subtitle=CATEGORIES[campaign['category']]
+        if campaign.get('version'):
+            subtitle+=' · '+escape(str(campaign['version']))
+        if campaign.get('generated') and campaign.get('announcement_mode') in MODE_LABELS:
+            subtitle+=' · '+MODE_LABELS[campaign['announcement_mode']]
+        url_labels=[
+            str(b.get('text',''))
+            for row in ((campaign['payload'].get('reply_markup') or {}).get('inline_keyboard') or [])
+            for b in row
+            if isinstance(b,dict) and b.get('url')
+        ]
+        exclusions=[f"• {EXCLUSION_LABELS.get(k,escape(k))}: {v}" for k,v in audience['excluded'].items() if v]
+        def _control_blocks(include_post=False):
+            lines=[f"📢 <b>Предпросмотр</b> · <code>{ident}</code>",subtitle]
+            if campaign.get('due'):
+                lines.append('🕓 Запланировано: <b>'+_format_moscow(campaign['due'])+'</b>')
+            if include_post:
+                post_text=active_payload['text'] if active_payload.get('parse_mode')=='HTML' else escape(active_payload.get('text',''))
+                lines+=['',post_text]
+            aud_lines=[
+                '<blockquote><b>Аудитория</b>',
+                f"Получат сейчас: <b>{audience['eligible']}</b>",
+                f"Профилей: {audience['profiles']} · активных: {audience['active_profiles']}",
+            ]
+            if include_post and url_labels:
+                aud_lines.append('URL-кнопки: '+', '.join(escape(v) for v in url_labels))
+            aud_lines[-1]+='</blockquote>'
+            lines+=['','\n'.join(aud_lines)]
+            if exclusions:
+                lines+=['','<blockquote><b>Исключены</b>\n'+'\n'.join(exclusions)+'</blockquote>']
+            if notice:
+                lines+=['','⚠️ <i>'+escape(notice)+'</i>']
+            lines+=['','<i>Отправка начнётся только после нажатия «Подтвердить».</i>']
+            return '\n'.join(lines)
+        if type(message_id) is int:
+            if campaign['method']=='sendMessage' and not active_payload.get('entities'):
+                combined=_control_blocks(include_post=True)
+                from journal_diff import units
+                if units(re.sub(r'<[^>]+>','',combined))<=3950:
+                    await self.enqueue(owner,'editMessageText',{
+                        'message_id':message_id,
+                        'text':combined,
+                        'parse_mode':'HTML',
+                        'link_preview_options':{'is_disabled':True},
+                        'reply_markup':{'inline_keyboard':campaign_keyboard(self,campaign,owner,preview_view=active_view)},
+                        '_journal_icon':'broadcast',
+                    })
+                    return
+            preview=deepcopy(campaign['payload'])
+            if campaign['method']=='sendMessage' and not preview.get('entities'):
+                preview['_journal_icon']='update' if campaign['category'] in ('release','updates') else 'broadcast'
+            await self.enqueue(owner,campaign['method'],preview)
+            await self.enqueue(owner,'editMessageText',{
+                'message_id':message_id,
+                'text':_control_blocks(include_post=False),
+                'parse_mode':'HTML',
+                'link_preview_options':{'is_disabled':True},
+                'reply_markup':{'inline_keyboard':campaign_keyboard(self,campaign,owner)},
+                '_journal_icon':'broadcast',
+            })
+            return
         preview=deepcopy(campaign['payload'])
         if campaign['method']=='sendMessage' and not preview.get('entities'):
-            preview['_journal_icon']='update' if campaign['category']=='release' else 'broadcast'
+            preview['_journal_icon']='update' if campaign['category'] in ('release','updates') else 'broadcast'
         await self.enqueue(owner,campaign['method'],preview)
-        reasons={'PROFILE_INCOMPLETE':'Неполные профили','NO_ACTIVE_CONNECTION':'Без активного подключения','NOTIFICATION_DISABLED':'Отключили категорию','BOT_BLOCKED':'Заблокировали бота','PRIVATE_CHAT_UNAVAILABLE':'Личный чат недоступен','PLATFORM_RESTRICTED':'Ограничены платформой','DELIVERY_UNKNOWN':'Нужна проверка доставки'}
-        exclusions='\n'.join(f'{reasons[k]}: {v}' for k,v in audience['excluded'].items() if v)
-        from broadcast_admin import campaign_keyboard
-        await self.say(owner,f"📢 Предпросмотр · {ident}\nКатегория: {CATEGORIES[campaign['category']]}\n👥 Профилей: {audience['profiles']}\n✅ С активным подключением: {audience['active_profiles']}\n{exclusions}\n📨 Получат сейчас: {audience['eligible']}\nОтправка только после подтверждения.",
-            campaign_keyboard(self,campaign,owner))
+        await self.enqueue(owner,'sendMessage',{
+            'text':_control_blocks(include_post=False),
+            'parse_mode':'HTML',
+            'link_preview_options':{'is_disabled':True},
+            'reply_markup':{'inline_keyboard':campaign_keyboard(self,campaign,owner)},
+            '_journal_icon':'broadcast',
+        })
 
     async def confirm(self,owner,ident,revision):
         campaign=self.get(owner,ident)
@@ -333,6 +543,45 @@ class BroadcastManager:
     def button(label,campaign,action):
         return {'text':label,'callback_data':f"jb:{campaign['id']}:{campaign['revision']}:{action}"}
 
+    async def _handle_post_toggle(self,owner,query,data):
+        match=re.fullmatch(r'jbp:([0-9a-f]{12}):(full|short)',data)
+        msg_id=(query.get('message') or {}).get('message_id')
+        target=None;campaign=None
+        if match and owner is not None and type(msg_id) is int:
+            ident,view=match.groups()
+            row=self.db.execute('SELECT data FROM jb_campaigns WHERE id=?',(ident,)).fetchone()
+            if row:
+                campaign=self.store.unpack(row[0])
+                allowed=(owner in self.admins
+                         or self.db.execute('SELECT 1 FROM jb_deliveries WHERE campaign=? AND recipient=?',(ident,owner)).fetchone() is not None)
+                if allowed:
+                    target=(campaign.get('post_views') or {}).get(view)
+        note=None
+        if target and campaign:
+            params=dict(target,chat_id=owner,message_id=msg_id)
+            params.pop('_journal_icon',None)
+            icons=getattr(self.runtime,'icons',None)
+            try:
+                if icons and icons.available and not params.get('entities'):
+                    async def valid():
+                        return bool(self.db.execute('SELECT 1 FROM jb_campaigns WHERE id=?',(ident,)).fetchone())
+                    await icons.send(self.runtime.api.call,self.runtime.bot.ApiError,'editMessageText',params,None,valid,
+                                     semantic='update' if campaign.get('category') in ('release','updates') else 'broadcast')
+                else:
+                    await self.runtime.api.call('editMessageText',**params)
+            except self.runtime.bot.ApiError as error:
+                if error.code==401:raise
+                if error.code!=400:self.runtime.metrics.count('broadcast_toggle_failed')
+        else:
+            note='Публикация недоступна.'
+        if isinstance(query.get('id'),str):
+            try:
+                await self.runtime.api.call('answerCallbackQuery',callback_query_id=query['id'],**({'text':note} if note else {}))
+            except self.runtime.bot.ApiError as error:
+                if error.code==401:raise
+                self.runtime.metrics.count('callback_expired')
+        return True
+
     async def handle(self,update):
         from broadcast_admin import handle as handle_panel
         if not isinstance(update,dict):return False
@@ -343,6 +592,8 @@ class BroadcastManager:
         owner=Accounts.private_sender(message) if message else Accounts.callback_sender(query,self.runtime.bot_id)
         text=message.get('text') if isinstance(message.get('text'),str) else ''
         data=query.get('data') if isinstance(query.get('data'),str) else ''
+        if query and data.startswith('jbp:'):
+            return await self._handle_post_toggle(owner,query,data)
         command=text.split(maxsplit=1)[0] if text else ''
         commands={'/broadcast','/announce_update','/broadcast_stats','/broadcast_schedule','/broadcast_cancel','/broadcast_button','/broadcast_preview'}
         pending=self.store.get('broadcast_input',owner) if owner in self.admins else None
@@ -374,9 +625,17 @@ class BroadcastManager:
                 await self.say(owner,f"Черновик {campaign['id']} · {CATEGORIES[category]}\nОтправь текст, фото, видео или документ. Затем будет предпросмотр и подтверждение.\n/cancel — выйти из ввода.")
             elif pending and not command.startswith('/broadcast'):
                 with self.db:self.store.forget('broadcast_input',owner)
-                if text=='/cancel':self.cancel(owner,pending);await self.say(owner,'Черновик отменён.')
+                ident=pending['id'] if isinstance(pending,dict) else pending
+                msg_id=pending.get('message_id') if isinstance(pending,dict) else None
+                if text=='/cancel':
+                    self.cancel(owner,ident)
+                    if type(msg_id) is int:
+                        from broadcast_admin import home
+                        await home(self,owner,message_id=msg_id)
+                    else:
+                        await self.say(owner,'Черновик отменён.')
                 elif text.startswith('/'):return False
-                else:self.content(owner,pending,message);await self.preview(owner,pending)
+                else:self.content(owner,ident,message);await self.preview(owner,ident,message_id=msg_id)
             elif command=='/broadcast_cancel':self.cancel(owner,text.split()[1]);await self.say(owner,'Кампания отменена.')
             elif command=='/broadcast_preview':await self.preview(owner,text.split()[1])
             elif command=='/broadcast_stats':
@@ -457,7 +716,7 @@ class BroadcastManager:
                         row=self.db.execute('SELECT state FROM jb_campaigns WHERE id=?',(ident,)).fetchone()
                         return bool(row and row[0]=='RUNNING' and fresh['eligible'] and fresh['private_chat_id']==facts['private_chat_id'])
                     await icons.send(self.runtime.api.call,self.runtime.bot.ApiError,campaign['method'],params,None,valid,
-                                     semantic='update' if campaign['category']=='release' else 'broadcast')
+                                     semantic='update' if campaign['category'] in ('release','updates') else 'broadcast')
                 else:
                     await self.runtime.api.call(campaign['method'],**params)
                 status='API_ACCEPTED'

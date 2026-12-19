@@ -3,7 +3,8 @@ import secrets
 import time
 
 from deployment_events import VerifiedDeployment
-from release_announcements import generate, version_key
+from journal_broadcast import attach_post_views
+from release_announcements import build_announcement_views, version_key
 
 
 def initialize(manager):
@@ -42,12 +43,18 @@ async def ingest(manager, verified):
             raise ValueError("Достигнут бюджет истории кампаний")
         ident = secrets.token_hex(6)
         mode = settings(manager)["announcement_mode"]
+        short_payload, full_payload = build_announcement_views(
+            event["release_notes"], mode, verified=True, release_commit=event["release_commit"]
+        )
+        initial = "full" if mode == "detailed" and full_payload is not None else "short"
+        payload, post_views = attach_post_views(ident, short_payload, full_payload, initial=initial)
         campaign = {"id": ident, "owner": 0, "category": "updates", "state": "PREPARING", "due": 0,
                     "revision": 0, "created": time.time(), "version": event["release_version"],
-                    "method": "sendMessage", "payload": generate(event["release_notes"], mode, verified=True,
-                                                                  release_commit=event["release_commit"]),
+                    "method": "sendMessage", "payload": payload,
                     "automatic": True, "release_key": key, "deployment_id": event_id,
                     "release_commit": event["release_commit"], "announcement_mode": mode, "prepare_attempts": 0}
+        if post_views:
+            campaign["post_views"] = post_views
         with manager.db:
             # Создание кампании и уникального release key — одна транзакция.
             manager.db.execute("INSERT INTO jb_campaigns VALUES (?,?,?,?,?,?)",
@@ -115,7 +122,7 @@ async def tick(manager):
 
 
 async def report(manager, ident):
-    from broadcast_admin import campaign_button, STATE_LABELS
+    from broadcast_admin import EXCLUSION_LABELS, STATE_LABELS, campaign_button
     from html import escape
     if manager.db.execute("SELECT 1 FROM jb_deliveries WHERE campaign=? AND status='SENDING'", (ident,)).fetchone():
         with manager.db:
@@ -133,16 +140,26 @@ async def report(manager, ident):
         campaign = manager.get(owner, ident)
         stats = manager.stats(owner, ident)
         counts = stats["counts"]
-        lines = ["✅ <b>Telegram Journal " + escape(campaign["version"]) + "</b>", "Установка подтверждена.",
-                 "<b>Рассылка: " + escape(STATE_LABELS.get(campaign["state"], campaign["state"])) + "</b>",
-                 f"👥 Получателей: {stats['total']}", f"📨 Принято Telegram API: {counts.get('API_ACCEPTED', 0)}",
-                 f"⚠️ Ошибок: {counts.get('FAILED', 0)} · неопределённых: {counts.get('UNKNOWN_DELIVERY', 0)}",
-                 f"⏱ {stats['seconds']:.0f} с · Кампания: {ident}"]
+        blocks = [
+            f"✅ <b>Telegram Journal</b> · <code>{escape(campaign['version'])}</code>",
+            "<i>Установка подтверждена</i>",
+            "",
+            "\n".join([
+                f"<blockquote><b>Рассылка · {escape(STATE_LABELS.get(campaign['state'], campaign['state']))}</b>",
+                f"Получателей: <b>{stats['total']}</b> · принято API: <b>{counts.get('API_ACCEPTED', 0)}</b>",
+                f"Ошибок: {counts.get('FAILED', 0)} · неопределённых: {counts.get('UNKNOWN_DELIVERY', 0)}",
+                f"Время: {stats['seconds']:.0f} с · ID: <code>{ident}</code></blockquote>",
+            ]),
+        ]
         if campaign["state"] == "COMPLETED_WITH_ZERO_RECIPIENTS":
-            lines.append("Подходящих получателей нет; массовая доставка не выполнялась.")
-            lines += [escape(k) + ": " + str(v) for k, v in stats["audience"].get("excluded", {}).items() if v]
-        payload = {"text": "\n".join(lines), "parse_mode": "HTML", "reply_markup": {"inline_keyboard":
-                   [[campaign_button(owner, "Подробнее", campaign, "status")]]}}
+            zero_lines = ["Подходящих получателей нет; массовая доставка не выполнялась."]
+            zero_lines += [f"• {EXCLUSION_LABELS.get(k, escape(k))}: {v}"
+                           for k, v in stats["audience"].get("excluded", {}).items() if v]
+            blocks += ["", "<blockquote>" + "\n".join(zero_lines) + "</blockquote>"]
+        payload = {"text": "\n".join(blocks), "parse_mode": "HTML",
+                   "link_preview_options": {"is_disabled": True},
+                   "reply_markup": {"inline_keyboard":
+                   [[campaign_button(owner, "📊 Подробнее", campaign, "status")]]}}
         def enqueue_once(account):
             store = account.store
             with store.db:

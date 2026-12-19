@@ -132,6 +132,244 @@ class BroadcastAdminTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(manager.stats(99, original["id"])["counts"], {"API_ACCEPTED": 1})
         self.assertEqual(manager.stats(99, ident)["total"], 0)
 
+    async def test_announcement_starts_short_and_recipient_expands_and_collapses(self):
+        manager, _, calls, _ = self.fixture(1)
+        from release_announcements import load_notes
+        await manager.handle(self.private(99, "/announce_update " + load_notes()["version"].removesuffix(" RC")))
+        ident = manager.db.execute("SELECT id FROM jb_campaigns").fetchone()[0]
+        campaign = manager.get(99, ident)
+        self.assertIn("Подробнее", campaign["payload"]["text"])
+        self.assertEqual(campaign["payload"]["reply_markup"]["inline_keyboard"][0][0]["callback_data"], f"jbp:{ident}:full")
+
+        await manager.confirm(99, ident, campaign["revision"])
+        calls.clear()
+        await manager.step()
+        sent = [c for c in calls if c[0] == "sendMessage"]
+        self.assertEqual(len(sent), 1)
+        self.assertIn("Подробнее", sent[0][1]["reply_markup"]["inline_keyboard"][0][0]["text"])
+
+        # Recipient (user 1, non-admin) expands in place, then collapses back.
+        calls.clear()
+        expand_cb = {"callback_query": {"id": "q1", "from": {"id": 1}, "data": f"jbp:{ident}:full",
+                                        "message": {"message_id": 77, "chat": {"id": 1, "type": "private"}, "from": {"id": 123, "is_bot": True}}}}
+        self.assertTrue(await manager.handle(expand_cb))
+        edits = [c for c in calls if c[0] == "editMessageText"]
+        self.assertEqual(len(edits), 1)
+        self.assertEqual(edits[0][1]["message_id"], 77)
+        self.assertIn("Известные ограничения", edits[0][1]["text"])
+        self.assertEqual(edits[0][1]["reply_markup"]["inline_keyboard"][0][0]["text"], "Свернуть")
+        self.assertEqual(edits[0][1]["reply_markup"]["inline_keyboard"][0][0]["callback_data"], f"jbp:{ident}:short")
+
+        calls.clear()
+        collapse_cb = {"callback_query": {"id": "q2", "from": {"id": 1}, "data": f"jbp:{ident}:short",
+                                          "message": {"message_id": 77, "chat": {"id": 1, "type": "private"}, "from": {"id": 123, "is_bot": True}}}}
+        self.assertTrue(await manager.handle(collapse_cb))
+        edits = [c for c in calls if c[0] == "editMessageText"]
+        self.assertEqual(len(edits), 1)
+        self.assertIn("Подробнее", edits[0][1]["text"])
+        self.assertEqual(edits[0][1]["reply_markup"]["inline_keyboard"][0][0]["text"], "Подробнее")
+
+        # Unrelated user 999 cannot expand or edit anything.
+        calls.clear()
+        stranger_cb = {"callback_query": {"id": "q3", "from": {"id": 999}, "data": f"jbp:{ident}:full",
+                                          "message": {"message_id": 77, "chat": {"id": 999, "type": "private"}, "from": {"id": 123, "is_bot": True}}}}
+        self.assertTrue(await manager.handle(stranger_cb))
+        self.assertFalse(any(c[0] == "editMessageText" for c in calls))
+
+    async def test_large_manual_post_collapses_preserves_entities_and_custom_buttons(self):
+        manager, _, calls, _ = self.fixture(1)
+        lead = "Обновление готово!\n\n"
+        body = "\n".join(f"Пункт {i}: подробное описание улучшения работы архива и уведомлений." for i in range(1, 10))
+        tail = "\nПодробнее на сайте"
+        full_text = lead + body + tail
+        entities = [
+            {"type": "bold", "offset": 0, "length": 18},
+            {"type": "text_link", "offset": len(lead + body) + 1, "length": len("Подробнее на сайте"), "url": "https://example.org/notes"},
+        ]
+        campaign = manager.create(99, "updates")
+        ident = campaign["id"]
+        manager.content(99, ident, {"text": full_text, "entities": entities})
+        manager.add_button(99, ident, "Открыть сайт", "https://example.org/notes")
+        stored = manager.get(99, ident)
+        self.assertIn("post_views", stored)
+        self.assertLess(len(stored["payload"]["text"]), len(full_text))
+        self.assertIn("Нажмите «Подробнее», чтобы прочитать целиком.", stored["payload"]["text"])
+        self.assertEqual(stored["payload"]["entities"][0], {"type": "bold", "offset": 0, "length": 18})
+        self.assertEqual(stored["payload"]["entities"][1]["type"], "italic")
+        rows = stored["payload"]["reply_markup"]["inline_keyboard"]
+        self.assertEqual([r[0]["text"] for r in rows], ["Подробнее", "Открыть сайт"])
+
+        # Admin can expand in preview and recipient after send; duplicate rewrites jbp:<new_id>:.
+        await manager.preview(99, ident)
+        current = manager.get(99, ident)
+        await manager.confirm(99, ident, current["revision"])
+        await manager.step()
+        calls.clear()
+        self.assertTrue(await manager.handle({
+            "callback_query": {"id": "q4", "from": {"id": 1}, "data": f"jbp:{ident}:full",
+                               "message": {"message_id": 88, "chat": {"id": 1, "type": "private"}, "from": {"id": 123, "is_bot": True}}}
+        }))
+        edit = [c[1] for c in calls if c[0] == "editMessageText"][0]
+        self.assertEqual(edit["text"], full_text)
+        self.assertEqual(edit["entities"], entities)
+        self.assertEqual([r[0]["text"] for r in edit["reply_markup"]["inline_keyboard"]], ["Свернуть", "Открыть сайт"])
+
+        done = manager.get(99, ident)
+        dup = manager.duplicate(99, ident, done["revision"])
+        self.assertEqual(dup["payload"]["reply_markup"]["inline_keyboard"][0][0]["callback_data"], f"jbp:{dup['id']}:full")
+        self.assertEqual(dup["post_views"]["full"]["reply_markup"]["inline_keyboard"][0][0]["callback_data"], f"jbp:{dup['id']}:short")
+
+        # Short manual post stays untouched without Подробнее button.
+        short_camp = manager.create(99, "news")
+        manager.content(99, short_camp["id"], {"text": "Короткая заметка без сворачивания."})
+        short_stored = manager.get(99, short_camp["id"])
+        self.assertNotIn("post_views", short_stored)
+        self.assertNotIn("reply_markup", short_stored["payload"])
+
+    async def test_preview_and_menu_cards_are_polished_and_edit_in_place(self):
+        manager, _, calls, _ = self.fixture(1)
+        from release_announcements import load_notes
+        await manager.handle(self.private(99, "/broadcast"))
+        home_payload = calls[-1][1]
+        self.assertEqual(home_payload.get("parse_mode"), "HTML")
+        self.assertIn("<blockquote><b>Сводка</b>", home_payload["text"])
+        self.assertEqual(len(home_payload["reply_markup"]["inline_keyboard"]), 4)
+
+        calls.clear()
+        await manager.handle(self.private(99, "/announce_update " + load_notes()["version"].removesuffix(" RC")))
+        preview_card = [p for m, p in calls if m == "preview:sendMessage" and "Предпросмотр" in p.get("text", "")][-1]
+        self.assertEqual(preview_card.get("parse_mode"), "HTML")
+        self.assertIn("<blockquote><b>Аудитория</b>", preview_card["text"])
+        self.assertNotIn("\n\n\n", preview_card["text"])
+        mode_row = preview_card["reply_markup"]["inline_keyboard"][0]
+        self.assertEqual([b["text"] for b in mode_row], ["○ Кратко", "✓ Стандарт", "○ Подробно"])
+
+        def cb_with_mid(data, mid=55):
+            return {"callback_query": {"id": "cb-" + data, "from": {"id": 99}, "data": data,
+                                       "message": {"message_id": mid, "chat": {"id": 99, "type": "private"}, "from": {"id": 123, "is_bot": True}}}}
+
+        def preview_calls():
+            return [(m, p) for m, p in calls if m.startswith("preview:")]
+
+        calls.clear()
+        await manager.handle(cb_with_mid("jbm:99:settings:0", 55))
+        method, payload = preview_calls()[-1]
+        self.assertEqual(method, "preview:editMessageText")
+        self.assertEqual(payload["message_id"], 55)
+        self.assertIn("✓ Стандарт", [b["text"] for b in payload["reply_markup"]["inline_keyboard"][1]])
+
+        calls.clear()
+        await manager.handle(cb_with_mid("jbm:99:modecompact:0", 55))
+        method, payload = preview_calls()[-1]
+        self.assertEqual(method, "preview:editMessageText")
+        self.assertEqual(payload["message_id"], 55)
+        self.assertIn("✓ Кратко", [b["text"] for b in payload["reply_markup"]["inline_keyboard"][1]])
+
+        calls.clear()
+        await manager.handle(cb_with_mid("jbm:99:home:0", 55))
+        method, payload = preview_calls()[-1]
+        self.assertEqual(method, "preview:editMessageText")
+        self.assertEqual(payload["message_id"], 55)
+        self.assertIn("<blockquote><b>Сводка</b>", payload["text"])
+
+        # Fallback without message_id still sends a fresh message cleanly.
+        calls.clear()
+        await manager.handle(self.callback(99, "jbm:99:home:0"))
+        method, payload = preview_calls()[-1]
+        self.assertEqual(method, "preview:sendMessage")
+        self.assertNotIn("message_id", payload)
+
+    async def test_single_message_flow_for_update_modes_expand_prompts_and_back(self):
+        manager, _, calls, _ = self.fixture(1)
+        await manager.handle(self.private(99, "/broadcast"))
+        self.assertEqual(calls[-1][0], "preview:sendMessage")
+
+        def cb(data, mid=55):
+            return {"callback_query": {"id": "cb-" + data, "from": {"id": 99}, "data": data,
+                                       "message": {"message_id": mid, "chat": {"id": 99, "type": "private"}, "from": {"id": 123, "is_bot": True}}}}
+
+        def preview_calls():
+            return [(m, p) for m, p in calls if m.startswith("preview:")]
+
+        # 1. Click "🚀 Обновление" -> edits message 55 into combined preview + controls (no extra messages).
+        calls.clear()
+        await manager.handle(cb("jbm:99:update:0", 55))
+        pcalls = preview_calls()
+        self.assertEqual(len(pcalls), 1)
+        self.assertEqual(pcalls[0][0], "preview:editMessageText")
+        self.assertEqual(pcalls[0][1]["message_id"], 55)
+        self.assertIn("Предпросмотр", pcalls[0][1]["text"])
+        self.assertIn("Что нового", pcalls[0][1]["text"])
+        labels = [b["text"] for row in pcalls[0][1]["reply_markup"]["inline_keyboard"] for b in row]
+        self.assertIn("↓ Подробнее", labels)
+        self.assertIn("‹ Назад", labels)
+        ident = manager.db.execute("SELECT id FROM jb_campaigns").fetchone()[0]
+        rev = manager.get(99, ident)["revision"]
+
+        # 2. Expand post preview inside the same message.
+        calls.clear()
+        await manager.handle(cb(f"jbc:99:{ident}:{rev}:expand", 55))
+        pcalls = preview_calls()
+        self.assertEqual(len(pcalls), 1)
+        self.assertEqual(pcalls[0][0], "preview:editMessageText")
+        self.assertIn("Известные ограничения", pcalls[0][1]["text"])
+        labels = [b["text"] for row in pcalls[0][1]["reply_markup"]["inline_keyboard"] for b in row]
+        self.assertIn("↑ Свернуть", labels)
+
+        # 3. Collapse back inside the same message.
+        calls.clear()
+        await manager.handle(cb(f"jbc:99:{ident}:{rev}:collapse", 55))
+        pcalls = preview_calls()
+        self.assertEqual(len(pcalls), 1)
+        self.assertEqual(pcalls[0][0], "preview:editMessageText")
+        labels = [b["text"] for row in pcalls[0][1]["reply_markup"]["inline_keyboard"] for b in row]
+        self.assertIn("↓ Подробнее", labels)
+
+        # 4. Switch announcement mode -> edits the same message, zero new messages.
+        calls.clear()
+        await manager.handle(cb(f"jbc:99:{ident}:{rev}:compact", 55))
+        pcalls = preview_calls()
+        self.assertEqual(len(pcalls), 1)
+        self.assertEqual(pcalls[0][0], "preview:editMessageText")
+        labels = [b["text"] for row in pcalls[0][1]["reply_markup"]["inline_keyboard"] for b in row]
+        self.assertIn("✓ Кратко", labels)
+        rev = manager.get(99, ident)["revision"]
+
+        # 5. Open schedule prompt -> edits the same message with "‹ Назад" button.
+        calls.clear()
+        await manager.handle(cb(f"jbc:99:{ident}:{rev}:schedule", 55))
+        pcalls = preview_calls()
+        self.assertEqual(len(pcalls), 1)
+        self.assertEqual(pcalls[0][0], "preview:editMessageText")
+        self.assertEqual(pcalls[0][1]["reply_markup"]["inline_keyboard"],
+                         [[{"text": "‹ Назад", "callback_data": f"jbc:99:{ident}:{rev}:back"}]])
+        self.assertIsNotNone(manager.store.get("jb_admin_input", 99))
+
+        # 6. Click "‹ Назад" -> clears pending input and restores preview in the same message.
+        calls.clear()
+        await manager.handle(cb(f"jbc:99:{ident}:{rev}:back", 55))
+        pcalls = preview_calls()
+        self.assertEqual(len(pcalls), 1)
+        self.assertEqual(pcalls[0][0], "preview:editMessageText")
+        self.assertIn("Предпросмотр", pcalls[0][1]["text"])
+        self.assertIsNone(manager.store.get("jb_admin_input", 99))
+
+        # 7. Back to home -> edits the same message.
+        calls.clear()
+        await manager.handle(cb("jbm:99:home:0", 55))
+        self.assertEqual(preview_calls()[0][0], "preview:editMessageText")
+        self.assertIn("<blockquote><b>Сводка</b>", preview_calls()[0][1]["text"])
+
+        # 8. Create -> choose category -> Back to create clears input and cancels empty draft.
+        calls.clear()
+        await manager.handle(cb("jbm:99:create:0", 55))
+        await manager.handle(cb("jbm:99:newnews:0", 55))
+        news_id = manager.store.get("broadcast_input", 99)["id"]
+        await manager.handle(cb("jbm:99:create:0", 55))
+        self.assertTrue(all(m == "preview:editMessageText" and p["message_id"] == 55 for m, p in preview_calls()))
+        self.assertIsNone(manager.store.get("broadcast_input", 99))
+        self.assertEqual(manager.get(99, news_id)["state"], "CANCELLED")
+
 
 if __name__ == "__main__":
     unittest.main()

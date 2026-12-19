@@ -5,7 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from release_announcements import generate, load_notes, validate_notes
+from release_announcements import build_announcement_views, generate, load_notes, validate_notes
 
 
 class AnnouncementTest(unittest.TestCase):
@@ -52,6 +52,34 @@ class AnnouncementTest(unittest.TestCase):
             path.write_bytes(raw + b" ")
             with self.assertRaises(ValueError):
                 load_notes(path, expected_digest=digest)
+
+    def test_build_announcement_views_short_teaser_and_full_details(self):
+        short_payload, full_payload = build_announcement_views(self.notes, "standard")
+        self.assertIsNotNone(full_payload)
+        self.assertLess(len(short_payload["text"]), len(full_payload["text"]))
+        self.assertIn(self.notes["title"], short_payload["text"])
+        from datetime import datetime
+        expected_date = datetime.strptime(self.notes["date"], "%Y-%m-%d").strftime("%d.%m.%Y")
+        self.assertIn(expected_date, short_payload["text"])
+        self.assertIn("Что нового", short_payload["text"])
+        self.assertIn("<blockquote>", short_payload["text"])
+        first_feature = self.notes["features"][0]
+        if ": " in first_feature:
+            prefix = first_feature.split(": ", 1)[0]
+            self.assertIn(f"<b>{prefix}</b> —", short_payload["text"])
+        self.assertIn("Ещё ", short_payload["text"])
+        self.assertIn("Подробнее", short_payload["text"])
+        self.assertNotIn("успешно установлено", short_payload["text"])
+        self.assertNotIn("успешно установлено", full_payload["text"])
+        self.assertIn("<blockquote>", full_payload["text"])
+        self.assertIn("<blockquote expandable>", full_payload["text"])
+        self.assertIn("Что нужно сделать", full_payload["text"])
+
+        verified_short, verified_full = build_announcement_views(
+            self.notes, "standard", verified=True, release_commit="b" * 40
+        )
+        self.assertIn("успешно установлено", verified_short["text"])
+        self.assertIn("успешно установлено", verified_full["text"])
 
 
 if __name__ == "__main__":
