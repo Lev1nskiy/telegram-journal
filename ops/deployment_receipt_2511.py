@@ -29,11 +29,12 @@ from release_announcements import load_notes, version_key
 SUPPORTED_VERSIONS = (
     "2.5.2 RC", "2.5.3 RC", "2.5.4 RC", "2.5.5 RC", "2.5.5.1 RC",
     "2.5.5.2 RC", "2.5.6 RC", "2.5.6.1 RC", "2.5.6.2 RC", "2.5.7 RC", "2.5.7.1 RC",
+    "2.5.7.3-journal",
 )
 
 
 def release_runtime(version):
-    return f"/opt/journal-runtime-{version.removesuffix(' RC')}/bin/python"
+    return f"/opt/journal-runtime-{version.removesuffix(' RC').removesuffix('-journal')}/bin/python"
 
 
 def process_arguments(pid):

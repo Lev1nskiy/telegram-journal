@@ -97,6 +97,7 @@ BUTTON_ACTIONS = {
     "broadcast.schedule": "calendar", "broadcast.button": "source",
     "broadcast.resend": "refresh", "broadcast.duplicate": "update",
     "broadcast.compact": "tasks", "broadcast.standard": "tasks", "broadcast.detailed": "tasks",
+    "broadcast.expand": "expand", "broadcast.collapse": "collapse", "broadcast.back": "back",
     "menu.home": "home", "menu.create": "update", "menu.update": "update",
     "menu.active": "forward", "menu.scheduled": "calendar", "menu.history": "history",
     "menu.stats": "statistics", "menu.audience": "contacts", "menu.settings": "settings",
@@ -233,6 +234,12 @@ def callback_action(data):
                         "stats", "audience", "settings", "refresh"):
                 return "menu." + page
             return ""
+    if parts[0] == "jbp" and len(parts) == 3 and re.fullmatch("[0-9a-f]{12}", parts[1]):
+        if parts[2] == "full":
+            return "broadcast.expand"
+        if parts[2] == "short":
+            return "broadcast.collapse"
+        return ""
     if parts[0] == "jm" and len(parts) >= 2:
         return "task." + parts[1]
     if parts[0] == "sl" and len(parts) == 3 and re.fullmatch("[0-9a-f]{12}", parts[1]):
