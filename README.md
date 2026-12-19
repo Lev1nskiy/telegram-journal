@@ -1,3 +1,11 @@
+# Telegram Journal 2.5.8 RC
+
+Управление в личном чате, интерактивные объявления и статистика раскрытий. Начните с /start. Для настройки рассылок назначенные администраторы используют /broadcast.
+
+[Состав](docs/RELEASE_NOTES_258.md) · [Интеграция](docs/INTEGRATION_REPORT_258.md) · [Навигация](docs/UI_INVENTORY_258.md) · [Рассылки](docs/BROADCAST_258.md) · [Проверки](docs/QA_REPORT_258.md) · [Установка](docs/DEPLOYMENT_258.md) · [Откат](docs/ROLLBACK_258.md) · [Допуск](docs/RELEASE_READINESS_258.md)
+
+## История предыдущих выпусков
+
 # Telegram Journal · 2.5.7.1 RC
 
 [Технический отчёт](docs/RELEASE_2571_TECHNICAL_REPORT.md) · [Executive Summary](docs/RELEASE_2571_EXECUTIVE_SUMMARY.md) · [Первопричина поиска](docs/SEARCH_ROOT_CAUSE_REPORT.md) · [Архитектура поиска](docs/SEARCH_ARCHITECTURE_REPORT.md) · [Корпус](docs/SEARCH_CORPUS_REPORT.md) · [Качество поиска](docs/SEARCH_QUALITY_REPORT.md) · [No-answer](docs/SEARCH_NO_ANSWER_REPORT.md) · [A/B/C](docs/SEARCH_AB_TEST_REPORT.md) · [Ablation](docs/SEARCH_ABLATION_REPORT.md) · [Память](docs/MEMORY_REGRESSION_REPORT.md) · [12 FN](docs/MEMORY_FALSE_NEGATIVE_REPORT.md) · [Голос reference](docs/VOICE_REFERENCE_QA_REPORT.md) · [Реальный ASR](docs/VOICE_REAL_ASR_REPORT.md) · [Архив](docs/ARCHIVE_REGRESSION_REPORT.md) · [Безопасность](docs/SECURITY_REGRESSION_REPORT.md) · [Security Gate](docs/SECURITY_GATE_REPORT.md) · [Производительность](docs/PERFORMANCE_REPORT.md) · [Soak](docs/SOAK_REPORT.md) · [Установка](docs/DEPLOYMENT_REPORT.md) · [Live QA](docs/LIVE_QA_PLAN.md) · [Наблюдение](docs/OBSERVATION_PLAN.md) · [Действия владельца](docs/OWNER_ACTIONS.md) · [Откат](docs/ROLLBACK_REPORT.md) · [Объявление](docs/USER_ANNOUNCEMENT.md) · [SBOM](docs/SBOM_2571.cdx.json)
