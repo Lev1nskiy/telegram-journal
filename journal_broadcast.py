@@ -657,16 +657,30 @@ class BroadcastManager:
     async def handle(self,update):
         from broadcast_admin import handle as handle_panel
         if not isinstance(update,dict):return False
-        q=update.get('callback_query') or {}
-        if admin_event.get() and str(q.get('data','')).startswith(('jbc:','jbm:')):
-            from journal_accounts import Accounts
-            from journal_screen import current
-            admin=Accounts.callback_sender(q,self.runtime.bot_id)
-            if admin in self.admins:
+        from journal_accounts import Accounts
+        from journal_screen import current, NAV
+        from broadcast_admin import _clear_pending_input
+        q=update.get("callback_query") if isinstance(update.get("callback_query"),dict) else {}
+        direct=update.get("message") if isinstance(update.get("message"),dict) else {}
+        admin=Accounts.callback_sender(q,self.runtime.bot_id) if q else Accounts.private_sender(direct)
+        data=q.get("data") if isinstance(q.get("data"),str) else ""
+        if admin in self.admins:
+            if admin_event.get() and data.startswith(("jbc:","jbm:","jx:")):
                 state=await self.runtime.profile_work(admin,lambda a:current(a.store,admin,self.runtime.bot_id))
-                if (state.get('message_id')!=q['message'].get('message_id') or q['data'] not in state.get('buttons',[])):
-                    await self.runtime.api.call('answerCallbackQuery',callback_query_id=q['id'],text='Откройте актуальную панель /broadcast.')
+                if state.get("message_id")!=q["message"].get("message_id") or data not in state.get("buttons",[]):
+                    try:
+                        await self.runtime.api.call("answerCallbackQuery",callback_query_id=q["id"],text="Экран обновился. Откройте актуальное меню.")
+                    except self.runtime.bot.ApiError as error:
+                        if error.code==401:raise
+                        self.runtime.metrics.count("callback_expired")
                     return True
+                if data.startswith("jx:"):
+                    _clear_pending_input(self,admin,cancel_empty_draft=True)
+                    return False
+            if q and not data.startswith(("jbc:","jbm:","jbp:","jb:")):return False
+            if not q and direct.get("text") in ("/"+v for v in NAV):
+                _clear_pending_input(self,admin,cancel_empty_draft=True)
+                return False
         if await handle_panel(self,update):return True
         from journal_accounts import Accounts
         message=update.get('message') if isinstance(update.get('message'),dict) else {}

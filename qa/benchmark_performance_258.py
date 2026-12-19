@@ -1,4 +1,4 @@
-﻿"""Synthetic 2.5.8 performance comparison: baseline 2.5.7 vs candidate.
+﻿"""Synthetic 2.5.8 performance comparison: baseline 2.5.7.1 vs candidate.
 
 Runs the existing controlled HTTPX-mock concurrency exercise for synthetic
 5/10/25/50/100/250/500-user populations (optionally 1000) in separate
@@ -182,7 +182,7 @@ def main(argv=None):
     report = {
         "format": 1,
         "synthetic_only": True,
-        "baseline_sha": "a805021fcb98281419248769ed8a89caee4761cc",
+        "baseline_sha": "45c3d5bffafaefbee632fb11efbd954a876c46f3",
         "baseline_version": "2.5.7.1 RC",
         "candidate_version": "2.5.8 RC",
         "transport": "HTTPX MockTransport; no Telegram/Groq/external LLM network",

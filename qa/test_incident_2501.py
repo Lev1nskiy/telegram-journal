@@ -18,6 +18,15 @@ class IncidentTest(unittest.IsolatedAsyncioTestCase):
     register=con.ConcurrentTest.register
     consent=con.ConcurrentTest.consent
 
+    async def open_audience(self,owner):
+        from journal_screen import delivered
+        def show(a):
+            with a.store.db:
+                delivered(a.store,owner,99,dict(section='broadcast',history=['start']),
+                          {'reply_markup':{'inline_keyboard':[[{'callback_data':f'jbm:{owner}:refresh:0'}]]}},
+                          {'chat':{'id':owner},'message_id':42})
+        await self.runtime.profile_work(owner,show)
+
     def refresh(self,owner):
         self.ident+=1
         return {'update_id':self.ident,'callback_query':{'id':'synthetic-'+str(self.ident),'from':{'id':owner},
@@ -25,6 +34,7 @@ class IncidentTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_admin_self_and_two_admin_refresh_complete_without_nested_lock(self):
         await self.consent(11);await self.consent(33);self.runtime.broadcast.admins=frozenset((11,33))
+        await self.open_audience(11);await self.open_audience(33)
         start=time.monotonic();self.submit(self.refresh(11));self.submit(self.refresh(33))
         await self.processed()
         self.assertLess(time.monotonic()-start,2)
@@ -71,6 +81,7 @@ class IncidentTest(unittest.IsolatedAsyncioTestCase):
 
     async def test_hung_audience_http_times_out_and_other_profile_keeps_progress(self):
         await self.consent(11);await self.register(33);self.runtime.broadcast.admins=frozenset((11,))
+        await self.open_audience(11)
         original=self.api.call;entered=asyncio.Event();gate=asyncio.Event()
         async def api(method,**params):
             if method=='getBusinessConnection' and params.get('business_connection_id')=='11':
@@ -98,7 +109,10 @@ class IncidentTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.runtime.db.execute('SELECT count(*) FROM jr_admin_effects').fetchone()[0],1)
         count=await self.runtime.work(11,lambda a:a.store.db.execute('SELECT count(*) FROM state WHERE k IN (?,?)',
             (a.store.index(('jr_admin_reply',9999,0)),a.store.index(('jr_admin_reply',9999,1)))).fetchone()[0])
-        self.assertEqual(count,2)
+        # Карточка и управление теперь отправляются одним заданием.
+        self.assertEqual(count,1)
+        self.assertTrue(await self.runtime.work(11,lambda a:a.store.get("jr_admin_reply",9999,0)))
+        self.assertIsNone(await self.runtime.work(11,lambda a:a.store.get("jr_admin_reply",9999,1)))
 
     async def test_terminal_event_preserves_lane_head_and_does_not_stop_other_owner(self):
         await self.register(11);await self.register(33)

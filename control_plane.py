@@ -98,6 +98,9 @@ class ControlPlane:
             self.r.recovery.resolve(row, 'REJECTED', 'CONTROL_AUTH_FAILED')
             self.r.metrics.count('control_rejected')
             return
+        if owner in self.r.broadcast.admins:
+            from broadcast_admin import _clear_pending_input
+            _clear_pending_input(self.r.broadcast,owner,cancel_empty_draft=True)
         from journal_screen import clean_id
         cleanup=clean_id(update['message'],owner)
         meta={'_screen_command':(action[1:],cleanup)} if cleanup else {}
@@ -135,10 +138,13 @@ class ControlPlane:
         self.active = {owner:task for owner,task in self.active.items() if not task.done()}
         if len(self.active)>=2 or time.monotonic()<self.next_send:
             return
-        rows=self.r.db.execute("SELECT id,data,expires,owner FROM jr_control WHERE state='PENDING' AND due<=? AND owner NOT IN (SELECT owner FROM jr_control WHERE state='SENDING') ORDER BY id LIMIT 1", (time.time(),)).fetchall()
-        if rows:
-            row=rows[0]
-            if row[3] in self.r.sending or row[3] in self.active:return
+        # Занятый получатель не должен блокировать быструю очередь остальных.
+        candidates=self.r.db.execute("""SELECT id,data,expires,owner FROM jr_control
+            WHERE state='PENDING' AND due<=? AND owner NOT IN
+            (SELECT owner FROM jr_control WHERE state='SENDING') ORDER BY id LIMIT 256""",(time.time(),))
+        row=next((item for item in candidates if item[3] not in self.r.sending and item[3] not in self.active),None)
+        candidates.close()
+        if row:
             # Скорость ограничивает общий transport; второй искусственный timer
             # превращал 20/s в ~16/s из-за шага scheduler 20ms.
             self.next_send=time.monotonic()
