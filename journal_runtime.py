@@ -642,13 +642,19 @@ class Runtime:
                         from journal_screen import clean_id
                         cleanup=clean_id(update.get('message') or {},owner,
                                          ('broadcast','broadcast_audience','broadcast_settings','broadcast_history','broadcast_diagnostics'))
-                        context=admin_event.set({'id':ident,'expires':expires,'reply':0,'cleanup':cleanup})
+                        seen_id=(update.get('message') or {}).get('message_id')
+                        context=admin_event.set({'id':ident,'expires':expires,'reply':0,'cleanup':cleanup,'seen_id':seen_id})
                         account_only=self.recovery.account_only(ident)
                         try:handled=done or (False if account_only else await self.broadcast.handle(update))
                         finally:admin_event.reset(context)
                         revoked=None
                         if handled:
                             with self.db:self.central.put(True,'broadcast_update',ident,expires_at=int(time.time())+2*86400)
+                            if cleanup and not done:
+                                def queue_cleanup(account):
+                                    with account.store.db:
+                                        account.store.send("deleteMessage", chat_id=owner, message_id=cleanup)
+                                await self.profile_work(owner, queue_cleanup)
                         else:revoked=await self.apply_event(owner,update,received,connection)
                         if connection is not None:
                             with self.db:
@@ -778,6 +784,7 @@ class Runtime:
                 store.archive.access.remember(connection, received)
             import journal_screen
             original = update
+            cleanup = journal_screen.clean_id(original.get('message') or {}, owner)
             update, screen = journal_screen.begin(store,owner,self.bot_id,update)
             if (update.get('message') or {}).get('text', '').strip() == '/runtime_status':
                 # Ordinary users only receive per-profile queue counts, never another account.
@@ -790,7 +797,13 @@ class Runtime:
                     store.say(owner, 'Запрос принят. Формирую архив.')
                 self.bot.handle(store, update, None, lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError('Unresolved connection')),
                                 account.diagnostics, received)
+            # Command cleanup is queued once below after all handler replies;
+            # the screen meta must not enqueue a duplicate delete job.
+            if isinstance(screen, dict):
+                screen["cleanup"] = None
             journal_screen.capture(store,owner,self.bot_id,boundary,screen)
+            if cleanup:
+                store.send("deleteMessage", chat_id=owner, message_id=cleanup)
             update = original
             reason=getattr(account.store.memory,"last_reason",None)
             if reason:self.metrics.count("memory_reason_"+reason)
@@ -1068,6 +1081,15 @@ class Runtime:
                             with account.store.db:
                                 delivered(account.store,owner,self.bot_id,item[5]['_screen'],params,result)
                         await self.profile_work(owner,save_screen)
+                    elif result and method in ('sendMessage','sendPhoto','sendVideo','sendDocument',
+                                               'sendAudio','sendVoice','sendAnimation','sendMediaGroup'):
+                        # A standalone message below the interface makes the
+                        # old screen stale; the next screen opens below it.
+                        def save_external(account):
+                            from journal_screen import external_delivered
+                            with account.store.db:
+                                external_delivered(account.store,owner,self.bot_id,method,result)
+                        await self.profile_work(owner,save_external)
                     marker=item[5].get('_deep_search')
                     if marker and result is not None:
                         def remember_card(account):

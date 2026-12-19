@@ -103,7 +103,8 @@ class ControlPlane:
             _clear_pending_input(self.r.broadcast,owner,cancel_empty_draft=True)
         from journal_screen import clean_id
         cleanup=clean_id(update['message'],owner)
-        meta={'_screen_command':(action[1:],cleanup)} if cleanup else {}
+        seen_id=update['message'].get('message_id')
+        meta={'_screen_command':(action[1:],cleanup,seen_id)} if cleanup else {}
         payload = self.r.central.pack({'chat_id': owner, 'text': self.render(action),**meta,
                                       '_journal_icon':'journal' if action=='/version' else 'info'})
         count,size=self.r.db.execute("SELECT count(*),COALESCE(sum(length(data)),0) FROM jr_control WHERE state IN ('PENDING','SENDING','UNKNOWN')").fetchone()
@@ -172,7 +173,8 @@ class ControlPlane:
                         previous=state.get('section','start')
                         if previous in ui.NAV and previous!=action[0]:
                             history.append(previous)
-                        meta=dict(section=action[0],cleanup=action[1],history=history[-12:])
+                        meta=dict(section=action[0],cleanup=action[1],seen_id=action[2] if len(action)>2 else None,
+                                  history=history[-12:])
                         return meta,ui.build(store,owner,self.r.bot_id,method,dict(params,_screen=meta))
                     meta,(method,params)=await self.r.profile_work(owner,render_screen)
                 else:

@@ -119,7 +119,7 @@ def observe_private(account, owner, observed=None):
             store.forget("broadcast_blocked", owner)
 
 
-def delivery_result(account, status, category=None, chat_id=None):
+def delivery_result(account, status, category=None, chat_id=None, message_id=None, bot_id=None):
     store = account.store
     owner = store.get("owner")
     previous = store.get("jb_private_channel", owner)
@@ -133,6 +133,10 @@ def delivery_result(account, status, category=None, chat_id=None):
         store.put(value, "jb_private_channel", owner)
         if status == "BOT_BLOCKED":
             store.put(True, "broadcast_blocked", owner)
+        if status == "API_ACCEPTED" and type(message_id) is int and bot_id is not None and message_id > 0:
+            from journal_screen import external_delivered
+            external_delivered(store, owner, bot_id, "sendMessage",
+                               {"chat": {"id": owner}, "message_id": message_id})
 
 
 class BroadcastAudienceRegistry:

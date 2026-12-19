@@ -1,4 +1,5 @@
 """Экран личного чата. Содержимое карточек и фильтры остаются в родных сессиях."""
+import re
 import secrets
 import time
 
@@ -11,7 +12,12 @@ NAV = frozenset("start help connect stories privacy consent version dialogs task
 ROOT = (("Поиск", "search"), ("Файлы", "files"), ("Задачи", "tasks"), ("Диалоги", "dialogs"),
         ("Истории", "stories"), ("Напоминания", "reminders"), ("Настройки", "settings"),
         ("Подключение", "connect"), ("Справка", "help"), ("Версия", "version"))
+KNOWN = frozenset(REGISTRY) | {"login_2fa", "timer"}
+ARG_COMMANDS = frozenset({"start", "timer"} | {name for name, item in REGISTRY.items() if item.syntax})
+NEW_MESSAGES = frozenset(("sendMessage", "sendPhoto", "sendVideo", "sendDocument", "sendAudio",
+                          "sendVoice", "sendAnimation", "sendMediaGroup"))
 TTL = 30 * 86400
+COMMAND_RE = re.compile(r"/([A-Za-z0-9_]{1,32})(?:@[A-Za-z0-9_]{1,32})?")
 
 
 def current(store, owner, bot):
@@ -21,16 +27,77 @@ def current(store, owner, bot):
     return {}
 
 
-def clean_id(message, owner, allowed=NAV):
+def clean_id(message, owner, allowed=None):
+    if not isinstance(message, dict):
+        return None
     mid = message.get("message_id")
-    if (type(owner) is int and type(mid) is int and mid > 0 and Accounts.private_sender(message) == owner
-            and isinstance(message.get("text"),str) and message.get("text") in {"/"+name for name in allowed}
-            and not any(k in message for k in (
-                "forward_origin", "forward_date", "business_connection_id", "sender_business_bot",
-                "reply_to_message", "external_reply", "quote", "via_bot", "sender_chat", "photo",
-                "video", "document", "audio", "voice", "caption", "video_note", "attachment"))
-            and all(isinstance(e,dict) and e.get("type") == "bot_command" for e in message.get("entities") or [])):
-        return mid
+    text = message.get("text")
+    if not (type(owner) is int and type(mid) is int and not isinstance(mid, bool) and mid > 0
+            and Accounts.private_sender(message) == owner and isinstance(text, str) and text.startswith("/")):
+        return None
+    parts = text.split(maxsplit=1)
+    match = COMMAND_RE.fullmatch(parts[0])
+    if not match:
+        return None
+    name = match.group(1)
+    has_args = len(parts) > 1
+    if allowed is not None:
+        if name not in allowed:
+            return None
+    elif name not in KNOWN or (has_args and name not in ARG_COMMANDS):
+        return None
+    entities = message.get("entities") or []
+    if entities:
+        if not isinstance(entities, list) or not isinstance(entities[0], dict):
+            return None
+        first = entities[0]
+        if first.get("type") != "bot_command" or first.get("offset") != 0:
+            return None
+        if any(not isinstance(item, dict) for item in entities):
+            return None
+    if any(k in message for k in (
+            "forward_origin", "forward_date", "business_connection_id", "sender_business_bot",
+            "reply_to_message", "external_reply", "quote", "via_bot", "sender_chat", "photo",
+            "video", "document", "audio", "voice", "caption", "video_note", "attachment")):
+        return None
+    return mid
+
+
+def _seen(state):
+    value = state.get("seen_id")
+    if type(value) is int and not isinstance(value, bool) and value > 0:
+        return value
+    mid = state.get("message_id")
+    return mid if type(mid) is int and not isinstance(mid, bool) and mid > 0 else 0
+
+
+def mark_stale(store, owner, bot, message_id=None):
+    """The saved screen is no longer the last visible message in the chat."""
+    state = current(store, owner, bot)
+    if not state:
+        return
+    seen = _seen(state)
+    if type(message_id) is int and not isinstance(message_id, bool) and message_id > 0:
+        seen = max(seen, message_id)
+    if state.get("stale") is True and state.get("seen_id") == seen:
+        return
+    updated = dict(state, stale=True, seen_id=seen)
+    store.put(updated, "screen", bot, owner, expires_at=int(time.time()) + TTL)
+
+
+def external_delivered(store, owner, bot, method, result):
+    """Record a non-screen outgoing message so the next screen is sent below it."""
+    if method not in NEW_MESSAGES or not isinstance(result, dict):
+        return
+    if (result.get("chat") or {}).get("id") != owner:
+        return
+    mid = result.get("message_id")
+    if type(mid) is not int or isinstance(mid, bool) or mid <= 0:
+        return
+    state = current(store, owner, bot)
+    if not state or mid == state.get("message_id"):
+        return
+    mark_stale(store, owner, bot, mid)
 
 
 def begin(store, owner, bot, update):
@@ -43,6 +110,7 @@ def begin(store, owner, bot, update):
     stack = list(state.get("history", []))
     command = None
     cleanup = None
+    direct_mid = None
     if query:
         if Accounts.callback_sender(query, bot) != owner:
             return {}, None
@@ -73,17 +141,28 @@ def begin(store, owner, bot, update):
     else:
         if Accounts.private_sender(direct) != owner or "business_connection_id" in direct:
             return update, None
+        cleanup = clean_id(direct, owner)
+        direct_mid = direct.get("message_id")
+        direct_mid = direct_mid if type(direct_mid) is int and not isinstance(direct_mid, bool) and direct_mid > 0 else None
+        if state and direct_mid is not None:
+            seen = _seen(state)
+            if (seen and direct_mid > seen + 1) or cleanup is None:
+                # Unknown message between updates (e.g. an announcement), or a
+                # visible non-command message: the old screen is no longer last.
+                mark_stale(store, owner, bot, direct_mid)
         text = direct.get("text")
         if not isinstance(text, str) or not text.strip():
             return update, None
         parts = text.split()
         name = parts[0][1:] if parts[0].startswith("/") else ""
+        name = name.split("@", 1)[0]
         if name in NAV or name == "login":
             command = name
-            cleanup = clean_id(direct, owner)
         elif not name and (store.get("ds_input", owner) or store.get("ui_input", owner)):
-            return update, dict(section=section, history=stack)
-        elif name not in ("task_edit", "task_due", "task_done", "task_cancel", "task_confirm", "task_delete"):
+            return update, dict(section=section, history=stack, cleanup=None, source=None, seen_id=direct_mid)
+        elif name in KNOWN and cleanup is not None:
+            pass
+        else:
             return update, None
     if command:
         if command not in ("search_next","files_next","files_chat","search_stop","files_stop"):
@@ -96,7 +175,8 @@ def begin(store, owner, bot, update):
             stack.append(section)
         section = command
     return update, dict(section=section, history=stack[-12:], cleanup=cleanup,
-                        source=state["revision"] if query else None)
+                        source=state["revision"] if query else None,
+                        seen_id=None if query else direct_mid)
 
 
 def capture(store, owner, bot, boundary, context):
@@ -122,9 +202,25 @@ def build(store, owner, bot, method, payload):
     old = current(store, owner, bot)
     if payload["chat_id"] != owner or (meta.get("source") and meta["source"] != old.get("revision")):
         return None
-    if old and not meta.get("replacement"):
-        method = "editMessageText"
-        payload["message_id"] = old["message_id"]
+    if old:
+        seen_meta = meta.get("seen_id")
+        seen_old = _seen(old)
+        newer = (type(seen_meta) is int and not isinstance(seen_meta, bool) and seen_meta > 0
+                 and seen_old > 0 and seen_meta > seen_old + 1)
+        if (old.get("stale") is True or newer) and not meta.get("replacement"):
+            # The old interface is above another chat message (for example a
+            # release announcement). Send a fresh screen at the bottom and
+            # retire the stale one after the new message is confirmed.
+            meta["replacement"] = True
+            retired = old.get("message_id")
+            if type(retired) is int and not isinstance(retired, bool) and retired > 0:
+                meta["retire"] = retired
+        if not meta.get("replacement"):
+            method = "editMessageText"
+            payload["message_id"] = old["message_id"]
+        else:
+            method = "sendMessage"
+            payload.pop("message_id", None)
     nonce = secrets.token_hex(7)
     def key(label, action):
         return dict(text=label, callback_data=f"jx:{nonce}:{action}")
@@ -164,9 +260,16 @@ def delivered(store, owner, bot, meta, params, result):
             store.put(card,'ui_card',owner,token,expires_at=card['expires'])
     now = int(time.time())
     revision = old.get("revision",0) + 1
+    seen = _seen(old)
+    if type(meta.get("seen_id")) is int and not isinstance(meta.get("seen_id"), bool) and meta["seen_id"] > 0:
+        seen = max(seen, meta["seen_id"])
+    seen = max(seen, mid)
     store.put(dict(owner=owner, chat_id=owner, bot=bot, message_id=mid, section=meta["section"],
                    history=meta["history"], buttons=buttons, revision=revision, updated=now,
-                   kind="text"), "screen",bot,owner,expires_at=now+TTL)
+                   stale=False, seen_id=seen, kind="text"), "screen",bot,owner,expires_at=now+TTL)
     cleanup = meta.get("cleanup")
     if cleanup and cleanup != mid:
         store.send("deleteMessage",chat_id=owner,message_id=cleanup)
+    retired = meta.get("retire")
+    if type(retired) is int and not isinstance(retired, bool) and retired > 0 and retired != mid and retired != cleanup:
+        store.send("deleteMessage", chat_id=owner, message_id=retired)

@@ -582,7 +582,7 @@ class BroadcastManager:
                 if (event and owner in self.admins and method in ('editMessageText','sendMessage')
                         and any(b.get('callback_data','').startswith(('jbc:','jbm:'))
                                 for row in (payload.get('reply_markup') or {}).get('inline_keyboard',[]) for b in row)):
-                    outgoing['_screen']=dict(section='broadcast',history=['start'],cleanup=event.get('cleanup'))
+                    outgoing['_screen']=dict(section='broadcast',history=['start'],seen_id=event.get('seen_id'))
                 store.send(method,chat_id=owner,**outgoing)
                 if event:store.put(True,'jr_admin_reply',event['id'],ordinal,expires_at=int(event['expires']))
         await getattr(self.runtime,'profile_work',self.runtime.work)(owner,send)
@@ -855,7 +855,9 @@ class BroadcastManager:
                 with account.store.db:account.store.put(True,'broadcast_blocked',recipient)
             await self.runtime.work(recipient,block)
         self.runtime.metrics.count('broadcast_'+status.lower())
-        if status=='API_ACCEPTED':await self.runtime.work(recipient,delivery_result,'API_ACCEPTED',None,facts.get('private_chat_id'))
+        if status=='API_ACCEPTED':
+            mid=receipt.get("message_id") if isinstance(receipt,dict) and (receipt.get("chat") or {}).get("id")==recipient else None
+            await self.runtime.work(recipient,delivery_result,'API_ACCEPTED',None,facts.get('private_chat_id'),mid,self.runtime.bot_id)
         elif error_category in ('private_chat_unavailable','platform_restricted'):
             await self.runtime.work(recipient,delivery_result,error_category.upper(),error_category)
         elif blocked:await self.runtime.work(recipient,delivery_result,'BOT_BLOCKED','bot_blocked')
