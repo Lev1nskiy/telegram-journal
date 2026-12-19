@@ -26,7 +26,8 @@ COMMIT = "a" * 40
 
 class DeploymentReceipt256Test(unittest.TestCase):
     def test_current_release_version_supported_by_receipt_and_notes(self):
-        self.assertEqual(bot.VERSION, "2.5.7.1 RC")
+        self.assertEqual(bot.VERSION, "2.5.8 RC")
+        self.assertEqual(receipt.release_runtime(bot.VERSION), "/opt/journal-runtime-2.5.8/bin/python")
         self.assertIn("2.5.7.1 RC", receipt.SUPPORTED_VERSIONS)
         self.assertIn("2.5.7 RC", receipt.SUPPORTED_VERSIONS)
         for legacy in ("2.5.2 RC", "2.5.3 RC", "2.5.4 RC", "2.5.5 RC", "2.5.5.1 RC", "2.5.5.2 RC", "2.5.6 RC", "2.5.6.1 RC", "2.5.6.2 RC"):

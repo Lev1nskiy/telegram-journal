@@ -138,4 +138,3 @@ class Outbox(unittest.IsolatedAsyncioTestCase):
             await self.drain(11)
         self.assertEqual([method for _,method,_ in self.api.sent],
                          ["sendMessage","deleteMessage","editMessageText","deleteMessage","sendMessage","deleteMessage"])
-

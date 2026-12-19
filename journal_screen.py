@@ -170,4 +170,3 @@ def delivered(store, owner, bot, meta, params, result):
     cleanup = meta.get("cleanup")
     if cleanup and cleanup != mid:
         store.send("deleteMessage",chat_id=owner,message_id=cleanup)
-

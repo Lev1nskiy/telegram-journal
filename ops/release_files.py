@@ -52,7 +52,13 @@ def manifest(root):
     rc2561='VERSION = "2.5.6.1 RC"' in version_source
     rc2562='VERSION = "2.5.6.2 RC"' in version_source
     rc257='VERSION = "2.5.7 RC"' in version_source
-    rc2571='VERSION = "2.5.7.1 RC"' in version_source
+    rc258='VERSION = "2.5.8 RC"' in version_source
+    if rc258 and not {'journal_screen.py','ops/install_258.sh','ops/migrate_258.py','ops/observe_258.sh',
+                      'qa/linux_release_258.py','qa/run_hosted_release_258.sh','qa/test_interface_258.py',
+                      'qa/benchmark_ui_258.py','tools/build_kit_258.py','tools/verify_kit_258.py',
+                      'docs/RELEASE_READINESS_258.md','docs/DEPLOYMENT_258.md','docs/ROLLBACK_258.md'} <= files.keys():
+        raise ValueError('Неполный релиз 2.5.8')
+    rc2571=rc258 or 'VERSION = "2.5.7.1 RC"' in version_source
     if (rc256 or rc2561 or rc2562 or rc257 or rc2571) and not {'reminders_engine.py','reminders_llm.py','reminders_shadow.py',
                       'ops/migrate_256.py','qa/build_reminders_benchmark_256.py',
                       'qa/benchmark_reminders_256.py','qa/clear_scenarios_256.py',
