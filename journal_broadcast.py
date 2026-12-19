@@ -545,15 +545,16 @@ class BroadcastManager:
 
     async def _handle_post_toggle(self,owner,query,data):
         match=re.fullmatch(r'jbp:([0-9a-f]{12}):(full|short)',data)
-        msg_id=(query.get('message') or {}).get('message_id')
+        message=query.get('message') if isinstance(query,dict) and isinstance(query.get('message'),dict) else {}
+        msg_id=message.get('message_id')
         target=None;campaign=None
         if match and owner is not None and type(msg_id) is int:
             ident,view=match.groups()
             row=self.db.execute('SELECT data FROM jb_campaigns WHERE id=?',(ident,)).fetchone()
             if row:
                 campaign=self.store.unpack(row[0])
-                allowed=(owner in self.admins
-                         or self.db.execute('SELECT 1 FROM jb_deliveries WHERE campaign=? AND recipient=?',(ident,owner)).fetchone() is not None)
+                allowed=((owner in self.admins and campaign.get('owner') in (0,owner))
+                         or self.db.execute("SELECT 1 FROM jb_deliveries WHERE campaign=? AND recipient=? AND status='API_ACCEPTED'",(ident,owner)).fetchone() is not None)
                 if allowed:
                     target=(campaign.get('post_views') or {}).get(view)
         note=None

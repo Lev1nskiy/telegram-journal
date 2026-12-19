@@ -10,9 +10,9 @@ NOTE_FIELDS = {"format", "version", "title", "date", "features", "changes", "fix
 
 
 def version_key(value):
-    if not isinstance(value, str) or not re.fullmatch(r"\d+\.\d+\.\d+(?:\.\d+)?(?: RC)?", value):
+    if not isinstance(value, str) or not re.fullmatch(r"\d+\.\d+\.\d+(?:\.\d+)?(?: RC|-journal)?", value):
         raise ValueError("Нужна версия релиза, например 2.4.8 RC")
-    return value.removesuffix(" RC")
+    return value.removesuffix(" RC").removesuffix("-journal")
 
 
 def validate_notes(notes):

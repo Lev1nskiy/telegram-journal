@@ -370,6 +370,49 @@ class BroadcastAdminTest(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(manager.store.get("broadcast_input", 99))
         self.assertEqual(manager.get(99, news_id)["state"], "CANCELLED")
 
+    async def test_jbp_toggle_enforces_admin_ownership_delivery_status_and_shape(self):
+        manager, _, calls, _ = self.fixture(2)
+        manager.admins = frozenset({99, 100})
+        long_body = "СЕКРЕТНЫЙ ЧЕРНОВИК\n" + "\n".join(
+            f"Строка {i}: подробное внутреннее описание обновления для проверки прав." for i in range(1, 10)
+        )
+        draft = manager.create(99, "updates")
+        draft_id = draft["id"]
+        manager.content(99, draft_id, {"text": long_body})
+
+        # Another configured admin cannot expand admin 99's private draft.
+        calls.clear()
+        await manager.handle({"callback_query": {
+            "id": "q-admin2", "from": {"id": 100}, "data": f"jbp:{draft_id}:full",
+            "message": {"message_id": 10, "chat": {"id": 100, "type": "private"}, "from": {"id": 123, "is_bot": True}},
+        }})
+        self.assertFalse(any(c[0] == "editMessageText" for c in calls))
+
+        # Owner admin 99 can expand own draft.
+        calls.clear()
+        await manager.handle({"callback_query": {
+            "id": "q-admin1", "from": {"id": 99}, "data": f"jbp:{draft_id}:full",
+            "message": {"message_id": 10, "chat": {"id": 99, "type": "private"}, "from": {"id": 123, "is_bot": True}},
+        }})
+        self.assertEqual(sum(1 for c in calls if c[0] == "editMessageText"), 1)
+
+        # Cancelled campaign recipient (status=SKIPPED) cannot read full text via jbp:.
+        cancelled = manager.create(99, "updates")
+        cancelled_id = cancelled["id"]
+        manager.content(99, cancelled_id, {"text": long_body})
+        await manager.preview(99, cancelled_id)
+        await manager.confirm(99, cancelled_id, manager.get(99, cancelled_id)["revision"])
+        manager.cancel(99, cancelled_id)
+        calls.clear()
+        await manager.handle({"callback_query": {
+            "id": "q-skip", "from": {"id": 1}, "data": f"jbp:{cancelled_id}:full",
+            "message": {"message_id": 14, "chat": {"id": 1, "type": "private"}, "from": {"id": 123, "is_bot": True}},
+        }})
+        self.assertFalse(any(c[0] == "editMessageText" for c in calls))
+
+        # Malformed non-dict message does not raise AttributeError when calling helper directly.
+        self.assertTrue(await manager._handle_post_toggle(99, {"id": "q-bad", "message": "bad"}, f"jbp:{draft_id}:full"))
+
 
 if __name__ == "__main__":
     unittest.main()
