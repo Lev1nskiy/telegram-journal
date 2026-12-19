@@ -639,7 +639,10 @@ class Runtime:
                                     self.metrics.count('connection_check_unavailable')
                         # Administrative audience/network work must never run
                         # under a profile lock, especially another owner's.
-                        context=admin_event.set({'id':ident,'expires':expires,'reply':0})
+                        from journal_screen import clean_id
+                        cleanup=clean_id(update.get('message') or {},owner,
+                                         ('broadcast','broadcast_audience','broadcast_settings','broadcast_history','broadcast_diagnostics'))
+                        context=admin_event.set({'id':ident,'expires':expires,'reply':0,'cleanup':cleanup})
                         account_only=self.recovery.account_only(ident)
                         try:handled=done or (False if account_only else await self.broadcast.handle(update))
                         finally:admin_event.reset(context)
@@ -773,6 +776,9 @@ class Runtime:
                 store.put(private['from']['first_name'][:50],'briefing_name',owner)
             if connection is not None and 'business_connection' not in update:
                 store.archive.access.remember(connection, received)
+            import journal_screen
+            original = update
+            update, screen = journal_screen.begin(store,owner,self.bot_id,update)
             if (update.get('message') or {}).get('text', '').strip() == '/runtime_status':
                 # Ordinary users only receive per-profile queue counts, never another account.
                 queued = store.db.execute('SELECT count(*) FROM queue').fetchone()[0]
@@ -784,6 +790,8 @@ class Runtime:
                     store.say(owner, 'Запрос принят. Формирую архив.')
                 self.bot.handle(store, update, None, lambda *_a, **_k: (_ for _ in ()).throw(RuntimeError('Unresolved connection')),
                                 account.diagnostics, received)
+            journal_screen.capture(store,owner,self.bot_id,boundary,screen)
+            update = original
             reason=getattr(account.store.memory,"last_reason",None)
             if reason:self.metrics.count("memory_reason_"+reason)
             # The acknowledgement has its own short job; materialization is deferred.
@@ -831,6 +839,11 @@ class Runtime:
         if '_journal_icon' in payload:payload={k:v for k,v in payload.items() if k!='_journal_icon'}
         started = time.monotonic()
         store = account.store
+        if '_screen' in payload:
+            from journal_screen import build
+            rendered = build(store,store.get('owner'),self.bot_id,method,payload)
+            if rendered is None:return None
+            method,payload = rendered
         if '_story_epoch' in payload:
             owner = store.get("owner")
             state = self.story.vault.get(owner) if self.story else None
@@ -1022,7 +1035,11 @@ class Runtime:
                                     if not self.valid(account,item):return None
                                     raw=store.unpack(item[1])[1];marker=raw.get('_deep_search')
                                     with store.db:
-                                        if not marker or not store.search.claim_fallback(owner,marker):return None
+                                        if marker and not store.search.claim_fallback(owner,marker):return None
+                                        if not marker and '_screen' not in raw:return None
+                                        if '_screen' in raw:
+                                            if raw['_screen'].get('replacement'):return None
+                                            raw['_screen']['replacement']=True
                                         raw=dict(raw);raw.pop('message_id',None)
                                         blob=store.pack(('sendMessage',raw))
                                         store.db.execute('UPDATE queue SET job=? WHERE id=?',(blob,item[0]))
@@ -1033,7 +1050,11 @@ class Runtime:
                                     item,built=replacement
                                     if built:
                                         method,params,upload=built
-                                        result=await self.api.call(method,_upload=upload,**params)
+                                        result=await self.icons.send(self.api.call,self.bot.ApiError,method,params,upload,still_valid,semantic=semantic)
+                            elif initial.category=='message_not_modified' and '_screen' in item[5]:
+                                result={'chat':{'id':owner},'message_id':params['message_id']}
+                        elif method=='deleteMessage':
+                            result=None
                         elif upload and method != 'sendDocument':
                             result=await self.api.call(method, **params)
                         elif method not in ('sendMessage','answerCallbackQuery'):
@@ -1041,6 +1062,12 @@ class Runtime:
                                                 text='Telegram не смог отправить вложение или экспорт.')
                         else:
                             raise
+                    if '_screen' in item[5] and result:
+                        def save_screen(account):
+                            from journal_screen import delivered
+                            with account.store.db:
+                                delivered(account.store,owner,self.bot_id,item[5]['_screen'],params,result)
+                        await self.profile_work(owner,save_screen)
                     marker=item[5].get('_deep_search')
                     if marker and result is not None:
                         def remember_card(account):
@@ -1271,7 +1298,7 @@ class Runtime:
             self.search.schedule_many([o for o in available if o not in self.handling_owners])
             self.broadcast.schedule_tick()
             for owner in available:
-                if owner not in self.sending and len(self.sending) < self.config.senders and max(self.send_after[owner], self.idle_until[owner]) <= time.time():
+                if owner not in self.control.active and owner not in self.sending and len(self.sending) < self.config.senders and max(self.send_after[owner], self.idle_until[owner]) <= time.time():
                     self.sending.add(owner)
                     self.last_scan[owner] = time.time()
                     self.spawn(self.deliver(owner), self.sending, owner)

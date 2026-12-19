@@ -93,10 +93,7 @@ async def card(manager, owner, text, keyboard, *, message_id=None, icon="broadca
 
 async def home(manager, owner, *, message_id=None):
     manager.admin(owner)
-    counts = {}
-    for state, blob in manager.db.execute("SELECT state, data FROM jb_campaigns").fetchall():
-        if manager.store.unpack(blob).get("owner") in (0, owner):
-            counts[state] = counts.get(state, 0) + 1
+    counts = dict(manager.db.execute("SELECT state,count(*) FROM jb_campaigns JOIN jb_owners ON id=campaign WHERE admin IN (0,?) GROUP BY state",(owner,)))
     active = counts.get("RUNNING", 0) + counts.get("PAUSED", 0)
     scheduled = counts.get("SCHEDULED", 0)
     drafts = counts.get("DRAFT", 0)
@@ -165,6 +162,14 @@ async def detail(manager, owner, ident, *, message_id=None):
             f"Попыток: {stats['attempts']} · повторов: {stats['retries']} · {stats['seconds']:.0f} с</blockquote>",
         ]),
     ]
+    rate="нет данных" if stats["rate"] is None else f"{stats['rate']:.1f}%"
+    processed=sum(v for k,v in counts.items() if k not in ("PENDING","RETRY","SENDING","QUEUED"))
+    audience=stats['audience']
+    blocks.extend(["",f"Профилей {audience.get('profiles','—')} · доступно {audience.get('eligible','—')} · запланировано {stats['total']}",
+        f"Блокировка подтверждена Telegram у {stats['errors'].get('bot_blocked',0)} получателей",
+        f"Обработано {processed} из {stats['total']} · принято API {counts.get('API_ACCEPTED',0)}",
+        f"Уникальных раскрытий {stats['unique']} · доля {rate}",
+        f"Всего раскрытий {stats['expanded']} · повторных {stats['repeat']} · сворачиваний {stats['collapsed']}"])
     diag = []
     if stats["errors"]:
         diag.append("• Причины: " + ", ".join(escape(k) + ": " + str(v) for k, v in sorted(stats["errors"].items())))

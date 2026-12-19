@@ -220,6 +220,8 @@ def callback_action(data):
     if not isinstance(data, str) or len(data) > 200:
         return ""
     parts = data.split(":")
+    if parts[0]=="jx" and len(parts)==3:
+        return {"start":"home","back":"back","dialogs":"contacts","help":"info","stories":"statistics"}.get(parts[2],parts[2])
     if parts[0] in ("ds", "ju", "jb"):
         if len(parts) >= 4 and re.fullmatch("[0-9a-f]{12}", parts[1]):
             return parts[3]
@@ -485,15 +487,32 @@ class IconDispatch:
         return dict(button, text=cleaned, icon_custom_emoji_id=icon.custom_id)
 
     def compose(self, params, semantic=None):
-        if len(str(params.get("text", "")).encode("utf-16-le")) > 8100:
-            return params
         if params.get("business_connection_id"):
             return params
         if not self.available or self.mode == "STANDARD" or self.disabled_until > self.now():
             return params
         output = params
         for field in ("text", "caption"):
-            if isinstance(params.get(field), str) and not params.get("entities"):
+            if isinstance(params.get(field), str):
+                key = "entities" if field=="text" else "caption_entities"
+                entities=params.get(key)
+                limit=4096 if field=="text" else 1024
+                size=len(params[field].encode("utf-16-le"))//2
+                if entities:
+                    # Форматированный пост. Текст и исходные диапазоны не переформатируем.
+                    icon=self.registry.custom(semantic)
+                    if (icon and semantic in ("broadcast","update") and len(entities)<100
+                            and not params.get("parse_mode") and not _leading_glyph(params[field])
+                            and not any(e.get("offset")==0 and e.get("type")=="custom_emoji" for e in entities)):
+                        prefix=icon.sticker_emoji+" "
+                        shift=len(prefix.encode("utf-16-le"))//2
+                        if size+shift<=limit:
+                            first=dict(type="custom_emoji",offset=0,length=shift-1,custom_emoji_id=icon.custom_id)
+                            adjusted=[dict(e,offset=e["offset"]+shift) for e in entities]
+                            output=dict(output,**{field:prefix+params[field], key:[first,*adjusted]})
+                    continue
+                if size>limit-12:
+                    continue
                 mode = params.get("parse_mode")
                 if mode not in (None, "HTML"):
                     continue
@@ -525,7 +544,7 @@ class IconDispatch:
 
     async def send(self, call, error_type, method, params, upload, still_valid, semantic=None):
         rich = self.compose(params, semantic) if method in (
-            "sendMessage", "editMessageText", "sendPhoto", "sendDocument", "editMessageCaption") else params
+            "sendMessage", "editMessageText", "sendPhoto", "sendDocument", "sendAudio", "sendVideo", "sendVoice", "sendAnimation", "editMessageCaption", "editMessageReplyMarkup") else params
         attachment = {"_upload": upload} if upload is not None else {}
         try:
             return await call(method, **attachment, **rich)

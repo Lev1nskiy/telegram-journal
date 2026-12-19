@@ -448,8 +448,9 @@ class RuntimePath(unittest.IsolatedAsyncioTestCase):
             warning = None
             for _ in range(400):
                 warning = next((p for _, m, p in api.sent
-                                if m == "sendMessage" and "reply_markup" in p
-                                and "Story Insights" in p.get("text", "")), None)
+                                if m in ("sendMessage","editMessageText") and "reply_markup" in p
+                                and "Story Insights" in p.get("text", "")
+                                and any(b["callback_data"].startswith("sl:") for row in p["reply_markup"]["inline_keyboard"] for b in row)), None)
                 if warning:
                     break
                 await asyncio.sleep(.01)
@@ -457,6 +458,8 @@ class RuntimePath(unittest.IsolatedAsyncioTestCase):
             self.assertIn("<tg-emoji", warning["text"])
             self.assertIn("Отслеживание изменений просмотров", warning["text"])
             rows = warning["reply_markup"]["inline_keyboard"]
+            self.assertEqual([b["callback_data"].split(":")[-1] for b in rows[-1]], ["back","start"])
+            rows=rows[:-1]
             labels = [b["text"] for row in rows for b in row]
             self.assertEqual(labels, ["Политика конфиденциальности", "Согласие на обработку данных",
                                        "Даю согласие", "Отмена"])

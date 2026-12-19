@@ -57,6 +57,7 @@ async def ingest(manager, verified):
             campaign["post_views"] = post_views
         with manager.db:
             # Создание кампании и уникального release key — одна транзакция.
+            manager.db.execute("INSERT INTO jb_owners VALUES (?,0)",(ident,))
             manager.db.execute("INSERT INTO jb_campaigns VALUES (?,?,?,?,?,?)",
                                (ident, "PREPARING", 0, 0, manager.store.pack(campaign), key))
             manager.db.execute("INSERT INTO jb_release_announcements VALUES (?,?)", (key, ident))

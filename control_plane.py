@@ -98,7 +98,10 @@ class ControlPlane:
             self.r.recovery.resolve(row, 'REJECTED', 'CONTROL_AUTH_FAILED')
             self.r.metrics.count('control_rejected')
             return
-        payload = self.r.central.pack({'chat_id': owner, 'text': self.render(action),
+        from journal_screen import clean_id
+        cleanup=clean_id(update['message'],owner)
+        meta={'_screen_command':(action[1:],cleanup)} if cleanup else {}
+        payload = self.r.central.pack({'chat_id': owner, 'text': self.render(action),**meta,
                                       '_journal_icon':'journal' if action=='/version' else 'info'})
         count,size=self.r.db.execute("SELECT count(*),COALESCE(sum(length(data)),0) FROM jr_control WHERE state IN ('PENDING','SENDING','UNKNOWN')").fetchone()
         if count>=256 or size+len(payload)>2*1024*1024:
@@ -135,6 +138,7 @@ class ControlPlane:
         rows=self.r.db.execute("SELECT id,data,expires,owner FROM jr_control WHERE state='PENDING' AND due<=? AND owner NOT IN (SELECT owner FROM jr_control WHERE state='SENDING') ORDER BY id LIMIT 1", (time.time(),)).fetchall()
         if rows:
             row=rows[0]
+            if row[3] in self.r.sending or row[3] in self.active:return
             # Скорость ограничивает общий transport; второй искусственный timer
             # превращал 20/s в ~16/s из-за шага scheduler 20ms.
             self.next_send=time.monotonic()
@@ -151,7 +155,37 @@ class ControlPlane:
                 params=self.r.central.unpack(raw);semantic=params.pop('_journal_icon',None)
                 async def valid():
                     return time.time()<expires
-                await self.r.icons.send(call,self.r.bot.ApiError,'sendMessage',params,None,valid,semantic=semantic)
+                import journal_screen as ui
+                action=params.pop('_screen_command',None)
+                method='sendMessage'
+                if action and self.r.db.execute('SELECT 1 FROM journal_accounts WHERE user_id=?',(owner,)).fetchone():
+                    def render_screen(account):
+                        store=account.store
+                        state=ui.current(store,owner,self.r.bot_id)
+                        history=state.get('history',[])[:]
+                        previous=state.get('section','start')
+                        if previous in ui.NAV and previous!=action[0]:
+                            history.append(previous)
+                        meta=dict(section=action[0],cleanup=action[1],history=history[-12:])
+                        return meta,ui.build(store,owner,self.r.bot_id,method,dict(params,_screen=meta))
+                    meta,(method,params)=await self.r.profile_work(owner,render_screen)
+                else:
+                    meta=None
+                try:
+                    result=await self.r.icons.send(call,self.r.bot.ApiError,method,params,None,valid,semantic=semantic)
+                except self.r.bot.ApiError as error:
+                    if method!='editMessageText' or error.code!=400:raise
+                    if error.category=='message_not_modified':
+                        result=dict(chat={'id':owner},message_id=params['message_id'])
+                    elif error.category=='edit_unavailable' and await valid():
+                        params.pop('message_id')
+                        result=await self.r.icons.send(call,self.r.bot.ApiError,'sendMessage',params,None,valid,semantic=semantic)
+                    else:raise
+                if meta:
+                    def commit(account):
+                        with account.store.db:
+                            ui.delivered(account.store,owner,self.r.bot_id,meta,params,result)
+                    await self.r.profile_work(owner,commit)
         except asyncio.CancelledError:
             with self.r.db:
                 self.r.db.execute("UPDATE jr_control SET state='UNKNOWN' WHERE id=?", (ident,))

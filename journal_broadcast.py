@@ -201,7 +201,19 @@ def collapse_manual_post(ident, payload):
     if not is_large_text_post(text):
         return payload, None
     from journal_diff import units
+    import regex
     teaser = _trim_text_for_teaser(text)
+    cut = units(teaser)
+    for span in sorted(payload.get('entities',[]),key=lambda e:-e['offset']):
+        if span['type'] not in _FORMAT_ONLY_ENTITIES and span['offset'] < cut < span['offset']+span['length']:
+            cut=span['offset']
+    total=0
+    end=0
+    for part in regex.finditer(r'\X',text):
+        total+=units(part.group())
+        if total>cut:break
+        end=part.end()
+    teaser=text[:end].rstrip()
     if not teaser or units(text) - units(teaser) < 40:
         return payload, None
     footer = 'Нажмите «Подробнее», чтобы прочитать целиком.'
@@ -230,10 +242,23 @@ class BroadcastManager:
           CREATE TABLE IF NOT EXISTS jb_deliveries(campaign TEXT NOT NULL,recipient INTEGER NOT NULL,
             status TEXT NOT NULL,due REAL NOT NULL DEFAULT 0,attempts INTEGER NOT NULL DEFAULT 0,
             PRIMARY KEY(campaign,recipient));
+          CREATE INDEX IF NOT EXISTS jb_ready ON jb_deliveries(campaign,due,recipient)
+            WHERE status IN ('PENDING','RETRY');
           CREATE INDEX IF NOT EXISTS jb_due ON jb_deliveries(status,due,campaign);
           CREATE INDEX IF NOT EXISTS jb_campaign_status ON jb_deliveries(campaign,status);
+          CREATE TABLE IF NOT EXISTS jb_owners(campaign TEXT PRIMARY KEY,admin INTEGER NOT NULL);
+          CREATE INDEX IF NOT EXISTS jb_owners_admin ON jb_owners(admin,campaign);
+          CREATE TABLE IF NOT EXISTS jb_posts(campaign TEXT,recipient INTEGER,mid INTEGER,
+            PRIMARY KEY(campaign,recipient));
+          CREATE TABLE IF NOT EXISTS jb_interactions(event BLOB PRIMARY KEY,campaign TEXT NOT NULL,
+            who BLOB NOT NULL,view TEXT NOT NULL);
+          CREATE INDEX IF NOT EXISTS jb_event_counts ON jb_interactions(campaign,view,who);
           CREATE TABLE IF NOT EXISTS jb_recipient_rate(recipient INTEGER PRIMARY KEY,next_at REAL NOT NULL);
         ''')
+        with self.db:
+            for ident,blob in self.db.execute("SELECT id,data FROM jb_campaigns LEFT JOIN jb_owners ON campaign=id WHERE campaign IS NULL"):
+                self.db.execute("INSERT OR IGNORE INTO jb_owners VALUES (?,?)",(ident,self.store.unpack(blob)["owner"]))
+        self.toggles=set()
         existing={row[1] for row in self.db.execute('PRAGMA table_info(jb_deliveries)')}
         for name,kind in (('error','TEXT'),('http_code','INTEGER'),('updated','REAL')):
             if name not in existing:self.db.execute(f'ALTER TABLE jb_deliveries ADD COLUMN {name} {kind}')
@@ -263,6 +288,7 @@ class BroadcastManager:
 
     def save(self,campaign):
         with self.db:
+            self.db.execute("INSERT OR IGNORE INTO jb_owners VALUES (?,?)",(campaign['id'],campaign['owner']))
             self.db.execute('UPDATE jb_campaigns SET state=?,due=?,revision=?,data=? WHERE id=?',
                             (campaign['state'],campaign['due'],campaign['revision'],self.store.pack(campaign),campaign['id']))
 
@@ -280,6 +306,7 @@ class BroadcastManager:
         ident=secrets.token_hex(6)
         campaign=dict(id=ident,owner=owner,category=category,state='DRAFT',due=0,revision=0,created=time.time(),version=version)
         with self.db:
+            self.db.execute("INSERT INTO jb_owners VALUES (?,?)",(ident,owner))
             self.db.execute('INSERT INTO jb_campaigns VALUES (?,?,?,?,?,NULL)',(ident,'DRAFT',0,0,self.store.pack(campaign)))
             if event:self.db.execute('INSERT INTO jr_admin_effects VALUES (?,?,?)',(event['id'],ident,event['expires']))
         return campaign
@@ -404,13 +431,24 @@ class BroadcastManager:
                 lines+=['','⚠️ <i>'+escape(notice)+'</i>']
             lines+=['','<i>Отправка начнётся только после нажатия «Подтвердить».</i>']
             return '\n'.join(lines)
-        if type(message_id) is int:
-            if campaign['method']=='sendMessage' and not active_payload.get('entities'):
+        if campaign['method']=='sendMessage' and (message_id or admin_event.get()):
+            if active_payload.get('entities'):
+                from journal_diff import units
+                footer=f"\n\nПредпросмотр · {ident} · получат {audience['eligible']}\nДо подтверждения рассылка не начнётся."
+                if notice:footer+='\n'+notice
+                if units(active_payload['text']+footer)<=4096:
+                    payload=dict(active_payload, text=active_payload['text']+footer,
+                                 reply_markup={'inline_keyboard':campaign_keyboard(self,campaign,owner,preview_view=active_view)},
+                                 _journal_icon='broadcast')
+                    if message_id:payload['message_id']=message_id
+                    await self.enqueue(owner,'editMessageText' if message_id else 'sendMessage',payload)
+                    return
+            else:
                 combined=_control_blocks(include_post=True)
                 from journal_diff import units
                 if units(re.sub(r'<[^>]+>','',combined))<=3950:
-                    await self.enqueue(owner,'editMessageText',{
-                        'message_id':message_id,
+                    await self.enqueue(owner,'editMessageText' if message_id else 'sendMessage',{
+                        **({'message_id':message_id} if message_id else {}),
                         'text':combined,
                         'parse_mode':'HTML',
                         'link_preview_options':{'is_disabled':True},
@@ -418,8 +456,10 @@ class BroadcastManager:
                         '_journal_icon':'broadcast',
                     })
                     return
-            preview=deepcopy(campaign['payload'])
-            if campaign['method']=='sendMessage' and not preview.get('entities'):
+        if type(message_id) is int:
+            preview=deepcopy(active_payload)
+            if (campaign['method']=='sendMessage' or preview.get('caption')) and not any(
+                    e['type']=='custom_emoji' for e in preview.get('entities',preview.get('caption_entities',[]))):
                 preview['_journal_icon']='update' if campaign['category'] in ('release','updates') else 'broadcast'
             await self.enqueue(owner,campaign['method'],preview)
             await self.enqueue(owner,'editMessageText',{
@@ -432,7 +472,8 @@ class BroadcastManager:
             })
             return
         preview=deepcopy(campaign['payload'])
-        if campaign['method']=='sendMessage' and not preview.get('entities'):
+        if (campaign['method']=='sendMessage' or preview.get('caption')) and not any(
+                    e['type']=='custom_emoji' for e in preview.get('entities',preview.get('caption_entities',[]))):
             preview['_journal_icon']='update' if campaign['category'] in ('release','updates') else 'broadcast'
         await self.enqueue(owner,campaign['method'],preview)
         await self.enqueue(owner,'sendMessage',{
@@ -503,12 +544,19 @@ class BroadcastManager:
         attempts=self.db.execute('SELECT COALESCE(sum(attempts),0) FROM jb_deliveries WHERE campaign=?',(ident,)).fetchone()[0]
         retries=self.db.execute('SELECT COALESCE(sum(CASE WHEN attempts>1 THEN attempts-1 ELSE 0 END),0) FROM jb_deliveries WHERE campaign=?',(ident,)).fetchone()[0]
         http_codes=dict(self.db.execute('SELECT http_code,count(*) FROM jb_deliveries WHERE campaign=? AND http_code IS NOT NULL GROUP BY http_code',(ident,)))
-        return {'id':ident,'state':campaign['state'],'created':campaign['created'],'due':campaign['due'],
+        unique,expanded,collapsed=self.db.execute("""SELECT count(DISTINCT CASE WHEN view='full' THEN who END),
+            count(CASE WHEN view='full' THEN 1 END),count(CASE WHEN view='short' THEN 1 END)
+            FROM jb_interactions WHERE campaign=?""",(ident,)).fetchone()
+        accepted=counts.get('API_ACCEPTED',0)
+        return {'unique':unique,'expanded':expanded,'collapsed':collapsed,'repeat':expanded-unique,
+                'rate':100*unique/accepted if accepted else None,
+                'id':ident,'state':campaign['state'],'created':campaign['created'],'due':campaign['due'],
                 'started':campaign.get('started'),'finished':campaign.get('finished'),'counts':counts,'total':sum(counts.values()),
                 'errors':errors,'http_codes':http_codes,'attempts':attempts,'retries':retries,'audience':campaign.get('audience_summary',{}),
                 'seconds':max(0,campaign.get('finished',time.time())-campaign.get('started',campaign['created']))}
 
     def finish_campaign(self,ident):
+        if self.db.execute("SELECT 1 FROM jb_deliveries WHERE campaign=? AND status IN ('PENDING','RETRY','SENDING') LIMIT 1",(ident,)).fetchone():return
         counts=dict(self.db.execute('SELECT status,count(*) FROM jb_deliveries WHERE campaign=? GROUP BY status',(ident,)))
         if any(counts.get(s,0) for s in ('PENDING','RETRY','SENDING')):return
         row=self.db.execute('SELECT data,state FROM jb_campaigns WHERE id=?',(ident,)).fetchone()
@@ -530,7 +578,12 @@ class BroadcastManager:
             store=account.store
             with store.db:
                 if event and store.get('jr_admin_reply',event['id'],ordinal):return
-                store.send(method,chat_id=owner,**payload)
+                outgoing=dict(payload)
+                if (event and owner in self.admins and method in ('editMessageText','sendMessage')
+                        and any(b.get('callback_data','').startswith(('jbc:','jbm:'))
+                                for row in (payload.get('reply_markup') or {}).get('inline_keyboard',[]) for b in row)):
+                    outgoing['_screen']=dict(section='broadcast',history=['start'],cleanup=event.get('cleanup'))
+                store.send(method,chat_id=owner,**outgoing)
                 if event:store.put(True,'jr_admin_reply',event['id'],ordinal,expires_at=int(event['expires']))
         await getattr(self.runtime,'profile_work',self.runtime.work)(owner,send)
 
@@ -558,12 +611,22 @@ class BroadcastManager:
                 if allowed:
                     target=(campaign.get('post_views') or {}).get(view)
         note=None
+        tracked=False
         if target and campaign:
+            entry=self.db.execute("SELECT mid FROM jb_posts JOIN jb_deliveries USING(campaign,recipient) WHERE campaign=? AND recipient=? AND status='API_ACCEPTED'",(ident,owner)).fetchone()
+            tracked=bool(entry and entry[0]==msg_id)
+            event=self.store.index(("jb_event",owner,query.get("id")))
+            lock=(owner,msg_id)
+            if (not query.get("id") or msg_id<=0 or (entry and not tracked)
+                    or lock in self.toggles or self.db.execute("SELECT 1 FROM jb_interactions WHERE event=?",(event,)).fetchone()):
+                target=None
+        if target and campaign:
+            self.toggles.add(lock)
             params=dict(target,chat_id=owner,message_id=msg_id)
             params.pop('_journal_icon',None)
             icons=getattr(self.runtime,'icons',None)
             try:
-                if icons and icons.available and not params.get('entities'):
+                if icons and icons.available:
                     async def valid():
                         return bool(self.db.execute('SELECT 1 FROM jb_campaigns WHERE id=?',(ident,)).fetchone())
                     await icons.send(self.runtime.api.call,self.runtime.bot.ApiError,'editMessageText',params,None,valid,
@@ -573,6 +636,14 @@ class BroadcastManager:
             except self.runtime.bot.ApiError as error:
                 if error.code==401:raise
                 if error.code!=400:self.runtime.metrics.count('broadcast_toggle_failed')
+                note="Публикация не изменилась." if error.category=="message_not_modified" else "Не удалось обновить публикацию."
+            else:
+                if tracked:
+                    with self.db:
+                        self.db.execute("INSERT OR IGNORE INTO jb_interactions VALUES (?,?,?,?)",
+                            (event,ident,self.store.index(("jb_recipient",ident,owner)),view))
+            finally:
+                self.toggles.discard(lock)
         else:
             note='Публикация недоступна.'
         if isinstance(query.get('id'),str):
@@ -586,6 +657,16 @@ class BroadcastManager:
     async def handle(self,update):
         from broadcast_admin import handle as handle_panel
         if not isinstance(update,dict):return False
+        q=update.get('callback_query') or {}
+        if admin_event.get() and str(q.get('data','')).startswith(('jbc:','jbm:')):
+            from journal_accounts import Accounts
+            from journal_screen import current
+            admin=Accounts.callback_sender(q,self.runtime.bot_id)
+            if admin in self.admins:
+                state=await self.runtime.profile_work(admin,lambda a:current(a.store,admin,self.runtime.bot_id))
+                if (state.get('message_id')!=q['message'].get('message_id') or q['data'] not in state.get('buttons',[])):
+                    await self.runtime.api.call('answerCallbackQuery',callback_query_id=q['id'],text='Откройте актуальную панель /broadcast.')
+                    return True
         if await handle_panel(self,update):return True
         from journal_accounts import Accounts
         message=update.get('message') if isinstance(update.get('message'),dict) else {}
@@ -684,10 +765,15 @@ class BroadcastManager:
         from broadcast_automation import tick
         await tick(self)
         now=time.time()
-        row=self.db.execute("""SELECT j.campaign,j.recipient,j.attempts,c.data,c.state FROM jb_deliveries j
-          JOIN jb_campaigns c ON c.id=j.campaign WHERE c.state IN ('RUNNING','SCHEDULED') AND c.due<=?
-          AND j.status IN ('PENDING','RETRY') AND j.due<=?
-          ORDER BY (j.campaign>?) DESC,j.campaign,j.due,j.recipient LIMIT 1""",(now,now,self.round_robin)).fetchone()
+        row=None
+        for direction in (">","<="):
+            row=self.db.execute(f"""SELECT c.id,j.recipient,j.attempts,c.data,c.state FROM jb_campaigns c
+              JOIN jb_deliveries j ON j.rowid=(SELECT d.rowid FROM jb_deliveries d INDEXED BY jb_ready
+                 WHERE d.campaign=c.id AND d.status IN ('PENDING','RETRY') AND d.due<=?
+                 ORDER BY d.due,d.recipient LIMIT 1)
+              WHERE c.id {direction} ? AND c.state IN ('RUNNING','SCHEDULED') AND c.due<=?
+              ORDER BY c.id LIMIT 1""",(now,self.round_robin,now)).fetchone()
+            if row:break
         if not row:return
         ident,recipient,attempts,blob,_=row;campaign=self.store.unpack(blob);self.round_robin=ident
         cooldown=self.db.execute('SELECT next_at FROM jb_recipient_rate WHERE recipient=?',(recipient,)).fetchone()
@@ -698,7 +784,9 @@ class BroadcastManager:
         def busy(account):return bool(account.store.db.execute('SELECT 1 FROM queue LIMIT 1').fetchone())
         status='SKIPPED';retry_at=0;blocked=False;claimed=False;error_category=None;http_code=None;facts={}
         try:
-            if await self.runtime.work(recipient,busy):return
+            if await self.runtime.work(recipient,busy):
+                with self.db:self.db.execute("UPDATE jb_deliveries SET due=? WHERE campaign=? AND recipient=? AND status IN ('PENDING','RETRY')",(now+1,ident,recipient))
+                return
             facts=await self.audience.resolve(recipient,campaign['category'],refresh=True)
             eligible=facts['eligible']
             current=self.db.execute('SELECT state FROM jb_campaigns WHERE id=?',(ident,)).fetchone()[0]
@@ -711,15 +799,15 @@ class BroadcastManager:
                 claimed=True
                 params=dict(campaign['payload'],chat_id=facts['private_chat_id'])
                 icons=getattr(self.runtime,'icons',None)
-                if icons and icons.available and campaign['method']=='sendMessage' and not params.get('entities') and not params.get('caption_entities'):
+                if icons and icons.available:
                     async def valid():
                         fresh=await self.audience.resolve(recipient,campaign['category'],refresh=True)
                         row=self.db.execute('SELECT state FROM jb_campaigns WHERE id=?',(ident,)).fetchone()
                         return bool(row and row[0]=='RUNNING' and fresh['eligible'] and fresh['private_chat_id']==facts['private_chat_id'])
-                    await icons.send(self.runtime.api.call,self.runtime.bot.ApiError,campaign['method'],params,None,valid,
+                    receipt=await icons.send(self.runtime.api.call,self.runtime.bot.ApiError,campaign['method'],params,None,valid,
                                      semantic='update' if campaign['category'] in ('release','updates') else 'broadcast')
                 else:
-                    await self.runtime.api.call(campaign['method'],**params)
+                    receipt=await self.runtime.api.call(campaign['method'],**params)
                 status='API_ACCEPTED'
             else:error_category=facts['reason']
         except asyncio.CancelledError:
@@ -743,6 +831,8 @@ class BroadcastManager:
             else:status='FAILED'
         with self.db:
             self.db.execute('UPDATE jb_deliveries SET status=?,due=?,error=?,http_code=?,updated=? WHERE campaign=? AND recipient=?',(status,retry_at,error_category,http_code,time.time(),ident,recipient))
+            if status=='API_ACCEPTED' and isinstance(receipt,dict) and type(receipt.get("message_id")) is int and (receipt.get("chat") or {}).get("id")==recipient:
+                self.db.execute("INSERT OR REPLACE INTO jb_posts VALUES (?,?,?)",(ident,recipient,receipt["message_id"]))
             if status=='RETRY' and not claimed:
                 self.db.execute('UPDATE jb_deliveries SET attempts=attempts+1 WHERE campaign=? AND recipient=?',(ident,recipient))
             self.finish_campaign(ident)
